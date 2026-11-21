@@ -904,13 +904,21 @@ html.lock{overflow:hidden}
 .nm-explore-root .ob-banner-close{position:absolute;top:10px;right:10px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:50%;border:none;background:transparent;color:var(--ink2);font-size:20px;line-height:1;cursor:pointer;padding:0}
 .nm-explore-root .ob-banner-close:hover{background:rgba(0,0,0,.06);color:var(--ink)}
 @media (max-width:600px){.nm-explore-root .ob-banner-t{max-width:100%}.nm-explore-root .ob-banner-actions{width:100%;justify-content:flex-start}}
-.nm-explore-root .nm-calibrated-bar{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-radius:14px;background:rgba(18,128,92,.06);border:1px solid rgba(18,128,92,.22);margin-bottom:6px;flex-wrap:wrap}
-.nm-explore-root .nm-calibrated-info{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:200px;flex:1}
-.nm-explore-root .nm-calibrated-badge{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#0ca678}
-.nm-explore-root .nm-calibrated-dot{width:8px;height:8px;border-radius:50%;background:#0ca678;display:inline-block;box-shadow:0 0 0 2px rgba(12,166,120,.2)}
-.nm-explore-root .nm-calibrated-details{font-size:13px;color:var(--ink2);font-weight:500}
-.nm-explore-root .nm-calibrated-edit-btn{height:32px;padding:0 12px;border-radius:999px;background:var(--sf);border:1px solid rgba(18,128,92,.35);color:#0ca678;font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:all .15s ease}
-.nm-explore-root .nm-calibrated-edit-btn:hover{background:#e6fcf5;border-color:#0ca678}
+.nm-explore-root .nm-complete-prefs-banner{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;border-radius:14px;background:var(--bs);border:1px solid rgba(232,80,26,.18);margin-bottom:8px;box-sizing:border-box;animation:nmExploreFadeIn 180ms ease forwards}
+.nm-explore-root .nm-complete-prefs-text{font-size:13.5px;font-weight:600;color:var(--ink)}
+.nm-explore-root .nm-complete-prefs-btn{height:34px;padding:0 16px;border-radius:999px;background:#E8501A;color:#fff;font-size:13px;font-weight:600;border:none;cursor:pointer;white-space:nowrap;box-shadow:0 2px 6px rgba(232,80,26,.25);transition:background 180ms ease;flex-shrink:0}
+.nm-explore-root .nm-complete-prefs-btn:hover{background:#C93F0E}
+
+.nm-explore-root .pill.edit-prefs-pill{display:inline-flex;align-items:center;gap:6px;font-weight:500;cursor:pointer;color:var(--ink);transition:opacity 180ms ease,border-color .15s ease,color .15s ease;animation:nmExploreFadeIn 180ms ease forwards}
+.nm-explore-root .pill.edit-prefs-pill:hover{border-color:#E8501A;color:#E8501A}
+.nm-explore-root .pill.edit-prefs-pill svg{flex-shrink:0}
+@media (max-width:639px){
+  .nm-explore-root .pill.edit-prefs-pill{width:44px;height:44px;padding:0;justify-content:center;flex-shrink:0}
+  .nm-explore-root .pill.edit-prefs-pill span{display:none}
+  .nm-explore-root .nm-complete-prefs-banner{flex-direction:column;align-items:flex-start;gap:8px;padding:12px 14px}
+  .nm-explore-root .nm-complete-prefs-btn{width:100%;justify-content:center}
+}
+@keyframes nmExploreFadeIn{from{opacity:0}to{opacity:1}}
 .nm-explore-root .nm-roommate-promo-bar{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 18px;border-radius:16px;background:linear-gradient(135deg,rgba(240,84,30,.06) 0%,rgba(240,84,30,.02) 100%),var(--sf);border:1px solid rgba(240,84,30,.24);margin-bottom:8px;flex-wrap:wrap}
 .nm-explore-root .nm-roommate-promo-text{display:flex;flex-direction:column;gap:2px;flex:1;min-width:220px}
 .nm-explore-root .nm-roommate-promo-text b{font-size:14.5px;color:var(--ink)}

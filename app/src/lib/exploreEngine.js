@@ -2486,39 +2486,13 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 return;
             }
             let RMODE = (N == "explore" && S.cat == 2) || (N == "saved" && S.sub == 1) || N == "connections", sub = "";
-            if (N === "explore" && authUser && !isPrefsSnoozed()) {
+            if (N === "explore" && authUser) {
                 const isPureHost = isHostOnlyWithoutSeekerPrefs(currentProfile, MY) && !isProfileCalibrated();
-                if (!isPureHost) {
-                    if (!isProfileCalibrated() && hasActiveSeekerIntent(currentProfile, MY)) {
-                        sub = '<div class="ob-banner" role="region" aria-label="Personalized matching">' +
-                            '<div class="ob-banner-t"><b>See rooms ranked by your budget, city &amp; lifestyle</b><span>Complete your Matching Preferences in 30 seconds to unlock personalized compatibility %.</span></div>' +
-                            '<div class="ob-banner-actions">' +
-                            '<button class="ob-banner-btn" data-go-prefs="1">Personalized Matching</button>' +
-                            '<button class="ob-banner-snooze" data-snooze-prefs="48" title="Remind me later">Remind me later</button>' +
-                            '</div>' +
-                            '<button class="ob-banner-close" data-snooze-prefs="24" aria-label="Dismiss banner" title="Dismiss">&times;</button>' +
-                            '</div>';
-                    } else if (isProfileCalibrated()) {
-                        const savedCity = resolveSeekerCity(currentProfile) || (currentProfile && currentProfile.city) || "Bengaluru";
-                        const savedMin = (currentProfile && currentProfile.budgetMin) ? Number(currentProfile.budgetMin) : 0;
-                        const savedMax = resolveSeekerBudget(currentProfile) || (currentProfile && currentProfile.budget) || 0;
-                        const savedLocs = resolveSeekerLocalities(currentProfile);
-                        const bStr = (savedMin > 0 && savedMax > 0)
-                            ? ('₹' + savedMin.toLocaleString('en-IN') + ' - ₹' + savedMax.toLocaleString('en-IN'))
-                            : (savedMax ? ('Up to ₹' + savedMax.toLocaleString('en-IN')) : '');
-                        const locsStr = savedLocs.slice(0, 3).join(', ');
-
-                        sub = '<div class="nm-calibrated-bar" role="region" aria-label="Active matching preferences">' +
-                            '<div class="nm-calibrated-info">' +
-                                '<span class="nm-calibrated-badge"><span class="nm-calibrated-dot"></span> Personalized Matching Active</span>' +
-                                '<span class="nm-calibrated-details">' + esc(savedCity) + (locsStr ? ' · ' + esc(locsStr) : '') + (bStr ? ' · ' + esc(bStr) : '') + '</span>' +
-                            '</div>' +
-                            '<button type="button" class="nm-calibrated-edit-btn" data-go-prefs="1">' +
-                                '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>' +
-                                '<span>Edit Preferences</span>' +
-                            '</button>' +
+                if (!isPureHost && !isProfileCalibrated()) {
+                    sub = '<div class="nm-complete-prefs-banner" role="region" aria-label="Complete preferences">' +
+                        '<span class="nm-complete-prefs-text">Complete your preferences to see better matches</span>' +
+                        '<button type="button" class="nm-complete-prefs-btn" data-go-prefs="1">Complete preferences</button>' +
                         '</div>';
-                    }
                 }
             }
             if (N === "explore" && S.cat === 2) {
@@ -2790,14 +2764,19 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             $("cats").style.display = N == "explore" ? "flex" : "none";
             $("ctl").style.display = N == "explore" ? "flex" : "none";
             if ($("hm")) {
-                $("hm").style.display = N == "explore" ? "" : "none";
                 $("hm").setAttribute("aria-pressed", S.hiMatch ? "true" : "false");
+            }
+            const editPrefsBtn = $("btn-edit-prefs");
+            if (editPrefsBtn) {
+                const isCalibrated = isProfileCalibrated();
+                const showEditBtn = N === "explore" && Boolean(authUser) && isCalibrated;
+                editPrefsBtn.style.display = showEditBtn ? "inline-flex" : "none";
             }
             const key = { me: "me", profile: "me", post: "post" }[N] || N;
             document.querySelectorAll(".nv").forEach(function (b) { b.setAttribute("aria-current", b.dataset.n == key); });
             $("ap").textContent = (S.cat === 2 ? "Show " + rml().length + " roommates" : S.cat === 3 ? "Show " + pgl().length + " places" : "Show " + (S.cat === 0 ? mix().length : list().length) + " places");
             $("bv").textContent = S.max >= 100000 ? "Up to ₹1,00,000+" : "Up to " + fmt(S.max);
-            const c = (S.max < 100000) + (S.move < 999) + (S.gender != "Any") + S.types.length + S.furn + S.ver;
+            const c = (S.max < 100000) + (S.move < 999) + (S.gender != "Any") + S.types.length + S.furn + S.ver + (S.hiMatch ? 1 : 0);
             $("cnt").textContent = c;
             $("cnt").style.display = c ? "grid" : "none";
             sc();
@@ -2823,6 +2802,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             document.querySelectorAll(".sg button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.v === "999" || b.dataset.v === "Any"); });
             loadPlacesPage(true);
             loadRoommatesPage(true);
+            render();
         }
         $("fb").onclick = function () {
             pop("");
@@ -2860,6 +2840,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     return;
                 }
                 S.hiMatch ^= 1;
+                this.setAttribute("aria-pressed", S.hiMatch ? "true" : "false");
                 S.sort = S.hiMatch ? "m" : S.sort;
                 if ($("sort")) $("sort").value = S.sort;
                 render();

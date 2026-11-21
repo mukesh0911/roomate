@@ -138,8 +138,8 @@ describe('ExplorePage Unified Portal & Layout Architecture', () => {
     });
 
     it('keeps .cfm modals bounded and scrollable on desktop and unifies direct message routing without modal form clutter', () => {
-      const css = readFileSync(resolve(process.cwd(), 'src/nestmate-explore.css'), 'utf8');
-      const engine = readFileSync(resolve(process.cwd(), 'src/lib/exploreEngine.js'), 'utf8');
+      const css = readFileSync(resolve(__dirname, '../nestmate-explore.css'), 'utf8');
+      const engine = readFileSync(resolve(__dirname, 'exploreEngine.js'), 'utf8');
 
       expect(css).toMatch(/\.nm-explore-root \.cfm\{[^}]*max-height:min\(90vh,calc\(100dvh - 32px\)\);[^}]*overflow:hidden;/);
       expect(css).toMatch(/\.nm-explore-root #cfb\{[^}]*overflow-y:auto;/);
@@ -158,9 +158,9 @@ describe('ExplorePage Unified Portal & Layout Architecture', () => {
     });
 
     it('fixes sidebar Withdraw button width blowout and enforces persisted end-to-end room applications', () => {
-      const css = readFileSync(resolve(process.cwd(), 'src/nestmate-explore.css'), 'utf8');
-      const engine = readFileSync(resolve(process.cwd(), 'src/lib/exploreEngine.js'), 'utf8');
-      const backend = readFileSync(resolve(process.cwd(), 'src/lib/nestmateBackend.ts'), 'utf8');
+      const css = readFileSync(resolve(__dirname, '../nestmate-explore.css'), 'utf8');
+      const engine = readFileSync(resolve(__dirname, 'exploreEngine.js'), 'utf8');
+      const backend = readFileSync(resolve(__dirname, 'nestmateBackend.ts'), 'utf8');
 
       // Sidebar Withdraw / Decline / Accept stay inside their communication flex row instead of blowing out 100%
       expect(css).toContain('.nm-explore-root .rc2>.ghb{width:100%;justify-content:center;height:48px;border-radius:14px;margin-top:10px}');
@@ -188,8 +188,8 @@ describe('ExplorePage Unified Portal & Layout Architecture', () => {
     });
 
     it('renders host Applicants with a cohesive control panel and Roommates-matched mobile-first cards', () => {
-      const css = readFileSync(resolve(process.cwd(), 'src/nestmate-explore.css'), 'utf8');
-      const engine = readFileSync(resolve(process.cwd(), 'src/lib/exploreEngine.js'), 'utf8');
+      const css = readFileSync(resolve(__dirname, '../nestmate-explore.css'), 'utf8');
+      const engine = readFileSync(resolve(__dirname, 'exploreEngine.js'), 'utf8');
 
       expect(css).toContain('.nm-explore-root .ap-panel{');
       expect(css).toContain('.nm-explore-root .ap-stage-dock{');
@@ -207,8 +207,8 @@ describe('ExplorePage Unified Portal & Layout Architecture', () => {
       expect(engine).toContain('<em>Message</em>');
     });
     it('renders Inbox chat-first controls, mobile full-screen .nm-explore-root.chat rule, application cards, system timeline & inline decision dock', () => {
-      const css = readFileSync(resolve(process.cwd(), 'src/nestmate-explore.css'), 'utf8');
-      const engine = readFileSync(resolve(process.cwd(), 'src/lib/exploreEngine.js'), 'utf8');
+      const css = readFileSync(resolve(__dirname, '../nestmate-explore.css'), 'utf8');
+      const engine = readFileSync(resolve(__dirname, 'exploreEngine.js'), 'utf8');
 
       expect(css).toContain('body.chat .nm-explore-root .top,body.chat .nm-explore-root .bb,.nm-explore-root.chat .top,.nm-explore-root.chat .bb{display:none}');
       expect(css).toContain('.nm-explore-root .app-card-msg{');
@@ -228,6 +228,42 @@ describe('ExplorePage Unified Portal & Layout Architecture', () => {
       expect(engine).toContain('data-app-act="selected"');
       expect(engine).toContain('data-conn-chat="accepted"');
       expect(engine).toContain("rootEl.classList.toggle(\"chat\", inChatThread)");
+    });
+  });
+
+  describe('Explore Toolbar and Preferences Banner Redesign', () => {
+    it('moves 70%+ Best matches to Filters dialog and places Edit preferences in the toolbar slot', () => {
+      const page = readFileSync(resolve(__dirname, '../pages/ExplorePage.tsx'), 'utf8');
+      const engine = readFileSync(resolve(__dirname, 'exploreEngine.js'), 'utf8');
+      const css = readFileSync(resolve(__dirname, '../nestmate-explore.css'), 'utf8');
+
+      // 1. "70%+ Best matches" moved to Filters panel under "Match score" section
+      expect(page).toContain('id="sec-match-score"');
+      expect(page).toContain('<h3>Match score</h3>');
+      expect(page).toContain('<button type="button" id="hm" data-k="himatch" aria-pressed="false">70%+ best matches</button>');
+      expect(engine).toContain('(S.hiMatch ? 1 : 0)');
+
+      // 2. "Edit preferences" button in toolbar between #fb and .vt
+      expect(page).toContain('id="btn-edit-prefs"');
+      expect(page).toContain('data-go-prefs="1"');
+      expect(page).toContain('aria-label="Edit preferences"');
+      expect(engine).toContain('const editPrefsBtn = $("btn-edit-prefs");');
+      expect(engine).toContain('const showEditBtn = N === "explore" && Boolean(authUser) && isCalibrated;');
+
+      // 3. Removed green "Personalized Matching Active" strip
+      expect(engine).not.toContain('class="nm-calibrated-bar"');
+      expect(css).not.toContain('.nm-explore-root .nm-calibrated-bar{');
+
+      // 4. "Complete preferences" banner for incomplete logged-in users with 180ms fade
+      expect(engine).toContain('nm-complete-prefs-banner');
+      expect(engine).toContain('Complete your preferences to see better matches');
+      expect(engine).toContain('Complete preferences');
+      expect(css).toContain('.nm-explore-root .nm-complete-prefs-banner{');
+      expect(css).toContain('.nm-explore-root .pill.edit-prefs-pill{');
+      expect(css).toContain('@keyframes nmExploreFadeIn{from{opacity:0}to{opacity:1}}');
+      // Responsive 44x44 icon button on mobile
+      expect(css).toContain('@media (max-width:639px){');
+      expect(css).toContain('.nm-explore-root .pill.edit-prefs-pill{width:44px;height:44px;padding:0;justify-content:center;flex-shrink:0}');
     });
   });
 });
