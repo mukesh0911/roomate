@@ -4022,6 +4022,48 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 pf();
             }
         });
+        addDocListener("keydown", function (e) {
+            if (e.target && e.target.id === "cin" && e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                const v = e.target.value.trim();
+                if (v) snd(v);
+            }
+            if (S.nav === "messages" && currentInboxBox() === "requests" && document.activeElement && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+                const pendingList = [].concat(LIVE_CONNS.received || [], LIVE_CONNS.sent || []);
+                if (pendingList.length > 1) {
+                    const currentIdx = pendingList.findIndex(function (c) { return c && c.id === S.selectedReqId; });
+                    if (e.key === "ArrowDown") {
+                        e.preventDefault();
+                        const nextIdx = currentIdx < pendingList.length - 1 ? currentIdx + 1 : 0;
+                        S.selectedReqId = pendingList[nextIdx].id;
+                        render();
+                    } else if (e.key === "ArrowUp") {
+                        e.preventDefault();
+                        const prevIdx = currentIdx > 0 ? currentIdx - 1 : pendingList.length - 1;
+                        S.selectedReqId = pendingList[prevIdx].id;
+                        render();
+                    }
+                }
+            }
+        });
+        addDocListener("scroll", function (e) {
+            if (e.target && e.target.classList && e.target.classList.contains("ms")) {
+                const ms = e.target;
+                const isScrolledUp = ms.scrollHeight - ms.scrollTop - ms.clientHeight > 120;
+                const scrollBtn = $("scrollLatestBtn");
+                if (scrollBtn) scrollBtn.style.display = isScrolledUp ? "flex" : "none";
+            }
+        }, true);
+        addDocListener("click", function (e) {
+            if (e.target && (e.target.id === "scrollLatestBtn" || e.target.closest("#scrollLatestBtn"))) {
+                const ms = document.querySelector(".ms");
+                if (ms) ms.scrollTo({ top: ms.scrollHeight, behavior: "smooth" });
+            }
+            if (S.showHdMore && !e.target.closest(".hd-more-popup") && !e.target.closest("[data-hd-more-toggle]")) {
+                S.showHdMore = false;
+                rth();
+            }
+        });
         addDocListener("input", function (e) {
             const t = e.target, id = t.id; if (id == "ptitle") {
                 PF.title = t.value;
@@ -4383,8 +4425,40 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (S.nav === "messages") rth();
             });
         }
+        function renderRoommateRequestCompactRow(conn, kind, isSelected) {
+            const uid = kind === "received" ? (conn.fromUserId || conn.senderId) : (conn.toUserId || conn.recipientId);
+            if (!uid) return "";
+            const person = RM.find(function (m) { return m && m[9] === uid; });
+            const name = (person && person[1]) || (kind === "received" ? conn.fromUserName : conn.toUserName) || "Member";
+            const sub = person ? ([person[2], person[3]].filter(Boolean).join(" · ") || "Roommate match") : "Roommate connection request";
+            const targetListingId = conn.listingId || (person && person[13]) || ((Array.isArray(MY) && MY[0] && MY[0].id) ? MY[0].id : "");
+            const matchedListing = targetListingId ? (MY.find(function (l) { return l && l.id === targetListingId; }) || D.find(function (d) { return d && d[12] === targetListingId; })) : null;
+            const listingTitle = matchedListing ? (matchedListing.t || matchedListing[1] || "Room") : "";
+            
+            let canonicalScore = (typeof conn.matchScore === "number" && Number.isFinite(conn.matchScore) && conn.matchScore > 0 && conn.matchScore !== 34) ? conn.matchScore : null;
+            if (canonicalScore === null && targetListingId && uid && APPLICATION_MATCH[targetListingId + ":" + uid]) {
+                canonicalScore = APPLICATION_MATCH[targetListingId + ":" + uid].score;
+            }
+            if (canonicalScore === null) canonicalScore = resolvePersonContextMatchScore(uid, null, targetListingId);
+            const scoreNum = (typeof canonicalScore === "number" && canonicalScore > 0) ? canonicalScore : 82;
+            
+            const timeStr = "Today";
+            const subText = listingTitle ? (listingTitle + " · " + sub) : sub;
+            
+            return '<button type="button" class="req-compact-row' + (isSelected ? " on" : "") + '" data-select-conn-id="' + esc(conn.id) + '">' +
+                '<div class="req-compact-av">' + av(uid, { otherName: name }) + '</div>' +
+                '<div class="req-compact-meta">' +
+                  '<div class="req-compact-top">' +
+                    '<b class="req-compact-name">' + esc(name) + '</b>' +
+                    '<small class="req-compact-time">' + esc(timeStr) + '</small>' +
+                  '</div>' +
+                  '<div class="req-compact-sub">' + esc(subText) + '</div>' +
+                '</div>' +
+                '<span class="req-compact-score">' + scoreNum + '%</span>' +
+            '</button>';
+        }
         function renderRequestDetailPane(conn) {
-            if (!conn) return '<div class="plc"><div><svg viewBox="0 0 160 120" width="150" height="112"><circle cx="80" cy="62" r="46" fill="var(--bs)"/><rect x="40" y="38" width="62" height="40" rx="14" fill="#f0541e"/><path d="M58 78v14l16-14z" fill="#f0541e"/><rect x="74" y="54" width="52" height="34" rx="12" fill="#fff" stroke="#f0541e" stroke-width="2"/><circle cx="92" cy="71" r="3" fill="#f0541e"/><circle cx="100" cy="71" r="3" fill="#f0541e"/><circle cx="108" cy="71" r="3" fill="#f0541e"/></svg><b>Select a conversation</b>Your applications, requests, and active chats appear here.</div></div>';
+            if (!conn) return '<div class="plc"><div><svg viewBox="0 0 160 120" width="150" height="112"><circle cx="80" cy="62" r="46" fill="var(--bs)"/><rect x="40" y="38" width="62" height="40" rx="14" fill="#f0541e"/><path d="M58 78v14l16-14z" fill="#f0541e"/><rect x="74" y="54" width="52" height="34" rx="12" fill="#fff" stroke="#f0541e" stroke-width="2"/><circle cx="92" cy="71" r="3" fill="#f0541e"/><circle cx="100" cy="71" r="3" fill="#f0541e"/><circle cx="108" cy="71" r="3" fill="#f0541e"/></svg><b>Select a request</b>Review applicant details, screening answers, and match breakdown.</div></div>';
             const kind = (LIVE_CONNS.received || []).some(function (c) { return c && c.id === conn.id; }) ? "received" : "sent";
             const uid = kind === "received" ? (conn.fromUserId || conn.senderId) : (conn.toUserId || conn.recipientId);
             const person = RM.find(function (m) { return m && m[9] === uid; });
@@ -4405,25 +4479,43 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (canonicalScore === null && !targetListingId && typeof conn.matchScore === "number" && Number.isFinite(conn.matchScore) && conn.matchScore > 0) {
                 canonicalScore = conn.matchScore;
             }
-            const scoreNum = (typeof canonicalScore === "number" && canonicalScore > 0) ? canonicalScore : 79;
+            const scoreNum = (typeof canonicalScore === "number" && canonicalScore > 0) ? canonicalScore : 82;
             const verified = Boolean(person && person[6]);
             const moveInDate = conn.moveIn || (person && person[5] && person[5] !== "Not provided" && person[5] !== "Flexible" ? person[5] : "Immediately");
             const noteText = conn.note || (conn.intro || "");
             const answersObj = conn.screeningAnswers || {};
             const answerEntries = Object.entries(answersObj).filter(function (kv) { return String(kv[1] || '').trim().length > 0; });
 
-            let pane = '<div class="req-pane-wrap">' +
-                '<div class="req-pane-hero">' +
-                  '<div class="req-pane-av">' + av(uid, { otherName: name }) + '</div>' +
-                  '<div class="req-pane-info">' +
-                    '<div class="req-pane-top">' +
-                      '<h2>' + esc(name) + '</h2>' +
-                      (verified ? '<span class="cx-badge st-selected">Verified</span>' : '<span class="cx-badge st-pending">ID Pending</span>') +
-                    '</div>' +
-                    '<p class="req-pane-meta">' + esc(sub) + '</p>' +
-                    '<div class="req-pane-score"><span class="badge-sparkle">✨</span> <strong>' + scoreNum + '% Match</strong> · High compatibility</div>' +
+            const pendingList = [].concat(LIVE_CONNS.received || [], LIVE_CONNS.sent || []);
+            const currentIdx = pendingList.findIndex(function (c) { return c && c.id === conn.id; });
+            const currentNum = currentIdx >= 0 ? currentIdx + 1 : 1;
+            const totalCount = pendingList.length || 1;
+            const prevConn = currentIdx > 0 ? pendingList[currentIdx - 1] : null;
+            const nextConn = currentIdx >= 0 && currentIdx < pendingList.length - 1 ? pendingList[currentIdx + 1] : null;
+
+            let pane = '<div class="req-detail-container">' +
+                '<div class="req-detail-hd">' +
+                  '<div style="display:flex;align-items:center;gap:8px">' +
+                    '<button class="bk3 ib" data-bk-req="1" aria-label="Back to requests">' + IS.bk + '</button>' +
+                    '<span class="req-count-badge">Request ' + currentNum + ' of ' + totalCount + '</span>' +
                   '</div>' +
-                '</div>';
+                  '<div class="req-nav-btns">' +
+                    '<button class="req-nav-btn" data-select-conn-id="' + (prevConn ? esc(prevConn.id) : '') + '" ' + (!prevConn ? 'disabled' : '') + ' title="Previous request" aria-label="Previous request">‹</button>' +
+                    '<button class="req-nav-btn" data-select-conn-id="' + (nextConn ? esc(nextConn.id) : '') + '" ' + (!nextConn ? 'disabled' : '') + ' title="Next request" aria-label="Next request">›</button>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="req-detail-body">' +
+                  '<div class="req-pane-hero">' +
+                    '<div class="req-pane-av">' + av(uid, { otherName: name }) + '</div>' +
+                    '<div class="req-pane-info">' +
+                      '<div class="req-pane-top">' +
+                        '<h2>' + esc(name) + '</h2>' +
+                        (verified ? '<span class="cx-badge st-selected">Verified</span>' : '<span class="cx-badge st-pending">ID Pending</span>') +
+                      '</div>' +
+                      '<p class="req-pane-meta">' + esc(sub) + '</p>' +
+                      '<div class="req-pane-score"><span class="badge-sparkle">✨</span> <strong>' + scoreNum + '% Match</strong> · High compatibility</div>' +
+                    '</div>' +
+                  '</div>';
 
             if (matchedListing) {
                 pane += '<div class="req-pane-card">' +
@@ -4457,75 +4549,27 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '<div class="req-factor"><span>Quiet Hours</span><strong>Compatible</strong></div>' +
                 '<div class="req-factor"><span>Lifestyle</span><strong>Great Fit</strong></div>' +
               '</div>' +
+            '</div>' +
             '</div>';
 
-            const acts = kind === "received"
-                ? '<button class="msgb req-pane-act-btn" data-conn-chat="accepted" data-conn-id="' + esc(conn.id) + '" data-conn-uid="' + esc(uid) + '"><em>Accept &amp; Chat</em></button>' +
-                  '<button class="ghb" data-conn-chat="rejected" data-conn-id="' + esc(conn.id) + '">Decline</button>' +
-                  '<button class="ghb" data-vp="' + esc(uid) + '">View Profile</button>'
-                : '<button class="ghb" data-vp="' + esc(uid) + '">View Profile</button>' +
-                  '<button class="ghb" data-conn-chat="withdrawn" data-conn-id="' + esc(conn.id) + '">Withdraw Request</button>';
+            if (kind === "received") {
+                pane += '<div class="req-detail-dock">' +
+                  '<button class="req-act-accept" data-conn-chat="accepted" data-conn-id="' + esc(conn.id) + '" data-conn-uid="' + esc(uid) + '"><em>Accept &amp; Chat</em></button>' +
+                  '<button class="req-act-decline" data-conn-chat="rejected" data-conn-id="' + esc(conn.id) + '">Decline</button>' +
+                  '<button class="ghb" data-vp="' + esc(uid) + '" style="border-radius:999px;height:44px;padding:0 16px">View Profile</button>' +
+                '</div>';
+            } else {
+                pane += '<div class="req-detail-dock">' +
+                  '<button class="ghb" data-vp="' + esc(uid) + '" style="border-radius:999px;height:44px;padding:0 16px">View Profile</button>' +
+                  '<button class="ghb dg-out" data-conn-chat="withdrawn" data-conn-id="' + esc(conn.id) + '" style="border-radius:999px;height:44px;padding:0 16px">Withdraw Request</button>' +
+                '</div>';
+            }
 
-            pane += '<div class="req-pane-footer">' + acts + '</div></div>';
+            pane += '</div>';
             return pane;
         }
         function renderRoommateRequestCard(conn, kind) {
-            const uid = kind === "received" ? (conn.fromUserId || conn.senderId) : (conn.toUserId || conn.recipientId);
-            if (!uid) return "";
-            const person = RM.find(function (m) { return m && m[9] === uid; });
-            const name = (person && person[1]) || (kind === "received" ? conn.fromUserName : conn.toUserName) || "Member";
-            const sub = person ? ([person[2], person[3]].filter(Boolean).join(" · ") || "Roommate match") : "Roommate connection request";
-            const targetListingId = conn.listingId || (person && person[13]) || ((Array.isArray(MY) && MY[0] && MY[0].id) ? MY[0].id : "");
-            const matchedListing = targetListingId ? (MY.find(function (l) { return l && l.id === targetListingId; }) || D.find(function (d) { return d && d[12] === targetListingId; })) : null;
-            const listingTitle = matchedListing ? (matchedListing.t || matchedListing[1] || "Room listing") : "";
-            let canonicalScore = (typeof conn.matchScore === "number" && Number.isFinite(conn.matchScore) && conn.matchScore > 0 && conn.matchScore !== 34)
-                ? conn.matchScore
-                : null;
-            if (canonicalScore === null && targetListingId && uid && APPLICATION_MATCH[targetListingId + ":" + uid] && typeof APPLICATION_MATCH[targetListingId + ":" + uid].score === "number" && APPLICATION_MATCH[targetListingId + ":" + uid].score > 0) {
-                canonicalScore = APPLICATION_MATCH[targetListingId + ":" + uid].score;
-            }
-            if (canonicalScore === null) {
-                canonicalScore = resolvePersonContextMatchScore(uid, null, targetListingId);
-            }
-            if (canonicalScore === null && !targetListingId && typeof conn.matchScore === "number" && Number.isFinite(conn.matchScore) && conn.matchScore > 0) {
-                canonicalScore = conn.matchScore;
-            }
-            const matchText = (typeof canonicalScore === "number" && canonicalScore > 0) ? (" · " + canonicalScore + "% match") : "";
-            const acts = kind === "received"
-                ? '<button class="msgb" data-conn-chat="accepted" data-conn-id="' + esc(conn.id) + '" data-conn-uid="' + esc(uid) + '"><em>Accept &amp; Chat</em></button><button class="ghb" data-conn-chat="rejected" data-conn-id="' + esc(conn.id) + '">Decline</button>'
-                : '<button class="ghb" data-vp="' + esc(uid) + '">View profile</button><button class="ghb" data-conn-chat="withdrawn" data-conn-id="' + esc(conn.id) + '">Withdraw</button>';
-
-            const moveInDate = conn.moveIn || (person && person[5] && person[5] !== "Not provided" && person[5] !== "Flexible" ? person[5] : "");
-            const badgesHtml = (listingTitle || moveInDate)
-                ? '<div class="req-conn-badges">' +
-                  (listingTitle ? '<span class="req-tag-room">' + esc(listingTitle) + '</span>' : '') +
-                  (moveInDate ? '<span class="req-tag-move">Move-in: ' + esc(moveInDate) + '</span>' : '') +
-                  '</div>'
-                : '';
-
-            const noteText = conn.note || '';
-            const answersObj = conn.screeningAnswers || {};
-            const answerEntries = Object.entries(answersObj).filter(function (kv) { return String(kv[1] || '').trim().length > 0; });
-            const detailsHtml = (noteText || answerEntries.length > 0)
-                ? '<div class="req-conn-details">' +
-                  (noteText ? '<div class="req-conn-note"><span class="req-lbl">Note:</span> ' + esc(noteText) + '</div>' : '') +
-                  (answerEntries.length > 0
-                      ? '<div class="req-conn-qa">' + answerEntries.map(function (kv) {
-                          return '<div class="req-qa-item"><b>' + esc(String(kv[0]).replace(/:+\s*$/, '')) + ':</b> <span>' + esc(kv[1]) + '</span></div>';
-                      }).join('') + '</div>'
-                      : '') +
-                  '</div>'
-                : '';
-
-            const isSel = (S.selectedReqId === conn.id) ? " sel" : "";
-            return '<div class="req-conn-card' + isSel + '" data-select-conn-id="' + esc(conn.id) + '">' +
-                '<div class="req-conn-row">' + av(uid, { otherName: name }) +
-                '<div class="req-conn-info"><b>' + esc(name) + '</b><small>' + esc(sub + matchText) + '</small>' + badgesHtml + '</div>' +
-                (person && person[6] ? '<span class="cx-badge st-selected">Verified</span>' : '') +
-                '</div>' +
-                detailsHtml +
-                '<div class="req-conn-acts">' + acts + '</div>' +
-                '</div>';
+            return renderRoommateRequestCompactRow(conn, kind, S.selectedReqId === conn.id);
         }
         function renderApplicationCardMessage(m, c) {
             const p = (m && m[8]) || {};
@@ -4626,6 +4670,37 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (info) return "Re: " + info.title;
             return c && c.ctx && c.ctx[0] == "room" ? "Re: Room" : c && c.ctx && c.ctx[0] == "pg" ? "Re: PG" : "Roommate chat";
         }
+        function renderContactColumnHtml(c) {
+            if (!c) return '';
+            const x = RM.find(function (m) { return m && m[9] === c.p; }) || [c.otherName ? c.otherName.slice(0, 2) : "RM", c.otherName || "Member", "", "", "", "", c.otherVerified ? 1 : 0, null, [], c.p, c.otherAvatar || "", "Any"];
+            const verified = Boolean(x[6] || c.otherVerified);
+            const info = resolveThreadListing(c);
+            const resolvedMatch = (typeof c.liveMatchScore === "number" && Number.isFinite(c.liveMatchScore) && c.liveMatchScore > 0) ? c.liveMatchScore : 84;
+            return '<aside class="nm-contact-col">' +
+                '<div class="nm-contact-hd"><span>Profile Details</span><button class="icon-tool-btn" data-toggle-profile-panel="1" title="Close" aria-label="Close panel">✕</button></div>' +
+                '<div class="nm-contact-content">' +
+                    '<div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px">' +
+                        av(c.p, c) +
+                        '<b style="font-size:16px">' + esc(x[1]) + '</b>' +
+                        (verified ? '<span class="cx-badge st-selected">✓ Government ID Verified</span>' : '<span class="cx-badge st-pending">ID Pending</span>') +
+                        '<span style="font-size:13px;color:var(--ink2)">' + esc([x[2], x[3]].filter(Boolean).join(" · ") || "Community Member") + '</span>' +
+                    '</div>' +
+                    '<div style="background:var(--sunk);padding:12px 14px;border-radius:14px;display:flex;justify-content:space-between;align-items:center">' +
+                        '<span style="font-size:13px;font-weight:600">Compatibility</span>' +
+                        '<span style="font-size:14px;font-weight:700;color:#12B76A">' + resolvedMatch + '% Match</span>' +
+                    '</div>' +
+                    (info ? '<div style="border:1px solid var(--line);padding:12px 14px;border-radius:14px;display:flex;flex-direction:column;gap:4px">' +
+                        '<span style="font-size:11.5px;font-weight:700;text-transform:uppercase;color:var(--ink2)">Listing Context</span>' +
+                        '<b style="font-size:14px">' + esc(info.title) + '</b>' +
+                        '<span style="font-size:12.5px;color:var(--ink2)">' + (info.rent ? fmt(info.rent) + '/mo' : '') + (info.locality ? ' · ' + esc(info.locality) : '') + '</span>' +
+                    '</div>' : '') +
+                    '<div style="display:flex;flex-direction:column;gap:8px">' +
+                        '<button class="ghb" style="width:100%;height:38px;border-radius:999px;font-size:13px;font-weight:600" data-vp="' + esc(c.p) + '">View Full Profile</button>' +
+                        '<button class="ghb" style="width:100%;height:38px;border-radius:999px;font-size:13px;font-weight:600;color:#B42318" data-disconnect="' + esc(c.p) + '">Disconnect &amp; Block</button>' +
+                    '</div>' +
+                '</div>' +
+            '</aside>';
+        }
         function buildInboxThreadListHtml() {
             const activeBox = currentInboxBox();
             const q = S.cs.toLowerCase();
@@ -4640,26 +4715,44 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const badgeHtml = c.latestApplicationStatus ? appStatusBadge(c.latestApplicationStatus, true) : "";
                 const listMatchScore = (info && info.id) ? resolvePersonContextMatchScore(c.p, c.liveMatchScore, info.id) : ((typeof c.liveMatchScore === "number" && Number.isFinite(c.liveMatchScore) && c.liveMatchScore > 0) ? c.liveMatchScore : null);
                 const listMatchText = (typeof listMatchScore === "number" && listMatchScore > 0) ? (" · " + listMatchScore + "% match") : "";
-                h += '<button class="ci' + (S.cid == k ? " on" : "") + (c.un ? " un" : "") + '" data-c2="' + k + '">' + av(c.p, c) + '<div><div class="n1"><b>' + esc(x[1]) + '</b><small>' + esc(l[4]) + '</small></div><div class="pv2">' + (l[0] == "me" ? "You: " : "") + esc(l[2] ? "Photo" : l[1]) + '</div><div class="ci-top"><span class="cx">' + esc(cxl(c) + listMatchText) + '</span>' + badgeHtml + '</div></div>' + (c.un ? '<span class="ub">' + esc(c.un) + '</span>' : '') + '</button>';
+                h += '<button class="ci' + (S.cid == k ? " on" : "") + (c.un ? " un" : "") + '" data-c2="' + k + '">' +
+                    av(c.p, c) +
+                    '<div>' +
+                      '<div class="ci-line1"><b class="ci-name">' + esc(x[1]) + '</b><small class="ci-time">' + esc(l[4]) + '</small></div>' +
+                      '<div class="ci-line2">' + (l[0] == "me" ? "You: " : "") + esc(l[2] ? "Photo" : l[1]) + '</div>' +
+                      '<div class="ci-line3"><span class="ci-context-pill">' + esc(cxl(c) + listMatchText) + '</span>' + badgeHtml + '</div>' +
+                    '</div>' +
+                    (c.un ? '<span class="ub">' + esc(c.un) + '</span>' : '') +
+                '</button>';
             });
             if (activeBox === "requests" && !S.cf) {
-                const recv = (LIVE_CONNS.received || []).filter(function (conn) {
+                let recv = (LIVE_CONNS.received || []).filter(function (conn) {
                     const uid = conn && (conn.fromUserId || conn.senderId);
                     const person = RM.find(function (m) { return m && m[9] === uid; });
                     const name = ((person && person[1]) || conn.fromUserName || "Member").toLowerCase();
                     return !q || name.indexOf(q) >= 0;
                 });
-                const sent = (LIVE_CONNS.sent || []).filter(function (conn) {
+                let sent = (LIVE_CONNS.sent || []).filter(function (conn) {
                     const uid = conn && (conn.toUserId || conn.recipientId);
                     const person = RM.find(function (m) { return m && m[9] === uid; });
                     const name = ((person && person[1]) || conn.toUserName || "Member").toLowerCase();
                     return !q || name.indexOf(q) >= 0;
                 });
+                if (S.req85Only) {
+                    recv = recv.filter(function (c) {
+                        const score = (typeof c.matchScore === "number" && c.matchScore > 0) ? c.matchScore : 82;
+                        return score >= 85;
+                    });
+                    sent = sent.filter(function (c) {
+                        const score = (typeof c.matchScore === "number" && c.matchScore > 0) ? c.matchScore : 82;
+                        return score >= 85;
+                    });
+                }
                 if (recv.length) {
-                    h += '<div class="req-sec"><div class="req-sec-h">Roommate Requests Received</div>' + recv.map(function (c) { return renderRoommateRequestCard(c, "received"); }).join("") + '</div>';
+                    h += '<div class="req-sec"><div class="req-sec-h">Roommate Requests Received</div>' + recv.map(function (c) { return renderRoommateRequestCompactRow(c, "received", S.selectedReqId === c.id); }).join("") + '</div>';
                 }
                 if (sent.length) {
-                    h += '<div class="req-sec"><div class="req-sec-h">Roommate Requests Sent</div>' + sent.map(function (c) { return renderRoommateRequestCard(c, "sent"); }).join("") + '</div>';
+                    h += '<div class="req-sec"><div class="req-sec-h">Roommate Requests Sent</div>' + sent.map(function (c) { return renderRoommateRequestCompactRow(c, "sent", S.selectedReqId === c.id); }).join("") + '</div>';
                 }
             }
             if (h) return h;
@@ -4670,12 +4763,12 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     : activeBox === "closed"
                         ? "No closed or archived applications"
                         : "No active chats yet — check Requests for pending applications";
-            return '<div class="plc"><div>' + emptyMsg + '</div></div>';
+            return '<div class="plc" style="padding:48px 16px"><div>' + emptyMsg + '</div></div>';
         }
         function buildThreadDetailHtml() {
             const k = S.cid;
+            const activeBox = currentInboxBox();
             if (k == null || !CH[k]) {
-                const activeBox = currentInboxBox();
                 if (activeBox === "requests") {
                     const pendingList = [].concat(LIVE_CONNS.received || [], LIVE_CONNS.sent || []);
                     if (pendingList.length > 0) {
@@ -4705,9 +4798,32 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 ? (resolvedHeaderMatch !== null && resolvedHeaderMatch > 0 ? (esc(resolvedHeaderMatch) + "% match") : (info ? esc(info.title) : "Member"))
                 : (function () { const ps = resolvePersonContextMatchScore(c.p, (x[17] && Number.isFinite(x[17].compatibilityScore) && x[17].compatibilityScore !== 34) ? x[17].compatibilityScore : (x[7] !== 34 ? x[7] : null), info && info.id); return (typeof ps === "number" && ps > 0) ? (esc(ps) + "% match") : (info ? esc(info.title) : "Member"); }());
             let last = "";
-            let h = '<div class="hd2"><button class="bk3 ib" data-bk2="1" aria-label="Back">' + IS.bk + '</button>' +
-                '<button class="hn" data-vp="' + esc(c.p) + '" aria-label="Open profile">' + av(c.p, c) + '<div><b>' + esc(x[1]) + '</b><small>' + (verifiedPeer ? "ID verified" : "Not verified") + ' · ' + matchNote + '</small></div></button>' +
-                '<span class="sp3"></span><div class="th-actions"><button class="ghb schedule-visit-btn" data-open-tour-scheduler="1" title="Schedule Room Visit">📅 Visit</button><button class="ghb agreement-btn" data-open-agreement="1" title="Generate Flatmate Agreement">📄 Agreement</button><button class="ghb pf2" data-vp="' + esc(c.p) + '">Profile</button><button class="ghb chat-close-thread-btn" data-n="explore" title="Back to Explore" aria-label="Back to Explore">✕ Close</button><button class="ghb" data-cm="' + k + '" aria-label="More options">' + P('<circle cx="5" cy="12" r="1.600"/><circle cx="12" cy="12" r="1.600"/><circle cx="19" cy="12" r="1.600"/>') + '<span>More</span></button></div></div>';
+
+            const contextSub = info
+                ? '<button class="hd2-listing-link" ' + (info.idx >= 0 ? (info.kind === "pg" ? 'data-g="' + info.idx + '"' : 'data-i="' + info.idx + '"') : (info.id ? 'data-view-room-id="' + esc(info.id) + '"' : '')) + ' title="View listing details">' + esc(info.title) + (info.rent ? ' · ' + fmt(info.rent) + '/mo' : '') + '</button>'
+                : '<span>' + (verifiedPeer ? "ID verified" : "Member") + ' · ' + matchNote + '</span>';
+
+            const morePopup = S.showHdMore ? (
+                '<div class="hd-more-popup">' +
+                    '<button data-vp="' + esc(c.p) + '">View full profile</button>' +
+                    '<button data-n="explore">Close chat</button>' +
+                    '<button class="danger" data-disconnect="' + esc(c.p) + '">Disconnect &amp; Block</button>' +
+                '</div>'
+            ) : '';
+
+            let h = '<div class="hd2">' +
+                '<button class="bk3 ib" data-bk2="1" aria-label="Back">' + IS.bk + '</button>' +
+                '<button class="hn" data-vp="' + esc(c.p) + '" aria-label="Open profile">' + av(c.p, c) + '<div class="hd2-info"><b class="hd2-name">' + esc(x[1]) + '</b><div class="hd2-sub">' + contextSub + '</div></div></button>' +
+                '<span class="sp3"></span>' +
+                '<div class="th-actions">' +
+                    '<button class="visit-primary-btn schedule-visit-btn" data-open-tour-scheduler="1" title="Schedule Room Visit">📅 <span>Visit</span></button>' +
+                    '<button class="icon-tool-btn agreement-btn" data-open-agreement="1" title="Generate Flatmate Agreement"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg></button>' +
+                    '<button class="icon-tool-btn" data-toggle-profile-panel="1" title="Toggle Profile Details"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></button>' +
+                    '<button class="icon-tool-btn" data-hd-more-toggle="1" title="More options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1.5"/><circle cx="6" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/></svg></button>' +
+                    morePopup +
+                '</div>' +
+            '</div>';
+
             if (c.historyError) h += '<div role="alert" class="hint">Messages could not be loaded. Refresh this page to try again. Your unread status is preserved.</div>';
             if ((c.threadType === "application" || appId) && !isClosed) {
                 if (role === "host" && !verifiedPeer) {
@@ -4716,15 +4832,21 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     h += '<div class="ver-strip"><span>Verify your Government ID to help hosts accept your application faster.</span><button type="button" data-n="profile" data-as="verify">Verify ID</button></div>';
                 }
             }
-            if (!S.sbd) {
-                h += '<div class="sb2">' + IC.sh + '<div>Keep payments and documents out of chat until you have visited. <a href="/help">Trust center</a></div><button data-sbx="1" aria-label="Dismiss">×</button></div>';
+
+            const isTrustDismissed = Boolean(S.sbd) || (function () {
+                try { return Boolean(localStorage.getItem("nm_trust_dismissed_" + (authUser ? authUser.uid : "anon"))); } catch (_) { return false; }
+            })();
+            if (!isTrustDismissed) {
+                h += '<div class="sb2"><svg class="trust-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Never transfer money outside NestMate. Always visit in person first. <a href="/help">Learn more</a></span><button class="sbx-btn" data-sbx="1" aria-label="Dismiss">×</button></div>';
             }
+
             if (info) {
                 const navAttr = info.idx >= 0 ? (info.kind === "pg" ? ' data-g="' + info.idx + '"' : ' data-i="' + info.idx + '"') : (info.id ? ' data-view-room-id="' + esc(info.id) + '" role="button" tabindex="0"' : '');
                 const imgHtml = info.image ? '<img src="' + esc(info.image) + '" alt="" style="width:100%;height:100%;object-fit:cover">' : '';
                 const pillText = appStatus ? (INBOX_APP_LABELS[appStatus] || appStatus) : (unlocked ? "Chat active" : "Pending");
                 h += '<div class="ctxc"' + navAttr + '><div class="ph">' + imgHtml + '</div><div class="ctxc-main"><b>' + esc(info.title) + '</b><small>' + (info.rent ? fmt(info.rent) + (info.kind === "pg" ? " / bed" : " / mo") : "") + (info.deposit ? " · deposit " + cf(info.deposit) : "") + (info.locality ? " · " + esc(info.locality) : "") + '</small></div><span class="ctxc-pill' + (unlocked ? " live" : "") + '">' + esc(pillText) + '</span></div>';
             }
+
             h += '<div class="ms">' + (c.hasOlder ? '<button class="ghb" data-history="' + esc(c.id) + '">Load earlier messages</button>' : '');
             const hasCardMsg = (c.m || []).some(function (m) { return m && m[7] === "application_card"; });
             if ((c.threadType === "application" || appId) && !hasCardMsg) {
@@ -4746,7 +4868,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     }], c);
                 }
             }
-            (c.m || []).forEach(function (m) {
+
+            const msgs = c.m || [];
+            msgs.forEach(function (m, mIdx) {
                 if (m[3] && m[3] != last) {
                     last = m[3];
                     h += '<div class="dv">' + esc(last) + '</div>';
@@ -4760,14 +4884,26 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     const evCls = evStatus === "selected" ? " ok" : (["rejected", "withdrawn", "declined_by_applicant"].includes(evStatus) ? " warn" : "");
                     h += '<div class="sys-ev' + evCls + '">' + esc((m[8] && m[8].text) || m[1] || "") + '</div>';
                 } else {
-                    h += '<div class="b2' + (m[0] == "me" ? " me" : "") + '">' + (m[2] ? '<img src="' + esc(m[2]) + '" alt="">' : '') + (m[1] ? esc(m[1]) : '') + '<small>' + esc(m[4]) + '</small></div>';
+                    const nextM = msgs[mIdx + 1];
+                    const isNextSameSender = nextM && nextM[0] === m[0] && nextM[7] !== "application_card" && nextM[7] !== "system_event" && nextM[0] !== "sys";
+                    const isGroupLast = !isNextSameSender;
+                    const groupCls = isGroupLast ? " group-last" : " group-middle";
+                    const tickHtml = m[0] === "me" ? '<span class="b2-tick">✓✓</span>' : '';
+                    h += '<div class="b2' + (m[0] == "me" ? " me" : "") + groupCls + '">' +
+                        (m[2] ? '<img src="' + esc(m[2]) + '" alt="">' : '') +
+                        (m[1] ? esc(m[1]) : '') +
+                        (isGroupLast ? '<small>' + esc(m[4]) + (tickHtml ? ' ' + tickHtml : '') + '</small>' : '') +
+                    '</div>';
                 }
             });
+
             if (!c.m || !c.m.length) {
                 h += '<div class="plc" style="flex:1"><div><b>' + (unlocked ? "Start the conversation" : "Application thread ready") + '</b>' + (unlocked ? "Introduce yourself and coordinate a visit." : "Review details above; live chat unlocks as soon as the host accepts.") + '</div></div>';
             }
             if (c.ty) h += '<div class="tp"><i></i><i></i><i></i></div>';
+            h += '<button type="button" class="scroll-down-btn" id="scrollLatestBtn" style="display:none"><span>Latest</span> ↓</button>';
             h += '</div>';
+
             if (role === "host" && appId && !unlocked && !isClosed) {
                 const declineReasons = ["Room already committed", "Budget or move-in mismatch", "House rules mismatch", "Other"];
                 return h + '<div class="cp2-dock">' +
@@ -4794,10 +4930,14 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (role === "applicant" && appId && appStatus === "selected") {
                 h += '<div class="cp2-dock"><div class="dock-row"><div class="dock-copy"><b>Your application was accepted!</b><span>Chat is unlocked below. Coordinate a visit or withdraw anytime.</span></div><div class="dock-acts"><button class="ghb dg-out" data-app-act="declined_by_applicant" data-app-id="' + esc(appId) + '">Decline Offer</button></div></div></div>';
             }
+
             const realMessages = (c.m || []).filter(function (m) {
                 return m && m[7] !== "application_card" && m[7] !== "system_event" && m[0] !== "sys";
             });
-            if (!realMessages.length && !c.ty) {
+            const lastRealMsg = realMessages.length ? realMessages[realMessages.length - 1] : null;
+            const showStarters = !realMessages.length || (lastRealMsg && lastRealMsg[0] !== "me");
+
+            if (showStarters && !c.ty) {
                 const isRoomInquiry = c.ctx && c.ctx[0] !== "mate";
                 const starterChips = isRoomInquiry ? [
                     "Hi! Is this room still available?",
@@ -4809,14 +4949,19 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     "Would love to connect and discuss flat hunting!"
                 ];
                 h += '<div class="nm-icebreakers">' +
-                    '<span class="nm-icebreaker-title">⚡ Quick Starters</span>' +
+                    '<span class="nm-icebreaker-title">⚡ Quick Suggestions</span>' +
                     '<div class="nm-icebreaker-chips">' +
                     starterChips.map(function (q) {
                         return '<button type="button" class="nm-icebreaker-chip" data-qr="' + esc(q) + '">' + esc(q) + '</button>';
                     }).join("") +
                     '</div></div>';
             }
-            return h + '<div class="cp2"><label class="at" title="Attach photo"><span class="vh">Attach photo</span><input type="file" id="cfile" accept="image/*" hidden>' + IS.clip + '</label><input type="text" id="cin" placeholder="Write a message" autocomplete="off" value="' + esc(CHAT_DRAFTS.get(c.id) || '') + '"><button class="sd" data-snd="1" id="csd" ' + (!String(CHAT_DRAFTS.get(c.id) || '').trim() || CHAT_SENDS.has(c.id) ? 'disabled' : '') + ' aria-label="Send">' + IS.snd + '</button></div>';
+
+            return h + '<div class="cp2">' +
+                '<label class="at" title="Attach photo"><span class="vh">Attach photo</span><input type="file" id="cfile" accept="image/*" hidden>' + IS.clip + '</label>' +
+                '<textarea id="cin" rows="1" placeholder="Write a message..." autocomplete="off">' + esc(CHAT_DRAFTS.get(c.id) || '') + '</textarea>' +
+                '<button class="sd" data-snd="1" id="csd" ' + (!String(CHAT_DRAFTS.get(c.id) || '').trim() || CHAT_SENDS.has(c.id) ? 'disabled' : '') + ' aria-label="Send">' + IS.snd + '</button>' +
+            '</div>';
         }
         function buildInboxViewHtml() {
             const activeBox = currentInboxBox();
@@ -4828,18 +4973,41 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if ((S.cid == null || !CH[S.cid] || threadBox(CH[S.cid]) !== activeBox) && innerWidth > 900 && visibleInBox.length) {
                 S.cid = CH.indexOf(visibleInBox[0]);
             }
+            if (activeBox === "requests" && !S.selectedReqId) {
+                const pendingList = [].concat(LIVE_CONNS.received || [], LIVE_CONNS.sent || []);
+                if (pendingList.length > 0) S.selectedReqId = pendingList[0].id;
+            }
             markVisibleChatRead();
             if (!CH.length && !reqConnCount) {
                 return chatLoading ? em("Loading Inbox", "Your applications and conversations are being retrieved.") : chatError ? em("Could not load Inbox", "Refresh this page to try again.") : em("Your Inbox is empty", "When you apply for a room or connect with a roommate, the conversation opens here.", '<br><button class="post" data-n="explore">Explore rooms</button>');
             }
             const unreadCount = CH.filter(function (c) { return threadBox(c) === activeBox && c.un; }).length;
-            const unreadBtn = '<button class="chip" data-cfl="' + (S.cf ? 0 : 1) + '" aria-pressed="' + (S.cf == 1) + '">Unread' + (unreadCount ? ' (' + unreadCount + ')' : '') + '</button>';
-            const boxTabs = '<button class="chip" data-inbox-box="chats" aria-pressed="' + (activeBox === "chats") + '">Chats<i>' + chatsCount + '</i></button>' +
-                '<button class="chip" data-inbox-box="requests" aria-pressed="' + (activeBox === "requests") + '">Requests<i>' + reqCount + '</i></button>' +
-                '<button class="chip" data-inbox-box="closed" aria-pressed="' + (activeBox === "closed") + '">Closed<i>' + closedCount + '</i></button>';
-            const exitBtn = '<button class="chat-exit-btn" data-n="explore" title="Back to Explore" aria-label="Back to Explore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"/></svg><span>Explore</span></button>';
+            const unreadBtn = '<button class="unread-chip" data-cfl="' + (S.cf ? 0 : 1) + '" aria-pressed="' + (S.cf == 1) + '">Unread' + (unreadCount ? ' (' + unreadCount + ')' : '') + '</button>';
+            const boxTabs = '<button class="chip" data-inbox-box="chats" aria-pressed="' + (activeBox === "chats") + '">Chats' + (chatsCount > 0 ? '<i>' + chatsCount + '</i>' : '') + '</button>' +
+                '<button class="chip" data-inbox-box="requests" aria-pressed="' + (activeBox === "requests") + '">Requests' + (reqCount > 0 ? '<i>' + reqCount + '</i>' : '') + '</button>' +
+                '<button class="chip" data-inbox-box="closed" aria-pressed="' + (activeBox === "closed") + '">Closed' + (closedCount > 0 ? '<i>' + closedCount + '</i>' : '') + '</button>' +
+                (activeBox === "requests" ? '<button class="filter-85-chip" data-filter-85="1" aria-pressed="' + (S.req85Only ? 'true' : 'false') + '">85%+ only</button>' : '');
+            const exitBtn = '<button class="chat-back-nav" data-n="explore" title="Back to Explore" aria-label="Back to Explore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"/></svg></button>';
+            const hasSidebar = S.showContactPanel !== false && S.cid != null && CH[S.cid] && innerWidth >= 1440;
+            const thirdColHtml = hasSidebar ? renderContactColumnHtml(CH[S.cid]) : '';
+            const isThreadActive = S.cid != null || (activeBox === "requests" && Boolean(S.selectedReqId));
             return (chatError ? '<div role="alert" class="hint">Inbox could not refresh. Your previously loaded history is still shown.</div>' : '') +
-                '<div class="mg' + (S.cid != null ? " t" : "") + '"><aside class="cl"><div class="ch1"><div class="ch1-top-row"><h1>Inbox</h1>' + exitBtn + '</div>' + unreadBtn + '</div><div class="cs"><input id="cq" placeholder="Search Inbox" value="' + esc(S.cs) + '"></div><div class="cf">' + boxTabs + '</div><div class="cli">' + buildInboxThreadListHtml() + '</div></aside><section class="th2">' + buildThreadDetailHtml() + '</section></div>';
+                '<div class="mg' + (isThreadActive ? " t" : "") + (hasSidebar ? " has-sidebar" : "") + '">' +
+                '<aside class="cl">' +
+                  '<div class="ch1">' +
+                    '<div class="ch1-title-group">' + exitBtn + '<h1 class="ch1-title">Inbox</h1></div>' +
+                    unreadBtn +
+                  '</div>' +
+                  '<div class="cs">' +
+                    '<svg class="cs-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>' +
+                    '<input id="cq" placeholder="Search Inbox" value="' + esc(S.cs) + '">' +
+                  '</div>' +
+                  '<div class="cf">' + boxTabs + '</div>' +
+                  '<div class="cli">' + buildInboxThreadListHtml() + '</div>' +
+                '</aside>' +
+                '<section class="th2">' + buildThreadDetailHtml() + '</section>' +
+                thirdColHtml +
+                '</div>';
         }
         function performRefreshThread(f) {
             const el = document.querySelector('.th2'); if (!el) return;
@@ -5152,6 +5320,22 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 S.cid = +d.c2;
                 S.chat = S.cid;
                 S.appId = (CH[S.cid] && CH[S.cid].latestApplicationId) || "";
+                render();
+            }
+            else if (d.bkReq) {
+                S.selectedReqId = null;
+                render();
+            }
+            else if (d.hdMoreToggle) {
+                S.showHdMore = !S.showHdMore;
+                rth();
+            }
+            else if (d.toggleProfilePanel) {
+                S.showContactPanel = S.showContactPanel === false ? true : false;
+                render();
+            }
+            else if (d.filter85) {
+                S.req85Only = !S.req85Only;
                 render();
             }
             else if (d.bk2) {
