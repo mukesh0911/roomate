@@ -2144,6 +2144,87 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         function loadDevSampleRoommates(silent = false) {
             const samplePeople = [
                 {
+                    initials: "KR",
+                    name: "Karthik Raman",
+                    profession: "Software Engineer",
+                    locality: "Anna Nagar",
+                    budgetStr: "₹14,000",
+                    moveInStr: "Immediate",
+                    isVerified: 1,
+                    matchPct: 89,
+                    tags: ["Non-smoker", "Vegetarian", "Software Engineer"],
+                    uid: "demo_karthik_raman",
+                    avatar: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&auto=format&fit=crop&q=80",
+                    raw: { gender: "Male", city: "Chennai", bio: "Tech professional working in Chennai. Looking for clean, friendly flatmates to team up for a 2BHK/3BHK in Anna Nagar or Kilpauk." },
+                    resolvedIntent: {
+                        activeIntents: ["team_up"],
+                        isTeamUpSeeker: true,
+                        isLookingForRoom: true,
+                        isLiveInHost: false,
+                        isDiscoveryEligible: true,
+                        displayBadge: { text: "Teaming Up for a Room", variant: "team_up" }
+                    },
+                    diet: "Vegetarian",
+                    smoking: "Non-smoker",
+                    sleep: "Night owl",
+                    guests: "Sometimes",
+                    cleanliness: "Very tidy"
+                },
+                {
+                    initials: "AS",
+                    name: "Ananya Swaminathan",
+                    profession: "UI/UX Designer",
+                    locality: "Adyar",
+                    budgetStr: "₹16,000",
+                    moveInStr: "Within 15 days",
+                    isVerified: 1,
+                    matchPct: 85,
+                    tags: ["Non-smoker", "UI/UX Designer", "Flexible"],
+                    uid: "demo_ananya_swaminathan",
+                    avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
+                    raw: { gender: "Female", city: "Chennai", bio: "Product designer in South Chennai. Looking to share a spacious apartment in Adyar or Besant Nagar with working professionals." },
+                    resolvedIntent: {
+                        activeIntents: ["team_up", "find_room"],
+                        isTeamUpSeeker: true,
+                        isLookingForRoom: true,
+                        isLiveInHost: false,
+                        isDiscoveryEligible: true,
+                        displayBadge: { text: "Open to Room or Team-Up", variant: "team_up" }
+                    },
+                    diet: "Vegetarian",
+                    smoking: "Non-smoker",
+                    sleep: "Flexible",
+                    guests: "Rarely",
+                    cleanliness: "Very tidy"
+                },
+                {
+                    initials: "DS",
+                    name: "Deepa Sundaram",
+                    profession: "Financial Analyst",
+                    locality: "Velachery",
+                    budgetStr: "₹12,000",
+                    moveInStr: "Within 30 days",
+                    isVerified: 1,
+                    matchPct: 81,
+                    tags: ["Non-smoker", "Financial Analyst", "Early riser"],
+                    uid: "demo_deepa_sundaram",
+                    avatar: "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150&auto=format&fit=crop&q=80",
+                    raw: { gender: "Female", city: "Chennai", bio: "Finance consultant working near OMR/Velachery. Looking for peaceful and tidy flatmates." },
+                    resolvedIntent: {
+                        activeIntents: ["team_up"],
+                        isTeamUpSeeker: true,
+                        isLookingForRoom: false,
+                        isLiveInHost: false,
+                        isDiscoveryEligible: true,
+                        displayBadge: { text: "Teaming Up for a Room", variant: "team_up" }
+                    },
+                    diet: "Non-vegetarian",
+                    smoking: "Non-smoker",
+                    sleep: "Early riser",
+                    guests: "Sometimes",
+                    cleanliness: "Tidy"
+                },
+                {
                     initials: "PS",
                     name: "Priya Sharma",
                     profession: "Software Engineer",
@@ -2256,6 +2337,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
 
             // Seed realistic seeker room applications (preserving real applications):
             const existingRealApps = (SEEKER_APPS || []).filter(function (a) { return a && !String(a.id).startsWith("demo_"); });
+            const activeCity = S.city || resolveSeekerCity(currentProfile) || "Chennai";
+            const curated = { rooms: [] };
             SEEKER_APPS = existingRealApps.concat([
                 {
                     id: "demo_app_rahul",
