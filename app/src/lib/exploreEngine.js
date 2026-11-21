@@ -2141,253 +2141,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 }
             }
         }
-        function loadDevSampleRoommates(silent = false) {
-            const samplePeople = [
-                {
-                    initials: "KR",
-                    name: "Karthik Raman",
-                    profession: "Software Engineer",
-                    locality: "Anna Nagar",
-                    budgetStr: "₹14,000",
-                    moveInStr: "Immediate",
-                    isVerified: 1,
-                    matchPct: 89,
-                    tags: ["Non-smoker", "Vegetarian", "Software Engineer"],
-                    uid: "demo_karthik_raman",
-                    avatar: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&auto=format&fit=crop&q=80",
-                    raw: { gender: "Male", city: "Chennai", bio: "Tech professional working in Chennai. Looking for clean, friendly flatmates to team up for a 2BHK/3BHK in Anna Nagar or Kilpauk." },
-                    resolvedIntent: {
-                        activeIntents: ["team_up"],
-                        isTeamUpSeeker: true,
-                        isLookingForRoom: true,
-                        isLiveInHost: false,
-                        isDiscoveryEligible: true,
-                        displayBadge: { text: "Teaming Up for a Room", variant: "team_up" }
-                    },
-                    diet: "Vegetarian",
-                    smoking: "Non-smoker",
-                    sleep: "Night owl",
-                    guests: "Sometimes",
-                    cleanliness: "Very tidy"
-                },
-                {
-                    initials: "AS",
-                    name: "Ananya Swaminathan",
-                    profession: "UI/UX Designer",
-                    locality: "Adyar",
-                    budgetStr: "₹16,000",
-                    moveInStr: "Within 15 days",
-                    isVerified: 1,
-                    matchPct: 85,
-                    tags: ["Non-smoker", "UI/UX Designer", "Flexible"],
-                    uid: "demo_ananya_swaminathan",
-                    avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
-                    raw: { gender: "Female", city: "Chennai", bio: "Product designer in South Chennai. Looking to share a spacious apartment in Adyar or Besant Nagar with working professionals." },
-                    resolvedIntent: {
-                        activeIntents: ["team_up", "find_room"],
-                        isTeamUpSeeker: true,
-                        isLookingForRoom: true,
-                        isLiveInHost: false,
-                        isDiscoveryEligible: true,
-                        displayBadge: { text: "Open to Room or Team-Up", variant: "team_up" }
-                    },
-                    diet: "Vegetarian",
-                    smoking: "Non-smoker",
-                    sleep: "Flexible",
-                    guests: "Rarely",
-                    cleanliness: "Very tidy"
-                },
-                {
-                    initials: "DS",
-                    name: "Deepa Sundaram",
-                    profession: "Financial Analyst",
-                    locality: "Velachery",
-                    budgetStr: "₹12,000",
-                    moveInStr: "Within 30 days",
-                    isVerified: 1,
-                    matchPct: 81,
-                    tags: ["Non-smoker", "Financial Analyst", "Early riser"],
-                    uid: "demo_deepa_sundaram",
-                    avatar: "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150&auto=format&fit=crop&q=80",
-                    raw: { gender: "Female", city: "Chennai", bio: "Finance consultant working near OMR/Velachery. Looking for peaceful and tidy flatmates." },
-                    resolvedIntent: {
-                        activeIntents: ["team_up"],
-                        isTeamUpSeeker: true,
-                        isLookingForRoom: false,
-                        isLiveInHost: false,
-                        isDiscoveryEligible: true,
-                        displayBadge: { text: "Teaming Up for a Room", variant: "team_up" }
-                    },
-                    diet: "Non-vegetarian",
-                    smoking: "Non-smoker",
-                    sleep: "Early riser",
-                    guests: "Sometimes",
-                    cleanliness: "Tidy"
-                },
-                {
-                    initials: "PS",
-                    name: "Priya Sharma",
-                    profession: "Software Engineer",
-                    locality: "Koramangala",
-                    budgetStr: "₹18,000",
-                    moveInStr: "Within 15 days",
-                    isVerified: 1,
-                    matchPct: 88,
-                    tags: ["Non-smoker", "Vegetarian", "Software Engineer"],
-                    uid: "demo_priya_sharma",
-                    avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80",
-                    raw: { gender: "Female", bio: "Tech professional looking for flatmates in Koramangala or HSR Layout to team up for a 2BHK flat. Keep things clean and quiet on weekdays." },
-                    resolvedIntent: {
-                        activeIntents: ["team_up"],
-                        isTeamUpSeeker: true,
-                        isLookingForRoom: true,
-                        isLiveInHost: false,
-                        isDiscoveryEligible: true,
-                        displayBadge: { text: "Teaming Up for a Room", variant: "team_up" }
-                    },
-                    diet: "Vegetarian",
-                    smoking: "Non-smoker",
-                    sleep: "Flexible",
-                    guests: "Sometimes",
-                    cleanliness: "Very tidy"
-                },
-                {
-                    initials: "RV",
-                    name: "Rahul Verma",
-                    profession: "Product Designer",
-                    locality: "Indiranagar",
-                    budgetStr: "₹22,000",
-                    moveInStr: "Immediate",
-                    isVerified: 1,
-                    matchPct: 82,
-                    tags: ["Non-smoker", "Product Designer", "Early riser"],
-                    uid: "demo_rahul_verma",
-                    avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80",
-                    raw: { gender: "Male", bio: "Designer at a startup. Looking for easygoing flatmates to share an apartment near Indiranagar or Domlur." },
-                    resolvedIntent: {
-                        activeIntents: ["team_up"],
-                        isTeamUpSeeker: true,
-                        isLookingForRoom: false,
-                        isLiveInHost: false,
-                        isDiscoveryEligible: true,
-                        displayBadge: { text: "Teaming Up for a Room", variant: "team_up" }
-                    },
-                    diet: "Non-vegetarian",
-                    smoking: "Non-smoker",
-                    sleep: "Early riser",
-                    guests: "Sometimes",
-                    cleanliness: "Tidy"
-                },
-                {
-                    initials: "SP",
-                    name: "Sneha Patel",
-                    profession: "Data Analyst",
-                    locality: "HSR Layout",
-                    budgetStr: "₹15,000",
-                    moveInStr: "Within 30 days",
-                    isVerified: 0,
-                    matchPct: 75,
-                    tags: ["Vegetarian", "Data Analyst"],
-                    uid: "demo_sneha_patel",
-                    avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
-                    raw: { gender: "Female", bio: "Moving to Bengaluru next month for work. Looking for a private room or roommate to find a flat together in HSR." },
-                    resolvedIntent: {
-                        activeIntents: ["team_up", "find_room"],
-                        isTeamUpSeeker: true,
-                        isLookingForRoom: true,
-                        isLiveInHost: false,
-                        isDiscoveryEligible: true,
-                        displayBadge: { text: "Open to Room or Team-Up", variant: "team_up" }
-                    },
-                    diet: "Vegetarian",
-                    smoking: "Non-smoker",
-                    sleep: "Night owl",
-                    guests: "Rarely",
-                    cleanliness: "Very tidy"
-                }
-            ];
-            RM = samplePeople.map(mapRoommateToTuple);
-            RX = samplePeople.map(function (p) {
-                return [p.diet, p.smoking, p.sleep, p.guests, p.cleanliness, p.raw.bio];
-            });
-
-            // Seed realistic connection states:
-            // Rahul Verma has sent a connection request to the user (Received request)
-            LIVE_CONNS.received = (LIVE_CONNS.received || []).filter(function (c) { return !String(c.id).startsWith("demo_"); });
-            LIVE_CONNS.received.push({
-                id: "demo_conn_rahul",
-                fromUserId: "demo_rahul_verma",
-                toUserId: authUser ? authUser.uid : "current_user",
-                status: "pending"
-            });
-
-            // Demo notification for incoming request
-            if (!NT.some(function (n) { return n.id === "demo_notif_req_rahul"; })) {
-                NT.unshift({
-                    id: "demo_notif_req_rahul",
-                    ty: "req",
-                    x: "Rahul Verma sent you a roommate connection request.",
-                    t: "Just now",
-                    r: false,
-                    g: "Today",
-                    connectionId: "demo_conn_rahul",
-                    actionable: true
-                });
-            }
-
-            // Seed realistic seeker room applications (preserving real applications):
-            const existingRealApps = (SEEKER_APPS || []).filter(function (a) { return a && !String(a.id).startsWith("demo_"); });
-            const activeCity = S.city || resolveSeekerCity(currentProfile) || "Chennai";
-            const curated = { rooms: [] };
-            SEEKER_APPS = existingRealApps.concat([
-                {
-                    id: "demo_app_rahul",
-                    listingId: "curated_" + activeCity.toLowerCase().replace(/[^a-z0-9]/g, "_") + "_2",
-                    listingTitle: curated.rooms[1]?.title || "Spacious 2BHK flat near Metro",
-                    listingLocality: curated.rooms[1]?.locality || "Tech Park Corridor",
-                    listingRent: curated.rooms[1]?.rent || 22000,
-                    listingDeposit: curated.rooms[1]?.deposit || 44000,
-                    listingPhoto: curated.rooms[1]?.images?.[0] || "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=600&auto=format&fit=crop&q=80",
-                    ownerId: "demo_rahul_verma",
-                    ownerName: "Rahul Verma",
-                    ownerAvatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80",
-                    status: "selected",
-                    appliedAt: "3 days ago"
-                },
-                {
-                    id: "demo_app_priya",
-                    listingId: "curated_" + activeCity.toLowerCase().replace(/[^a-z0-9]/g, "_") + "_1",
-                    listingTitle: curated.rooms[0]?.title || "Private Room in 3BHK Apartment",
-                    listingLocality: curated.rooms[0]?.locality || "Central Area",
-                    listingRent: curated.rooms[0]?.rent || 18000,
-                    listingDeposit: curated.rooms[0]?.deposit || 36000,
-                    listingPhoto: curated.rooms[0]?.images?.[0] || "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=600&auto=format&fit=crop&q=80",
-                    ownerId: "demo_priya_sharma",
-                    ownerName: "Priya Sharma",
-                    ownerAvatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80",
-                    status: "shortlisted",
-                    appliedAt: "Yesterday"
-                },
-                {
-                    id: "demo_app_sneha",
-                    listingId: "curated_" + activeCity.toLowerCase().replace(/[^a-z0-9]/g, "_") + "_3",
-                    listingTitle: curated.rooms[2]?.title || "Cozy Room in 2BHK",
-                    listingLocality: curated.rooms[2]?.locality || "Metro Zone",
-                    listingRent: curated.rooms[2]?.rent || 15000,
-                    listingDeposit: curated.rooms[2]?.deposit || 30000,
-                    listingPhoto: curated.rooms[2]?.images?.[0] || "https://images.unsplash.com/photo-1493809842364-78817add7ffb?w=600&auto=format&fit=crop&q=80",
-                    ownerId: "demo_sneha_patel",
-                    ownerName: "Sneha Patel",
-                    ownerAvatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
-                    status: "pending",
-                    appliedAt: "Today"
-                }
-            ]);
-
-            if (!silent) {
-                toast("Loaded sample candidates and rooms! Rahul Verma sent you a request.");
-            }
-            ub();
+        function loadDevSampleRoommates() {
+            // Real data only: No synthetic or demo profiles are loaded
             render();
         }
         function myApplicationsView() {
@@ -6404,7 +6159,6 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     const hasActiveListing = MY && MY.some(function (l) { return l && (l.st === "Active" || l.st === "Pending verification"); });
                     const activeListing = MY && MY.find(function (l) { return l && (l.st === "Active" || l.st === "Pending verification"); });
                     const cityName = (ME && (ME.city || ME.area)) || (activeListing && activeListing.loc) || S.city || "Bengaluru";
-                    const sampleBtn = '<button class="nm-btn-curated" data-load-samples="1"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3z"/></svg><span>Explore Sample Verified Profiles</span></button>';
                     if (isSelfDiscoverable || hasActiveListing) {
                         const statusTitle = hasActiveListing
                             ? 'Listing Active in ' + esc(cityName)
@@ -6467,7 +6221,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                                 ? '<button class="nm-btn-outline" data-n="listings"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg><span>Manage Listings</span></button>'
                                 : '<button class="nm-btn-outline" data-n="profile" data-as="prefs"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Edit Preferences</span></button>'
                             ) +
-                            sampleBtn +
+                            
                             '</div></div></div>';
                     }
                     return '<div class="empty"><div class="nm-empty-card">' +
@@ -6484,10 +6238,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '<div class="nm-empty-actions">' +
                         (authUser
                             ? '<button class="nm-btn-primary" data-n="profile" data-as="prefs"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Create Roommate Profile</span></button>' +
-                              '<button class="nm-btn-outline" data-n="post"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span>Post a Room</span></button>' +
-                              sampleBtn
-                            : '<button class="nm-btn-primary" data-n="signin"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg><span>Sign in to Connect</span></button>' +
-                              sampleBtn
+                              '<button class="nm-btn-outline" data-n="post"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span>Post a Room</span></button>'
+                            : '<button class="nm-btn-primary" data-n="signin"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg><span>Sign in to Connect</span></button>'
                         ) +
                         '</div></div></div>';
                 }
