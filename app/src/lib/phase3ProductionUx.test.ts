@@ -136,10 +136,11 @@ describe('Phase 3 Production UX Suite', () => {
   it('12. verifies My Listings redesign contains slim header, compact 3-metric stats, dynamic layouts, and overflow menu', () => {
     expect(engine).toContain('class="lw ml-shell"');
     expect(engine).toContain('class="ml-stats-strip"');
+    expect(engine).toContain('class="ml-summary-strip"');
     expect(engine).toContain('Active listings');
     expect(engine).toContain('New applicants');
     expect(engine).toContain('Shortlisted');
-    expect(engine).toContain('class="ml-hero-card"');
+    expect(engine).toContain('ml-compact-card');
     expect(engine).toContain('class="ml-cards-grid"');
     expect(engine).toContain('renderListingOverflow(k, x)');
     expect(engine).toContain('class="ml-menu-dropdown"');

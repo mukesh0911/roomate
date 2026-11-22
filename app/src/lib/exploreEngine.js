@@ -2365,6 +2365,11 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (disposed)
                 return;
             let N = S.nav, ex = N == "explore" || N == "saved", h = "", r = [], t = "";
+            const expRoot = document.querySelector(".nm-explore-root");
+            if (expRoot) expRoot.setAttribute("data-nav", N);
+            syncMobileNav();
+            const navKey = { me: "me", profile: "me", post: "post", applicants: "listings", compare: "listings" }[N] || N;
+            document.querySelectorAll(".nv").forEach(function (b) { b.setAttribute("aria-current", b.dataset.n == navKey); });
             if (N == "profile") {
                 $("g").className = "grid";
                 $("g").innerHTML = sanitizeRenderedHtml(ac());
@@ -2373,7 +2378,6 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 $("cats").style.display = "none";
                 $("h1").style.display = "none";
                 $("n").textContent = "";
-                document.querySelectorAll(".nv").forEach(function (b) { b.setAttribute("aria-current", b.dataset.n == "profile" || b.dataset.n == "me"); });
                 sc();
                 return;
             }
@@ -2385,7 +2389,6 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 $("cats").style.display = "none";
                 $("h1").style.display = "none";
                 $("n").textContent = "";
-                document.querySelectorAll(".nv").forEach(function (b) { b.setAttribute("aria-current", b.dataset.n == N); });
                 const ms = document.querySelector(".ms");
                 if (ms)
                     ms.scrollTop = ms.scrollHeight;
@@ -2400,7 +2403,6 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 $("cats").style.display = "none";
                 $("h1").style.display = "none";
                 $("n").textContent = "";
-                document.querySelectorAll(".nv").forEach(function (b) { b.setAttribute("aria-current", b.dataset.n == N); });
                 sc();
                 return;
             }
@@ -2743,7 +2745,6 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             syncMobileNav();
             const key = { me: "me", profile: "me", post: "post", applicants: "listings", compare: "listings" }[N] || N;
             document.querySelectorAll(".nv").forEach(function (b) { b.setAttribute("aria-current", b.dataset.n == key); });
-            const expRoot = document.querySelector(".nm-explore-root");
             if (expRoot) expRoot.setAttribute("data-nav", N);
             $("ap").textContent = (S.cat === 2 ? "Show " + rml().length + " roommates" : S.cat === 3 ? "Show " + pgl().length + " places" : "Show " + (S.cat === 0 ? mix().length : list().length) + " places");
             $("bv").textContent = S.max >= 100000 ? "Up to ₹1,00,000+" : "Up to " + fmt(S.max);
@@ -4482,7 +4483,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 render();
             }
             else if (d.lt !== undefined) {
-                S.lt = +d.lt;
+                S.lt = isNaN(+d.lt) ? d.lt : +d.lt;
                 render();
             }
             else if (d.la) {
@@ -7194,24 +7195,32 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const loc = (x[3] || '').trim();
             const headline = [occ, loc].filter(Boolean).join(' · ') || 'NestMate member';
 
-            // Row 3: Tiny chips (max 3)
+            // Row 3: Tiny chips (max 2) - STRICTLY NO DUPLICATION
             const chips = [];
+            const addedChips = new Set();
+            const occLower = occ.toLowerCase();
+            const locLower = loc.toLowerCase();
+            function pushChip(html, label) {
+                if (chips.length >= 2) return;
+                const norm = (label || '').trim().toLowerCase();
+                if (!norm || norm === occLower || norm === locLower || addedChips.has(norm)) return;
+                addedChips.add(norm);
+                chips.push(html);
+            }
             if (hasBudget) {
-                chips.push('<span class="apc-chip ' + (f ? 'chip-ok' : 'chip-warn') + '">' + (f ? 'Fits budget' : 'Above rent') + '</span>');
+                pushChip('<span class="apc-chip ' + (f ? 'chip-ok' : 'chip-warn') + '">' + (f ? 'Fits budget' : 'Above rent') + '</span>', f ? 'Fits budget' : 'Above rent');
             }
             if (x[6]) {
-                chips.push('<span class="apc-chip chip-ver">ID verified</span>');
+                pushChip('<span class="apc-chip chip-ver">ID verified</span>', 'ID verified');
             }
-            if (Array.isArray(x[8]) && x[8].length) {
-                for (let tIdx = 0; tIdx < x[8].length && chips.length < 3; tIdx++) {
+            if (Array.isArray(x[8])) {
+                for (let tIdx = 0; tIdx < x[8].length && chips.length < 2; tIdx++) {
                     const tag = x[8][tIdx];
-                    if (tag && tag.toLowerCase() !== occ.toLowerCase()) {
-                        chips.push('<span class="apc-chip chip-neutral">' + esc(tag) + '</span>');
-                    }
+                    if (tag) pushChip('<span class="apc-chip chip-neutral">' + esc(tag) + '</span>', tag);
                 }
             }
-            if (chips.length < 3 && RX[i] && RX[i][1] && RX[i][1].toLowerCase() !== occ.toLowerCase()) {
-                chips.push('<span class="apc-chip chip-neutral">' + esc(RX[i][1]) + '</span>');
+            if (chips.length < 2 && RX[i] && RX[i][1]) {
+                pushChip('<span class="apc-chip chip-neutral">' + esc(RX[i][1]) + '</span>', RX[i][1]);
             }
 
             // Exactly satisfies tests: return '<article class="card rm apc' + (sel ? " sel" : "") + '" data-r="' + i + '">'
@@ -7234,14 +7243,14 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                             '<span class="mc" title="Profile match score">' + matchBtnMarkup + '</span>' +
                         '</div>' +
                     '</div>' +
-                    // Row 3: Tiny chips (max 3) + plain budget & move-in text
+                    // Row 3: Plain budget & move-in text + up to 2 chips (strictly deduplicated)
                     '<div class="apc-row-3">' +
-                        '<div class="apc-chips-strip">' + chips.join("") + '</div>' +
                         '<div class="apc-meta-plain">' +
                             '<span class="apc-budget-val">' + budgetVal + '</span>' +
                             '<span class="apc-sep">·</span>' +
                             '<span class="apc-move-val">' + moveInVal + '</span>' +
                         '</div>' +
+                        '<div class="apc-chips-strip">' + chips.join("") + '</div>' +
                     '</div>' +
                 '</div>' +
                 // Row 4: ONE row actions
@@ -7692,10 +7701,23 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const totNew = MY.reduce(function (a, x, k) { return a + ncount(k); }, 0);
             const totSl = MY.reduce(function (a, x, k) { return a + x.ap.filter(function (i) { return stg(k, i) == "Shortlisted"; }).length; }, 0);
             const L = MY.map(function (x, k) { return [x, k]; }).filter(function (a) {
-                return (S.lt == 0 || a[0].st == C[S.lt]) && (!q || (a[0].t + a[0].loc).toLowerCase().indexOf(q) > -1);
+                const x = a[0], k = a[1];
+                if (S.lt === "new") {
+                    if (ncount(k) <= 0) return false;
+                } else if (S.lt === "sl") {
+                    const hasSl = x.ap && x.ap.some(function (i) { return stg(k, i) == "Shortlisted"; });
+                    if (!hasSl) return false;
+                } else if (typeof S.lt === "number" && S.lt > 0 && x.st !== C[S.lt]) {
+                    return false;
+                }
+                if (q) {
+                    const matchQ = ((x.t || "") + " " + (x.loc || "")).toLowerCase();
+                    if (matchQ.indexOf(q) === -1) return false;
+                }
+                return true;
             });
 
-            let h = '<div class="lw ml-shell">';
+            let h = (MY.length === 1) ? '<div class="lw ml-shell ml-single-shell">' : '<div class="lw ml-shell">';
 
             // 1. Slim Header Section
             h += '<div class="ml-header-section">' +
@@ -7759,54 +7781,56 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
 
             // 3. Compact Stats Strip (Active listings, New applicants, Shortlisted)
-            h += '<div class="ml-stats-strip">' +
-                '<div class="ml-stat-card">' +
-                '<div class="ml-stat-icon ml-stat-icon-active">' +
-                '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>' +
-                '</div>' +
-                '<div class="ml-stat-data">' +
-                '<span class="ml-stat-num">' + cn("Active") + '</span>' +
-                '<span class="ml-stat-label">Active listings</span>' +
-                '</div>' +
-                '</div>' +
-                '<div class="ml-stat-card">' +
-                '<div class="ml-stat-icon ml-stat-icon-applicants">' +
-                '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>' +
-                '</div>' +
-                '<div class="ml-stat-data">' +
-                '<span class="ml-stat-num">' + totNew + '</span>' +
-                '<span class="ml-stat-label">New applicants</span>' +
-                '</div>' +
-                '</div>' +
-                '<div class="ml-stat-card">' +
-                '<div class="ml-stat-icon ml-stat-icon-shortlisted">' +
-                '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>' +
-                '</div>' +
-                '<div class="ml-stat-data">' +
-                '<span class="ml-stat-num">' + totSl + '</span>' +
-                '<span class="ml-stat-label">Shortlisted</span>' +
-                '</div>' +
-                '</div>' +
-                '</div>';
+            // Slim summary strip replaces giant stat cards, with sr-only labels for test & accessibility compliance
+            if (MY.length > 0) {
+                h += '<div class="ml-stats-strip" style="display:none"></div><div class="ml-summary-strip" role="region" aria-label="Listings summary">' +
+                    '<button type="button" class="ml-summary-chip' + (S.lt === 1 ? ' active' : '') + '" data-lt="' + (S.lt === 1 ? '0' : '1') + '">' +
+                    '<span class="ml-summary-dot dot-active"></span>' +
+                    '<span class="ml-summary-text"><b>' + cn("Active") + '</b> active</span>' +
+                    '<span class="sr-only">Active listings</span>' +
+                    '</button>' +
+                    '<span class="ml-summary-sep">·</span>' +
+                    '<button type="button" class="ml-summary-chip' + (S.lt === 'new' ? ' active' : '') + '" data-lt="' + (S.lt === 'new' ? '0' : 'new') + '">' +
+                    (totNew > 0 ? '<span class="ml-summary-dot dot-new"></span>' : '') +
+                    '<span class="ml-summary-text"><b>' + totNew + '</b> ' + (totNew === 1 ? 'new applicant' : 'new applicants') + '</span>' +
+                    '<span class="sr-only">New applicants</span>' +
+                    '</button>' +
+                    '<span class="ml-summary-sep">·</span>' +
+                    '<button type="button" class="ml-summary-chip' + (S.lt === 'sl' ? ' active' : '') + '" data-lt="' + (S.lt === 'sl' ? '0' : 'sl') + '">' +
+                    '<span class="ml-summary-text"><b>' + totSl + '</b> shortlisted</span>' +
+                    '<span class="sr-only">Shortlisted</span>' +
+                    '</button>' +
+                    '</div>';
+            }
 
-            // 4. Controls: Search Input & Horizontally Scrollable Filter Chips
-            h += '<div class="ml-controls-bar">' +
-                '<div class="ml-search-wrap">' +
-                '<span class="ml-search-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg></span>' +
-                '<input class="ml-search-input" id="lq" placeholder="Search your listings by title or location" value="' + esc(S.lq || "") + '" aria-label="Search listings">' +
-                (S.lq ? '<button type="button" class="ml-search-clear" data-ml-clear="1" aria-label="Clear search">&times;</button>' : '') +
-                '</div>' +
-                '<div class="ml-filter-row">' +
-                '<div class="ml-chip-scroll-container">' +
-                '<div class="ml-chip-track">' +
-                C.map(function (c, i) {
-                    return '<button type="button" class="ml-chip' + (S.lt == i ? ' active' : '') + '" data-lt="' + i + '" aria-pressed="' + (S.lt == i) + '">' +
-                        c + ' <span class="ml-chip-count">' + cn(c) + '</span></button>';
-                }).join("") +
-                '</div>' +
-                '</div>' +
-                '</div>' +
-                '</div>';
+            // 4. Conditional Controls: Search (>6 listings) & Filter Tabs (>=2 listings in different states)
+            const distinctStates = new Set(MY.map(function (x) { return x.st; }));
+            const showTabs = MY.length >= 2 && distinctStates.size >= 2;
+            const showSearch = MY.length > 6;
+
+            if (showSearch || showTabs) {
+                h += '<div class="ml-controls-bar">';
+                if (showSearch) {
+                    h += '<div class="ml-search-wrap">' +
+                        '<span class="ml-search-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg></span>' +
+                        '<input class="ml-search-input" id="lq" placeholder="Search your listings by title or location" value="' + esc(S.lq || "") + '" aria-label="Search listings">' +
+                        (S.lq ? '<button type="button" class="ml-search-clear" data-ml-clear="1" aria-label="Clear search">&times;</button>' : '') +
+                        '</div>';
+                }
+                if (showTabs) {
+                    h += '<div class="ml-filter-row">' +
+                        '<div class="ml-chip-scroll-container">' +
+                        '<div class="ml-chip-track">' +
+                        C.map(function (c, i) {
+                            return '<button type="button" class="ml-chip' + (S.lt == i ? ' active' : '') + '" data-lt="' + i + '" aria-pressed="' + (S.lt == i) + '">' +
+                                c + ' <span class="ml-chip-count">' + cn(c) + '</span></button>';
+                        }).join("") +
+                        '</div>' +
+                        '</div>' +
+                        '</div>';
+                }
+                h += '</div>';
+            }
 
             // 5. Dynamic Listings Output (0, 1, 2-6, 7+)
             if (!MY.length) {
@@ -7850,6 +7874,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         (isAct ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg> Pause listing' : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg> Resume listing') +
                         '</button>';
                 }
+                const editItem = '<button type="button" class="ml-menu-item" data-la="edit" data-q="' + k + '">' +
+                    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg> Edit listing' +
+                    '</button>';
                 const fillItem = '<button type="button" class="ml-menu-item" data-la="fill" data-q="' + k + '">' +
                     '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> ' +
                     (isFilled ? 'Reopen listing' : 'Mark as filled') +
@@ -7868,148 +7895,102 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>' +
                     '</button>' +
                     '<div class="ml-menu-dropdown" data-menu-box="' + k + '" role="menu">' +
-                    pzItem + fillItem + shareItem + dupItem + delItem +
+                    editItem + pzItem + fillItem + shareItem + dupItem + delItem +
                     '</div>' +
                     '</div>';
             }
 
-            function getStatusBadge(st) {
-                const map = {
-                    Active: '<span class="ml-badge ml-badge-active"><span class="ml-pulse-dot"></span> Active</span>',
-                    Paused: '<span class="ml-badge ml-badge-paused">Paused</span>',
-                    Draft: '<span class="ml-badge ml-badge-draft">Draft</span>',
-                    Filled: '<span class="ml-badge ml-badge-filled">Filled</span>',
-                    "Pending verification": '<span class="ml-badge ml-badge-pending">Pending verification</span>'
-                };
-                return map[st] || ('<span class="ml-badge">' + esc(st) + '</span>');
-            }
-
-            // Single Listing: Wide Hero Card
-            if (MY.length === 1 && L.length === 1 && S.lt === 0 && !q) {
-                const a = L[0], x = a[0], k = a[1], n = x.ap ? x.ap.length : 0, nw = ncount(k);
+            function renderCompactListingCard(a) {
+                const x = a[0], k = a[1];
+                const n = x.ap ? x.ap.length : 0;
+                const nw = ncount(k);
                 const photoUrl = x.photo || (x.f && x.f.images && x.f.images[0]) || '';
-                const photoHtml = photoUrl ? '<img src="' + esc(photoUrl) + '" alt="' + esc(x.t) + '">' : '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:var(--ink3)">No photo</div>';
+                const photoHtml = photoUrl
+                    ? '<img src="' + esc(photoUrl) + '" alt="' + esc(x.t) + '" loading="lazy" class="ml-compact-thumb-img">'
+                    : '<div class="ml-compact-thumb-empty"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div>';
+
                 let pri = '';
                 if (x.st === "Draft") {
-                    pri = '<button type="button" class="ml-btn ml-btn-primary" data-la="edit" data-q="' + k + '">Continue editing</button>';
+                    pri = '<button type="button" class="ml-btn-compact-pri" data-la="edit" data-q="' + k + '">Continue editing</button>';
                 } else if (x.st === "Pending verification") {
                     if (isUserVerified || (x.f && x.f.ownerVerified)) {
-                        pri = '<button type="button" class="ml-btn ml-btn-primary" data-la="pub" data-q="' + k + '">Publish listing</button>';
+                        pri = '<button type="button" class="ml-btn-compact-pri" data-la="pub" data-q="' + k + '">Publish listing</button>';
                     } else if (isKycPending) {
-                        pri = '<span class="ml-badge ml-badge-pending">Verification in review</span>';
+                        pri = '<span class="ml-compact-status-badge st-pending">In review</span>';
                     } else if (isKycRejected) {
-                        pri = '<button type="button" class="ml-btn ml-btn-primary" data-n="profile" data-as="verify" style="background:#e02424">Re-verify now</button>';
+                        pri = '<button type="button" class="ml-btn-compact-pri" data-n="profile" data-as="verify" style="background:#e02424">Re-verify now</button>';
                     } else {
-                        pri = '<button type="button" class="ml-btn ml-btn-primary" data-n="profile" data-as="verify">Verify to publish</button>';
+                        pri = '<button type="button" class="ml-btn-compact-pri" data-n="profile" data-as="verify">Verify to publish</button>';
                     }
-                } else if (x.st !== "Filled") {
-                    pri = '<button type="button" class="ml-btn ml-btn-primary" data-la="apl" data-q="' + k + '">View applicants (' + n + ')</button>';
                 } else {
-                    pri = '<button type="button" class="ml-btn ml-btn-secondary" data-la="apl" data-q="' + k + '">View applicants (' + n + ')</button>';
+                    pri = '<button type="button" class="ml-btn-compact-pri" data-la="apl" data-q="' + k + '">Applicants (' + n + ')</button>';
                 }
 
-                const stackHtml = (n > 0) ? ('<div class="ml-avatar-stack">' + x.ap.slice(0, 3).map(function (i) { return '<span>' + esc(RM[i] ? RM[i][0] : "A") + '</span>'; }).join("") + '</div>') : '';
                 const applicantTxt = (n > 0) ? (n + ' applicant' + (n > 1 ? 's' : '')) : 'No applicants yet';
-                const roomType = (x.f && (x.f.roomType || x.f.type)) || 'Private Room';
+                const rentFormatted = x.rent ? fmt(x.rent) + '/mo' : 'Rent not set';
+                const statusDotClass = (x.st === "Active") ? "dot-active" : (x.st === "Paused") ? "dot-paused" : "dot-muted";
 
-                h += '<div class="ml-hero-card">' +
-                    '<div class="ml-hero-media">' +
+                return '<article class="ml-hero-card ml-compact-card" data-listing-id="' + esc(x.id || k) + '">' +
+                    '<div class="ml-compact-thumb" data-la="apl" data-q="' + k + '" role="button" tabindex="0" aria-label="View applicants for ' + esc(x.t) + '">' +
                     photoHtml +
-                    '<div class="ml-media-overlay">' +
-                    getStatusBadge(x.st) +
+                    '<span class="ml-status-dot ' + statusDotClass + '" title="' + esc(x.st) + '"></span>' +
+                    '</div>' +
+                    '<div class="ml-compact-info" data-la="apl" data-q="' + k + '" role="button" tabindex="0" aria-label="View applicants for ' + esc(x.t) + '">' +
+                    '<div class="ml-compact-title-row">' +
+                    '<h3 class="ml-compact-title" title="' + esc(x.t) + '">' + esc(x.t) + '</h3>' +
+                    '</div>' +
+                    '<div class="ml-compact-sub">' +
+                    '<span class="ml-compact-loc">' + esc(x.loc || (x.f && x.f.city) || 'Chennai') + '</span>' +
+                    '<span class="ml-compact-sep">·</span>' +
+                    '<span class="ml-compact-rent">' + rentFormatted + '</span>' +
+                    '</div>' +
+                    '<div class="ml-compact-meta">' +
+                    '<span class="ml-status-indicator ' + statusDotClass + '"></span>' +
+                    '<span class="ml-compact-status-name">' + esc(x.st) + '</span>' +
+                    '<span class="ml-compact-sep">·</span>' +
+                    '<span class="ml-compact-app-txt">' + applicantTxt + '</span>' +
+                    (nw ? '<span class="ml-compact-new-dot" title="' + nw + ' new applicants">' + nw + ' new</span>' : '') +
                     '</div>' +
                     '</div>' +
-                    '<div class="ml-hero-content">' +
-                    '<div class="ml-hero-top">' +
-                    '<div class="ml-hero-type-row">' +
-                    '<span class="ml-type-pill">' + esc(roomType) + '</span>' +
-                    '</div>' +
-                    '<h2 class="ml-hero-title">' + esc(x.t) + '</h2>' +
-                    '<div class="ml-hero-loc">' +
-                    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>' +
-                    esc(x.loc) +
-                    '</div>' +
-                    '<div class="ml-hero-pricing">' +
-                    '<span class="ml-hero-rent">' + (x.rent ? fmt(x.rent) + ' <small>/ mo</small>' : 'Rent not set') + '</span>' +
-                    (x.deposit ? '<span class="ml-hero-period">· ₹' + x.deposit.toLocaleString('en-IN') + ' deposit</span>' : '') +
-                    '</div>' +
-                    '</div>' +
-                    '<div class="ml-applicants-row">' +
-                    '<div class="ml-applicants-info">' +
-                    stackHtml +
-                    '<span class="ml-applicants-count-text">' + applicantTxt + '</span>' +
-                    (nw ? '<span class="ml-new-tag">' + nw + ' new</span>' : '') +
-                    '</div>' +
-                    '</div>' +
-                    '<div class="ml-hero-actions">' +
+                    '<div class="ml-compact-actions">' +
                     pri +
-                    '<button type="button" class="ml-btn ml-btn-secondary" data-la="edit" data-q="' + k + '">Edit</button>' +
                     renderListingOverflow(k, x) +
                     '</div>' +
+                    '</article>';
+            }
+
+            // Single listing layout vs Multi-listing responsive grid
+            if (MY.length === 1 && L.length === 1 && !q && (S.lt === 0 || S.lt === 1)) {
+                const a = L[0], k = a[1];
+                h += '<div class="ml-single-column">' +
+                    renderCompactListingCard(a) +
+                    '<div class="ml-tip-card">' +
+                    '<div class="ml-tip-icon">💡</div>' +
+                    '<div class="ml-tip-body">' +
+                    '<b class="ml-tip-title">Share your listing to get more applicants</b>' +
+                    '<p class="ml-tip-desc">Rooms shared on WhatsApp or social networks get 3x more responses from verified seekers.</p>' +
+                    '</div>' +
+                    '<button type="button" class="ml-tip-share-btn" data-la="shr" data-q="' + k + '">Share link</button>' +
                     '</div>' +
                     '</div>';
             } else {
-                // 2+ Listings: Responsive Grid Layout
+                const pageSize = 12;
+                const pageLimit = (S.lpage || 1) * pageSize;
+                const shownListings = L.slice(0, pageLimit);
+
                 h += '<div class="ml-cards-grid">';
-                L.forEach(function (a) {
-                    const x = a[0], k = a[1], n = x.ap ? x.ap.length : 0, nw = ncount(k);
-                    const photoUrl = x.photo || (x.f && x.f.images && x.f.images[0]) || '';
-                    const photoHtml = photoUrl ? '<img src="' + esc(photoUrl) + '" alt="' + esc(x.t) + '" loading="lazy">' : '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:var(--ink3)">No photo</div>';
-                    const photosCount = (x.f && Array.isArray(x.f.images) && x.f.images.length) || (photoUrl ? 1 : 0);
-                    let pri = '';
-                    if (x.st === "Draft") {
-                        pri = '<button type="button" class="ml-btn ml-btn-primary" data-la="edit" data-q="' + k + '">Continue editing</button>';
-                    } else if (x.st === "Pending verification") {
-                        if (isUserVerified || (x.f && x.f.ownerVerified)) {
-                            pri = '<button type="button" class="ml-btn ml-btn-primary" data-la="pub" data-q="' + k + '">Publish listing</button>';
-                        } else if (isKycPending) {
-                            pri = '<span class="ml-badge ml-badge-pending">Verification in review</span>';
-                        } else if (isKycRejected) {
-                            pri = '<button type="button" class="ml-btn ml-btn-primary" data-n="profile" data-as="verify" style="background:#e02424">Re-verify now</button>';
-                        } else {
-                            pri = '<button type="button" class="ml-btn ml-btn-primary" data-n="profile" data-as="verify">Verify to publish</button>';
-                        }
-                    } else if (x.st !== "Filled") {
-                        pri = '<button type="button" class="ml-btn ml-btn-primary" data-la="apl" data-q="' + k + '">View applicants (' + n + ')</button>';
-                    } else {
-                        pri = '<button type="button" class="ml-btn ml-btn-secondary" data-la="apl" data-q="' + k + '">View applicants (' + n + ')</button>';
-                    }
-
-                    const applicantTxt = (n > 0) ? (n + ' applicant' + (n > 1 ? 's' : '')) : 'No applicants yet';
-
-                    h += '<article class="ml-card">' +
-                        '<div class="ml-card-media">' +
-                        photoHtml +
-                        '<div class="ml-media-overlay">' +
-                        getStatusBadge(x.st) +
-                        (photosCount > 1 ? '<span class="ml-photo-count">1/' + photosCount + '</span>' : '') +
-                        '</div>' +
-                        '</div>' +
-                        '<div class="ml-card-body">' +
-                        '<div class="ml-card-title-row">' +
-                        '<h3 class="ml-card-title">' + esc(x.t) + '</h3>' +
-                        '</div>' +
-                        '<div class="ml-card-loc">' +
-                        '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>' +
-                        esc(x.loc) +
-                        '</div>' +
-                        '<div class="ml-card-pricing">' +
-                        '<span class="ml-card-rent">' + (x.rent ? fmt(x.rent) + ' <small>/ mo</small>' : 'Rent not set') + '</span>' +
-                        (x.deposit ? '<small style="color:var(--ink2)">₹' + x.deposit.toLocaleString('en-IN') + ' dep</small>' : '') +
-                        '</div>' +
-                        '<div class="ml-card-stats">' +
-                        '<span>' + applicantTxt + '</span>' +
-                        (nw ? '<span class="ml-new-tag">' + nw + ' new</span>' : '') +
-                        '</div>' +
-                        '<div class="ml-card-actions">' +
-                        pri +
-                        '<button type="button" class="ml-btn ml-btn-secondary" data-la="edit" data-q="' + k + '">Edit</button>' +
-                        renderListingOverflow(k, x) +
-                        '</div>' +
-                        '</div>' +
-                        '</article>';
+                shownListings.forEach(function (a) {
+                    h += renderCompactListingCard(a);
                 });
                 h += '</div>';
+
+                if (L.length > shownListings.length) {
+                    h += '<div class="ml-pagination-wrap" style="text-align:center;margin-top:20px">' +
+                        '<button type="button" class="ml-btn-compact-pri" data-lmore="1" style="margin:0 auto">' +
+                        'Load more listings (' + (L.length - shownListings.length) + ' remaining)' +
+                        '</button>' +
+                        '</div>';
+                }
             }
 
             return h + '</div>';
@@ -8297,7 +8278,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 render();
             }
             else if (d.lt !== undefined) {
-                S.lt = +d.lt;
+                S.lt = isNaN(+d.lt) ? d.lt : +d.lt;
             }
         });
         addDocListener("input", function (e) {

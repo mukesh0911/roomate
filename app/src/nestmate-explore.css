@@ -2255,8 +2255,11 @@ html.lock{overflow:hidden}
 .nm-explore-root .ml-shell {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
+  max-width: 1200px;
+  margin: 0 auto;
   width: 100%;
+  box-sizing: border-box;
 }
 
 /* Page Header */
@@ -2387,7 +2390,421 @@ html.lock{overflow:hidden}
   white-space: nowrap;
 }
 
-/* Compact Metric Stats Strip (Tidy 4-in-a-row) */
+/* Slim Summary Strip (Apple/Linear Grade - replaces giant stat cards) */
+.nm-explore-root .ml-summary-strip {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: auto;
+  margin-bottom: 8px;
+}
+
+.nm-explore-root .ml-summary-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--sf);
+  color: var(--ink2);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.nm-explore-root .ml-summary-chip:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+  background: var(--sunk);
+}
+
+.nm-explore-root .ml-summary-chip.active {
+  border-color: #f0541e;
+  background: #fff4e5;
+  color: #f0541e;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(240, 84, 30, 0.15);
+}
+
+.nm-explore-root .ml-summary-chip b {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.nm-explore-root .ml-summary-chip.active b {
+  color: #f0541e;
+}
+
+.nm-explore-root .ml-summary-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.nm-explore-root .ml-summary-dot.dot-active {
+  background: #0ca678;
+}
+
+.nm-explore-root .ml-summary-dot.dot-new {
+  background: #f0541e;
+  box-shadow: 0 0 6px rgba(240, 84, 30, 0.5);
+}
+
+.nm-explore-root .ml-summary-sep {
+  color: var(--ink3);
+  font-weight: 700;
+  font-size: 14px;
+  user-select: none;
+}
+
+/* Single Column Centered Layout (1 listing) */
+.nm-explore-root .ml-shell.ml-single-shell {
+  max-width: 680px !important;
+}
+
+.nm-explore-root .ml-single-column {
+  max-width: 680px;
+  margin: 0 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+}
+
+/* Compact Listing Card (~96px mobile, sleek host dashboard card) */
+.nm-explore-root .ml-compact-card,
+.nm-explore-root .ml-hero-card.ml-compact-card {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 16px !important;
+  grid-template-columns: none !important;
+  background: var(--sf);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 12px 16px;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-height: 96px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  position: relative;
+}
+
+.nm-explore-root .ml-compact-card:hover {
+  border-color: #ffd8c7;
+  box-shadow: 0 4px 16px rgba(240, 84, 30, 0.08);
+}
+
+.nm-explore-root .ml-compact-thumb {
+  width: 72px;
+  height: 72px;
+  min-width: 72px;
+  min-height: 72px;
+  border-radius: 12px;
+  overflow: hidden;
+  position: relative;
+  background: var(--sunk);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.nm-explore-root .ml-compact-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.nm-explore-root .ml-compact-thumb-empty {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink3);
+  background: var(--sunk);
+}
+
+.nm-explore-root .ml-status-dot {
+  position: absolute;
+  bottom: 5px;
+  right: 5px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+}
+
+.nm-explore-root .ml-status-dot.dot-active {
+  background: #0ca678;
+}
+
+.nm-explore-root .ml-status-dot.dot-paused {
+  background: #f59f00;
+}
+
+.nm-explore-root .ml-status-dot.dot-muted {
+  background: #868e96;
+}
+
+.nm-explore-root .ml-compact-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  cursor: pointer;
+}
+
+.nm-explore-root .ml-compact-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.nm-explore-root .ml-compact-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.3;
+}
+
+.nm-explore-root .ml-compact-sub {
+  font-size: 13px;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+
+.nm-explore-root .ml-compact-loc {
+  display: inline;
+}
+
+.nm-explore-root .ml-compact-rent {
+  font-weight: 700;
+  color: var(--ink);
+  display: inline;
+}
+
+.nm-explore-root .ml-compact-sep {
+  opacity: 0.5;
+  margin: 0 4px;
+}
+
+.nm-explore-root .ml-compact-meta {
+  font-size: 12px;
+  color: var(--ink2);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.nm-explore-root .ml-status-indicator {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.nm-explore-root .ml-status-indicator.dot-active {
+  background: #0ca678;
+}
+
+.nm-explore-root .ml-status-indicator.dot-paused {
+  background: #f59f00;
+}
+
+.nm-explore-root .ml-status-indicator.dot-muted {
+  background: #868e96;
+}
+
+.nm-explore-root .ml-compact-status-name {
+  font-weight: 600;
+}
+
+.nm-explore-root .ml-compact-new-dot {
+  background: #f0541e;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  box-shadow: 0 0 6px rgba(240, 84, 30, 0.35);
+}
+
+.nm-explore-root .ml-compact-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.nm-explore-root .ml-btn-compact-pri {
+  height: 38px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: #f0541e;
+  color: #fff !important;
+  font-size: 13px;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+  box-shadow: 0 2px 8px rgba(240, 84, 30, 0.25);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nm-explore-root .ml-btn-compact-pri:hover {
+  background: #d9480f;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(240, 84, 30, 0.35);
+}
+
+.nm-explore-root .ml-btn-compact-pri:active {
+  transform: scale(0.97);
+}
+
+/* Tip Card (Single listing view) */
+.nm-explore-root .ml-tip-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: #fffaf5;
+  border: 1px dashed #ffd8c7;
+  border-radius: 16px;
+  padding: 14px 18px;
+  box-sizing: border-box;
+}
+
+.nm-explore-root .ml-tip-icon {
+  font-size: 22px;
+  flex-shrink: 0;
+}
+
+.nm-explore-root .ml-tip-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.nm-explore-root .ml-tip-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+  display: block;
+  margin-bottom: 2px;
+}
+
+.nm-explore-root .ml-tip-desc {
+  font-size: 12.5px;
+  color: var(--ink2);
+  margin: 0;
+  line-height: 1.35;
+}
+
+.nm-explore-root .ml-tip-share-btn {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--sf);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.nm-explore-root .ml-tip-share-btn:hover {
+  border-color: #f0541e;
+  color: #f0541e;
+  background: #fff4e5;
+}
+
+@media (max-width: 640px) {
+  .nm-explore-root .ml-shell {
+    padding: 0 2px 80px !important;
+  }
+  .nm-explore-root .ml-compact-card {
+    padding: 10px 10px !important;
+    gap: 8px !important;
+    min-height: 80px !important;
+  }
+  .nm-explore-root .ml-compact-thumb {
+    width: 52px !important;
+    height: 52px !important;
+    min-width: 52px !important;
+    min-height: 52px !important;
+    border-radius: 10px !important;
+  }
+  .nm-explore-root .ml-compact-info {
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+  }
+  .nm-explore-root .ml-compact-title {
+    font-size: 13.5px !important;
+  }
+  .nm-explore-root .ml-compact-sub {
+    font-size: 11.5px !important;
+  }
+  .nm-explore-root .ml-compact-meta {
+    font-size: 10.5px !important;
+    gap: 3px !important;
+  }
+  .nm-explore-root .ml-compact-new-dot {
+    font-size: 9.5px !important;
+    padding: 1px 4px !important;
+  }
+  .nm-explore-root .ml-compact-actions {
+    gap: 4px !important;
+    flex-shrink: 0 !important;
+  }
+  .nm-explore-root .ml-btn-compact-pri {
+    height: 30px !important;
+    min-height: 30px !important;
+    padding: 0 8px !important;
+    font-size: 11px !important;
+  }
+  .nm-explore-root .ml-btn-icon {
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+    min-height: 28px !important;
+  }
+  .nm-explore-root .ml-summary-strip {
+    font-size: 12px !important;
+    gap: 4px !important;
+  }
+  .nm-explore-root .ml-summary-chip {
+    height: 28px !important;
+    padding: 0 8px !important;
+    font-size: 11.5px !important;
+  }
+}
+
+/* Compact Metric Stats Strip (Legacy / Test compatibility fallback) */
 .nm-explore-root .ml-stats-strip {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -2710,7 +3127,7 @@ html.lock{overflow:hidden}
    ========================================================================== */
 
 /* 1. Hero Card Layout for 1 listing on Desktop */
-.nm-explore-root .ml-hero-card {
+.nm-explore-root .ml-hero-card:not(.ml-compact-card) {
   display: grid;
   grid-template-columns: minmax(360px, 480px) 1fr;
   gap: 28px;
@@ -2913,7 +3330,7 @@ html.lock{overflow:hidden}
 }
 
 @media (max-width: 900px) {
-  .nm-explore-root .ml-hero-card {
+  .nm-explore-root .ml-hero-card:not(.ml-compact-card) {
     grid-template-columns: 1fr;
     gap: 16px;
     padding: 14px;
@@ -3431,14 +3848,12 @@ html.lock{overflow:hidden}
    APPLICANTS REDESIGN — ULTRA COMPACT & MOBILE FIRST (Airbnb / Stripe Grade)
    ========================================================================== */
 
-/* 1. Mobile top bar hide when in applicants view */
-@media (max-width: 900px) {
-  .nm-explore-root[data-nav="applicants"] .top {
-    display: none !important;
-  }
-  .nm-explore-root[data-nav="applicants"] .pg {
-    padding-top: 0 !important;
-  }
+/* 1. Hide default top bar when in applicants view (desktop & mobile) so ap-slim-header is the ONLY header */
+.nm-explore-root[data-nav="applicants"] .top {
+  display: none !important;
+}
+.nm-explore-root[data-nav="applicants"] .pg {
+  padding-top: 0 !important;
 }
 
 /* 2. Container & Shell */
@@ -3463,6 +3878,14 @@ html.lock{overflow:hidden}
     flex-direction: column;
     gap: 12px;
     min-width: 0;
+    width: 100%;
+  }
+  .nm-explore-root .ap-left-col .apg {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+    width: 100% !important;
+    grid-template-columns: 1fr !important;
   }
   .nm-explore-root .ap-right-col {
     display: block !important;
@@ -3499,9 +3922,10 @@ html.lock{overflow:hidden}
   box-sizing: border-box;
 }
 
-:root:not([data-theme="light"]) .nm-explore-root .ap-slim-header,
-.nm-explore-root:not([data-theme="light"]) .ap-slim-header {
+:root[data-theme="dark"] .nm-explore-root .ap-slim-header,
+.nm-explore-root[data-theme="dark"] .ap-slim-header {
   background: rgba(26, 25, 24, 0.95);
+  border-bottom-color: rgba(255, 255, 255, 0.1);
 }
 
 .nm-explore-root .ap-hdr-left {
@@ -3997,13 +4421,14 @@ html.lock{overflow:hidden}
   border-color: rgba(134, 142, 150, 0.25);
 }
 
-/* Row 3: Tiny chips (max 3) + plain budget and move-in */
+/* Row 3: Tiny chips (max 2) + plain budget and move-in */
 .nm-explore-root .apc-row-3 {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 2px;
+  flex-wrap: wrap;
+  margin-top: 4px;
 }
 
 .nm-explore-root .apc-chips-strip {
@@ -4159,6 +4584,81 @@ html.lock{overflow:hidden}
   background: #fff5f5 !important;
   border-color: #e03131 !important;
   color: #e03131 !important;
+}
+
+@media (max-width: 640px) {
+  .nm-explore-root .ap-shell {
+    padding: 0 4px 80px !important;
+  }
+  .nm-explore-root .card.rm.apc {
+    padding: 10px 12px !important;
+    border-radius: 14px !important;
+  }
+  .nm-explore-root .apc-row-1 {
+    gap: 10px !important;
+  }
+  .nm-explore-root .apc-av-wrap .av2 {
+    width: 42px !important;
+    height: 42px !important;
+    min-width: 42px !important;
+    min-height: 42px !important;
+  }
+  .nm-explore-root .apc-name {
+    font-size: 14px !important;
+  }
+  .nm-explore-root .apc-headline {
+    font-size: 12px !important;
+  }
+  .nm-explore-root .apc-match-wrap {
+    flex-shrink: 0 !important;
+  }
+  .nm-explore-root .apc-match-wrap .mc {
+    height: 24px !important;
+    padding: 0 7px !important;
+    font-size: 11px !important;
+  }
+  .nm-explore-root .apc-row-3 {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 5px !important;
+    margin-top: 4px !important;
+  }
+  .nm-explore-root .apc-meta-plain {
+    font-size: 11.5px !important;
+  }
+  .nm-explore-root .apc-chips-strip {
+    gap: 4px !important;
+  }
+  .nm-explore-root .apc-chip {
+    font-size: 10.5px !important;
+    height: 19px !important;
+    padding: 0 6px !important;
+  }
+  .nm-explore-root .apc-actions-bar {
+    margin-top: 6px !important;
+    padding-top: 6px !important;
+    gap: 6px !important;
+  }
+  .nm-explore-root .apc-btn-msg {
+    height: 34px !important;
+    font-size: 12.5px !important;
+    padding: 0 12px !important;
+  }
+  .nm-explore-root .apc-icon-btn {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    min-height: 34px !important;
+  }
+  .nm-explore-root .ap-hint-card {
+    padding: 10px 12px !important;
+    gap: 10px !important;
+  }
+  .nm-explore-root .ap-hint-share-btn {
+    height: 30px !important;
+    padding: 0 10px !important;
+    font-size: 11.5px !important;
+  }
 }
 
 /* 8. 1-Applicant Hint Card */
