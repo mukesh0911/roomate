@@ -4139,12 +4139,19 @@ html.lock{overflow:hidden}
   bottom: 0;
   width: 24px;
   pointer-events: none;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.95) 100%);
+  background: linear-gradient(to right, rgba(255, 255, 255, 0), var(--bg, #f8f9fa));
 }
 
-:root:not([data-theme="light"]) .nm-explore-root .ap-stage-dock-v2::after,
-.nm-explore-root:not([data-theme="light"]) .ap-stage-dock-v2::after {
-  background: linear-gradient(90deg, rgba(26, 25, 24, 0) 0%, rgba(26, 25, 24, 0.95) 100%);
+:root[data-theme="dark"] .nm-explore-root .ap-stage-dock-v2::after,
+.nm-explore-root[data-theme="dark"] .ap-stage-dock-v2::after {
+  background: linear-gradient(to right, rgba(26, 25, 24, 0), var(--bg, #121110));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .nm-explore-root .ap-stage-dock-v2::after,
+  .nm-explore-root:not([data-theme="light"]) .ap-stage-dock-v2::after {
+    background: linear-gradient(to right, rgba(26, 25, 24, 0), var(--bg, #121110));
+  }
 }
 
 .nm-explore-root .ap-stage-scroller {

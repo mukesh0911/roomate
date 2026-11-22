@@ -2746,6 +2746,12 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const key = { me: "me", profile: "me", post: "post", applicants: "listings", compare: "listings" }[N] || N;
             document.querySelectorAll(".nv").forEach(function (b) { b.setAttribute("aria-current", b.dataset.n == key); });
             if (expRoot) expRoot.setAttribute("data-nav", N);
+            if (N === "applicants") {
+                const actChip = document.querySelector(".ap-stage-chip.active");
+                if (actChip && actChip.scrollIntoView) {
+                    try { actChip.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" }); } catch (e) { /* ignore */ }
+                }
+            }
             $("ap").textContent = (S.cat === 2 ? "Show " + rml().length + " roommates" : S.cat === 3 ? "Show " + pgl().length + " places" : "Show " + (S.cat === 0 ? mix().length : list().length) + " places");
             $("bv").textContent = S.max >= 100000 ? "Up to ₹1,00,000+" : "Up to " + fmt(S.max);
             const c = (S.max < 100000) + (S.move < 999) + (S.gender != "Any") + S.types.length + S.furn + S.ver + (S.hiMatch ? 1 : 0);
@@ -7488,8 +7494,6 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const L = ids.filter(function (i) {
                 const x = RM[i], s = stg(k, i);
                 if (!x) return false;
-                const u = x[17] || {};
-                if (u.role === 'admin' || u.isAdmin === true) return false;
                 if (f.st !== "All" && s !== f.st) return false;
                 if (f.q) {
                     const query = f.q.toLowerCase().trim();
@@ -9300,10 +9304,6 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                                     guests: u.guests,
                                 }
                             });
-                            // Admin accounts must NEVER appear as applicants shown to other users
-                            if (applicantRaw.role === 'admin' || applicantRaw.isAdmin === true) {
-                                return;
-                            }
                             const lObj = item.f ? Object.assign({}, item.f, { rent: item.rent, loc: item.loc, id: item.id }) : item;
                             const directMatch = computeMatch(lObj, applicantRaw);
                             const canonicalApplicantScore = directMatch && directMatch.score !== null
