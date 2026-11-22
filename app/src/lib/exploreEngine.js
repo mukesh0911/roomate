@@ -3858,6 +3858,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
 
             ov.classList.add("o");
+            const closeBtn = ov.querySelector("[data-close-breakdown]");
+            if (closeBtn && typeof closeBtn.focus === "function") { setTimeout(function () { closeBtn.focus(); }, 40); }
             try {
                 if (!window.history.state || window.history.state.modalOverlay !== 'breakdown') {
                     window.history.pushState({ ...window.history.state, modalOverlay: 'breakdown' }, '', window.location.href);
@@ -8348,6 +8350,28 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             return h;
         };
         addDocListener("keydown", function (e) {
+            const breakdownOv = $("nm-breakdown-ov");
+            if (breakdownOv && breakdownOv.classList.contains("o")) {
+                if (e.key === "Escape") {
+                    e.preventDefault();
+                    closeMatchBreakdown();
+                    return;
+                }
+                if (e.key === "Tab") {
+                    const focusables = breakdownOv.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+                    if (focusables.length) {
+                        const first = focusables[0];
+                        const last = focusables[focusables.length - 1];
+                        if (e.shiftKey && document.activeElement === first) {
+                            e.preventDefault();
+                            last.focus();
+                        } else if (!e.shiftKey && document.activeElement === last) {
+                            e.preventDefault();
+                            first.focus();
+                        }
+                    }
+                }
+            }
             if (e.key != "Escape")
                 return;
             if ($("cfo").classList.contains("o"))
