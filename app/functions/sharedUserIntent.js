@@ -1,4 +1,4 @@
-// Generated from src/lib/userIntent.ts (e9028f15830c5db2f56cd411cd05704ae88efb5d4ddbdfa823429596897639c8).
+// Generated from src/lib/userIntent.ts (273dd6948a1c2171839a83ac41c912d70f8c26f3807a7ba054823415947d3ddf).
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -147,7 +147,7 @@ function buildCanonicalPreferencesFromLegacy(profile) {
     isActivelySearching: profile?.status === "active" && profile?.onboardingComplete === true
   };
 }
-function resolveUserHousingIntent(user, userListings) {
+function resolveUserHousingIntent(user, userListings, options) {
   const rawSources = {
     declaredIntents: user?.housingPreferences?.activeIntents,
     legacyIntent: user?.housingIntent,
@@ -204,7 +204,7 @@ function resolveUserHousingIntent(user, userListings) {
       rawSources
     };
   }
-  if (role === "admin") {
+  if (role === "admin" && !user.housingPreferences?.preferredCities?.length && !user.housingPreferences?.budgetMax && !user.budget && !user.housingIntent) {
     return {
       activeIntents: [],
       isLookingForRoom: false,
@@ -288,14 +288,14 @@ function resolveUserHousingIntent(user, userListings) {
   const isLookingForRoom = intents.includes("find_room");
   const isTeamUpSeeker = intents.includes("team_up");
   const needsIntentCompletion = !isPropertyHost && intents.length === 0;
-  const isActivelySearching = user.housingPreferences?.isActivelySearching !== false && user.isActivelySearching !== false && user.roommateDiscoveryEnabled !== false;
+  const isActivelySearching = user.housingPreferences?.isActivelySearching !== false && user.isActivelySearching !== false && (user.roommateDiscoveryEnabled !== false || options?.allowFindRoomSeekers === true || Boolean(validLiveInListing));
   let isDiscoveryEligible = false;
   let discoveryIneligibilityReason = void 0;
   if (status === "banned") {
     discoveryIneligibilityReason = "banned";
   } else if (status === "suspended") {
     discoveryIneligibilityReason = "suspended";
-  } else if (role === "admin" || user.isAdmin === true) {
+  } else if ((role === "admin" || user.isAdmin === true) && (!user.housingPreferences?.preferredCities?.length && !user.housingPreferences?.budgetMax && !user.budget && !user.housingIntent)) {
     discoveryIneligibilityReason = "admin";
   } else if (!isActivelySearching) {
     discoveryIneligibilityReason = "inactive_search";
@@ -310,7 +310,11 @@ function resolveUserHousingIntent(user, userListings) {
   } else if (claimsHaveRoom && !hasValidAvailableRoom) {
     discoveryIneligibilityReason = "have_room_unverified_listing";
   } else if (isLookingForRoom) {
-    discoveryIneligibilityReason = "find_room_only";
+    if (options?.allowFindRoomSeekers === true) {
+      isDiscoveryEligible = true;
+    } else {
+      discoveryIneligibilityReason = "find_room_only";
+    }
   } else {
     discoveryIneligibilityReason = "no_active_intent";
   }

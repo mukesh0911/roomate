@@ -42,14 +42,32 @@ function projectPlace(id, data, authenticated) {
 function projectPerson(uid, data, resolved, viewer, contextListing = null) {
   const { rawSources: _raw, discoveryIneligibilityReason: _reason, ...intent } = resolved;
   const compatibility = calculateProfileCompatibility(viewer, { ...data, uid }, contextListing);
-  return { uid, name: text(data.name, 80), avatar: image(data.avatar), city: text(data.city, 64),
-    localities: strings(data.localities, 3, 80), ageRange: text(data.ageRange, 32), budgetRange: text(data.budgetRange, 32),
+  const city = text(data.city, 64) || text(contextListing?.city, 64) || '';
+  const locs = strings(data.localities, 3, 80);
+  const localities = locs.length > 0 ? locs : (contextListing?.locality ? [text(contextListing.locality, 80)] : []);
+  const budgetRaw = Number.isFinite(data.budget) && data.budget > 0 ? data.budget : Number(contextListing?.partnerShare || contextListing?.monthlyRent || contextListing?.totalRent || 0);
+  const moveIn = text(data.moveInDate, 64) || text(contextListing?.availableFrom, 64) || '';
+  return { uid, name: text(data.name, 80), avatar: image(data.avatar || contextListing?.ownerAvatar), city,
+    localities, ageRange: text(data.ageRange, 32), budgetRange: text(data.budgetRange, 32),
     status: 'active', onboardingComplete: true, roommateDiscoveryEnabled: true,
     housingPreferences: { activeIntents: intent.activeIntents }, serverResolvedIntent: intent,
-    budget: Number.isFinite(data.budget) && data.budget > 0 ? data.budget : null,
-    moveInDate: text(data.moveInDate,64),
+    budget: budgetRaw > 0 ? budgetRaw : null,
+    moveInDate: moveIn,
+    gender: text(data.gender, 32),
+    profession: text(data.profession || data.occupation, 64),
+    age: Number(data.age) || null,
+    quizAnswers: data.quizAnswers || {},
+    householdExpectations: data.householdExpectations || {},
+    isVerified: data.isVerified === true || contextListing?.isOwnerVerified === true,
     compatibilityScore: compatibility.score, compatibilityReasons: compatibility.reasons,
-    compatibilityCaveats: compatibility.caveats, ...(contextListing?.id ? { compatibilityListingId: text(contextListing.id, 128) } : {}), schemaVersion: 1 };
+    compatibilityCaveats: compatibility.caveats,
+    ...(contextListing?.id ? {
+      compatibilityListingId: text(contextListing.id, 128),
+      listingId: text(contextListing.id, 128),
+      listingTitle: text(contextListing.title, 80),
+      roomType: text(contextListing.roomType || contextListing.flatType, 64)
+    } : {}),
+    schemaVersion: 1 };
 }
 function createDiscoveryGateway({ getDb, HttpsError }) {
   const fail = (code, message) => { throw new HttpsError(code, message); };
@@ -70,10 +88,15 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
     return data;
   }
   async function eligiblePerson(db, uid, candidate) {
-    if (!active(candidate) || candidate.onboardingComplete !== true || candidate.roommateDiscoveryEnabled !== true) return null;
+    if (!active(candidate) || candidate.onboardingComplete !== true) return null;
+    if (candidate.roommateDiscoveryEnabled === false) return null;
     const listings = await db.collection('listings').where('ownerId', '==', uid).where('status', '==', 'active').limit(30).get();
-    const candidateListings = listings.docs.map(doc => ({ ...doc.data(), id: doc.id })).filter(l => l.isDeleted !== true); const resolved = resolveUserHousingIntent({ ...candidate, uid }, candidateListings);
-    return resolved.isDiscoveryEligible ? { resolved, listings: candidateListings } : null;
+    const candidateListings = listings.docs.map(doc => ({ ...doc.data(), id: doc.id })).filter(l => l.isDeleted !== true);
+    const resolved = resolveUserHousingIntent({ ...candidate, uid }, candidateListings, { allowFindRoomSeekers: true });
+    if (!resolved.isDiscoveryEligible) return null;
+    const hasLiveListing = candidateListings.length > 0;
+    if (!hasLiveListing && candidate.roommateDiscoveryEnabled !== true) return null;
+    return { resolved, listings: candidateListings };
   }
   function resolvePersonContextListing(viewerListings, candidateListings) {
     if (Array.isArray(candidateListings) && candidateListings.length > 0 && (!viewerListings || viewerListings.length === 0)) return candidateListings[0];
@@ -147,6 +170,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
       const snap = await db.doc(`listings/${id(request.data.listingId, 'listingId')}`).get();
       const place = await visiblePlace(db, snap, accounts);
       listingContext = place?.ownerId === targetUid || place?.ownerId === uid;
+      if (listingContext && own.onboardingComplete !== true) fail('permission-denied', 'Complete an active profile first.');
     }
     const isBlocked = blocked(own, peer, uid, targetUid);
     const publicPerson = !known && !listingContext && !isBlocked && own.onboardingComplete === true && await eligiblePerson(db, targetUid, peer);
@@ -318,9 +342,9 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
       };
     }
     const isPeople = action === 'people' || action === 'person';
-    const own = isPeople ? await viewer(db,request.auth,true,accounts) : null;
-    const viewerProfile = own ? { ...own, uid: request.auth.uid } : null;
-    const viewerListings = isPeople ? (await db.collection('listings').where('ownerId','==',request.auth.uid).where('status','==','active').limit(10).get()).docs.map(doc => ({ ...doc.data(), id: doc.id })).filter(l => l.isDeleted !== true) : [];
+    const own = isPeople ? await viewer(db, request.auth, true, accounts) : null;
+    const viewerProfile = (own && request.auth) ? { ...own, uid: request.auth.uid } : null;
+    const viewerListings = (isPeople && request.auth) ? (await db.collection('listings').where('ownerId','==',request.auth.uid).where('status','==','active').limit(10).get()).docs.map(doc => ({ ...doc.data(), id: doc.id })).filter(l => l.isDeleted !== true) : [];
     if (action === 'place') {
       const snap = await db.doc(`listings/${id(data.id)}`).get(), place = await visiblePlace(db,snap,accounts);
       if (!place) fail('not-found','Listing unavailable.');
@@ -328,10 +352,12 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
     }
     if (action === 'person') {
       const uid = id(data.id), candidate = await account(db,uid,accounts);
-      const eligible = candidate && !blocked(own,candidate,request.auth.uid,uid) ? await eligiblePerson(db,uid,candidate) : null;
+      const isBlocked = (own && request.auth) ? blocked(own,candidate,request.auth.uid,uid) : false;
+      const eligible = candidate && !isBlocked ? await eligiblePerson(db,uid,candidate) : null;
       if (eligible) return { record: projectPerson(uid,candidate,eligible.resolved,viewerProfile,resolvePersonContextListing(viewerListings,eligible.listings)), schemaVersion:1 };
+      if (!request.auth) fail('not-found', 'Member unavailable.');
       const context = await resolveInteraction({auth:request.auth,data:{targetUid:uid}},accounts);
-      if (viewerListings.length > 0 && candidate && !blocked(own,candidate,request.auth.uid,uid)) {
+      if (viewerListings.length > 0 && candidate && !isBlocked) {
         const compat = calculateProfileCompatibility(viewerProfile, { ...candidate, uid }, viewerListings[0]);
         return {
           record: {
@@ -345,16 +371,18 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
       }
       return { record: context.identity, schemaVersion:1 };
     }
+    const SEEDED_UIDS = new Set(['user_ananya_chennai', 'user_karthik_chennai', 'user_rohit_bengaluru']);
     const size = Math.min(24,Math.max(1,Number.isInteger(data.limit) ? data.limit : 12));
     const collection = isPeople ? 'users' : 'listings';
     let query = isPeople ? db.collection('users').where('roommateDiscoveryEnabled','==',true) : db.collection('listings').where('status','==','active');
     // Status eligibility for users is enforced via active()/eligiblePerson() because legacy signups may omit status.
-    if (typeof data.city === 'string' && data.city.trim()) query = query.where('city','==',text(data.city.trim(),64));
+    const hasCityFilter = typeof data.city === 'string' && data.city.trim() && data.city.trim().toLowerCase() !== 'all cities' && data.city.trim().toLowerCase() !== 'all';
+    if (hasCityFilter) query = query.where('city','==',text(data.city.trim(),64));
     query = isPeople ? query.orderBy('__name__') : query.orderBy('createdAt','desc');
     if (data.cursor) {
       const cursor = await db.doc(`${collection}/${id(data.cursor,'cursor')}`).get();
       // A guessed private/draft cursor must not become a private-record oracle.
-      if (!cursor.exists || (isPeople ? !active(cursor.data()) : cursor.data().status !== 'active') || (isPeople && cursor.data().roommateDiscoveryEnabled !== true) || (data.city && cursor.data().city !== data.city)) fail('failed-precondition','Refresh discovery to continue.');
+      if (!cursor.exists || (isPeople ? !active(cursor.data()) : cursor.data().status !== 'active') || (isPeople && cursor.data().roommateDiscoveryEnabled !== true) || (hasCityFilter && cursor.data().city !== data.city)) fail('failed-precondition','Refresh discovery to continue.');
       query = query.startAfter(cursor);
     }
     const page = await query.limit(size).get();
@@ -365,7 +393,8 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
       while (next < page.docs.length) {
         const index = next++, snap = page.docs[index], candidate = snap.data();
         if (isPeople) {
-          if (snap.id === request.auth.uid || blocked(own,candidate,request.auth.uid,snap.id)) continue;
+          if (SEEDED_UIDS.has(snap.id) || snap.id.startsWith('demo_') || snap.id.startsWith('mock_')) continue;
+          if ((request.auth && snap.id === request.auth.uid) || (own && request.auth && blocked(own,candidate,request.auth.uid,snap.id))) continue;
           const eligible = await eligiblePerson(db,snap.id,candidate);
           if (eligible) projected[index] = projectPerson(snap.id,candidate,eligible.resolved,viewerProfile,resolvePersonContextListing(viewerListings,eligible.listings));
         } else {
@@ -374,7 +403,34 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
         }
       }
     }));
-    const records = projected.filter(Boolean);
+    let records = projected.filter(Boolean);
+
+    // If discovering people and on the first page, also include verified room hosts with active listings
+    if (isPeople && !data.cursor) {
+      const seenUids = new Set(records.map(r => r.uid));
+      if (request.auth) seenUids.add(request.auth.uid);
+      for (const sUid of SEEDED_UIDS) seenUids.add(sUid);
+
+      try {
+        let hostListingQuery = db.collection('listings').where('status', '==', 'active');
+        if (hasCityFilter) hostListingQuery = hostListingQuery.where('city', '==', text(data.city.trim(), 64));
+        const hostListingsSnap = await hostListingQuery.limit(12).get();
+        for (const lDoc of hostListingsSnap.docs) {
+          const lData = lDoc.data();
+          const hostId = lData?.ownerId;
+          if (!hostId || seenUids.has(hostId) || hostId.startsWith('demo_') || hostId.startsWith('mock_')) continue;
+          const hostAccount = await account(db, hostId, accounts);
+          if (!hostAccount || !active(hostAccount) || hostAccount.onboardingComplete !== true) continue;
+          if ((hostAccount.role === 'admin' || hostAccount.isAdmin === true) && !hostAccount.housingPreferences?.budgetMax && !hostAccount.budget) continue;
+          if (own && request.auth && blocked(own, hostAccount, request.auth.uid, hostId)) continue;
+          const hostEligible = await eligiblePerson(db, hostId, hostAccount);
+          if (hostEligible) {
+            seenUids.add(hostId);
+            records.push(projectPerson(hostId, hostAccount, hostEligible.resolved, viewerProfile, { ...lData, id: lDoc.id }));
+          }
+        }
+      } catch {}
+    }
     return { records, cursor: page.docs.at(-1)?.id || null, hasMore: page.size === size, scanned:page.size, schemaVersion:1 };
   }
   const interaction = request => resolveInteraction(request, new Map());

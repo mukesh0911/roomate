@@ -146,7 +146,7 @@ describe('production readiness backend behavior', () => {
   });
 
   it('continues after the last consumed user when a later batch fills the page early', async () => {
-    const first = person('a'); const excluded = person('b', 'find_room');
+    const first = person('a'); const excluded = { id: 'b', data: () => ({ name: 'b', status: 'banned', role: 'seeker' }) };
     const second = person('c'); const remainder = person('d');
     fake.getDocs.mockResolvedValueOnce(page([first, excluded])).mockResolvedValueOnce(page([second, remainder]));
     const result = await fetchBoundedExploreRoommates({ currentUid: 'me', pageSize: 2, maxReadBudget: 8 });
@@ -160,7 +160,9 @@ describe('production readiness backend behavior', () => {
   });
 
   it('read budget limits scan size and exhaustion preserves continuation', async () => {
-    fake.getDocs.mockResolvedValueOnce(page([person('a', 'find_room'), person('b', 'find_room')]));
+    const excluded1 = { id: 'a', data: () => ({ name: 'a', status: 'banned', role: 'seeker' }) };
+    const excluded2 = { id: 'b', data: () => ({ name: 'b', status: 'banned', role: 'seeker' }) };
+    fake.getDocs.mockResolvedValueOnce(page([excluded1, excluded2]));
     const result = await fetchBoundedExploreRoommates({ currentUid: 'me', pageSize: 12, maxReadBudget: 2 });
     expect(fake.getDocs.mock.calls[0][0].constraints).toContainEqual({ limit: 2 });
     expect(result.totalDocsRead).toBe(2);

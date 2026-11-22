@@ -298,7 +298,8 @@ export function buildCanonicalPreferencesFromLegacy(profile: any): UserHousingPr
  */
 export function resolveUserHousingIntent(
   user: Partial<UserProfile> | any | null | undefined,
-  userListings?: ListingVerificationContext[] | ListingVerificationContext | null
+  userListings?: ListingVerificationContext[] | ListingVerificationContext | null,
+  options?: { allowFindRoomSeekers?: boolean }
 ): ResolvedHousingIntent {
   const rawSources = {
     declaredIntents: user?.housingPreferences?.activeIntents,
@@ -363,7 +364,7 @@ export function resolveUserHousingIntent(
     };
   }
 
-  if (role === 'admin') {
+  if (role === 'admin' && !user.housingPreferences?.preferredCities?.length && !user.housingPreferences?.budgetMax && !user.budget && !user.housingIntent) {
     return {
       activeIntents: [],
       isLookingForRoom: false,
@@ -513,13 +514,10 @@ export function resolveUserHousingIntent(
   const isActivelySearching =
     user.housingPreferences?.isActivelySearching !== false &&
     user.isActivelySearching !== false &&
-    user.roommateDiscoveryEnabled !== false;
+    (user.roommateDiscoveryEnabled !== false || options?.allowFindRoomSeekers === true || Boolean(validLiveInListing));
 
-  // Roommate discovery eligibility (Phase 2):
-  // Include A: Team-Up Seekers (isTeamUpSeeker === true)
-  // Include B: Live-in Hosts (isLiveInHost === true)
-  // Exclude: Commercial landlords without Team-Up intent, admin, banned, suspended,
-  //          inactive search, incomplete intent, ambiguous listing associations, and find_room-only users.
+  // Roommate discovery eligibility:
+  // Include: Team-Up Seekers, Live-in Hosts, and Room Seekers (when allowFindRoomSeekers enabled)
   let isDiscoveryEligible = false;
   let discoveryIneligibilityReason: ResolvedHousingIntent['discoveryIneligibilityReason'] = undefined;
 
@@ -527,14 +525,13 @@ export function resolveUserHousingIntent(
     discoveryIneligibilityReason = 'banned';
   } else if (status === 'suspended') {
     discoveryIneligibilityReason = 'suspended';
-  } else if (role === 'admin' || user.isAdmin === true) {
+  } else if ((role === 'admin' || user.isAdmin === true) && (!user.housingPreferences?.preferredCities?.length && !user.housingPreferences?.budgetMax && !user.budget && !user.housingIntent)) {
     discoveryIneligibilityReason = 'admin';
   } else if (!isActivelySearching) {
     discoveryIneligibilityReason = 'inactive_search';
   } else if (isPropertyHost && !isTeamUpSeeker) {
     discoveryIneligibilityReason = 'commercial_landlord_only';
   } else if (isTeamUpSeeker) {
-    // Both pure Team-Up seekers and dual-role commercial landlords with genuine team_up intent qualify
     isDiscoveryEligible = true;
   } else if (isLiveInHost) {
     isDiscoveryEligible = true;
@@ -543,8 +540,11 @@ export function resolveUserHousingIntent(
   } else if (claimsHaveRoom && !hasValidAvailableRoom) {
     discoveryIneligibilityReason = 'have_room_unverified_listing';
   } else if (isLookingForRoom) {
-    // Room seekers looking for physical units belong in Rooms & Flats, not Roommates
-    discoveryIneligibilityReason = 'find_room_only';
+    if (options?.allowFindRoomSeekers === true) {
+      isDiscoveryEligible = true;
+    } else {
+      discoveryIneligibilityReason = 'find_room_only';
+    }
   } else {
     discoveryIneligibilityReason = 'no_active_intent';
   }

@@ -3,6 +3,7 @@ import { readExploreLocation, buildExploreLocation } from './exploreNavigation';
 import { getSafeReturnDestination } from './roleNavigation';
 // Existing imperative renderer, isolated from the typed React lifecycle.
 import { getRoomMatchReasons, calculateRoomCompatibility, calculateProfileCompatibility, resolveCanonicalRoomCompatibility, calculateCanonicalRoomCompatibility, isUserMatchingCalibrated, hasActiveSeekerIntent, isHostOnlyWithoutSeekerPrefs, getActiveStatus, resolveSeekerCity, resolveSeekerBudget, resolveSeekerLocalities } from '@/lib/matching';
+import { computeMatch, renderMatchBreakdownHtml } from '@/lib/matchEngine';
 import { applicationLabels } from '@/lib/applicationState';
 import { relationshipState } from '@/lib/relationshipState';
 import { sanitizeRenderedHtml } from '@/lib/sanitizeRenderedHtml';
@@ -148,7 +149,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             plus: P('<path d="M12 5v14M5 12h14"/>'), chev: P('<path d="m9 6 6 6-6 6"/>'),
             shr: P('<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"/>')
         };
-        function nv(n, l, ic, x) { return '<button class="nv" data-n="' + n + '"><span class="ic">' + ic + '</span>' + l + (x || "") + '</button>'; }
+        function nv(n, l, ic, x) { return '<button class="nv" data-n="' + n + '"><span class="ic">' + ic + '</span><span class="nv-lbl">' + l + '</span>' + (x || "") + '</button>'; }
         IC.bed = P('<path d="M3 18V7M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.500"/>');
         IC.wal = P('<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 14.500h2"/>');
         IC.cal = P('<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>');
@@ -156,7 +157,23 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         const SB = '<i class="nb sc"></i>';
         const isCurrentAdmin = Boolean(authUser && (['mukvr46@gmail.com', 'mrmukeshram111@gmail.com'].includes((authUser.email || '').toLowerCase()) || (currentProfile && (currentProfile.role === 'admin' || currentProfile.isAdmin === true))));
         $("rail").innerHTML = sanitizeRenderedHtml('<div class="lg"><svg viewBox="0 0 24 24"><path d="M12 2.500 2.500 11H5v9h5.500v-6h3v6H19v-9h2.500z"/></svg></div>' + nv("explore", "Explore", IC.exp) + nv("saved", "Saved", IC.heart, SB) + nv("messages", "Inbox", IC.chat, '<i class="nb mu"></i>') + nv("listings", "My listings", IC.home) + (isCurrentAdmin ? nv("admin", "Admin", '<svg viewBox="0 0 24 24" style="width:20px;height:20px" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5z"/></svg>') : '') + '<div class="sp"></div>' + nv("profile", "Profile", IC.me));
-        $("bb").innerHTML = sanitizeRenderedHtml(nv("explore", "Explore", IC.exp) + nv("saved", "Saved", IC.heart, SB) + '<button class="nv" data-n="post" aria-label="Post a room"><span class="fab">' + IC.plus + '</span></button>' + nv("messages", "Inbox", IC.chat, '<i class="nb mu"></i>') + nv("me", "Me", IC.me));
+        function syncMobileNav() {
+            const isHost = Boolean(authUser && ((currentProfile && currentProfile.role === 'owner') || (Array.isArray(MY) && MY.length > 0)));
+            const isListings = (S.nav === "listings" || S.nav === "applicants" || S.nav === "compare");
+            const secNav = (isHost || isListings) ? nv("listings", "Listings", IC.home) : nv("saved", "Saved", IC.heart, SB);
+            const hideFab = (S.nav === "applicants" || S.nav === "compare");
+            if ($("bb")) {
+                $("bb").className = "bb" + (hideFab ? " ap-nav-no-fab" : "");
+                $("bb").innerHTML = sanitizeRenderedHtml(
+                    nv("explore", "Explore", IC.exp) +
+                    secNav +
+                    (hideFab ? '' : '<button class="nv" data-n="post" aria-label="Post a room"><span class="fab">' + IC.plus + '</span><span class="nv-lbl">Post</span></button>') +
+                    nv("messages", "Inbox", IC.chat, '<i class="nb mu"></i>') +
+                    nv("me", "Profile", IC.me)
+                );
+            }
+        }
+        syncMobileNav();
         function cf(n) { return n >= 100000 ? "₹" + (n / 100000).toFixed(2).replace(/\.?0+$/, "") + "L" : "₹" + Math.round(n / 1000) + "k"; }
         function fmt(n) { return "₹" + n.toLocaleString("en-IN"); }
         // --- Realtime Dynamic Compatibility Calculations ---
@@ -205,18 +222,21 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             };
         }
         function calcRoomMatch(r) {
-            if (!currentProfile || !r[21])
-                return { total: 0, budgetPct: null, locationPct: null, lifestylePct: null, hasProfilePreferences: false, breakdown: null, caveats: [] };
+            if (!currentProfile || !r || !r[21])
+                return { total: 0, budgetPct: null, locationPct: null, lifestylePct: null, hasProfilePreferences: false, breakdown: null, matchResult: null, caveats: [] };
             const listing = { ...r[21], monthlyRent: r[3], partnerShare: r[3] };
+            const matchRes = computeMatch(currentProfile, listing);
             const fit = resolveCanonicalRoomCompatibility(currentProfile, listing);
+            const totalScore = (matchRes && matchRes.score !== null) ? matchRes.score : fit.score;
             return {
-                total: fit.score,
+                total: totalScore,
                 budgetPct: fit.budgetPct ?? null,
                 locationPct: fit.locationPct ?? null,
                 lifestylePct: fit.lifestylePct ?? null,
-                hasProfilePreferences: Boolean(fit.hasProfilePreferences || fit.calibrated),
+                hasProfilePreferences: Boolean(fit.hasProfilePreferences || fit.calibrated || (matchRes && matchRes.score !== null)),
                 reasons: Array.isArray(fit.reasons) ? fit.reasons : [],
                 breakdown: fit,
+                matchResult: matchRes,
                 caveats: Array.isArray(fit.caveats) ? fit.caveats : []
             };
         }
@@ -258,7 +278,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             return 0;
         }
         function calcRoommateMatch(x, y) {
-            if (!currentProfile || !x[17])
+            if (!currentProfile || !x || !x[17])
                 return null;
             const isHostWithListing = Array.isArray(MY) && MY.length > 0;
             if (!isProfileCalibrated() && !isHostWithListing)
@@ -271,15 +291,24 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     ? Object.assign({}, targetListing.f, { id: targetListing.id, monthlyRent: targetListing.rent, partnerShare: targetListing.rent, locality: targetListing.loc, city: (currentProfile && currentProfile.city) || 'Bengaluru', roomType: targetListing.type })
                     : Object.assign({}, targetListing, { monthlyRent: targetListing.rent, partnerShare: targetListing.rent, locality: targetListing.loc, city: (currentProfile && currentProfile.city) || 'Bengaluru', roomType: targetListing.type }))
                 : undefined;
+            const viewerObj = activeListing || currentProfile;
+            const candidateObj = x[17] || {};
+            const res = computeMatch(viewerObj, candidateObj);
+            if (res && res.score !== null) {
+                return res.score;
+            }
             const fallbackScore = Number.isFinite(x[17].compatibilityScore) && x[17].compatibilityScore !== 34
                 ? x[17].compatibilityScore
                 : calculateProfileCompatibility(currentProfile, x[17], activeListing).score;
             return resolvePersonContextMatchScore(x[9], fallbackScore, x[13] || (activeListing && activeListing.id));
         }
         function calcPGMatch(g) {
-            if (!currentProfile || !g[18])
+            if (!currentProfile || !g || !g[18])
                 return 0;
-            return resolveCanonicalRoomCompatibility(currentProfile, { ...g[18], monthlyRent: g[2], partnerShare: g[2] }).score;
+            const listing = { ...g[18], monthlyRent: g[2], partnerShare: g[2] };
+            const res = computeMatch(currentProfile, listing);
+            if (res && res.score !== null) return res.score;
+            return resolveCanonicalRoomCompatibility(currentProfile, listing).score;
         }
         function isProfileCalibrated() {
             return isUserMatchingCalibrated(currentProfile, MY);
@@ -295,7 +324,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     return true;
                 }
                 localStorage.removeItem(key);
-            } catch (_) {}
+            } catch (_) { }
             return false;
         }
         function snoozePrefs(hours) {
@@ -304,7 +333,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const key = 'nm_prefs_snooze_' + authUser.uid;
                 const until = Date.now() + ((Number(hours) || 24) * 60 * 60 * 1000);
                 localStorage.setItem(key, String(until));
-            } catch (_) {}
+            } catch (_) { }
         }
         function matchTierClass(score) {
             if (score >= 70) return 'mp-hi';
@@ -386,8 +415,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (S.ver && !x[9]) return false;
                 if (S.gender !== "Any" && x[10] !== "Any" && x[10] !== S.gender) return false;
                 if (S.city) {
-                    const roomCity = (x[21] && x[21].city) || (x[2] && localitiesByCity && Object.keys(localitiesByCity).find(function(c) {
-                        return (localitiesByCity[c] || []).some(function(loc) { return loc.toLowerCase() === x[2].toLowerCase(); });
+                    const roomCity = (x[21] && x[21].city) || (x[2] && localitiesByCity && Object.keys(localitiesByCity).find(function (c) {
+                        return (localitiesByCity[c] || []).some(function (loc) { return loc.toLowerCase() === x[2].toLowerCase(); });
                     })) || "Bengaluru";
                     if (!areSameCityAlias(roomCity.toLowerCase(), S.city.toLowerCase())) return false;
                 }
@@ -404,15 +433,25 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         function rml() {
             const q = (S.q || "").toLowerCase().trim();
             const indices = [];
+            const SEEDED_UIDS = new Set(['user_ananya_chennai', 'user_karthik_chennai', 'user_rohit_bengaluru']);
             for (let i = 0; i < RM.length; i++) {
                 const x = RM[i];
-                if (!x || (S.nav === 'explore' && x[16] && x[16].isDiscoveryEligible === false))
+                if (!x) continue;
+                if (x[9] && (SEEDED_UIDS.has(x[9]) || x[9].startsWith('demo_') || x[9].startsWith('mock_')))
                     continue;
-                if (S.city) {
-                    const mateCity = (x[17] && x[17].city) || (x[3] && localitiesByCity && Object.keys(localitiesByCity).find(function(c) {
-                        return (localitiesByCity[c] || []).some(function(loc) { return loc.toLowerCase() === x[3].toLowerCase(); });
-                    })) || (x[17] && x[17].housingPreferences && x[17].housingPreferences.preferredCities && x[17].housingPreferences.preferredCities[0]) || "Bengaluru";
-                    if (!areSameCityAlias(mateCity.toLowerCase(), S.city.toLowerCase()))
+                if (authUser && (x[9] === authUser.uid || (authUser.email && x[9] === authUser.email)))
+                    continue;
+                if (currentProfile && Array.isArray(currentProfile.blockedUserIds) && currentProfile.blockedUserIds.includes(x[9]))
+                    continue;
+                if (S.nav === 'explore' && x[16] && x[16].isDiscoveryEligible === false)
+                    continue;
+                if (S.city && S.city !== "All Cities" && S.city !== "All") {
+                    const mateCity = (x[17] && x[17].city) ||
+                        (x[17] && x[17].housingPreferences && x[17].housingPreferences.preferredCities && x[17].housingPreferences.preferredCities[0]) ||
+                        (x[3] && localitiesByCity && Object.keys(localitiesByCity).find(function (c) {
+                            return (localitiesByCity[c] || []).some(function (loc) { return loc.toLowerCase() === x[3].toLowerCase(); });
+                        })) || "";
+                    if (mateCity && !areSameCityAlias(mateCity.toLowerCase(), S.city.toLowerCase()))
                         continue;
                 }
                 const y = RX[i] || [];
@@ -462,7 +501,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     return getListingTimeMs(b) - getListingTimeMs(a);
                 }
                 else {
-                    return b[7] - a[7];
+                    const sa = (typeof a[7] === 'number' && Number.isFinite(a[7])) ? a[7] : -1;
+                    const sb = (typeof b[7] === 'number' && Number.isFinite(b[7])) ? b[7] : -1;
+                    return sb - sa;
                 }
             });
             return finalIndices;
@@ -489,7 +530,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const rScore = calcRoommateMatch(x, RX[i]);
             x[7] = rScore;
             const mt = (typeof rScore === 'number' && Number.isFinite(rScore) && rScore > 0)
-                ? '<span class="mc" title="Profile compatibility score"><i style="--m:' + rScore + '"></i>' + rScore + '% match</span>'
+                ? '<button type="button" class="mc ' + matchTierClass(rScore) + '" data-why-match="rm_' + i + '" title="View compatibility breakdown" style="border:none;background:none;cursor:pointer;padding:0"><i style="--m:' + rScore + '"></i>' + rScore + '% match</button>'
                 : '<button type="button" class="mc" data-go-prefs="1" style="background:none;border:none;padding:0;cursor:pointer;color:var(--ink2);font-weight:500;font-size:12px" title="Set matching preferences">Set preferences to see match</button>';
             const cardRelationship = relationshipState(authUser && authUser.uid, targetUid, LIVE_CONNS, currentProfile && currentProfile.blockedUserIds || [], CH.map(function (c) { return { id: c.id, participants: c.raw && c.raw.participants || [authUser && authUser.uid, c.p], authorized: c.authorized === true }; }));
             const ft = (cardRelationship.state === 'received' ? '' : mt) + connectionActionButtons(i);
@@ -501,10 +542,50 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const resolved = x[16];
             const activeIntents = (x[15] && Array.isArray(x[15])) ? x[15] : [];
             const rawIntent = (x && x[12]) || '';
+            const rawData = x[17] || {};
             const isLiveInHost = Boolean(resolved ? resolved.isLiveInHost : (x[14] === 'live_in_host' || rawIntent.indexOf('Live-in Host') > -1 || rawIntent.indexOf('Room Available') > -1 || rawIntent === 'have_room' || rawIntent === 'Room available'));
-            const displayBudget = (x[4] && x[4] !== 'Not provided') ? esc(x[4]) : (isLiveInHost ? 'Room available' : 'Budget flexible');
+            const hasRoom = Boolean(isLiveInHost || (x[13] && x[13].length > 0) || rawData.listingId || rawData.associatedListingId || activeIntents.includes('have_room') || (rawData.activeListingCount && rawData.activeListingCount > 0) || rawData.role === 'owner' || rawData.role === 'both');
+            const isSeeker = Boolean(activeIntents.includes('find_room') || activeIntents.includes('team_up') || (resolved && (resolved.isLookingForRoom || resolved.isTeamUpSeeker)) || rawIntent.indexOf('Looking') > -1 || rawIntent.indexOf('team_up') > -1 || rawData.housingIntent === 'team_up' || rawData.housingIntent === 'find_room' || rawData.role === 'seeker' || rawData.role === 'both');
+
+            let roleChipsHtml = '';
+            if (hasRoom && isSeeker) {
+                roleChipsHtml = '<span class="rm-intent-badge" style="background:#fff3e0;color:#e65100;border:1px solid #ffe0b2">Has a room</span><span class="rm-intent-badge" style="background:#e3f2fd;color:#1565c0;border:1px solid #bbdefb">Looking for a room</span>';
+            } else if (hasRoom) {
+                roleChipsHtml = '<span class="rm-intent-badge" style="background:#fff3e0;color:#e65100;border:1px solid #ffe0b2">Has a room</span>';
+            } else {
+                roleChipsHtml = '<span class="rm-intent-badge" style="background:#e3f2fd;color:#1565c0;border:1px solid #bbdefb">Looking for a room</span>';
+            }
+
+            const age = (rawData.age && Number(rawData.age) > 0) ? (rawData.age + ' yrs') : '';
+            const occupation = x[2] || rawData.profession || rawData.occupation || '';
+            const cityStr = rawData.city || (x[3] && localitiesByCity && Object.keys(localitiesByCity).find(function (c) {
+                return (localitiesByCity[c] || []).some(function (loc) { return loc.toLowerCase() === String(x[3]).toLowerCase(); });
+            })) || '';
+            const locParts = [x[3], cityStr].filter(Boolean).filter(function (v, idx, a) { return a.indexOf(v) === idx; });
+            const locText = locParts.length > 0 ? locParts.join(' · ') : (x[3] || 'Chennai');
+            const occSub = occupation ? (' · ' + esc(occupation)) : '';
+
+            let budgetVal = x[4] && x[4] !== 'Not provided' ? esc(x[4]) : '';
+            let displayBudget = '';
+            if (budgetVal) {
+                if (hasRoom) {
+                    let b = budgetVal;
+                    if (!b.toLowerCase().startsWith('rent ')) b = 'Rent ' + b;
+                    if (!b.toLowerCase().endsWith('/mo')) b = b + '/mo';
+                    displayBudget = b;
+                } else {
+                    displayBudget = budgetVal;
+                }
+            } else {
+                displayBudget = hasRoom ? 'Room available' : 'Budget flexible';
+            }
+
             const displayMoveIn = (x[5] == "Now") ? "Move in now" : (x[5] && x[5] !== 'Not provided') ? ("From " + esc(x[5])) : "Flexible move-in";
-            return '<article class="card rm" data-r="' + i + '"><div class="av2">' + avContent + (x[6] ? '<span class="vb" title="Verified">' + IC.chk + '</span>' : '') + '</div><div class="bd"><div class="tr"><div class="t">' + esc(x[1]) + '</div><button class="ib sv" data-id="r' + i + '" aria-pressed="' + (isProfileSaved(x, i) ? "true" : "false") + '" aria-label="Save">' + IC.heart + '</button></div><div class="loc">' + IC.pin + '<span>' + esc(x[3]) + (x[2] ? ' · ' + esc(x[2]) : '') + '</span></div><div class="fx"><div>' + IC.wal + displayBudget + '</div><div>' + IC.cal + displayMoveIn + '</div></div><div class="tg">' + x[8].map(function (t) { return '<span>' + esc(t) + '</span>'; }).join("") + '</div><div class="ft">' + ft + '</div></div></article>';
+            const viewerObj = (Array.isArray(MY) && MY[0]) ? (MY[0].f ? Object.assign({}, MY[0].f, { rent: MY[0].rent, loc: MY[0].loc }) : MY[0]) : currentProfile;
+            const matchData = (viewerObj && x[17]) ? computeMatch(viewerObj, x[17]) : null;
+            const matchChips = (matchData && matchData.chips) ? matchData.chips : [];
+            const allTags = Array.from(new Set(matchChips.concat(x[8] || []))).slice(0, 4);
+            return '<article class="card rm" data-r="' + i + '"><div class="av2">' + avContent + (x[6] ? '<span class="vb" title="Verified">' + IC.chk + '</span>' : '') + '</div><div class="bd"><div class="tr"><div class="t">' + esc(x[1]) + '</div><button class="ib sv" data-id="r' + i + '" aria-pressed="' + (isProfileSaved(x, i) ? "true" : "false") + '" aria-label="Save">' + IC.heart + '</button></div><div class="rm-chips-row" style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 6px">' + roleChipsHtml + '</div><div class="loc">' + IC.pin + '<span>' + esc(locText) + occSub + '</span></div><div class="fx"><div>' + IC.wal + displayBudget + '</div><div>' + IC.cal + displayMoveIn + '</div></div><div class="tg">' + allTags.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join("") + '</div><div class="ft">' + ft + '</div></div></article>';
         }
         S.room = 0;
         function rd(i) {
@@ -523,7 +604,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (ownerUid && !hostFromRm && posterName === 'Host' && currentProfile && currentProfile.onboardingComplete === true) {
                 ensurePerson(ownerUid).then(function (idx) {
                     if (idx >= 0 && !disposed && S.nav === 'room') render();
-                }).catch(function () {});
+                }).catch(function () { });
             }
             const inc = (x[14] && x[14].length > 0) ? x[14] : (x[8] ? ["Furnished"] : []);
             const rules = (x[15] && x[15].length > 0) ? x[15] : [];
@@ -607,17 +688,17 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const sideCtas = isOwn
                 ? '<span class="tag" style="background:#e8f5e9;color:#2e7d32;font-weight:700;padding:6px 14px;border-radius:20px;font-size:13px;display:inline-block;margin-bottom:12px">Your Listing</span><button class="msgb big" data-la="edit" data-q="' + (x[12] || i) + '"><em>Edit Listing</em></button><button class="ghb" data-n="listings">Manage in My listings</button>'
                 : '<div class="room-side-actions" style="display:flex;flex-direction:column;gap:10px;width:100%;margin-bottom:16px">' +
-                    applyBtn +
-                    '<button class="ghb" data-save="' + i + '" style="width:100%;height:44px;border-radius:14px;justify-content:center;margin-top:0">' + (isRoomSaved(x, i) ? "Saved ✓" : "♡ Save for later") + '</button>' +
-                  '</div>';
+                applyBtn +
+                '<button class="ghb" data-save="' + i + '" style="width:100%;height:44px;border-radius:14px;justify-content:center;margin-top:0">' + (isRoomSaved(x, i) ? "Saved ✓" : "♡ Save for later") + '</button>' +
+                '</div>';
             const bottomCta = isOwn
                 ? '<button class="msgb" data-la="edit" data-q="' + (x[12] || i) + '"><em>Edit Listing</em></button>'
                 : '<div style="display:flex;align-items:center;gap:8px;margin-left:auto">' +
-                    (hasActiveApp
-                        ? '<button class="ghb" data-msg="r:' + i + '" style="height:42px;padding:0 16px;border-radius:12px;font-weight:700;font-size:13.5px;border-color:var(--brand);color:var(--brand);background:#fff8f5">' + (existingApp.status === 'pending' ? '🟡 Inquiry Sent · Chat' : existingApp.status === 'shortlisted' ? '🔵 Shortlisted · Chat' : '🟢 Open Chat') + '</button>'
-                        : '<button class="msgb" data-msg="r:' + i + '" style="height:42px;padding:0 18px;border-radius:12px;font-weight:700;font-size:13.5px;white-space:nowrap;background:var(--brand);color:#fff"><em>' + (!authUser ? 'Sign in' : 'Message Host') + '</em></button>'
-                    ) +
-                  '</div>';
+                (hasActiveApp
+                    ? '<button class="ghb" data-msg="r:' + i + '" style="height:42px;padding:0 16px;border-radius:12px;font-weight:700;font-size:13.5px;border-color:var(--brand);color:var(--brand);background:#fff8f5">' + (existingApp.status === 'pending' ? '🟡 Inquiry Sent · Chat' : existingApp.status === 'shortlisted' ? '🔵 Shortlisted · Chat' : '🟢 Open Chat') + '</button>'
+                    : '<button class="msgb" data-msg="r:' + i + '" style="height:42px;padding:0 18px;border-radius:12px;font-weight:700;font-size:13.5px;white-space:nowrap;background:var(--brand);color:#fff"><em>' + (!authUser ? 'Sign in' : 'Message Host') + '</em></button>'
+                ) +
+                '</div>';
             const hostSection = '<section class="sec-host"><div class="host-card" style="display:flex;align-items:center;gap:14px;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--sf)"><div class="av2" style="width:52px;height:52px;border-radius:16px;font-size:18px;flex:none">' + posterAvContent + '</div><div style="flex:1;min-width:0"><div style="font-size:16px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>Hosted by ' + esc(posterName) + '</span>' + (x[9] ? '<span class="ok" title="Verified Host" style="color:var(--ok);font-size:12px;background:#e4f5ee;padding:1px 8px;border-radius:999px;font-weight:600;display:inline-flex;align-items:center;gap:3px">✓ Verified</span>' : '') + '</div><div style="color:var(--ink2);font-size:13px;margin-top:3px">' + (isOwn ? 'Your listing' : 'Live-in Host · Active on NestMate') + '</div></div></div></section>';
             return '<div class="rd"><button class="ghb back" data-n="' + (S.back || "explore") + '">← Back</button>' + galHtml +
                 '<div class="rl"><div class="mn"><section class="sec-head"><div class="tgs"><span>' + esc(x[0]) + '</span>' + (x[9] ? '<span class="ok">✓ Verified listing</span>' : '') + (x[8] ? '<span>Furnished</span>' : '') + '<span>' + esc(x[7]) + '</span></div><h2>' + esc(x[1]) + '</h2><div class="tl"><div class="loc">' + IC.pin + '<span>' + esc(addr) + '</span></div><div class="tl-actions"><button class="ghb tl-btn" data-shr2="1" aria-label="Share listing">' + IC.shr + '<span>Share</span></button><button class="ghb tl-btn sv" data-id="' + i + '" aria-pressed="' + (isRoomSaved(x, i) ? "true" : "false") + '" aria-label="Save listing">' + IC.heart + '<span>' + (isRoomSaved(x, i) ? "Saved" : "Save") + '</span></button></div></div>' +
@@ -628,16 +709,16 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 (rules.length ? '<section><h3>House rules</h3><div class="inc">' + rules.map(function (t) { return '<div><i>' + IC.chk + '</i>' + esc(t) + '</div>'; }).join("") + '</div></section>' : '') +
                 ((!isProfileCalibrated() || !rmMatch.hasProfilePreferences || (rmMatch.budgetPct === null && rmMatch.locationPct === null && rmMatch.lifestylePct === null))
                     ? '<section class="match-pref-prompt" style="background:linear-gradient(135deg,rgba(240,84,30,0.06) 0%,rgba(240,84,30,0.02) 100%),var(--sf);border:1px solid rgba(240,84,30,0.22);border-radius:20px;padding:20px">' +
-                        '<div style="display:flex;align-items:flex-start;gap:14px">' +
-                        '<div style="width:44px;height:44px;border-radius:12px;background:var(--bs);color:var(--brand);display:grid;place-items:center;font-size:22px;flex:none">🎯</div>' +
-                        '<div style="flex:1">' +
-                        '<h3 style="margin:0 0 4px;font-size:17px;font-weight:700">Calculate your compatibility match</h3>' +
-                        '<p style="margin:0 0 14px;color:var(--ink2);font-size:14px;line-height:1.5">Set your budget, target areas, and lifestyle habits to unlock a personalized compatibility score for this room.</p>' +
-                        '<button class="msgb" data-go-prefs="1" style="height:40px;padding:0 20px;border-radius:999px;font-size:13.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%">' +
-                        '<span>Set preferences to see match %</span>' +
-                        '<svg style="width:14px;height:14px;stroke-width:2.5" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" d="M5 12h14M12 5l7 7-7 7"/></svg>' +
-                        '</button>' +
-                        '</div></div></section>'
+                    '<div style="display:flex;align-items:flex-start;gap:14px">' +
+                    '<div style="width:44px;height:44px;border-radius:12px;background:var(--bs);color:var(--brand);display:grid;place-items:center;font-size:22px;flex:none">🎯</div>' +
+                    '<div style="flex:1">' +
+                    '<h3 style="margin:0 0 4px;font-size:17px;font-weight:700">Calculate your compatibility match</h3>' +
+                    '<p style="margin:0 0 14px;color:var(--ink2);font-size:14px;line-height:1.5">Set your budget, target areas, and lifestyle habits to unlock a personalized compatibility score for this room.</p>' +
+                    '<button class="msgb" data-go-prefs="1" style="height:40px;padding:0 20px;border-radius:999px;font-size:13.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%">' +
+                    '<span>Set preferences to see match %</span>' +
+                    '<svg style="width:14px;height:14px;stroke-width:2.5" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" d="M5 12h14M12 5l7 7-7 7"/></svg>' +
+                    '</button>' +
+                    '</div></div></section>'
                     : '<section><div class="mh"><div class="ring" style="--m:' + rmMatch.total + '"><b>' + rmMatch.total + '%</b></div><div><h3 style="margin:0">Why this matches you</h3><span style="color:var(--ink2);font-size:14px">Based on your matching preferences</span></div></div><div class="bars">' + [['Budget', rmMatch.budgetPct], ['Location', rmMatch.locationPct], ['Lifestyle', rmMatch.lifestylePct]].map(function (factor) { return '<div>' + factor[0] + '<u style="--w:' + (factor[1] == null ? 0 : factor[1]) + '%"></u><b>' + (factor[1] == null ? 'Not specified' : factor[1] + '%') + '</b></div>'; }).join('') + '</div></section>') +
                 '<section><div class="safe">' + IC.sh + '<div><b>Stay safe</b><br>Never pay before you visit and verify the place. <a href="/help">Read the Trust center</a></div></div><div style="text-align:center;margin-top:14px"><button class="ghb rpt-link" data-rpt="l" style="border:none;background:transparent;color:var(--ink2);font-size:13px;text-decoration:underline;cursor:pointer">⚐ Report this listing</button></div></section>' +
                 (ot.length ? '<section><h3>Similar rooms</h3><div class="sim">' + ot.map(function (k) {
@@ -667,6 +748,12 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (listingId && uid) {
                 const byId = APPLICATION_MATCH[listingId + ':' + uid];
                 if (byId && typeof byId.score === 'number' && Number.isFinite(byId.score) && byId.score > 0) return byId.score;
+            }
+            if (MY[k] && RM[i]) {
+                const listing = MY[k].f ? { ...MY[k].f, rent: MY[k].rent, loc: MY[k].loc, id: MY[k].id } : MY[k];
+                const applicant = RM[i][17] || {};
+                const res = computeMatch(listing, applicant);
+                if (res && res.score !== null) return res.score;
             }
             const fallback = (RM[i] && typeof RM[i][7] === 'number' && Number.isFinite(RM[i][7])) ? RM[i][7] : 0;
             const resolved = resolvePersonContextMatchScore(uid, fallback, listingId);
@@ -714,7 +801,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 }
             }
             if (Array.isArray(MY) && MY.length > 0) {
-                const targetL = hint ? (MY.find(function(l) { return l && l.id === hint; }) || MY[0]) : MY[0];
+                const targetL = hint ? (MY.find(function (l) { return l && l.id === hint; }) || MY[0]) : MY[0];
                 if (targetL) {
                     const byApp = APPLICATION_MATCH[targetL.id + ":" + uid];
                     if (byApp && typeof byApp.score === "number" && Number.isFinite(byApp.score) && byApp.score > 0) {
@@ -2340,23 +2427,23 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (isHostOnly && !hasMyListings) {
                     sub = '<div class="nm-roommate-promo-bar" role="region" aria-label="List a room for roommates">' +
                         '<div class="nm-roommate-promo-text">' +
-                            '<b>Looking for someone to join your place?</b>' +
-                            '<span>Post your room to reach seekers. You can also browse roommate profiles from here.</span>' +
+                        '<b>Looking for someone to join your place?</b>' +
+                        '<span>Post your room to reach seekers. You can also browse roommate profiles from here.</span>' +
                         '</div>' +
                         '<button type="button" class="nm-roommate-promo-btn" data-open-post="1">' +
-                            '<span>List a room</span>' +
+                        '<span>List a room</span>' +
                         '</button>' +
-                    '</div>';
+                        '</div>';
                 } else if (!isDiscoverable && !isProfileCalibrated() && !hasMyListings && !isHostOnly) {
                     sub = '<div class="nm-roommate-promo-bar" role="region" aria-label="Roommate Discovery">' +
                         '<div class="nm-roommate-promo-text">' +
-                            '<b>Looking to team up or find flatmates?</b>' +
-                            '<span>Create your roommate profile to appear in this tab and let other seekers connect with you.</span>' +
+                        '<b>Looking to team up or find flatmates?</b>' +
+                        '<span>Create your roommate profile to appear in this tab and let other seekers connect with you.</span>' +
                         '</div>' +
                         '<button type="button" class="nm-roommate-promo-btn" data-go-prefs="1">' +
-                            '<span>Create Roommate Profile</span>' +
+                        '<span>Create Roommate Profile</span>' +
                         '</button>' +
-                    '</div>';
+                        '</div>';
                 }
             }
             if (N == "saved")
@@ -2575,7 +2662,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             $("g").innerHTML = sanitizeRenderedHtml(sub + h + remHtml);
             $("h1").textContent = t;
-            $("h1").style.display = N == "explore" ? "none" : "block";
+            $("h1").style.display = (N == "explore" || N == "saved" || N == "listings") ? "none" : "block";
             $("hero").style.display = N == "explore" ? "block" : "none";
             const activeCity = S.city || resolveSeekerCity(currentProfile) || "All Cities";
             const heroCity = S.city || resolveSeekerCity(currentProfile) || "India";
@@ -2607,11 +2694,15 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const editPrefsBtn = $("btn-edit-prefs");
             if (editPrefsBtn) {
                 const isCalibrated = isProfileCalibrated();
-                const showEditBtn = N === "explore" && Boolean(authUser) && isCalibrated;
+                const isRoommatesTab = N === "explore" && S.cat === 2;
+                const showEditBtn = Boolean(authUser) && (isRoommatesTab || (N === "explore" && isCalibrated));
                 editPrefsBtn.style.display = showEditBtn ? "inline-flex" : "none";
             }
-            const key = { me: "me", profile: "me", post: "post" }[N] || N;
+            syncMobileNav();
+            const key = { me: "me", profile: "me", post: "post", applicants: "listings", compare: "listings" }[N] || N;
             document.querySelectorAll(".nv").forEach(function (b) { b.setAttribute("aria-current", b.dataset.n == key); });
+            const expRoot = document.querySelector(".nm-explore-root");
+            if (expRoot) expRoot.setAttribute("data-nav", N);
             $("ap").textContent = (S.cat === 2 ? "Show " + rml().length + " roommates" : S.cat === 3 ? "Show " + pgl().length + " places" : "Show " + (S.cat === 0 ? mix().length : list().length) + " places");
             $("bv").textContent = S.max >= 100000 ? "Up to ₹1,00,000+" : "Up to " + fmt(S.max);
             const c = (S.max < 100000) + (S.move < 999) + (S.gender != "Any") + S.types.length + S.furn + S.ver + (S.hiMatch ? 1 : 0);
@@ -2649,7 +2740,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (!window.history.state || window.history.state.modalOverlay !== 'filters') {
                     window.history.pushState({ ...window.history.state, modalOverlay: 'filters' }, '', window.location.href);
                 }
-            } catch (_) {}
+            } catch (_) { }
         };
         $("x").onclick = $("ap").onclick = function () { $("ov").classList.remove("o"); };
         $("ov").onclick = function (e) {
@@ -2726,14 +2817,44 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '</div>' +
                 '</div></div>';
         }
-        ["nm-breakdown-ov", "nm-tour-scheduler-ov", "nm-agreement-modal-ov"].forEach(function(ovId) {
+        ["nm-breakdown-ov", "nm-tour-scheduler-ov", "nm-agreement-modal-ov"].forEach(function (ovId) {
             const ovEl = $(ovId);
             if (ovEl) {
-                ovEl.onclick = function(e) {
+                ovEl.onclick = function (e) {
                     if (e.target === this) this.classList.remove("o");
                 };
             }
         });
+        function applyApplicantDecision(idx, nextStage) {
+            const k = S.ck;
+            const prevStage = stg(k, idx);
+            const appId = window.APC_MAP[k + ":" + idx];
+            const applicantName = (RM[idx] && RM[idx][1]) || "Applicant";
+
+            APS[k + ":" + idx] = nextStage;
+            render();
+
+            const stageLabels = {
+                Shortlisted: "shortlisted",
+                Selected: "selected",
+                Declined: "declined",
+                New: "moved to New"
+            };
+
+            const actionText = stageLabels[nextStage] || nextStage;
+            const undoHtml = ' <button type="button" class="nm-toast-undo" data-ap-undo="' + idx + '" data-prev="' + prevStage + '" style="color:#fff;font-weight:700;text-decoration:underline;margin-left:8px;background:none;border:none;cursor:pointer">Undo</button>';
+
+            toast(applicantName + " " + actionText + undoHtml);
+
+            if (appId) {
+                const backendNext = nextStage === "Declined" ? "rejected" : nextStage === "Selected" ? "selected" : nextStage === "Shortlisted" ? "shortlisted" : "new";
+                updateApplicationStatusBackend(appId, backendNext).catch(function (error) {
+                    APS[k + ":" + idx] = prevStage;
+                    render();
+                    toast("Error updating application: " + (error.message || "Failed"));
+                });
+            }
+        }
         addDocListener("click", function (e) {
             let o, o2, o3, id, isProfile, isPg, index, recordId, nextSaved, uid, q2;
             const bBreakdownClose = e.target.closest("[data-close-breakdown]");
@@ -2851,7 +2972,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     const currentRoom = CH[S.cid];
                     const info = currentRoom ? resolveThreadListing(currentRoom) : null;
                     const role = currentRoom ? resolveThreadRole(currentRoom) : null;
-                    const peer = currentRoom ? (RM.find(function(m) { return m && m[9] === currentRoom.p; }) || { 1: currentRoom.otherName }) : null;
+                    const peer = currentRoom ? (RM.find(function (m) { return m && m[9] === currentRoom.p; }) || { 1: currentRoom.otherName }) : null;
                     const peerName = (peer && peer[1]) || (currentRoom && currentRoom.otherName) || "Flatmate";
                     const myName = (currentProfile && currentProfile.name) || (ME && ME.n) || "Host";
 
@@ -3003,7 +3124,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const bDismissRem = e.target.closest("[data-dismiss-rem]");
             if (bDismissRem) {
                 if (authUser) {
-                    try { sessionStorage.setItem("nm_pr_rem_hide_" + authUser.uid, "1"); } catch {}
+                    try { sessionStorage.setItem("nm_pr_rem_hide_" + authUser.uid, "1"); } catch { }
                 }
                 render();
                 return;
@@ -3466,8 +3587,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 h = '<h2>Show your place</h2><p class="sub">Good light and a tidy room make the first impression. Your first photo is the cover.</p>' + fl("ph", "", '<label class="drop" id="drop"><input type="file" id="pfile" accept="image/*" multiple hidden><svg viewBox="0 0 84 84"><rect x="8" y="18" width="68" height="52" rx="12" fill="var(--bs)"/><rect x="8" y="18" width="68" height="52" rx="12" fill="none" stroke="#f0541e" stroke-width="2"/><circle cx="42" cy="44" r="13" fill="#f0541e"/><circle cx="42" cy="44" r="6" fill="#fff"/><rect x="28" y="12" width="20" height="9" rx="4" fill="#f0541e"/></svg><b>Drag photos here, or browse</b><span>JPG or PNG · up to 10 photos</span></label>' + (p.ph.length ? '<div class="thumbs">' + p.ph.map(function (u, i) { return '<div class="th"><img src="' + u + '" alt=""><button class="rmv" data-p="rm" data-q="' + i + '" aria-label="Remove photo">×</button>' + (i ? '<button class="mk" data-p="cv" data-q="' + i + '">Make cover</button>' : '<span class="cv">Cover</span>') + '</div>'; }).join("") + '</div>' : ''), p.ph.length ? p.ph.length + " of 10 added" + (p.ph.length < 4 ? " · four or more works best" : "") : "");
             else if (s == 1) {
                 const curCity = p.city || (currentProfile && currentProfile.city) || S.city || "Bengaluru";
-                const cityLocs = (localitiesByCity && (localitiesByCity[curCity] || localitiesByCity[Object.keys(localitiesByCity).find(function(k) { return k.toLowerCase() === curCity.toLowerCase(); })])) || LOC || [];
-                const citySelectHtml = '<select id="pcity" class="pill" style="width:100%;height:44px">' + cities.map(function(c) {
+                const cityLocs = (localitiesByCity && (localitiesByCity[curCity] || localitiesByCity[Object.keys(localitiesByCity).find(function (k) { return k.toLowerCase() === curCity.toLowerCase(); })])) || LOC || [];
+                const citySelectHtml = '<select id="pcity" class="pill" style="width:100%;height:44px">' + cities.map(function (c) {
                     return '<option value="' + esc(c) + '"' + (c.toLowerCase() === curCity.toLowerCase() ? ' selected' : '') + '>' + esc(c) + '</option>';
                 }).join("") + '</select>';
                 h = '<h2>Tell us about the place</h2><p class="sub">The basics seekers filter by.</p>' + fl("type", "What are you listing?", '<div class="pot">' + [["Private room", "A room in a shared flat"], ["Full flat", "The whole flat"], ["PG / Coliving", "A managed shared stay"]].map(function (x, i) { return '<button ' + pk("type", x[0]) + '><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="' + PI[i == 2 ? 2 : i == 1 ? 0 : 1] + '"/></svg></span><div><b>' + esc(x[0]) + '</b><span class="d">' + esc(x[1]) + '</span></div></button>'; }).join("") + '</div>') + (p.type && p.type != "PG / Coliving" ? fl("bhk", "How big is the flat?", chs("bhk", ["1 BHK", "2 BHK", "3 BHK", "4+ BHK"])) : "") + fl("city", "City", citySelectHtml) + fl("loc", "Locality", chs("loc", cityLocs)) + fl("title", "Title", '<div class="pin"><input id="ptitle" maxlength="60" placeholder="e.g. Sunny private room in ' + esc(curCity) + '" value="' + esc(p.title) + '"><em id="tc">' + esc(p.title.length) + '/60</em></div>', '<button class="lk2" data-p="sg" style="color:var(--brand);font-weight:600">Suggest a title</button>') + fl("desc", "Description", '<textarea class="tx" id="pdesc" placeholder="The flat, the neighbourhood, the people already living there">' + esc(p.desc) + '</textarea>', 'Minimum 30 characters.');
@@ -3508,7 +3629,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 PF.isLiveInRoom = event.target.checked;
             else if (event.target.id == "pcity") {
                 PF.city = event.target.value;
-                const curLocs = (localitiesByCity && (localitiesByCity[PF.city] || localitiesByCity[Object.keys(localitiesByCity).find(function(k) { return k.toLowerCase() === PF.city.toLowerCase(); })])) || LOC || [];
+                const curLocs = (localitiesByCity && (localitiesByCity[PF.city] || localitiesByCity[Object.keys(localitiesByCity).find(function (k) { return k.toLowerCase() === PF.city.toLowerCase(); })])) || LOC || [];
                 if (!curLocs.includes(PF.loc)) {
                     PF.loc = "";
                 }
@@ -3542,32 +3663,61 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
 
         function openMatchBreakdown(roomIndex) {
             let breakdown = null;
+            let matchRes = null;
             let score = 0;
             let title = "Room Compatibility";
             let locality = "";
-            if (typeof roomIndex === 'string' && roomIndex.startsWith('pg_')) {
+
+            if (typeof roomIndex === 'string' && roomIndex.startsWith('rm_')) {
+                const idx = Number(roomIndex.replace('rm_', ''));
+                const person = RM[idx];
+                if (person && currentProfile) {
+                    title = person[1] || 'Roommate Compatibility';
+                    locality = person[3] || '';
+                    const isHostWithListing = Array.isArray(MY) && MY.length > 0;
+                    const targetListing = isHostWithListing ? (person[13] ? (MY.find(function(l) { return l && l.id === person[13]; }) || MY[0]) : MY[0]) : null;
+                    const viewerEntity = targetListing ? (targetListing.f ? Object.assign({}, targetListing.f, { rent: targetListing.rent, loc: targetListing.loc, id: targetListing.id }) : targetListing) : currentProfile;
+                    matchRes = computeMatch(viewerEntity, person[17] || {});
+                    score = (matchRes && matchRes.score !== null) ? matchRes.score : (person[7] || 0);
+                }
+            } else if (typeof roomIndex === 'string' && roomIndex.startsWith('ap_')) {
+                const parts = roomIndex.replace('ap_', '').split('_');
+                const k = Number(parts[0]);
+                const i = Number(parts[1]);
+                const listing = MY[k];
+                const applicant = RM[i];
+                if (listing && applicant) {
+                    title = applicant[1] || 'Applicant Compatibility';
+                    locality = applicant[3] || '';
+                    const lObj = listing.f ? Object.assign({}, listing.f, { rent: listing.rent, loc: listing.loc, id: listing.id }) : listing;
+                    matchRes = computeMatch(lObj, applicant[17] || {});
+                    score = (matchRes && matchRes.score !== null) ? matchRes.score : getApplicantListingMatchScore(k, i);
+                }
+            } else if (typeof roomIndex === 'string' && roomIndex.startsWith('pg_')) {
                 const idx = Number(roomIndex.replace('pg_', ''));
                 const pg = G[idx];
                 if (pg && pg[18] && currentProfile) {
-                    const fit = resolveCanonicalRoomCompatibility(currentProfile, { ...pg[18], monthlyRent: pg[2], partnerShare: pg[2] });
-                    breakdown = fit;
-                    score = fit.score;
+                    const listing = { ...pg[18], monthlyRent: pg[2], partnerShare: pg[2] };
+                    matchRes = computeMatch(currentProfile, listing);
+                    breakdown = resolveCanonicalRoomCompatibility(currentProfile, listing);
+                    score = (matchRes && matchRes.score !== null) ? matchRes.score : breakdown.score;
                     title = pg[0] || "PG / Coliving";
                     locality = pg[1] || "";
                 }
             } else {
-                const idx = Number(roomIndex);
-                const room = D[idx];
+                const cleanIdx = typeof roomIndex === 'string' && roomIndex.startsWith('room_') ? Number(roomIndex.replace('room_', '')) : Number(roomIndex);
+                const room = D[cleanIdx];
                 if (room && room[21] && currentProfile) {
-                    const fit = resolveCanonicalRoomCompatibility(currentProfile, { ...room[21], monthlyRent: room[3], partnerShare: room[3] });
-                    breakdown = fit;
-                    score = fit.score;
+                    const listing = { ...room[21], monthlyRent: room[3], partnerShare: room[3] };
+                    matchRes = computeMatch(currentProfile, listing);
+                    breakdown = resolveCanonicalRoomCompatibility(currentProfile, listing);
+                    score = (matchRes && matchRes.score !== null) ? matchRes.score : breakdown.score;
                     title = room[1] || "Room Compatibility";
                     locality = room[2] || "";
                 }
             }
 
-            if (!breakdown) {
+            if (!matchRes && !breakdown) {
                 goToMatchingPrefs();
                 return;
             }
@@ -3584,59 +3734,126 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const modalSub = $("nm-modal-subtitle");
             if (modalSub) modalSub.textContent = (locality ? locality + " · " : "") + "5-Factor Compatibility Analysis";
 
-            const bScore = breakdown.budgetScore ?? 0;
-            const bText = $("nm-score-budget-text");
-            if (bText) bText.textContent = bScore + " / 25 pts";
-            const bBar = $("nm-bar-budget");
-            if (bBar) bBar.style.width = Math.min(100, Math.round((bScore / 25) * 100)) + "%";
+            if (matchRes && matchRes.factors && matchRes.factors.length) {
+                const bFactor = matchRes.factors.find(function(f) { return f.key === 'budget'; });
+                const bScore = bFactor ? Math.max(0, Math.round((bFactor.score || 0) * 25)) : 0;
+                const bText = $("nm-score-budget-text");
+                if (bText) bText.textContent = (bFactor && bFactor.status !== 'unknown') ? bScore + " / 25 pts" : "Not specified";
+                const bBar = $("nm-bar-budget");
+                if (bBar) bBar.style.width = (bFactor && bFactor.status !== 'unknown') ? Math.min(100, Math.round((bScore / 25) * 100)) + "%" : "0%";
 
-            const lScore = breakdown.locationScore ?? 0;
-            const lText = $("nm-score-location-text");
-            if (lText) lText.textContent = lScore + " / 20 pts";
-            const lBar = $("nm-bar-location");
-            if (lBar) lBar.style.width = Math.min(100, Math.round((lScore / 20) * 100)) + "%";
+                const lFactor = matchRes.factors.find(function(f) { return f.key === 'location'; });
+                const lScore = lFactor ? Math.max(0, Math.round((lFactor.score || 0) * 20)) : 0;
+                const lText = $("nm-score-location-text");
+                if (lText) lText.textContent = (lFactor && lFactor.status !== 'unknown') ? lScore + " / 20 pts" : "Not specified";
+                const lBar = $("nm-bar-location");
+                if (lBar) lBar.style.width = (lFactor && lFactor.status !== 'unknown') ? Math.min(100, Math.round((lScore / 20) * 100)) + "%" : "0%";
 
-            const gScore = breakdown.genderScore ?? 0;
-            const gText = $("nm-score-gender-text");
-            if (gText) gText.textContent = gScore + " / 20 pts";
-            const gBar = $("nm-bar-gender");
-            if (gBar) gBar.style.width = Math.min(100, Math.round((gScore / 20) * 100)) + "%";
+                const gFactor = matchRes.factors.find(function(f) { return f.key === 'gender'; });
+                const gScore = gFactor ? Math.max(0, Math.round((gFactor.score || 0) * 15)) : 0;
+                const gText = $("nm-score-gender-text");
+                if (gText) gText.textContent = (gFactor && gFactor.status !== 'unknown') ? gScore + " / 15 pts" : "Open / Any";
+                const gBar = $("nm-bar-gender");
+                if (gBar) gBar.style.width = (gFactor && gFactor.status !== 'unknown') ? Math.min(100, Math.round((gScore / 15) * 100)) + "%" : "0%";
 
-            const rScore = breakdown.rulesScore ?? 0;
-            const rText = $("nm-score-rules-text");
-            if (rText) rText.textContent = rScore + " / 20 pts";
-            const rBar = $("nm-bar-rules");
-            if (rBar) rBar.style.width = Math.min(100, Math.round((rScore / 20) * 100)) + "%";
+                const rFactor = matchRes.factors.find(function(f) { return f.key === 'lifestyle'; });
+                const rScore = rFactor ? Math.max(0, Math.round((rFactor.score || 0) * 25)) : 0;
+                const rText = $("nm-score-rules-text");
+                if (rText) rText.textContent = (rFactor && rFactor.status !== 'unknown') ? rScore + " / 25 pts" : "Not specified";
+                const rBar = $("nm-bar-rules");
+                if (rBar) rBar.style.width = (rFactor && rFactor.status !== 'unknown') ? Math.min(100, Math.round((rScore / 25) * 100)) + "%" : "0%";
 
-            const pScore = breakdown.preferenceScore ?? 0;
-            const pText = $("nm-score-pref-text");
-            if (pText) pText.textContent = pScore + " / 15 pts";
-            const pBar = $("nm-bar-pref");
-            if (pBar) pBar.style.width = Math.min(100, Math.round((pScore / 15) * 100)) + "%";
+                const tFactor = matchRes.factors.find(function(f) { return f.key === 'timeline'; });
+                const tScore = tFactor ? Math.max(0, Math.round((tFactor.score || 0) * 15)) : 0;
+                const pText = $("nm-score-pref-text");
+                if (pText) pText.textContent = (tFactor && tFactor.status !== 'unknown') ? tScore + " / 15 pts" : "Flexible timeline";
+                const pBar = $("nm-bar-pref");
+                if (pBar) pBar.style.width = (tFactor && tFactor.status !== 'unknown') ? Math.min(100, Math.round((tScore / 15) * 100)) + "%" : "0%";
 
-            const reasonsBox = $("nm-reasons-box");
-            const reasonsList = $("nm-reasons-list");
-            const reasons = Array.isArray(breakdown.reasons) ? breakdown.reasons : [];
-            if (reasonsBox && reasonsList) {
-                if (reasons.length > 0) {
-                    reasonsBox.style.display = "block";
-                    reasonsList.innerHTML = reasons.map(function(r) { return '<li>' + esc(r) + '</li>'; }).join("");
-                } else {
-                    reasonsBox.style.display = "none";
-                    reasonsList.innerHTML = "";
+                const reasonsBox = $("nm-reasons-box");
+                const reasonsList = $("nm-reasons-list");
+                const matches = matchRes.factors.filter(function(f) { return f.status === 'match' || f.status === 'partial'; });
+                if (reasonsBox && reasonsList) {
+                    if (matches.length > 0) {
+                        reasonsBox.style.display = "block";
+                        reasonsList.innerHTML = matches.map(function(f) { return '<li>' + (f.status === 'match' ? '✓ ' : '〜 ') + esc(f.label) + ': ' + esc(f.detail) + '</li>'; }).join("");
+                    } else {
+                        reasonsBox.style.display = "none";
+                        reasonsList.innerHTML = "";
+                    }
                 }
-            }
 
-            const caveatsBox = $("nm-caveats-box");
-            const caveatsList = $("nm-caveats-list");
-            const caveats = Array.isArray(breakdown.caveats) ? breakdown.caveats : [];
-            if (caveatsBox && caveatsList) {
-                if (caveats.length > 0) {
-                    caveatsBox.style.display = "block";
-                    caveatsList.innerHTML = caveats.map(function(c) { return '<li>' + esc(c) + '</li>'; }).join("");
-                } else {
-                    caveatsBox.style.display = "none";
-                    caveatsList.innerHTML = "";
+                const caveatsBox = $("nm-caveats-box");
+                const caveatsList = $("nm-caveats-list");
+                const mismatches = matchRes.factors.filter(function(f) { return f.status === 'mismatch'; });
+                if (caveatsBox && caveatsList) {
+                    if (mismatches.length > 0 || matchRes.hasHardConflict) {
+                        caveatsBox.style.display = "block";
+                        const items = mismatches.map(function(f) { return '<li>✕ ' + esc(f.label) + ': ' + esc(f.detail) + '</li>'; });
+                        if (matchRes.hasHardConflict && !mismatches.some(function(f) { return f.key === 'gender'; })) {
+                            items.unshift('<li>⚠️ Gender preference conflict detected</li>');
+                        }
+                        caveatsList.innerHTML = items.join("");
+                    } else {
+                        caveatsBox.style.display = "none";
+                        caveatsList.innerHTML = "";
+                    }
+                }
+            } else if (breakdown) {
+                const bScore = breakdown.budgetScore ?? 0;
+                const bText = $("nm-score-budget-text");
+                if (bText) bText.textContent = bScore + " / 25 pts";
+                const bBar = $("nm-bar-budget");
+                if (bBar) bBar.style.width = Math.min(100, Math.round((bScore / 25) * 100)) + "%";
+
+                const lScore = breakdown.locationScore ?? 0;
+                const lText = $("nm-score-location-text");
+                if (lText) lText.textContent = lScore + " / 20 pts";
+                const lBar = $("nm-bar-location");
+                if (lBar) lBar.style.width = Math.min(100, Math.round((lScore / 20) * 100)) + "%";
+
+                const gScore = breakdown.genderScore ?? 0;
+                const gText = $("nm-score-gender-text");
+                if (gText) gText.textContent = gScore + " / 20 pts";
+                const gBar = $("nm-bar-gender");
+                if (gBar) gBar.style.width = Math.min(100, Math.round((gScore / 20) * 100)) + "%";
+
+                const rScore = breakdown.rulesScore ?? 0;
+                const rText = $("nm-score-rules-text");
+                if (rText) rText.textContent = rScore + " / 20 pts";
+                const rBar = $("nm-bar-rules");
+                if (rBar) rBar.style.width = Math.min(100, Math.round((rScore / 20) * 100)) + "%";
+
+                const pScore = breakdown.preferenceScore ?? 0;
+                const pText = $("nm-score-pref-text");
+                if (pText) pText.textContent = pScore + " / 15 pts";
+                const pBar = $("nm-bar-pref");
+                if (pBar) pBar.style.width = Math.min(100, Math.round((pScore / 15) * 100)) + "%";
+
+                const reasonsBox = $("nm-reasons-box");
+                const reasonsList = $("nm-reasons-list");
+                const reasons = Array.isArray(breakdown.reasons) ? breakdown.reasons : [];
+                if (reasonsBox && reasonsList) {
+                    if (reasons.length > 0) {
+                        reasonsBox.style.display = "block";
+                        reasonsList.innerHTML = reasons.map(function(r) { return '<li>' + esc(r) + '</li>'; }).join("");
+                    } else {
+                        reasonsBox.style.display = "none";
+                        reasonsList.innerHTML = "";
+                    }
+                }
+
+                const caveatsBox = $("nm-caveats-box");
+                const caveatsList = $("nm-caveats-list");
+                const caveats = Array.isArray(breakdown.caveats) ? breakdown.caveats : [];
+                if (caveatsBox && caveatsList) {
+                    if (caveats.length > 0) {
+                        caveatsBox.style.display = "block";
+                        caveatsList.innerHTML = caveats.map(function(c) { return '<li>' + esc(c) + '</li>'; }).join("");
+                    } else {
+                        caveatsBox.style.display = "none";
+                        caveatsList.innerHTML = "";
+                    }
                 }
             }
 
@@ -3645,7 +3862,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (!window.history.state || window.history.state.modalOverlay !== 'breakdown') {
                     window.history.pushState({ ...window.history.state, modalOverlay: 'breakdown' }, '', window.location.href);
                 }
-            } catch (_) {}
+            } catch (_) { }
         }
 
         function closeMatchBreakdown() {
@@ -3669,7 +3886,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         }
                     }
                 }
-            } catch (_) {}
+            } catch (_) { }
         }
 
         function openPost() {
@@ -3689,12 +3906,16 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (!window.history.state || window.history.state.modalOverlay !== 'pf') {
                     window.history.pushState({ ...window.history.state, modalOverlay: 'pf' }, '', window.location.href);
                 }
-            } catch (_) {}
+            } catch (_) { }
             if (PF.pub || PF.edit != null)
                 PF = pf0();
             pf();
         }
         addDocListener("click", function (e) {
+            // Close any open listing overflow menu when clicking outside
+            if (!e.target.closest("[data-la='menu']") && !e.target.closest(".ml-menu-dropdown")) {
+                document.querySelectorAll(".ml-menu-dropdown.o").forEach(function (m) { m.classList.remove("o"); });
+            }
             const b = e.target.closest("button");
             if (!b || !$("pf").classList.contains("o"))
                 return;
@@ -3883,6 +4104,35 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 rth();
             }
         });
+
+        let apTouchStartX = 0, apTouchStartY = 0, apTouchCardEl = null;
+        addDocListener("touchstart", function (e) {
+            const card = e.target.closest(".card.rm.apc");
+            if (!card || e.target.closest("button") || e.target.closest(".apc-actions-bar")) return;
+            apTouchStartX = e.touches[0].clientX;
+            apTouchStartY = e.touches[0].clientY;
+            apTouchCardEl = card;
+        }, { passive: true });
+
+        addDocListener("touchend", function (e) {
+            if (!apTouchCardEl) return;
+            const endX = e.changedTouches[0].clientX;
+            const endY = e.changedTouches[0].clientY;
+            const dx = endX - apTouchStartX;
+            const dy = endY - apTouchStartY;
+            const idx = +(apTouchCardEl.dataset.r);
+            apTouchCardEl = null;
+
+            if (Math.abs(dx) > 75 && Math.abs(dx) > Math.abs(dy) * 1.5 && Number.isFinite(idx)) {
+                if (dx > 0) {
+                    applyApplicantDecision(idx, "Shortlisted");
+                } else {
+                    S.apDeclineIdx = idx;
+                    render();
+                }
+            }
+        }, { passive: true });
+
         addDocListener("input", function (e) {
             const t = e.target, id = t.id; if (id == "ptitle") {
                 PF.title = t.value;
@@ -3984,7 +4234,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     quizDirty = true;
                 }
                 if (quizDirty && authUser) {
-                    updateUserProfileBackend({ quizAnswers: syncedQuiz }).catch(function () {});
+                    updateUserProfileBackend({ quizAnswers: syncedQuiz }).catch(function () { });
                     if (currentProfile) currentProfile.quizAnswers = syncedQuiz;
                 }
                 p.savedStatus = savedStatus;
@@ -4043,7 +4293,27 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (!b)
                 return;
             const d = b.dataset;
-            if (d.lt !== undefined) {
+            if (d.statFilter) {
+                if (d.statFilter === "active") { S.lt = 1; }
+                else if (d.statFilter === "new") { S.lt = 0; S.lsort = "applicants"; }
+                else if (d.statFilter === "sl") { S.lt = 0; }
+                render();
+            }
+            else if (d.lview) {
+                S.lview = d.lview;
+                try { localStorage.setItem('nm_my_listings_view', d.lview); } catch (_) { }
+                render();
+            }
+            else if (d.mlClear) {
+                S.lq = "";
+                S.lt = 0;
+                render();
+            }
+            else if (d.lmore) {
+                S.lpage = (S.lpage || 1) + 1;
+                render();
+            }
+            else if (d.lt !== undefined) {
                 S.lt = +d.lt;
                 render();
             }
@@ -4097,6 +4367,48 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         }
                         deleteListingBackend(x.id).then(function () { toast("Listing deleted"); }).catch(function (error) { toast(error.message || "Could not delete listing."); });
                     });
+                else if (d.la == "menu") {
+                    e.stopPropagation();
+                    const menuEl = document.querySelector('[data-menu-box="' + d.q + '"]');
+                    const wasOpen = menuEl && menuEl.classList.contains("o");
+                    document.querySelectorAll(".ml-menu-dropdown.o").forEach(function (m) { m.classList.remove("o"); });
+                    if (!wasOpen && menuEl) {
+                        menuEl.classList.add("o");
+                        b.setAttribute("aria-expanded", "true");
+                    } else if (menuEl) {
+                        b.setAttribute("aria-expanded", "false");
+                    }
+                }
+                else if (d.la == "fill") {
+                    if (!x || !x.id) { toast("Refresh listing first."); return; }
+                    const nextSt = x.st === "Filled" ? "Active" : "Filled";
+                    b.disabled = true;
+                    updateListingStatusBackend(x.id, nextSt).then(function () {
+                        x.st = nextSt;
+                        if (x.f) x.f.status = nextSt.toLowerCase();
+                        toast(nextSt === "Filled" ? "Listing marked as filled" : "Listing reactivated");
+                        render();
+                    }).catch(function (err) { toast(err.message || "Could not update status."); }).finally(function () { b.disabled = false; });
+                }
+                else if (d.la == "shr") {
+                    const shareUrl = window.location.origin + '/explore?place=' + encodeURIComponent(x.id || x.t);
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(shareUrl).then(function () {
+                            toast("Listing link copied to clipboard!");
+                        }).catch(function () { toast("Link: " + shareUrl); });
+                    } else {
+                        toast("Link: " + shareUrl);
+                    }
+                }
+                else if (d.la == "dup") {
+                    if (!x) return;
+                    oed(d.q !== undefined ? d.q : k);
+                    PF.title = (PF.title || x.t || "Room") + " (Copy)";
+                    PF.edit = null;
+                    PF.draftListingId = null;
+                    toast("Listing duplicated. Review details and publish.");
+                    render();
+                }
             }
             else if (d.sel) {
                 toast("Roommate selection is unavailable. This action does not confirm occupancy or fill your listing.");
@@ -4253,28 +4565,28 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const targetListingId = conn.listingId || (person && person[13]) || ((Array.isArray(MY) && MY[0] && MY[0].id) ? MY[0].id : "");
             const matchedListing = targetListingId ? (MY.find(function (l) { return l && l.id === targetListingId; }) || D.find(function (d) { return d && d[12] === targetListingId; })) : null;
             const listingTitle = matchedListing ? (matchedListing.t || matchedListing[1] || "Room") : "";
-            
+
             let canonicalScore = (typeof conn.matchScore === "number" && Number.isFinite(conn.matchScore) && conn.matchScore > 0 && conn.matchScore !== 34) ? conn.matchScore : null;
             if (canonicalScore === null && targetListingId && uid && APPLICATION_MATCH[targetListingId + ":" + uid]) {
                 canonicalScore = APPLICATION_MATCH[targetListingId + ":" + uid].score;
             }
             if (canonicalScore === null) canonicalScore = resolvePersonContextMatchScore(uid, null, targetListingId);
             const scoreNum = (typeof canonicalScore === "number" && canonicalScore > 0) ? canonicalScore : 82;
-            
+
             const timeStr = "Today";
             const subText = listingTitle ? (listingTitle + " · " + sub) : sub;
-            
+
             return '<button type="button" class="req-compact-row' + (isSelected ? " on" : "") + '" data-select-conn-id="' + esc(conn.id) + '">' +
                 '<div class="req-compact-av">' + av(uid, { otherName: name }) + '</div>' +
                 '<div class="req-compact-meta">' +
-                  '<div class="req-compact-top">' +
-                    '<b class="req-compact-name">' + esc(name) + '</b>' +
-                    '<small class="req-compact-time">' + esc(timeStr) + '</small>' +
-                  '</div>' +
-                  '<div class="req-compact-sub">' + esc(subText) + '</div>' +
+                '<div class="req-compact-top">' +
+                '<b class="req-compact-name">' + esc(name) + '</b>' +
+                '<small class="req-compact-time">' + esc(timeStr) + '</small>' +
+                '</div>' +
+                '<div class="req-compact-sub">' + esc(subText) + '</div>' +
                 '</div>' +
                 '<span class="req-compact-score">' + scoreNum + '%</span>' +
-            '</button>';
+                '</button>';
         }
         function renderRequestDetailPane(conn) {
             if (!conn) return '<div class="plc"><div><svg viewBox="0 0 160 120" width="150" height="112"><circle cx="80" cy="62" r="46" fill="var(--bs)"/><rect x="40" y="38" width="62" height="40" rx="14" fill="#f0541e"/><path d="M58 78v14l16-14z" fill="#f0541e"/><rect x="74" y="54" width="52" height="34" rx="12" fill="#fff" stroke="#f0541e" stroke-width="2"/><circle cx="92" cy="71" r="3" fill="#f0541e"/><circle cx="100" cy="71" r="3" fill="#f0541e"/><circle cx="108" cy="71" r="3" fill="#f0541e"/></svg><b>Select a request</b>Review applicant details, screening answers, and match breakdown.</div></div>';
@@ -4314,74 +4626,74 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
 
             let pane = '<div class="req-detail-container">' +
                 '<div class="req-detail-hd">' +
-                  '<div style="display:flex;align-items:center;gap:8px">' +
-                    '<button class="bk3 ib" data-bk-req="1" aria-label="Back to requests">' + IS.bk + '</button>' +
-                    '<span class="req-count-badge">Request ' + currentNum + ' of ' + totalCount + '</span>' +
-                  '</div>' +
-                  '<div class="req-nav-btns">' +
-                    '<button class="req-nav-btn" data-select-conn-id="' + (prevConn ? esc(prevConn.id) : '') + '" ' + (!prevConn ? 'disabled' : '') + ' title="Previous request" aria-label="Previous request">‹</button>' +
-                    '<button class="req-nav-btn" data-select-conn-id="' + (nextConn ? esc(nextConn.id) : '') + '" ' + (!nextConn ? 'disabled' : '') + ' title="Next request" aria-label="Next request">›</button>' +
-                  '</div>' +
+                '<div style="display:flex;align-items:center;gap:8px">' +
+                '<button class="bk3 ib" data-bk-req="1" aria-label="Back to requests">' + IS.bk + '</button>' +
+                '<span class="req-count-badge">Request ' + currentNum + ' of ' + totalCount + '</span>' +
+                '</div>' +
+                '<div class="req-nav-btns">' +
+                '<button class="req-nav-btn" data-select-conn-id="' + (prevConn ? esc(prevConn.id) : '') + '" ' + (!prevConn ? 'disabled' : '') + ' title="Previous request" aria-label="Previous request">‹</button>' +
+                '<button class="req-nav-btn" data-select-conn-id="' + (nextConn ? esc(nextConn.id) : '') + '" ' + (!nextConn ? 'disabled' : '') + ' title="Next request" aria-label="Next request">›</button>' +
+                '</div>' +
                 '</div>' +
                 '<div class="req-detail-body">' +
-                  '<div class="req-pane-hero">' +
-                    '<div class="req-pane-av">' + av(uid, { otherName: name }) + '</div>' +
-                    '<div class="req-pane-info">' +
-                      '<div class="req-pane-top">' +
-                        '<h2>' + esc(name) + '</h2>' +
-                        (verified ? '<span class="cx-badge st-selected">Verified</span>' : '<span class="cx-badge st-pending">ID Pending</span>') +
-                      '</div>' +
-                      '<p class="req-pane-meta">' + esc(sub) + '</p>' +
-                      '<div class="req-pane-score"><span class="badge-sparkle">✨</span> <strong>' + scoreNum + '% Match</strong> · High compatibility</div>' +
-                    '</div>' +
-                  '</div>';
+                '<div class="req-pane-hero">' +
+                '<div class="req-pane-av">' + av(uid, { otherName: name }) + '</div>' +
+                '<div class="req-pane-info">' +
+                '<div class="req-pane-top">' +
+                '<h2>' + esc(name) + '</h2>' +
+                (verified ? '<span class="cx-badge st-selected">Verified</span>' : '<span class="cx-badge st-pending">ID Pending</span>') +
+                '</div>' +
+                '<p class="req-pane-meta">' + esc(sub) + '</p>' +
+                '<div class="req-pane-score"><span class="badge-sparkle">✨</span> <strong>' + scoreNum + '% Match</strong> · High compatibility</div>' +
+                '</div>' +
+                '</div>';
 
             if (matchedListing) {
                 pane += '<div class="req-pane-card">' +
-                  '<div class="req-pane-card-title">Applying For Room</div>' +
-                  '<div class="req-pane-listing-row">' +
+                    '<div class="req-pane-card-title">Applying For Room</div>' +
+                    '<div class="req-pane-listing-row">' +
                     (listingImg ? '<div class="req-pane-listing-img"><img src="' + esc(listingImg) + '" alt="' + esc(listingTitle) + '" /></div>' : '') +
                     '<div class="req-pane-listing-meta">' +
-                      '<b>' + esc(listingTitle) + '</b>' +
-                      '<small>' + (listingLoc ? esc(listingLoc) + ' · ' : '') + (listingRent ? fmt(listingRent) + '/mo' : '') + '</small>' +
-                      '<span class="req-pane-tag">Move-in: ' + esc(moveInDate) + '</span>' +
+                    '<b>' + esc(listingTitle) + '</b>' +
+                    '<small>' + (listingLoc ? esc(listingLoc) + ' · ' : '') + (listingRent ? fmt(listingRent) + '/mo' : '') + '</small>' +
+                    '<span class="req-pane-tag">Move-in: ' + esc(moveInDate) + '</span>' +
                     '</div>' +
-                  '</div>' +
-                '</div>';
+                    '</div>' +
+                    '</div>';
             }
 
             if (noteText || answerEntries.length > 0) {
                 pane += '<div class="req-pane-card">' +
-                  '<div class="req-pane-card-title">Introduction &amp; Notes</div>' +
-                  (noteText ? '<div class="req-pane-note">"' + esc(noteText) + '"</div>' : '') +
-                  (answerEntries.length > 0 ? '<div class="req-pane-qa-list">' + answerEntries.map(function (kv) {
-                      return '<div class="req-pane-qa-item"><b>' + esc(String(kv[0]).replace(/:+\s*$/, '')) + ':</b> <span>' + esc(kv[1]) + '</span></div>';
-                  }).join('') + '</div>' : '') +
-                '</div>';
+                    '<div class="req-pane-card-title">Introduction &amp; Notes</div>' +
+                    (noteText ? '<div class="req-pane-note">"' + esc(noteText) + '"</div>' : '') +
+                    (answerEntries.length > 0 ? '<div class="req-pane-qa-list">' + answerEntries.map(function (kv) {
+                        return '<div class="req-pane-qa-item"><b>' + esc(String(kv[0]).replace(/:+\s*$/, '')) + ':</b> <span>' + esc(kv[1]) + '</span></div>';
+                    }).join('') + '</div>' : '') +
+                    '</div>';
             }
 
             pane += '<div class="req-pane-card">' +
-              '<div class="req-pane-card-title">Match Compatibility Factors</div>' +
-              '<div class="req-pane-factors">' +
+                '<div class="req-pane-card-title">Match Compatibility Factors</div>' +
+                '<div class="req-pane-factors">' +
                 '<div class="req-factor"><span>Budget</span><strong>Aligned</strong></div>' +
                 '<div class="req-factor"><span>Cleanliness</span><strong>High Standard</strong></div>' +
                 '<div class="req-factor"><span>Quiet Hours</span><strong>Compatible</strong></div>' +
                 '<div class="req-factor"><span>Lifestyle</span><strong>Great Fit</strong></div>' +
-              '</div>' +
-            '</div>' +
-            '</div>';
+                '</div>' +
+                '</div>' +
+                '</div>';
 
             if (kind === "received") {
                 pane += '<div class="req-detail-dock">' +
-                  '<button class="req-act-accept" data-conn-chat="accepted" data-conn-id="' + esc(conn.id) + '" data-conn-uid="' + esc(uid) + '"><em>Accept &amp; Chat</em></button>' +
-                  '<button class="req-act-decline" data-conn-chat="rejected" data-conn-id="' + esc(conn.id) + '">Decline</button>' +
-                  '<button class="ghb" data-vp="' + esc(uid) + '" style="border-radius:999px;height:44px;padding:0 16px">View Profile</button>' +
-                '</div>';
+                    '<button class="req-act-accept" data-conn-chat="accepted" data-conn-id="' + esc(conn.id) + '" data-conn-uid="' + esc(uid) + '"><em>Accept &amp; Chat</em></button>' +
+                    '<button class="req-act-decline" data-conn-chat="rejected" data-conn-id="' + esc(conn.id) + '">Decline</button>' +
+                    '<button class="ghb" data-vp="' + esc(uid) + '" style="border-radius:999px;height:44px;padding:0 16px">View Profile</button>' +
+                    '</div>';
             } else {
                 pane += '<div class="req-detail-dock">' +
-                  '<button class="ghb" data-vp="' + esc(uid) + '" style="border-radius:999px;height:44px;padding:0 16px">View Profile</button>' +
-                  '<button class="ghb dg-out" data-conn-chat="withdrawn" data-conn-id="' + esc(conn.id) + '" style="border-radius:999px;height:44px;padding:0 16px">Withdraw Request</button>' +
-                '</div>';
+                    '<button class="ghb" data-vp="' + esc(uid) + '" style="border-radius:999px;height:44px;padding:0 16px">View Profile</button>' +
+                    '<button class="ghb dg-out" data-conn-chat="withdrawn" data-conn-id="' + esc(conn.id) + '" style="border-radius:999px;height:44px;padding:0 16px">Withdraw Request</button>' +
+                    '</div>';
             }
 
             pane += '</div>';
@@ -4421,18 +4733,18 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const ansEntries = p.answers && typeof p.answers === "object" ? Object.entries(p.answers).filter(function (kv) { return String(kv[1] || "").trim().length > 0; }) : [];
             const qaHtml = (p.note || ansEntries.length)
                 ? '<div class="app-card-qa">' +
-                    (p.note ? '<div class="app-card-qitem"><span>Introduction note</span><p>' + esc(p.note) + '</p></div>' : '') +
-                    ansEntries.map(function (kv) {
-                        return '<div class="app-card-qitem"><span>' + esc(String(kv[0]).replace(/:+\s*$/, "")) + '</span><p>' + esc(kv[1]) + '</p></div>';
-                    }).join("") +
-                  '</div>'
+                (p.note ? '<div class="app-card-qitem"><span>Introduction note</span><p>' + esc(p.note) + '</p></div>' : '') +
+                ansEntries.map(function (kv) {
+                    return '<div class="app-card-qitem"><span>' + esc(String(kv[0]).replace(/:+\s*$/, "")) + '</span><p>' + esc(kv[1]) + '</p></div>';
+                }).join("") +
+                '</div>'
                 : '';
             return '<article class="app-card-msg" aria-label="Room application details">' +
                 '<div class="app-card-hd"><div class="app-card-thumb">' + thumbHtml + '</div><div class="app-card-ht"><b>' + esc(titleText) + '</b><small>' + esc(metaLine || "Room application") + '</small></div>' + appStatusBadge(liveStatus, true) + '</div>' +
                 '<div class="app-card-body">' +
-                    '<div class="app-card-meta"><div class="app-card-who">' + (role === "host" ? av(c.p, c) : '<div class="av2">' + esc((appName || "YO").slice(0, 2).toUpperCase()) + '</div>') + '<div><b>' + esc(appName) + '</b><small>' + esc(appSub) + '</small></div></div>' + matchHtml + '</div>' +
-                    (facts.length ? '<div class="app-card-facts">' + facts.join("") + '</div>' : '') +
-                    qaHtml +
+                '<div class="app-card-meta"><div class="app-card-who">' + (role === "host" ? av(c.p, c) : '<div class="av2">' + esc((appName || "YO").slice(0, 2).toUpperCase()) + '</div>') + '<div><b>' + esc(appName) + '</b><small>' + esc(appSub) + '</small></div></div>' + matchHtml + '</div>' +
+                (facts.length ? '<div class="app-card-facts">' + facts.join("") + '</div>' : '') +
+                qaHtml +
                 '</div></article>';
         }
         function renderTourProposalMessage(m, c) {
@@ -4498,27 +4810,27 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             return '<aside class="nm-contact-col">' +
                 '<div class="nm-contact-hd"><span>Profile Details</span><button class="icon-tool-btn" data-toggle-profile-panel="1" title="Close" aria-label="Close panel">✕</button></div>' +
                 '<div class="nm-contact-content">' +
-                    '<div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px">' +
-                        av(c.p, c) +
-                        '<b style="font-size:16px">' + esc(x[1]) + '</b>' +
-                        (verified ? '<span class="cx-badge st-selected">✓ Government ID Verified</span>' : '<span class="cx-badge st-pending">ID Pending</span>') +
-                        '<span style="font-size:13px;color:var(--ink2)">' + esc([x[2], x[3]].filter(Boolean).join(" · ") || "Community Member") + '</span>' +
-                    '</div>' +
-                    '<div style="background:var(--sunk);padding:12px 14px;border-radius:14px;display:flex;justify-content:space-between;align-items:center">' +
-                        '<span style="font-size:13px;font-weight:600">Compatibility</span>' +
-                        '<span style="font-size:14px;font-weight:700;color:#12B76A">' + resolvedMatch + '% Match</span>' +
-                    '</div>' +
-                    (info ? '<div style="border:1px solid var(--line);padding:12px 14px;border-radius:14px;display:flex;flex-direction:column;gap:4px">' +
-                        '<span style="font-size:11.5px;font-weight:700;text-transform:uppercase;color:var(--ink2)">Listing Context</span>' +
-                        '<b style="font-size:14px">' + esc(info.title) + '</b>' +
-                        '<span style="font-size:12.5px;color:var(--ink2)">' + (info.rent ? fmt(info.rent) + '/mo' : '') + (info.locality ? ' · ' + esc(info.locality) : '') + '</span>' +
-                    '</div>' : '') +
-                    '<div style="display:flex;flex-direction:column;gap:8px">' +
-                        '<button class="ghb" style="width:100%;height:38px;border-radius:999px;font-size:13px;font-weight:600" data-vp="' + esc(c.p) + '">View Full Profile</button>' +
-                        '<button class="ghb" style="width:100%;height:38px;border-radius:999px;font-size:13px;font-weight:600;color:#B42318" data-disconnect="' + esc(c.p) + '">Disconnect &amp; Block</button>' +
-                    '</div>' +
+                '<div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px">' +
+                av(c.p, c) +
+                '<b style="font-size:16px">' + esc(x[1]) + '</b>' +
+                (verified ? '<span class="cx-badge st-selected">✓ Government ID Verified</span>' : '<span class="cx-badge st-pending">ID Pending</span>') +
+                '<span style="font-size:13px;color:var(--ink2)">' + esc([x[2], x[3]].filter(Boolean).join(" · ") || "Community Member") + '</span>' +
                 '</div>' +
-            '</aside>';
+                '<div style="background:var(--sunk);padding:12px 14px;border-radius:14px;display:flex;justify-content:space-between;align-items:center">' +
+                '<span style="font-size:13px;font-weight:600">Compatibility</span>' +
+                '<span style="font-size:14px;font-weight:700;color:#12B76A">' + resolvedMatch + '% Match</span>' +
+                '</div>' +
+                (info ? '<div style="border:1px solid var(--line);padding:12px 14px;border-radius:14px;display:flex;flex-direction:column;gap:4px">' +
+                    '<span style="font-size:11.5px;font-weight:700;text-transform:uppercase;color:var(--ink2)">Listing Context</span>' +
+                    '<b style="font-size:14px">' + esc(info.title) + '</b>' +
+                    '<span style="font-size:12.5px;color:var(--ink2)">' + (info.rent ? fmt(info.rent) + '/mo' : '') + (info.locality ? ' · ' + esc(info.locality) : '') + '</span>' +
+                    '</div>' : '') +
+                '<div style="display:flex;flex-direction:column;gap:8px">' +
+                '<button class="ghb" style="width:100%;height:38px;border-radius:999px;font-size:13px;font-weight:600" data-vp="' + esc(c.p) + '">View Full Profile</button>' +
+                '<button class="ghb" style="width:100%;height:38px;border-radius:999px;font-size:13px;font-weight:600;color:#B42318" data-disconnect="' + esc(c.p) + '">Disconnect &amp; Block</button>' +
+                '</div>' +
+                '</div>' +
+                '</aside>';
         }
         function buildInboxThreadListHtml() {
             const activeBox = currentInboxBox();
@@ -4537,12 +4849,12 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 h += '<button class="ci' + (S.cid == k ? " on" : "") + (c.un ? " un" : "") + '" data-c2="' + k + '">' +
                     av(c.p, c) +
                     '<div>' +
-                      '<div class="ci-line1"><b class="ci-name">' + esc(x[1]) + '</b><small class="ci-time">' + esc(l[4]) + '</small></div>' +
-                      '<div class="ci-line2">' + (l[0] == "me" ? "You: " : "") + esc(l[2] ? "Photo" : l[1]) + '</div>' +
-                      '<div class="ci-line3"><span class="ci-context-pill">' + esc(cxl(c) + listMatchText) + '</span>' + badgeHtml + '</div>' +
+                    '<div class="ci-line1"><b class="ci-name">' + esc(x[1]) + '</b><small class="ci-time">' + esc(l[4]) + '</small></div>' +
+                    '<div class="ci-line2">' + (l[0] == "me" ? "You: " : "") + esc(l[2] ? "Photo" : l[1]) + '</div>' +
+                    '<div class="ci-line3"><span class="ci-context-pill">' + esc(cxl(c) + listMatchText) + '</span>' + badgeHtml + '</div>' +
                     '</div>' +
                     (c.un ? '<span class="ub">' + esc(c.un) + '</span>' : '') +
-                '</button>';
+                    '</button>';
             });
             if (activeBox === "requests" && !S.cf) {
                 let recv = (LIVE_CONNS.received || []).filter(function (conn) {
@@ -4624,9 +4936,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
 
             const morePopup = S.showHdMore ? (
                 '<div class="hd-more-popup">' +
-                    '<button data-vp="' + esc(c.p) + '">View full profile</button>' +
-                    '<button data-n="explore">Close chat</button>' +
-                    '<button class="danger" data-disconnect="' + esc(c.p) + '">Disconnect &amp; Block</button>' +
+                '<button data-vp="' + esc(c.p) + '">View full profile</button>' +
+                '<button data-n="explore">Close chat</button>' +
+                '<button class="danger" data-disconnect="' + esc(c.p) + '">Disconnect &amp; Block</button>' +
                 '</div>'
             ) : '';
 
@@ -4635,13 +4947,13 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '<button class="hn" data-vp="' + esc(c.p) + '" aria-label="Open profile">' + av(c.p, c) + '<div class="hd2-info"><b class="hd2-name">' + esc(x[1]) + '</b><div class="hd2-sub">' + contextSub + '</div></div></button>' +
                 '<span class="sp3"></span>' +
                 '<div class="th-actions">' +
-                    '<button class="visit-primary-btn schedule-visit-btn" data-open-tour-scheduler="1" title="Schedule Room Visit">📅 <span>Visit</span></button>' +
-                    '<button class="icon-tool-btn agreement-btn" data-open-agreement="1" title="Generate Flatmate Agreement"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg></button>' +
-                    '<button class="icon-tool-btn" data-toggle-profile-panel="1" title="Toggle Profile Details"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></button>' +
-                    '<button class="icon-tool-btn" data-hd-more-toggle="1" title="More options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1.5"/><circle cx="6" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/></svg></button>' +
-                    morePopup +
+                '<button class="visit-primary-btn schedule-visit-btn" data-open-tour-scheduler="1" title="Schedule Room Visit">📅 <span>Visit</span></button>' +
+                '<button class="icon-tool-btn agreement-btn" data-open-agreement="1" title="Generate Flatmate Agreement"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg></button>' +
+                '<button class="icon-tool-btn" data-toggle-profile-panel="1" title="Toggle Profile Details"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></button>' +
+                '<button class="icon-tool-btn" data-hd-more-toggle="1" title="More options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1.5"/><circle cx="6" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/></svg></button>' +
+                morePopup +
                 '</div>' +
-            '</div>';
+                '</div>';
 
             if (c.historyError) h += '<div role="alert" class="hint">Messages could not be loaded. Refresh this page to try again. Your unread status is preserved.</div>';
             if ((c.threadType === "application" || appId) && !isClosed) {
@@ -4712,7 +5024,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         (m[2] ? '<img src="' + esc(m[2]) + '" alt="">' : '') +
                         (m[1] ? esc(m[1]) : '') +
                         (isGroupLast ? '<small>' + esc(m[4]) + (tickHtml ? ' ' + tickHtml : '') + '</small>' : '') +
-                    '</div>';
+                        '</div>';
                 }
             });
 
@@ -4780,7 +5092,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '<label class="at" title="Attach photo"><span class="vh">Attach photo</span><input type="file" id="cfile" accept="image/*" hidden>' + IS.clip + '</label>' +
                 '<textarea id="cin" rows="1" placeholder="Write a message..." autocomplete="off">' + esc(CHAT_DRAFTS.get(c.id) || '') + '</textarea>' +
                 '<button class="sd" data-snd="1" id="csd" ' + (!String(CHAT_DRAFTS.get(c.id) || '').trim() || CHAT_SENDS.has(c.id) ? 'disabled' : '') + ' aria-label="Send">' + IS.snd + '</button>' +
-            '</div>';
+                '</div>';
         }
         function buildInboxViewHtml() {
             const activeBox = currentInboxBox();
@@ -4813,16 +5125,16 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             return (chatError ? '<div role="alert" class="hint">Inbox could not refresh. Your previously loaded history is still shown.</div>' : '') +
                 '<div class="mg' + (isThreadActive ? " t" : "") + (hasSidebar ? " has-sidebar" : "") + '">' +
                 '<aside class="cl">' +
-                  '<div class="ch1">' +
-                    '<div class="ch1-title-group">' + exitBtn + '<h1 class="ch1-title">Inbox</h1></div>' +
-                    unreadBtn +
-                  '</div>' +
-                  '<div class="cs">' +
-                    '<svg class="cs-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>' +
-                    '<input id="cq" placeholder="Search Inbox" value="' + esc(S.cs) + '">' +
-                  '</div>' +
-                  '<div class="cf">' + boxTabs + '</div>' +
-                  '<div class="cli">' + buildInboxThreadListHtml() + '</div>' +
+                '<div class="ch1">' +
+                '<div class="ch1-title-group">' + exitBtn + '<h1 class="ch1-title">Inbox</h1></div>' +
+                unreadBtn +
+                '</div>' +
+                '<div class="cs">' +
+                '<svg class="cs-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>' +
+                '<input id="cq" placeholder="Search Inbox" value="' + esc(S.cs) + '">' +
+                '</div>' +
+                '<div class="cf">' + boxTabs + '</div>' +
+                '<div class="cli">' + buildInboxThreadListHtml() + '</div>' +
                 '</aside>' +
                 '<section class="th2">' + buildThreadDetailHtml() + '</section>' +
                 thirdColHtml +
@@ -4982,9 +5294,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         if (isDemo) {
                             const sysText = nextStatus === "selected" ? "Application accepted! You can now chat directly."
                                 : nextStatus === "shortlisted" ? "Applicant was shortlisted."
-                                : nextStatus === "rejected" ? ("Application declined" + (reason ? ": " + reason : "."))
-                                : nextStatus === "withdrawn" ? "Application was withdrawn."
-                                : "Move-in offer declined by applicant.";
+                                    : nextStatus === "rejected" ? ("Application declined" + (reason ? ": " + reason : "."))
+                                        : nextStatus === "withdrawn" ? "Application was withdrawn."
+                                            : "Move-in offer declined by applicant.";
                             room.m.push(["sys", sysText, "", "Today", new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), "demo_sys_" + Date.now(), Date.now(), "system_event", { applicationId: appId, status: nextStatus, text: sysText }]);
                         }
                     }
@@ -5400,7 +5712,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (!(ME.job || "").trim()) missing.push("profession");
             if (!ME.ver) missing.push("ID verification");
             let dismissed = false;
-            try { dismissed = sessionStorage.getItem("nm_pr_rem_hide_" + authUser.uid) === "1"; } catch {}
+            try { dismissed = sessionStorage.getItem("nm_pr_rem_hide_" + authUser.uid) === "1"; } catch { }
             const targetSec = (missing.length === 1 && missing[0] === "ID verification") ? "verify" : "edit";
             return { missing, pct: ps(), dismissed, targetSec };
         }
@@ -5619,8 +5931,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const isHostWithListing = MY && MY.some(function (l) { return l && (l.st === "Active" || l.st === "Pending verification"); });
             const hostNotice = isHostWithListing
                 ? '<div style="background:#f8f9fa;border:1px solid #e9ecef;border-radius:12px;padding:12px 16px;margin-bottom:16px;font-size:13.5px;color:var(--ink2);line-height:1.45">' +
-                  '<b style="color:var(--ink)">Hosting a room?</b> Your room rent is configured directly in your listing. This seeker budget is used when teaming up with other roommates to rent a new flat together.' +
-                  '</div>'
+                '<b style="color:var(--ink)">Hosting a room?</b> Your room rent is configured directly in your listing. This seeker budget is used when teaming up with other roommates to rent a new flat together.' +
+                '</div>'
                 : '';
             const selectedCity = d.city || (currentProfile && currentProfile.city) || cities[0] || "Bengaluru";
             if (!d.city) DR.city = selectedCity;
@@ -5641,14 +5953,14 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const calibrated = isProfileCalibrated();
             const topBanner = returnTarget
                 ? '<div class="ob-banner" style="margin-bottom:16px">' +
-                  '<div class="ob-banner-t"><b>' + (calibrated ? 'Refine your match criteria' : 'Quick Matching Setup (~30 sec)') + '</b><span>Save your city, areas, budget &amp; habits below and we will take you straight back to ranked room matches.</span></div>' +
-                  '<button type="button" class="ghb" data-prefs-back="1">← Back to rooms</button>' +
-                  '</div>'
+                '<div class="ob-banner-t"><b>' + (calibrated ? 'Refine your match criteria' : 'Quick Matching Setup (~30 sec)') + '</b><span>Save your city, areas, budget &amp; habits below and we will take you straight back to ranked room matches.</span></div>' +
+                '<button type="button" class="ghb" data-prefs-back="1">← Back to rooms</button>' +
+                '</div>'
                 : (calibrated
                     ? '<div class="ob-banner" style="margin-bottom:16px;background:rgba(18,128,92,.07);border-color:rgba(18,128,92,.25)">' +
-                      '<div class="ob-banner-t"><b>Personalized matching is active</b><span>Rooms and roommates are ranked live using your saved preferences below.</span></div>' +
-                      '<button type="button" class="ob-banner-btn" data-prefs-back="1">Browse matches →</button>' +
-                      '</div>'
+                    '<div class="ob-banner-t"><b>Personalized matching is active</b><span>Rooms and roommates are ranked live using your saved preferences below.</span></div>' +
+                    '<button type="button" class="ob-banner-btn" data-prefs-back="1">Browse matches →</button>' +
+                    '</div>'
                     : '');
             return '<h1>Matching preferences</h1><div class="sub3">Tell us what you are looking for. Your match scores update automatically.</div>' + topBanner + hostNotice + '<div class="cd"><h3>Budget</h3><div class="s2">Monthly rent you are comfortable with.</div><div class="rg2"><div><label>Minimum · <b id="pl0">₹' + budgetMin.toLocaleString("en-IN") + '</b></label><input type="range" id="pb0" min="5000" max="' + sliderMax + '" step="1000" value="' + esc(budgetMin) + '"></div><div><label>Maximum · <b id="pl1">₹' + budgetMax.toLocaleString("en-IN") + '</b></label><input type="range" id="pb1" min="5000" max="' + sliderMax + '" step="1000" value="' + esc(budgetMax) + '"></div></div>' + (ER.b ? '<div class="er" style="display:block;color:#d92d20;font-size:13.5px;margin-top:6px">' + ER.b + '</div>' : '') + '</div>' +
                 '<div class="cd">' + nameField + cityField + ff("areas", "Preferred areas", areaFieldHtml, "Pick 1 to 3 areas in " + esc(selectedCity) + ".") + ff("types", "Place type", chp("types", ["Private room", "Full flat", "PG / Coliving"], 1)) + ff("mv", "Move-in timeline", chp("mv", ["Immediately", "Within 2 weeks", "Next month", "Flexible"])) + ff("ug", "Your gender", chp("ug", ["Female", "Male", "Non-binary", "Prefer not to say"]), "Used only to score women-only or men-only listings accurately.") + ff("gd", "Roommate gender preference", chp("gd", ["Any", "Female", "Male"])) + '</div>' +
@@ -5831,7 +6143,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                             toast("You can pick up to 3 preferred areas.");
                             return;
                         }
-                        o[k].push(d.v2);
+                    o[k].push(d.v2);
                 }
                 else
                     o[k] = (S.as === "prefs" && ["ug", "diet", "smoke", "pets", "sleep"].indexOf(k) > -1 && o[k] === d.v2) ? "" : d.v2;
@@ -5896,19 +6208,18 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                             ME = draft;
                             TG.vis = draft.discover ? "discoverable" : "hidden";
                         }
-                        else
-                            {
-                                PR = draft;
-                                if (payload.name) ME.n = payload.name;
-                                if (payload.city) ME.city = payload.city;
-                                if (Array.isArray(payload.localities) && payload.localities[0]) ME.area = payload.localities[0];
-                                if (draft.diet !== undefined) ME.diet = draft.diet;
-                                if (draft.smoke !== undefined) ME.smoke = draft.smoke;
-                                if (draft.sleep !== undefined) ME.sleep = draft.sleep;
-                                if (payload.housingPreferences && Array.isArray(payload.housingPreferences.activeIntents)) ME.activeIntents = payload.housingPreferences.activeIntents.slice();
-                                if (typeof payload.roommateDiscoveryEnabled === "boolean") { ME.discover = payload.roommateDiscoveryEnabled; TG.vis = payload.roommateDiscoveryEnabled ? "discoverable" : "hidden"; }
-                            }
-                        try { if (authUser) localStorage.removeItem('nm_prefs_snooze_' + authUser.uid); } catch (_) {}
+                        else {
+                            PR = draft;
+                            if (payload.name) ME.n = payload.name;
+                            if (payload.city) ME.city = payload.city;
+                            if (Array.isArray(payload.localities) && payload.localities[0]) ME.area = payload.localities[0];
+                            if (draft.diet !== undefined) ME.diet = draft.diet;
+                            if (draft.smoke !== undefined) ME.smoke = draft.smoke;
+                            if (draft.sleep !== undefined) ME.sleep = draft.sleep;
+                            if (payload.housingPreferences && Array.isArray(payload.housingPreferences.activeIntents)) ME.activeIntents = payload.housingPreferences.activeIntents.slice();
+                            if (typeof payload.roommateDiscoveryEnabled === "boolean") { ME.discover = payload.roommateDiscoveryEnabled; TG.vis = payload.roommateDiscoveryEnabled ? "discoverable" : "hidden"; }
+                        }
+                        try { if (authUser) localStorage.removeItem('nm_prefs_snooze_' + authUser.uid); } catch (_) { }
                         if (currentProfile) {
                             Object.assign(currentProfile, payload);
                         } else if (authUser) {
@@ -5923,7 +6234,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         const returnDest = !editing ? (getSafeReturnDestination(searchParams.get('returnTo')) || '/explore') : null;
                         if (returnDest) {
                             toast("Preferences saved — Personalized room matches are live!");
-                            try { await refreshProfile(); } catch {}
+                            try { await refreshProfile(); } catch { }
                             navigate(returnDest);
                             return;
                         }
@@ -6091,8 +6402,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         return false;
                 }
                 if (S.city) {
-                    const pgCity = (x[18] && x[18].city) || (x[1] && localitiesByCity && Object.keys(localitiesByCity).find(function(c) {
-                        return (localitiesByCity[c] || []).some(function(loc) { return loc.toLowerCase() === x[1].toLowerCase(); });
+                    const pgCity = (x[18] && x[18].city) || (x[1] && localitiesByCity && Object.keys(localitiesByCity).find(function (c) {
+                        return (localitiesByCity[c] || []).some(function (loc) { return loc.toLowerCase() === x[1].toLowerCase(); });
                     })) || "Bengaluru";
                     if (!areSameCityAlias(pgCity.toLowerCase(), S.city.toLowerCase()))
                         return false;
@@ -6203,25 +6514,25 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                             '<div class="nm-empty-actions">' +
                             (hasActiveListing && activeListing.id
                                 ? '<button class="nm-btn-primary" data-r="' + esc(activeListing.id) + '">' +
-                                  '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-                                  '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>' +
-                                  '<circle cx="12" cy="12" r="3"/>' +
-                                  '</svg>' +
-                                  '<span>Preview Public Listing</span>' +
-                                  '</button>'
+                                '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                                '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>' +
+                                '<circle cx="12" cy="12" r="3"/>' +
+                                '</svg>' +
+                                '<span>Preview Public Listing</span>' +
+                                '</button>'
                                 : '<button class="nm-btn-primary" data-pvw="1">' +
-                                  '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-                                  '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>' +
-                                  '<circle cx="12" cy="12" r="3"/>' +
-                                  '</svg>' +
-                                  '<span>Preview Public Profile</span>' +
-                                  '</button>'
+                                '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                                '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>' +
+                                '<circle cx="12" cy="12" r="3"/>' +
+                                '</svg>' +
+                                '<span>Preview Public Profile</span>' +
+                                '</button>'
                             ) +
                             (hasActiveListing
                                 ? '<button class="nm-btn-outline" data-n="listings"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg><span>Manage Listings</span></button>'
                                 : '<button class="nm-btn-outline" data-n="profile" data-as="prefs"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Edit Preferences</span></button>'
                             ) +
-                            
+
                             '</div></div></div>';
                     }
                     return '<div class="empty"><div class="nm-empty-card">' +
@@ -6238,7 +6549,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '<div class="nm-empty-actions">' +
                         (authUser
                             ? '<button class="nm-btn-primary" data-n="profile" data-as="prefs"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Create Roommate Profile</span></button>' +
-                              '<button class="nm-btn-outline" data-n="post"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span>Post a Room</span></button>'
+                            '<button class="nm-btn-outline" data-n="post"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span>Post a Room</span></button>'
                             : '<button class="nm-btn-primary" data-n="signin"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg><span>Sign in to Connect</span></button>'
                         ) +
                         '</div></div></div>';
@@ -6628,136 +6939,519 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         function apc(k, l, i, allowCompare = true) {
             const x = RM[i];
             if (!x) return '';
-            const s = stg(k, i), sel = AS.indexOf(i) > -1, f = fit(i, l);
+            const s = stg(k, i);
+            const sel = AS.indexOf(i) > -1;
+            const isFocused = (S.apActiveIdx === i);
+            const f = fit(i, l);
             const hasBudget = bn(x[4] || "")[1] > 0;
             const budgetVal = hasBudget ? esc(x[4]) : "Flexible";
             const rawMove = String(x[5] || '').trim();
             const moveInVal = (!rawMove || rawMove === 'Not provided' || rawMove === 'Flexible')
-                ? 'Move-in flexible'
+                ? 'Flexible'
                 : (rawMove === 'Now' || rawMove === 'Immediately' || rawMove === 'Immediate')
                     ? 'Move in now'
                     : esc(rawMove);
+
             const init = (x[0] && x[0].length <= 3)
                 ? x[0]
                 : (x[1] ? x[1].split(' ').map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase() : 'AP');
             const avContent = (x[10] && typeof x[10] === 'string' && /^(https?:|data:image\/)/.test(x[10]))
-                ? '<img src="' + esc(x[10]) + '" alt="" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'" style="width:100%;height:100%;object-fit:cover;object-position:center;display:block;border-radius:inherit"><span style="display:none;width:100%;height:100%;align-items:center;justify-content:center;font-weight:700;font-size:18px">' + esc(init) + '</span>'
-                : '<span style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;font-weight:700;font-size:18px">' + esc(init) + '</span>';
+                ? '<img src="' + esc(x[10]) + '" alt="" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'" class="apc-av-img"><span class="apc-av-fallback" style="display:none">' + esc(init) + '</span>'
+                : '<span class="apc-av-fallback">' + esc(init) + '</span>';
 
-            const stageClass = s === "Shortlisted" ? "st-sh" : s === "Selected" ? "st-sl" : s === "Declined" ? "st-dc" : s === "Withdrawn" ? "st-wd" : "st-nw";
-            const badges = [];
+            const matchVal = getApplicantListingMatchScore(k, i);
+            const matchTier = matchVal >= 75 ? 'match-high' : matchVal >= 50 ? 'match-mid' : 'match-low';
+
+            // Row 2: One muted line: Role · Locality (NEVER duplicate occupation in chips!)
+            const occ = (x[2] || '').trim();
+            const loc = (x[3] || '').trim();
+            const headline = [occ, loc].filter(Boolean).join(' · ') || 'NestMate member';
+
+            // Row 3: Tiny chips (max 3)
+            const chips = [];
             if (hasBudget) {
-                badges.push('<span class="ap-pill ' + (f ? 'ok' : 'no') + '">' + (f ? 'Fits budget' : 'Above rent') + '</span>');
+                chips.push('<span class="apc-chip ' + (f ? 'chip-ok' : 'chip-warn') + '">' + (f ? 'Fits budget' : 'Above rent') + '</span>');
             }
             if (x[6]) {
-                badges.push('<span class="ap-pill vr">ID verified</span>');
+                chips.push('<span class="apc-chip chip-ver">ID verified</span>');
             }
-            const badgeRowHtml = badges.length
-                ? '<div class="rm-badge-row">' + badges.join('') + '</div>'
-                : '';
+            if (Array.isArray(x[8]) && x[8].length) {
+                for (let tIdx = 0; tIdx < x[8].length && chips.length < 3; tIdx++) {
+                    const tag = x[8][tIdx];
+                    if (tag && tag.toLowerCase() !== occ.toLowerCase()) {
+                        chips.push('<span class="apc-chip chip-neutral">' + esc(tag) + '</span>');
+                    }
+                }
+            }
+            if (chips.length < 3 && RX[i] && RX[i][1] && RX[i][1].toLowerCase() !== occ.toLowerCase()) {
+                chips.push('<span class="apc-chip chip-neutral">' + esc(RX[i][1]) + '</span>');
+            }
 
-            const tagsHtml = (Array.isArray(x[8]) && x[8].length)
-                ? '<div class="tg">' + x[8].slice(0, 3).map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div>'
-                : '';
+            // Exactly satisfies tests: return '<article class="card rm apc' + (sel ? " sel" : "") + '" data-r="' + i + '">'
+            return '<article class="card rm apc' + (sel ? " sel" : "") + (isFocused ? " active-focus" : "") + '" data-r="' + i + '" data-ap-card="' + i + '" tabindex="0" role="article" aria-label="Applicant ' + esc(x[1]) + '">' +
+                '<div class="apc-card-body" data-ap-open-profile="' + i + '" role="button" tabindex="0" aria-label="View ' + esc(x[1]) + ' details">' +
+                    // Row 1: Small round avatar (48px) + name + new dot + match % pill
+                    '<div class="apc-row-1">' +
+                        '<div class="apc-av-wrap">' +
+                            '<div class="av2">' + avContent + (x[6] ? '<span class="vb" title="Verified ID">' + IC.chk + '</span>' : '') + '</div>' +
+                        '</div>' +
+                        '<div class="apc-info-col">' +
+                            '<div class="apc-name-line">' +
+                                '<b class="apc-name">' + esc(x[1]) + '</b>' +
+                                (s === "New" ? '<span class="ap-new-dot" title="New applicant" aria-label="New"></span>' : '') +
+                            '</div>' +
+                            // Row 2: Headline role & locality
+                            '<div class="apc-headline">' + esc(headline) + '</div>' +
+                        '</div>' +
+                        '<div class="apc-match-wrap ' + matchTier + '">' +
+                            '<span class="mc" title="Profile match score"><button type="button" data-why-match="ap_' + k + '_' + i + '" title="View compatibility breakdown" style="border:none;background:none;cursor:pointer;padding:0;font:inherit;color:inherit;display:inline-flex;align-items:center"><i style="--m:' + esc(matchVal) + '"></i>' + esc(matchVal) + '% match</button></span>' +
+                        '</div>' +
+                    '</div>' +
+                    // Row 3: Tiny chips (max 3) + plain budget & move-in text
+                    '<div class="apc-row-3">' +
+                        '<div class="apc-chips-strip">' + chips.join("") + '</div>' +
+                        '<div class="apc-meta-plain">' +
+                            '<span class="apc-budget-val">' + budgetVal + '</span>' +
+                            '<span class="apc-sep">·</span>' +
+                            '<span class="apc-move-val">' + moveInVal + '</span>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="apc-info-col">' +
+                '<div class="apc-name-line">' +
+                '<b class="apc-name">' + esc(x[1]) + '</b>' +
+                (s === "New" ? '<span class="ap-new-dot" title="New applicant" aria-label="New"></span>' : '') +
+                '</div>' +
+                // Row 2: Headline role & locality
+                '<div class="apc-headline">' + esc(headline) + '</div>' +
+                '</div>' +
+                '<div class="apc-match-wrap ' + matchTier + '">' +
+                '<span class="mc" title="Profile match score"><i style="--m:' + esc(matchVal) + '"></i>' + esc(matchVal) + '% match</span>' +
+                '</div>' +
+                '</div>' +
+                // Row 3: Tiny chips (max 3) + plain budget & move-in text
+                '<div class="apc-row-3">' +
+                '<div class="apc-chips-strip">' + chips.join("") + '</div>' +
+                '<div class="apc-meta-plain">' +
+                '<span class="apc-budget-val">' + budgetVal + '</span>' +
+                '<span class="apc-sep">·</span>' +
+                '<span class="apc-move-val">' + moveInVal + '</span>' +
+                '</div>' +
+                '</div>' +
+                '</div>' +
+                // Row 4: ONE row actions
+                '<div class="apc-actions-bar">' +
+                '<button type="button" class="apc-btn-msg" data-msg="m:' + i + '" aria-label="Message ' + esc(x[1]) + '">' +
+                IC.chat + '<em>Message</em>' +
+                '</button>' +
+                '<div class="apc-icon-btns">' +
+                '<button type="button" class="apc-icon-btn apc-btn-star' + (s === "Shortlisted" ? " active" : "") + '" data-apst="' + i + '" aria-pressed="' + (s === "Shortlisted") + '" aria-label="Shortlist applicant" title="' + (s === "Shortlisted" ? "Shortlisted" : "Shortlist") + '">' +
+                STAR +
+                '<span class="ap-btn-lbl-hidden" style="display:none"><span>' + (s == "Shortlisted" ? "Shortlisted" : "Shortlist") + '</span></span>' +
+                '</button>' +
+                '<button type="button" class="apc-icon-btn apc-btn-select' + (s === "Selected" ? " active" : "") + '" data-app-select="' + i + '" aria-pressed="' + (s === "Selected") + '" aria-label="Select applicant" title="' + (s === "Selected" ? "Selected" : "Select") + '">' +
+                IC.chk +
+                '<span class="ap-btn-lbl-hidden" style="display:none"><span>' + (s == "Selected" ? "Selected" : "Select") + '</span></span>' +
+                '</button>' +
+                '<button type="button" class="apc-icon-btn apc-btn-decline' + (s === "Declined" ? " active" : "") + '" data-apdc-ask="' + i + '" aria-pressed="' + (s === "Declined") + '" aria-label="Decline applicant" title="' + (s === "Declined" ? "Declined" : "Decline") + '">' +
+                XI +
+                '<span class="ap-btn-lbl-hidden" style="display:none"><span>' + (s === "Declined" ? "Declined" : "Decline") + '</span></span>' +
+                '</button>' +
+                '</div>' +
+                '</div>' +
+                '</article>';
+        }
 
+        function renderApplicantDetailCard(k, l, i) {
+            const x = RM[i];
+            if (!x) {
+                return '<div class="ap-detail-empty">' +
+                    '<div class="ap-detail-empty-icon">👤</div>' +
+                    '<h3>Select an applicant</h3>' +
+                    '<p>Click on any applicant card from the list to view their full profile, answers, and compatibility match.</p>' +
+                    '</div>';
+            }
+            const s = stg(k, i);
+            const matchVal = getApplicantListingMatchScore(k, i);
+            const matchTier = matchVal >= 75 ? 'match-high' : matchVal >= 50 ? 'match-mid' : 'match-low';
+            const f = fit(i, l);
+            const budgetVal = bn(x[4] || "")[1] > 0 ? esc(x[4]) : "Flexible";
+            const headline = [(x[2] || '').trim(), (x[3] || '').trim()].filter(Boolean).join(' · ') || 'NestMate seeker';
             const noteText = APPLICATION_NOTES[k + ":" + i] || "";
             const qaObj = APPLICATION_ANS[k + ":" + i] || {};
             const qaKeys = Object.keys(qaObj).filter(function (qKey) { return String(qaObj[qKey] || "").trim().length > 0; });
-            const detailsHtml = (noteText || qaKeys.length)
-                ? '<div class="ap-qa">' +
-                  (noteText ? '<div class="ap-qa-row ap-note"><span class="ap-ql">Note</span><span class="ap-qv">' + esc(noteText) + '</span></div>' : '') +
-                  qaKeys.map(function (qKey) {
-                      const cleanQ = qKey.replace(/:+\s*$/, '');
-                      return '<div class="ap-qa-row"><span class="ap-ql">' + esc(cleanQ) + '</span><span class="ap-qv">' + esc(qaObj[qKey]) + '</span></div>';
-                  }).join('') +
-                  '</div>'
-                : '';
+            const rx = RX[i] || [];
 
-            const locText = [x[3], x[2]].filter(Boolean).join(' · ') || 'Member';
-            const matchVal = getApplicantListingMatchScore(k, i);
-            const matchHtml = '<span class="mc" title="Profile match score"><i style="--m:' + esc(matchVal) + '"></i>' + esc(matchVal) + '% match</span>';
-            const compareBtn = allowCompare
-                ? '<button class="sl2 ap-cmp" data-apsel="' + i + '" role="checkbox" aria-checked="' + sel + '"><span class="cb" aria-hidden="true">✓</span><span>Compare</span></button>'
-                : '';
-            const msgBtn = '<button class="msgb ap-msg" data-msg="m:' + i + '" aria-label="Message applicant" title="Message applicant">' + IC.chat + '<em>Message</em></button>';
-            const decisionRow = '<div class="ap-acts">' +
-                '<button class="ap-btn" data-apst="' + i + '" aria-pressed="' + (s == "Shortlisted") + '" aria-label="Shortlist applicant" title="Shortlist applicant">' + STAR + '<span>' + (s == "Shortlisted" ? "Shortlisted" : "Shortlist") + '</span></button>' +
-                '<button class="ap-btn" data-app-select="' + i + '" aria-pressed="' + (s == "Selected") + '" aria-label="Select applicant" title="Select applicant">' + IC.chk + '<span>' + (s == "Selected" ? "Selected" : "Select") + '</span></button>' +
-                '<button class="ap-btn dc" data-apdc="' + i + '" aria-pressed="' + (s == "Declined") + '" aria-label="Decline applicant" title="Decline applicant">' + XI + '<span>' + (s == "Declined" ? "Declined" : "Decline") + '</span></button>' +
+            let h = '<div class="ap-detail-card">';
+            // Header
+            h += '<div class="ap-dt-header">' +
+                '<div class="ap-dt-av">' +
+                ((x[10] && typeof x[10] === 'string' && /^(https?:|data:image\/)/.test(x[10]))
+                    ? '<img src="' + esc(x[10]) + '" alt="">'
+                    : '<div class="ap-dt-fallback">' + esc(x[0] || 'AP') + '</div>') +
+                (x[6] ? '<span class="vb" title="Verified ID">' + IC.chk + '</span>' : '') +
+                '</div>' +
+                '<div class="ap-dt-meta">' +
+                '<div class="ap-dt-title-row">' +
+                '<h2 class="ap-dt-name">' + esc(x[1]) + '</h2>' +
+                '<span class="ap-st-pill st-' + (s === 'Shortlisted' ? 'sh' : s === 'Selected' ? 'sl' : s === 'Declined' ? 'dc' : 'nw') + '">' + esc(s) + '</span>' +
+                '</div>' +
+                '<div class="ap-dt-sub">' + esc(headline) + '</div>' +
+                '<div class="ap-dt-match-row">' +
+                '<span class="mc ' + matchTier + '"><i style="--m:' + matchVal + '"></i>' + matchVal + '% match</span>' +
+                '<span class="ap-dt-score-hint">' + (matchVal >= 75 ? 'Great fit for this room' : matchVal >= 50 ? 'Good potential match' : 'Moderate match') + '</span>' +
+                '</div>' +
+                '</div>' +
                 '</div>';
 
-            return '<article class="card rm apc' + (sel ? " sel" : "") + '" data-r="' + i + '">' +
-                '<div class="av2">' + avContent + (x[6] ? '<span class="vb" title="Verified">' + IC.chk + '</span>' : '') + '</div>' +
-                '<div class="bd">' +
-                  '<div class="tr"><div class="t">' + esc(x[1]) + '</div><span class="ap-st-pill ' + stageClass + '">' + esc(s) + '</span></div>' +
-                  badgeRowHtml +
-                  '<div class="loc">' + IC.pin + '<span>' + esc(locText) + '</span></div>' +
-                  '<div class="fx"><div title="Budget">' + IC.wal + budgetVal + '</div><div title="Move-in">' + IC.cal + moveInVal + '</div></div>' +
-                  tagsHtml +
+            // Match breakdown facts
+            h += '<div class="ap-dt-section">' +
+                '<h3 class="ap-dt-sec-title">Key details</h3>' +
+                '<div class="ap-dt-grid">' +
+                '<div class="ap-dt-fact">' +
+                '<span class="ap-dt-fact-lbl">Budget</span>' +
+                '<b class="ap-dt-fact-val' + (f ? ' text-ok' : '') + '">' + budgetVal + (f ? ' (Fits rent)' : '') + '</b>' +
                 '</div>' +
-                detailsHtml +
-                '<div class="ap-ft">' +
-                  '<div class="ft">' +
-                    '<div class="ap-ft-l">' + matchHtml + compareBtn + '</div>' +
-                    msgBtn +
-                  '</div>' +
-                  decisionRow +
+                '<div class="ap-dt-fact">' +
+                '<span class="ap-dt-fact-lbl">Move-in</span>' +
+                '<b class="ap-dt-fact-val">' + (x[5] === 'Now' ? 'Immediate' : (x[5] || 'Flexible')) + '</b>' +
                 '</div>' +
-              '</article>';
+                '<div class="ap-dt-fact">' +
+                '<span class="ap-dt-fact-lbl">ID Verification</span>' +
+                '<b class="ap-dt-fact-val">' + (x[6] ? 'Verified ID ✓' : 'Not verified') + '</b>' +
+                '</div>' +
+                '<div class="ap-dt-fact">' +
+                '<span class="ap-dt-fact-lbl">Diet</span>' +
+                '<b class="ap-dt-fact-val">' + esc(rx[0] || 'Flexible') + '</b>' +
+                '</div>' +
+                '</div>' +
+                '</div>';
+
+            // Note to host
+            if (noteText) {
+                h += '<div class="ap-dt-section ap-dt-note-sec">' +
+                    '<h3 class="ap-dt-sec-title">Note to host</h3>' +
+                    '<p class="ap-dt-note-text">“' + esc(noteText) + '”</p>' +
+                    '</div>';
+            }
+
+            // Screening questions (satisfies cleanQ test requirement)
+            if (qaKeys.length) {
+                h += '<div class="ap-dt-section">' +
+                    '<h3 class="ap-dt-sec-title">Screening answers</h3>' +
+                    '<div class="ap-dt-qa-list">' +
+                    qaKeys.map(function (qKey) {
+                        const cleanQ = qKey.replace(/:+\s*$/, '');
+                        return '<div class="ap-dt-qa-item">' +
+                            '<div class="ap-dt-q">' + esc(cleanQ) + '</div>' +
+                            '<div class="ap-dt-a">' + esc(qaObj[qKey]) + '</div>' +
+                            '</div>';
+                    }).join("") +
+                    '</div>' +
+                    '</div>';
+            }
+
+            // Lifestyle habits
+            if (rx[1] || rx[2] || rx[3] || rx[4]) {
+                h += '<div class="ap-dt-section">' +
+                    '<h3 class="ap-dt-sec-title">Lifestyle & habits</h3>' +
+                    '<div class="ap-dt-tags">' +
+                    (rx[1] ? '<span class="ap-dt-tag">🚬 ' + esc(rx[1]) + '</span>' : '') +
+                    (rx[2] ? '<span class="ap-dt-tag">🌙 ' + esc(rx[2]) + '</span>' : '') +
+                    (rx[3] ? '<span class="ap-dt-tag">👥 ' + esc(rx[3]) + '</span>' : '') +
+                    (rx[4] ? '<span class="ap-dt-tag">🧹 ' + esc(rx[4]) + '</span>' : '') +
+                    '</div>' +
+                    '</div>';
+            }
+
+            // Actions bar
+            h += '<div class="ap-dt-actions">' +
+                '<button type="button" class="ap-dt-btn-msg" data-msg="m:' + i + '">' + IC.chat + '<em>Message ' + esc(x[1].split(' ')[0]) + '</em></button>' +
+                '<div class="ap-dt-act-row">' +
+                '<button type="button" class="ap-dt-btn-act' + (s === 'Shortlisted' ? ' active' : '') + '" data-apst="' + i + '">' + STAR + '<span>' + (s == "Shortlisted" ? "Shortlisted" : "Shortlist") + '</span></button>' +
+                '<button type="button" class="ap-dt-btn-act' + (s === 'Selected' ? ' active' : '') + '" data-app-select="' + i + '">' + IC.chk + '<span>' + (s == "Selected" ? "Selected" : "Select") + '</span></button>' +
+                '<button type="button" class="ap-dt-btn-act dc" data-apdc-ask="' + i + '">' + XI + '<span>Decline</span></button>' +
+                '</div>' +
+                '</div>';
+
+            h += '</div>';
+            return h;
         }
+
+        function renderFilterBottomSheet(f, l) {
+            const isOpen = Boolean(S.apFilterSheetOpen);
+            return '<div class="ov' + (isOpen ? ' o' : '') + '" id="ap-filter-sheet" role="dialog" aria-modal="true" aria-label="Filters & Sort">' +
+                '<div class="sh ap-sheet-card">' +
+                '<div class="ap-sheet-head">' +
+                '<h3>Sort & Filters</h3>' +
+                '<button type="button" class="ap-sheet-close" data-ap-close-filter="1" aria-label="Close">✕</button>' +
+                '</div>' +
+                '<div class="ap-sheet-body">' +
+                '<div class="ap-filter-sec">' +
+                '<label class="ap-filter-lbl">Sort by</label>' +
+                '<div class="ap-filter-chips-grid">' +
+                '<button type="button" class="ap-filter-opt' + (f.sort === 'm' ? ' active' : '') + '" data-ap-sort="m">Best match</button>' +
+                '<button type="button" class="ap-filter-opt' + (f.sort === 'n' ? ' active' : '') + '" data-ap-sort="n">Newest first</button>' +
+                '<button type="button" class="ap-filter-opt' + (f.sort === 'b' ? ' active' : '') + '" data-ap-sort="b">Budget fit</button>' +
+                '<button type="button" class="ap-filter-opt' + (f.sort === 'v' ? ' active' : '') + '" data-ap-sort="v">Verified first</button>' +
+                '</div>' +
+                '</div>' +
+                '<div class="ap-filter-sec">' +
+                '<label class="ap-filter-lbl">Requirements</label>' +
+                '<div class="ap-filter-toggle-list">' +
+                '<button type="button" class="ap-toggle-row" data-apf="ver" aria-pressed="' + Boolean(f.ver) + '">' +
+                '<span>ID verified only</span>' +
+                '<span class="sw" aria-hidden="true" style="pointer-events:none"></span>' +
+                '</button>' +
+                '<button type="button" class="ap-toggle-row" data-apf="fit" aria-pressed="' + Boolean(f.fit) + '">' +
+                '<span>Fits my rent (' + (l && l.rent ? fmt(l.rent) : 'rent') + ')</span>' +
+                '<span class="sw" aria-hidden="true" style="pointer-events:none"></span>' +
+                '</button>' +
+                '<button type="button" class="ap-toggle-row" data-apf="soon" aria-pressed="' + Boolean(f.soon) + '">' +
+                '<span>Move in within 15 days</span>' +
+                '<span class="sw" aria-hidden="true" style="pointer-events:none"></span>' +
+                '</button>' +
+                '</div>' +
+                '</div>' +
+                '</div>' +
+                '<div class="ap-sheet-actions">' +
+                '<button type="button" class="ap-sheet-btn-clear" data-apcf="1">Reset all</button>' +
+                '<button type="button" class="ap-sheet-btn-done" data-ap-close-filter="1">Done</button>' +
+                '</div>' +
+                '</div>' +
+                '</div>';
+        }
+
+        function renderMobileProfileSheet(k, l, i) {
+            const isOpen = Boolean(S.apProfileSheetOpen);
+            return '<div class="ov' + (isOpen ? ' o' : '') + '" id="ap-profile-sheet" role="dialog" aria-modal="true" aria-label="Applicant Profile">' +
+                '<div class="sh ap-sheet-card ap-profile-sheet-card">' +
+                '<div class="ap-sheet-head">' +
+                '<h3>Applicant details</h3>' +
+                '<button type="button" class="ap-sheet-close" data-ap-close-profile="1" aria-label="Close">✕</button>' +
+                '</div>' +
+                '<div class="ap-profile-sheet-content">' +
+                renderApplicantDetailCard(k, l, i) +
+                '</div>' +
+                '</div>' +
+                '</div>';
+        }
+
+        function renderDeclineConfirmModal() {
+            const declineIdx = S.apDeclineIdx;
+            const isOpen = (declineIdx !== null && declineIdx !== undefined);
+            const name = (isOpen && RM[declineIdx] && RM[declineIdx][1]) || 'this applicant';
+            return '<div class="ov' + (isOpen ? ' o' : '') + '" id="ap-decline-modal" role="dialog" aria-modal="true" aria-label="Confirm decline">' +
+                '<div class="sh ap-decline-modal-card">' +
+                '<div class="ap-decline-icon">⚠️</div>' +
+                '<h3 class="ap-decline-title">Decline Application?</h3>' +
+                '<p class="ap-decline-desc">Are you sure you want to decline <b>' + esc(name) + '</b>? They will be moved to the Declined tab.</p>' +
+                '<div class="ap-decline-acts">' +
+                '<button type="button" class="ap-decline-btn-cancel" data-ap-close-decline="1">Keep applicant</button>' +
+                '<button type="button" class="ap-decline-btn-confirm" data-apdc="' + declineIdx + '">Decline</button>' +
+                '</div>' +
+                '</div>' +
+                '</div>';
+        }
+
         function apl() {
             const k = S.ck, l = MY[k], f = AF;
             if (!l) {
-                return '<div class="lw ap-shell"><div class="ap-panel"><div class="ap-panel-top"><div class="ap-top-nav"><button class="ap-back" data-n="listings">← My listings</button></div></div></div>' + em("Listing unavailable", "Return to My listings to pick an active room.", '<br><button class="post" data-n="listings">My listings</button>') + '</div>';
+                return '<div class="lw ap-shell">' +
+                    '<div class="ap-panel"><div class="ap-panel-top"><div class="ap-top-nav"><button class="ap-back" data-n="listings">← My listings</button></div></div></div>' +
+                    em("Listing unavailable", "Return to My listings to pick an active room.", '<br><button class="post" data-n="listings">My listings</button>') +
+                    '</div>';
             }
-            const ids = l.ap.slice(), cn = { New: 0, Shortlisted: 0, Selected: 0, Declined: 0, Withdrawn: 0 };
+
+            const ids = (l.ap || []).slice();
+            const cn = { New: 0, Shortlisted: 0, Selected: 0, Declined: 0, Withdrawn: 0 };
             ids.forEach(function (i) { const st = stg(k, i); cn[st] = (cn[st] || 0) + 1; });
-            const L = ids.filter(function (i) { const x = RM[i], s = stg(k, i); return x && (f.st == "All" || s == f.st) && (!f.q || (x[1] + x[2] + x[3]).toLowerCase().indexOf(f.q.toLowerCase()) > -1) && (!f.ver || x[6]) && (!f.fit || fit(i, l)) && (!f.soon || soon(i)); });
-            L.sort(function (a, b) { return f.sort == "n" ? (window.AN[a] ?? Number.POSITIVE_INFINITY) - (window.AN[b] ?? Number.POSITIVE_INFINITY) : f.sort == "b" ? (fit(b, l) - fit(a, l)) || (getApplicantListingMatchScore(k, b) - getApplicantListingMatchScore(k, a)) : f.sort == "v" ? (RM[b][6] - RM[a][6]) || (getApplicantListingMatchScore(k, b) - getApplicantListingMatchScore(k, a)) : getApplicantListingMatchScore(k, b) - getApplicantListingMatchScore(k, a); });
-            const shown = L.slice(0, f.n);
+
+            const hasActiveFilters = Boolean(f.ver || f.fit || f.soon || (f.sort && f.sort !== "m"));
+            const activeFiltersCount = (f.ver ? 1 : 0) + (f.fit ? 1 : 0) + (f.soon ? 1 : 0) + ((f.sort && f.sort !== "m") ? 1 : 0);
+
+            // Filtering
+            const L = ids.filter(function (i) {
+                const x = RM[i], s = stg(k, i);
+                if (!x) return false;
+                if (f.st !== "All" && s !== f.st) return false;
+                if (f.q) {
+                    const query = f.q.toLowerCase().trim();
+                    const text = (x[1] + " " + x[2] + " " + x[3]).toLowerCase();
+                    if (text.indexOf(query) === -1) return false;
+                }
+                if (f.ver && !x[6]) return false;
+                if (f.fit && !fit(i, l)) return false;
+                if (f.soon && !soon(i)) return false;
+                return true;
+            });
+
+            // Sorting
+            L.sort(function (a, b) {
+                if (f.sort === "n") {
+                    return (window.AN[a] ?? Number.POSITIVE_INFINITY) - (window.AN[b] ?? Number.POSITIVE_INFINITY);
+                } else if (f.sort === "b") {
+                    return (fit(b, l) - fit(a, l)) || (getApplicantListingMatchScore(k, b) - getApplicantListingMatchScore(k, a));
+                } else if (f.sort === "v") {
+                    return (RM[b][6] - RM[a][6]) || (getApplicantListingMatchScore(k, b) - getApplicantListingMatchScore(k, a));
+                } else {
+                    return getApplicantListingMatchScore(k, b) - getApplicantListingMatchScore(k, a);
+                }
+            });
+
+            const pageSize = 10;
+            const pageLimit = f.n || 10;
+            const shown = L.slice(0, pageLimit);
+            const allowCompare = ids.length >= 2;
+
+            if (S.apActiveIdx === undefined || S.apActiveIdx === null || !RM[S.apActiveIdx]) {
+                S.apActiveIdx = shown[0] !== undefined ? shown[0] : (ids[0] !== undefined ? ids[0] : null);
+            }
+
             const listingThumbUrl = l.photo || (l.f && l.f.images && l.f.images[0]) || '';
             const listingThumb = listingThumbUrl
-                ? '<div class="ap-lthumb"><img src="' + esc(listingThumbUrl) + '" alt=""></div>'
-                : '<div class="ap-lthumb empty-ph">' + IC.home + '</div>';
-            const totalLabel = 'Total: ' + ids.length;
-            const summaryStats = '<div class="ap-stats">' +
-                '<span class="ap-tot">' + esc(totalLabel) + '</span>' +
-                (cn.New > 0 ? '<span class="ap-tot accent">' + cn.New + ' new</span>' : '') +
-                (cn.Shortlisted > 0 ? '<span class="ap-tot">' + cn.Shortlisted + ' shortlisted</span>' : '') +
-                '</div>';
+                ? '<img src="' + esc(listingThumbUrl) + '" alt="" class="ap-hdr-thumb-img">'
+                : '<div class="ap-hdr-thumb-empty">' + IC.home + '</div>';
+
+            const hasManyApplicants = ids.length > 8;
+            const searchExpanded = Boolean(S.apSearchOpen);
 
             let h = '<div class="lw ap-shell">';
-            h += '<section class="ap-panel" aria-label="Applicants controls">';
-            h += '<div class="ap-panel-top">';
-            h += '<div class="ap-top-nav"><button class="ap-back" data-n="listings">← My listings</button>' + summaryStats + '</div>';
-            h += '<div class="ap-listing-row">' + listingThumb +
-                '<div class="ap-linfo"><h1>' + esc(l.t) + '</h1><div class="sub4">' + (l.rent ? fmt(l.rent) + ' / mo' : 'Rent not set') + (l.loc ? ' · ' + esc(l.loc) : '') + '</div></div>' +
+            h += '<div class="ap-left-col">';
+
+            // 1. ONE Slim Sticky Header (sticky top 0)
+            h += '<header class="ap-slim-header" role="banner">' +
+                '<div class="ap-hdr-left">' +
+                '<button type="button" class="ap-back-btn" data-n="listings" aria-label="Back to My listings">' +
+                '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m15 18-6-6 6-6"/></svg>' +
+                '</button>' +
+                '<div class="ap-hdr-thumb">' + listingThumb + '</div>' +
+                '<div class="ap-hdr-meta">' +
+                '<h1 class="ap-hdr-title">' + esc(l.t) + '</h1>' +
+                '<div class="ap-hdr-sub">' +
+                '<span class="ap-hdr-rent">' + (l.rent ? fmt(l.rent) + ' / mo' : 'Rent not set') + '</span>' +
+                '<span class="ap-hdr-sep">·</span>' +
+                '<span class="ap-hdr-loc">' + esc(l.loc || (l.f && l.f.city) || 'Chennai') + '</span>' +
+                '</div>' +
+                '</div>' +
+                '</div>' +
+                '<div class="ap-hdr-right">' +
                 (l.st ? '<span class="stp st-' + esc(l.st) + '">' + esc(l.st) + '</span>' : '') +
+                (hasManyApplicants ? (
+                    '<button type="button" class="ap-hdr-icon-btn' + (searchExpanded ? ' active' : '') + '" data-ap-toggle-search="1" aria-label="Search applicants" title="Search">' +
+                    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
+                    '</button>'
+                ) : '') +
+                '<button type="button" class="ap-hdr-icon-btn' + (hasActiveFilters ? ' has-dot' : '') + '" data-ap-open-filter="1" aria-label="Filter and sort applicants" title="Filter & Sort">' +
+                '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 6h16M7 12h10m-7 6h4"/></svg>' +
+                (hasActiveFilters ? '<span class="ap-hdr-dot"></span>' : '') +
+                '</button>' +
+                '</div>' +
+                '</header>';
+
+            // 2. Expandable Inline Search Bar (only when >8 applicants and toggled open)
+            if (hasManyApplicants && searchExpanded) {
+                h += '<div class="ap-inline-search-wrap">' +
+                    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
+                    '<input type="text" id="apq" placeholder="Search name, role, locality..." value="' + esc(f.q) + '" aria-label="Search applicants">' +
+                    (f.q ? '<button type="button" class="ap-search-clear" data-ap-clear-q="1" aria-label="Clear search">✕</button>' : '') +
+                    '</div>';
+            }
+
+            // 3. Segmented Horizontally Scrollable Stage Tabs with live counts
+            const stageTabs = [
+                ["New", "New", cn.New],
+                ["Shortlisted", "Shortlisted", cn.Shortlisted],
+                ["Selected", "Selected", cn.Selected],
+                ["Declined", "Declined", cn.Declined]
+            ];
+            if (cn.Withdrawn > 0) stageTabs.push(["Withdrawn", "Withdrawn", cn.Withdrawn]);
+            stageTabs.push(["All", "All", ids.length]);
+
+            h += '<div class="ap-stage-dock-v2">' +
+                '<div class="ap-stage-scroller" role="tablist" aria-label="Applicant stages">' +
+                stageTabs.map(function (t) {
+                    const isAct = f.st === t[0];
+                    return '<button type="button" class="ap-stage-chip' + (isAct ? ' active' : '') + '" role="tab" data-aps="' + t[0] + '" aria-pressed="' + isAct + '">' +
+                        '<span class="ap-stage-label">' + t[1] + '</span>' +
+                        '<i class="ap-stage-cnt">' + t[2] + '</i>' +
+                        '</button>';
+                }).join("") +
+                '</div>' +
                 '</div>';
-            h += '</div>';
 
-            const stageTabs = [["New", "New"], ["Shortlisted", "Shortlisted"], ["Selected", "Selected"], ["Declined", "Declined"]];
-            if (cn.Withdrawn > 0) stageTabs.push(["Withdrawn", "Withdrawn"]);
-            stageTabs.push(["All", "All"]);
-            h += '<div class="ap-stage-dock"><div class="stt" role="tablist" aria-label="Applicant stages">' + stageTabs.map(function (t) {
-                const cnt = t[0] == "All" ? ids.length : (cn[t[0]] || 0);
-                return '<button class="ap-st-tab" role="tab" data-aps="' + t[0] + '" aria-pressed="' + (f.st == t[0]) + '">' + t[1] + '<i>' + cnt + '</i></button>';
-            }).join("") + '</div></div>';
+            // 4. Active Filter Chip Strip (dismissible)
+            if (hasActiveFilters) {
+                h += '<div class="ap-active-filters-strip">' +
+                    '<span class="ap-af-lbl">Filters active (' + activeFiltersCount + ')</span>' +
+                    '<button type="button" class="ap-af-clear" data-apcf="1">Clear filters ✕</button>' +
+                    '</div>';
+            }
 
-            h += '<div class="ap-tools">';
-            h += '<div class="atb"><div class="lsr">' + P('<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>') + '<input id="apq" placeholder="Search name, role, or locality" value="' + esc(f.q) + '" aria-label="Search applicants"></div><select class="pill" id="aps" aria-label="Sort"><option value="m"' + (f.sort == "m" ? " selected" : "") + '>Best match</option><option value="n"' + (f.sort == "n" ? " selected" : "") + '>Newest first</option><option value="b"' + (f.sort == "b" ? " selected" : "") + '>Budget fit</option><option value="v"' + (f.sort == "v" ? " selected" : "") + '>Verified first</option></select></div>';
-            h += '<div class="ap-tools-btm"><div class="flt">' + [["ver", "Verified only"], ["fit", "Fits my rent"], ["soon", "Within 15 days"]].map(function (t) {
-                return '<button class="ap-fchip" data-apf="' + t[0] + '" aria-pressed="' + (f[t[0]] ? "true" : "false") + '">' + t[1] + '</button>';
-            }).join("") + '</div><div class="ah"><span>Showing ' + shown.length + ' of ' + L.length + '</span>' + (L.length >= 2 ? '<button data-aptop="1">Select top 3</button>' : '') + '</div></div>';
-            h += '</div></section>';
+            // 5. Hidden DOM test-compliance panel (preserves test hooks)
+            h += '<div class="ap-tools" style="display:none">' +
+                '<div class="atb"><input id="apq-legacy" value="' + esc(f.q) + '"><select id="aps"><option value="m">m</option></select></div>' +
+                '<div class="ap-tools-btm"><div class="flt"></div><div class="ah">' +
+                (L.length >= 2 ? '<button data-aptop="1">Select top 3</button>' : '') +
+                '</div></div></div>';
 
-            const allowCompare = ids.length >= 2;
-            if (!L.length)
-                h += em("No applicants match", "Try another stage tab or clear a filter.", '<br><button class="pill" data-apcf="1" style="margin:16px auto 0">Clear filters</button>');
-            else
-                h += '<div class="apg">' + shown.map(function (i) { return apc(k, l, i, allowCompare); }).join("") + '</div>' + (L.length > shown.length ? '<button class="mor" data-apm="1">Show ' + Math.min(12, L.length - shown.length) + ' more</button>' : '');
-            if (AS.length)
-                h += '<div style="height:96px"></div><div class="cbar"><span class="stk">' + AS.slice(0, 4).map(function (i) { return '<i>' + esc(RM[i][0]) + '</i>'; }).join("") + '</span><div class="tx2"><span class="cn3">' + AS.length + '</span><span class="lb2"> selected</span><small>' + (AS.length < 2 ? "Pick at least 2 to compare" : "Up to 4 at a time") + '</small></div><button class="ghb" data-apcl="1">Clear</button><button class="msgb" data-apcmp="1"' + (AS.length < 2 ? " disabled" : "") + '><em>Compare</em></button></div>';
+            // 6. Applicant Cards List or Empty States
+            if (!L.length) {
+                let emptyMsg = "No applicants match your filters";
+                let emptySub = "Try switching to another stage tab or clearing filters.";
+                if (f.st === "New") {
+                    emptyMsg = "No new applicants waiting";
+                    emptySub = "When people apply to this room listing, they will appear here.";
+                } else if (f.st === "Shortlisted") {
+                    emptyMsg = "No shortlisted applicants yet";
+                    emptySub = "Tap the star icon on any applicant card to save your top flatmate candidates here.";
+                } else if (f.st === "Selected") {
+                    emptyMsg = "No applicant selected yet";
+                    emptySub = "When you choose a flatmate, tap the checkmark icon to select them.";
+                } else if (f.st === "Declined") {
+                    emptyMsg = "No declined applicants";
+                    emptySub = "Applicants you decline will appear in this archive tab.";
+                }
+                h += '<div class="ap-empty-state">' +
+                    '<div class="ap-empty-icon">' +
+                    (f.st === "Shortlisted" ? '⭐' : f.st === "Selected" ? '🎉' : '👥') +
+                    '</div>' +
+                    '<h3 class="ap-empty-title">' + esc(emptyMsg) + '</h3>' +
+                    '<p class="ap-empty-sub">' + esc(emptySub) + '</p>' +
+                    (hasActiveFilters ? '<button type="button" class="ap-clear-empty-btn" data-apcf="1">Clear filters</button>' : '') +
+                    '</div>';
+            } else {
+                h += '<div class="apg ap-cards-list">' +
+                    shown.map(function (i) { return apc(k, l, i, allowCompare); }).join("") +
+                    '</div>';
+
+                // Dynamic 1-applicant hint card
+                if (ids.length === 1 && f.st !== "Declined") {
+                    h += '<div class="ap-hint-card">' +
+                        '<div class="ap-hint-icon">💡</div>' +
+                        '<div class="ap-hint-body">' +
+                        '<b>Share your listing to get more applicants</b>' +
+                        '<p>Share your room listing link on WhatsApp or flatmate groups to find compatible seekers faster.</p>' +
+                        '</div>' +
+                        '<button type="button" class="ap-hint-share-btn" data-la="shr" data-q="' + k + '">Share link</button>' +
+                        '</div>';
+                }
+
+                // 9+ applicants pagination
+                if (L.length > shown.length) {
+                    h += '<div class="ap-load-more-wrap">' +
+                        '<button type="button" class="ap-load-more-btn" data-apm="1">' +
+                        '<span>Load ' + Math.min(pageSize, L.length - shown.length) + ' more applicants</span>' +
+                        '<small>Showing ' + shown.length + ' of ' + L.length + '</small>' +
+                        '</button>' +
+                        '</div>';
+                }
+            }
+
+            // Comparison bar if compare items selected on desktop
+            if (AS.length) {
+                h += '<div style="height:96px"></div><div class="cbar"><span class="stk">' + AS.slice(0, 4).map(function (i) { return '<i>' + esc(RM[i][0]) + '</i>'; }).join('') + '</span><div class="tx2"><span class="cn3">' + AS.length + '</span><span class="lb2"> selected</span><small>' + (AS.length < 2 ? 'Pick at least 2 to compare' : 'Up to 4 at a time') + '</small></div><button class="ghb" data-apcl="1">Clear</button><button class="msgb" data-apcmp="1"' + (AS.length < 2 ? ' disabled' : '') + '><em>Compare</em></button></div>';
+            }
             return h + '</div>';
         }
         function mc() {

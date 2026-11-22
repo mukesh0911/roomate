@@ -189,7 +189,7 @@ export function mapFirestoreListing(d: any, currentUserProfile?: any): RoomItem 
 /**
  * Convert Firestore user profile to UI RoommateItem
  */
-export function mapFirestoreUser(d: any, currentUserProfile?: any, userListings?: any): RoommateItem {
+export function mapFirestoreUser(d: any, currentUserProfile?: any, userListings?: any, options?: { allowFindRoomSeekers?: boolean }): RoommateItem {
   const data = d.data ? d.data() : d;
   const uid = d.uid || d.id || data.uid || '';
   const name = data.name || (data.email ? data.email.split('@')[0] : 'Roommate');
@@ -234,7 +234,7 @@ export function mapFirestoreUser(d: any, currentUserProfile?: any, userListings?
 
   // Canonical resolution engine computes canonical intent data structure
   // Firestore's authoritative document ID may not be duplicated in stored fields.
-  const resolved = data.serverResolvedIntent || resolveUserHousingIntent({ ...data, uid }, userListings);
+  const resolved = data.serverResolvedIntent || resolveUserHousingIntent({ ...data, uid }, userListings, options);
 
   // Preserve actual stored machine-readable value; if absent, return undefined.
   // Never fabricate find_room or any default value when the field is absent.
@@ -449,11 +449,11 @@ export async function fetchBoundedExploreRoommates(options: {
   currentUid?: string;
   currentUserProfile?: any;
   maxReadBudget?: number;
+  city?: string;
 }): Promise<BoundedRoommatesResult> {
   const targetPageSize = options.pageSize || 12;
   const maxReadBudget = options.maxReadBudget || 48;
   const currentUid = options.currentUid;
-  if (!currentUid || options.currentUserProfile?.onboardingComplete === false) return { roommates: [], cursorDoc: null, hasMore: false, totalDocsRead: 0 };
   const currentUserProfile = options.currentUserProfile;
 
   const accumulated: RoommateItem[] = [];
@@ -464,9 +464,12 @@ export async function fetchBoundedExploreRoommates(options: {
   let hasMore = true;
 
   try {
+    const queryCity = (options.city && options.city.toLowerCase() !== 'all cities' && options.city.toLowerCase() !== 'all') ? options.city : undefined;
     while (accumulated.length < targetPageSize && totalDocsRead < maxReadBudget) {
       const batchLimit = Math.min(targetPageSize, maxReadBudget - totalDocsRead);
-      const snap = await gatewayPage('people', currentCursor, batchLimit);
+      const snap = queryCity
+        ? await gatewayPage('people', currentCursor, batchLimit, queryCity)
+        : await gatewayPage('people', currentCursor, batchLimit);
       if (snap.empty) {
         hasMore = false;
         break;
@@ -474,6 +477,7 @@ export async function fetchBoundedExploreRoommates(options: {
 
       totalDocsRead += snap.scanned ?? snap.docs.length;
 
+      const SEEDED_UIDS = new Set(['user_ananya_chennai', 'user_karthik_chennai', 'user_rohit_bengaluru']);
       const listingsByOwner: Record<string, any[]> = {};
       let consumed = 0;
       for (const docSnap of snap.docs) {
@@ -483,12 +487,13 @@ export async function fetchBoundedExploreRoommates(options: {
         const uid = docSnap.id;
 
         if (seenUids.has(uid)) continue;
+        if (SEEDED_UIDS.has(uid) || uid.startsWith('demo_') || uid.startsWith('mock_')) continue;
         if (currentUid && (uid === currentUid || data.uid === currentUid)) continue;
         if (!data.name || typeof data.name !== 'string' || data.name.trim() === '') continue;
         if (data.status !== 'active') continue;
 
         const userListings = listingsByOwner[uid] || [];
-        const mapped = mapFirestoreUser(docSnap, currentUserProfile, userListings);
+        const mapped = mapFirestoreUser(docSnap, currentUserProfile, userListings, { allowFindRoomSeekers: true });
 
         if (mapped.resolvedIntent?.isDiscoveryEligible === true) {
           seenUids.add(uid);
@@ -1990,6 +1995,13 @@ export async function updateUserProfileBackend(profileData: Record<string, any>)
       ...profileData,
       updatedAt: serverTimestamp(),
     };
+    if (
+      payload.housingPreferences &&
+      (payload.housingPreferences.budgetMax || payload.housingPreferences.preferredCities?.length || payload.housingPreferences.activeIntents?.length) &&
+      payload.roommateDiscoveryEnabled === undefined
+    ) {
+      payload.roommateDiscoveryEnabled = true;
+    }
     if (payload.onboardingComplete === true && !incomingName && !existingName) {
       payload.name = fallbackName;
     }

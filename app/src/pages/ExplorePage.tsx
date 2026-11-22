@@ -172,10 +172,13 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
           <div className="sb">
             <div className="sec"><h3>Monthly budget <span id="bv"></span></h3><input type="range" id="bud" min="5000" max="100000" step="1000" defaultValue="100000" /></div>
             <div className="sec"><h3>Move-in</h3><div className="sg" data-g="move"><button data-v="999" aria-pressed="true">Any time</button><button data-v="7">Within 7 days</button><button data-v="15">Within 15 days</button><button data-v="30">Within 30 days</button></div></div>
-            <div className="sec"><h3>Place</h3><div className="sg" id="types"><button data-v="Private room" aria-pressed="false">Private room</button><button data-v="Full flat" aria-pressed="false">Full flat</button></div></div>
+            <div className="sec" id="sec-place"><h3>Place</h3><div className="sg" id="types"><button data-v="Private room" aria-pressed="false">Private room</button><button data-v="Full flat" aria-pressed="false">Full flat</button></div></div>
             <div className="sec"><h3>Roommate gender</h3><div className="sg" data-g="gender"><button data-v="Any" aria-pressed="true">Any</button><button data-v="Female">Female</button><button data-v="Male">Male</button></div></div>
+            <div className="sec" id="sec-people-diet" style={{ display: 'none' }}><h3>Diet</h3><div className="sg" data-g="diet"><button data-v="Any" aria-pressed="true">Any</button><button data-v="Vegetarian">Vegetarian</button><button data-v="Non-vegetarian">Non-vegetarian</button></div></div>
+            <div className="sec" id="sec-people-smoke" style={{ display: 'none' }}><h3>Smoking</h3><div className="sg" data-g="smoking"><button data-v="Any" aria-pressed="true">Any</button><button data-v="Non-smoker">Non-smoker</button><button data-v="Smoker">Smoker</button></div></div>
+            <div className="sec" id="sec-people-pets" style={{ display: 'none' }}><h3>Pets</h3><div className="sg" data-g="pets"><button data-v="Any" aria-pressed="true">Any</button><button data-v="Pet-friendly">Pet-friendly</button><button data-v="No pets">No pets</button></div></div>
             <div className="sec" id="sec-match-score"><h3>Match score</h3><div className="sg" id="match-opts"><button type="button" id="hm" data-k="himatch" aria-pressed="false">70%+ best matches</button></div></div>
-            <div className="sec"><h3>Good to have</h3><div className="sg" id="opts"><button data-k="furn" aria-pressed="false">Fully furnished</button><button data-k="ver" aria-pressed="false">Verified only</button></div></div>
+            <div className="sec" id="sec-good-to-have"><h3>Good to have</h3><div className="sg" id="opts"><button data-k="furn" id="opt-furn" aria-pressed="false">Fully furnished</button><button data-k="ver" aria-pressed="false">Verified only</button></div></div>
           </div>
           <footer><button className="ln" id="rs">Reset all</button><button className="apply" id="ap"></button></footer>
         </div>

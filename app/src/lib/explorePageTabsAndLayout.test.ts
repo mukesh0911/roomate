@@ -248,7 +248,8 @@ describe('ExplorePage Unified Portal & Layout Architecture', () => {
       expect(page).toContain('data-go-prefs="1"');
       expect(page).toContain('aria-label="Edit preferences"');
       expect(engine).toContain('const editPrefsBtn = $("btn-edit-prefs");');
-      expect(engine).toContain('const showEditBtn = N === "explore" && Boolean(authUser) && isCalibrated;');
+      expect(engine).toContain('const isRoommatesTab = N === "explore" && S.cat === 2;');
+      expect(engine).toContain('const showEditBtn = Boolean(authUser) && (isRoommatesTab || (N === "explore" && isCalibrated));');
 
       // 3. Removed green "Personalized Matching Active" strip
       expect(engine).not.toContain('class="nm-calibrated-bar"');
