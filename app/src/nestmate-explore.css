@@ -4738,3 +4738,81 @@ html.lock{overflow:hidden}
 .nm-explore-root .bb.ap-nav-no-fab button[data-n="post"] {
   display: none !important;
 }
+
+/* 14. Phase 3 Polish & Real-Time UX Elements */
+.nm-offline-pill {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fff9db;
+  color: #d9480f;
+  border: 1px solid #ffe066;
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nm-match-hint-banner {
+  grid-column: 1 / -1;
+  background: #fff8f5;
+  border: 1px solid #ffd8a8;
+  border-radius: 16px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  box-shadow: 0 2px 6px rgba(240, 84, 30, 0.04);
+}
+.nm-match-hint-icon {
+  font-size: 20px;
+  flex: none;
+}
+.nm-match-hint-content {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--ink);
+  line-height: 1.45;
+}
+.nm-match-hint-content b {
+  color: var(--brand);
+}
+.nm-match-hint-dismiss {
+  flex: none;
+  background: none;
+  border: none;
+  font-size: 18px;
+  color: var(--ink2);
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 8px;
+  line-height: 1;
+}
+.nm-match-hint-dismiss:hover {
+  background: rgba(0, 0, 0, 0.05);
+  color: var(--ink);
+}
+
+.nm-toast-undo {
+  color: #fff !important;
+  font-weight: 700 !important;
+  text-decoration: underline !important;
+  margin-left: 10px !important;
+  background: none !important;
+  border: none !important;
+  cursor: pointer !important;
+  padding: 2px 6px !important;
+  border-radius: 4px !important;
+}
+.nm-toast-undo:hover {
+  background: rgba(255, 255, 255, 0.2) !important;
+}
+

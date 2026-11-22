@@ -58,8 +58,8 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
               {(profile?.city) || 'All Cities'} <svg className="i" style={{ width: '16px', height: '16px' }} viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
             </button>
             <input id="q" placeholder="Search locality or landmark" aria-label="Search" />
-            <button className="ib" id="sqc" data-sqc="1" style={{ display: 'none', width: '32px', height: '32px' }} aria-label="Clear search">×</button>
-            <button className="go" aria-label="Search">
+            <button className="ib" id="sqc" data-sqc="1" style={{ display: 'none', width: '32px', height: '32px' }} aria-label="Clear search" title="Clear search">×</button>
+            <button className="go" aria-label="Search" title="Search">
               <svg className="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/></svg>
             </button>
             <div className="pp" id="ppc"></div>
@@ -67,9 +67,9 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
           </div>
           <div className="tr2" style={{ position: 'relative' }}>
             <button className="post" data-n="post">Post a room</button>
-            <button className="ib" data-pop="b" aria-label="Notifications" aria-haspopup="true">
+            <button className="ib" data-pop="b" aria-label="Notifications" title="Notifications" aria-haspopup="true">
               <svg className="i" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 2h-15zM10 21h4"/></svg>
-              <span className="dot"></span>
+              <span className="dot" style={{ display: 'none' }}></span>
             </button>
             <div className="pp" id="ppb"></div>
           </div>
@@ -123,7 +123,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
                 <option value="a">Price: low to high</option>
                 <option value="d">Price: high to low</option>
               </select>
-              <button className="pill" id="fb">
+              <button className="pill" id="fb" aria-label="Filters" title="Filters">
                 <svg className="i" style={{ width: '18px', height: '18px' }} viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
                 Filters<span className="cnt" id="cnt">0</span>
               </button>
@@ -153,10 +153,10 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
                 <span>Edit preferences</span>
               </button>
               <div className="vt">
-                <button aria-pressed="true" data-v="grid" aria-label="Grid view">
+                <button aria-pressed="true" data-v="grid" aria-label="Grid view" title="Grid view">
                   <svg className="i" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>
                 </button>
-                <button aria-pressed="false" data-v="list" aria-label="List view">
+                <button aria-pressed="false" data-v="list" aria-label="List view" title="List view">
                   <svg className="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
                 </button>
               </div>
@@ -220,7 +220,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
               <h3 id="nm-modal-title">Compatibility Breakdown</h3>
               <p id="nm-modal-subtitle">How your preferences align with this room</p>
             </div>
-            <button type="button" className="nm-chooser-close" data-close-breakdown="1" aria-label="Close dialog">&times;</button>
+            <button type="button" className="nm-chooser-close" data-close-breakdown="1" aria-label="Close dialog" title="Close dialog">&times;</button>
           </div>
           <div className="nm-breakdown-body">
             <div className="nm-factor-row">
@@ -281,7 +281,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
               <h3 style={{ margin: '0 0 4px', fontSize: '19px', fontWeight: 700 }}>Schedule a Visit</h3>
               <p style={{ margin: 0, fontSize: '13px', color: 'var(--ink2)' }}>Propose an in-person or live video tour directly in chat</p>
             </div>
-            <button type="button" className="nm-chooser-close" data-close-tour-scheduler="1" aria-label="Close dialog">&times;</button>
+            <button type="button" className="nm-chooser-close" data-close-tour-scheduler="1" aria-label="Close dialog" title="Close dialog">&times;</button>
           </div>
           <div className="nm-tour-modal-body">
             <label className="nm-tour-label">Tour Type</label>
@@ -322,7 +322,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
               <h3 style={{ margin: '4px 0 2px', fontSize: '19px', fontWeight: 700 }}>Co-Living &amp; Flatmate Agreement</h3>
               <p style={{ margin: 0, fontSize: '13px', color: 'var(--ink2)' }}>Standard fair agreement based on Model Tenancy principles</p>
             </div>
-            <button type="button" className="nm-chooser-close" data-close-agreement="1" aria-label="Close dialog">&times;</button>
+            <button type="button" className="nm-chooser-close" data-close-agreement="1" aria-label="Close dialog" title="Close dialog">&times;</button>
           </div>
 
           <div className="nm-agreement-tabs">
