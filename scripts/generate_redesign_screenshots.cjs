@@ -69,12 +69,6 @@ const myListingsHtml = `
       <h1 class="ml-title" style="margin:0">My listings</h1>
       <div class="ml-subtitle">Manage your rooms, view applicants and track occupancy</div>
     </div>
-    <div class="ml-header-actions">
-      <button type="button" class="ml-btn-post-desktop" data-open-post="1">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
-        <span>+ Post a room</span>
-      </button>
-    </div>
   </div>
 
   <!-- Slim Summary Strip -->
