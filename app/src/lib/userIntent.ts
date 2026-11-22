@@ -364,7 +364,7 @@ export function resolveUserHousingIntent(
     };
   }
 
-  if (role === 'admin' && !user.housingPreferences?.preferredCities?.length && !user.housingPreferences?.budgetMax && !user.budget && !user.housingIntent) {
+  if (role === 'admin' || user.isAdmin === true) {
     return {
       activeIntents: [],
       isLookingForRoom: false,
@@ -525,7 +525,7 @@ export function resolveUserHousingIntent(
     discoveryIneligibilityReason = 'banned';
   } else if (status === 'suspended') {
     discoveryIneligibilityReason = 'suspended';
-  } else if ((role === 'admin' || user.isAdmin === true) && (!user.housingPreferences?.preferredCities?.length && !user.housingPreferences?.budgetMax && !user.budget && !user.housingIntent)) {
+  } else if (role === 'admin' || user.isAdmin === true) {
     discoveryIneligibilityReason = 'admin';
   } else if (!isActivelySearching) {
     discoveryIneligibilityReason = 'inactive_search';

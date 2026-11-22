@@ -33,6 +33,7 @@ export interface MatchResult {
   level: MatchLevel;
   hasHardConflict: boolean;
   factors: MatchFactor[];
+  missingFactors?: string[];
   chips: string[];
 }
 
@@ -83,20 +84,30 @@ export function genderMatches(pref: string, actual: string): boolean {
 }
 
 /** Parse move-in timeline into approximate day offset from today */
-export function parseMoveInDays(val: any): number | null {
+export function parseMoveInDays(val: any, refDate: number = Date.now()): number | null {
   if (!val) return null;
   const s = norm(val);
   if (!s || s === 'not provided' || s === 'unknown' || s === 'flexible') return null;
   if (s === 'immediately' || s === 'now' || s === 'immediate') return 0;
-  if (s.includes('60') || s.includes('2 months') || s.includes('60 days')) return 60;
-  if (s.includes('45')) return 45;
-  if (s.includes('30') || s.includes('1 month') || s.includes('month')) return 30;
-  if (s.includes('15') || s.includes('2 weeks') || s.includes('15 days')) return 14;
 
-  // Try parsing date
+  // Try parsing ISO date or standard date string first
+  if (/^\d{4}-\d{2}-\d{2}/.test(s) || /^\w{3}\s+\d{1,2}/.test(s) || (typeof val === 'string' && val.includes('T') && !isNaN(Date.parse(val)))) {
+    const parsed = Date.parse(val);
+    if (!Number.isNaN(parsed)) {
+      const diffDays = Math.round((parsed - refDate) / (1000 * 60 * 60 * 24));
+      return Math.max(0, diffDays);
+    }
+  }
+
+  // Text-based colloquial phrases with word boundaries
+  if (/\b(60\s*days?|2\s*months?|60)\b/.test(s)) return 60;
+  if (/\b(45\s*days?|45)\b/.test(s)) return 45;
+  if (/\b(30\s*days?|1\s*month|month|30)\b/.test(s)) return 30;
+  if (/\b(15\s*days?|2\s*weeks?|15)\b/.test(s)) return 15;
+
   const parsed = Date.parse(val);
   if (!Number.isNaN(parsed)) {
-    const diffDays = Math.round((parsed - Date.now()) / (1000 * 60 * 60 * 24));
+    const diffDays = Math.round((parsed - refDate) / (1000 * 60 * 60 * 24));
     return Math.max(0, diffDays);
   }
   return null;
@@ -369,8 +380,15 @@ export function computeMatch(viewer: any, candidate: any): MatchResult {
   // ==========================================
   // Factor 3: Move-in Date Proximity (15%)
   // ==========================================
-  const vMove = parseMoveInDays(viewer.moveInDate || (viewer.housingPreferences && viewer.housingPreferences.moveInDate));
-  const cMove = parseMoveInDays(candidate.moveInDate || candidate.availableFrom || candidate.available || (candidate.housingPreferences && candidate.housingPreferences.moveInDate));
+  const nowTs = Date.now();
+  const vMove = parseMoveInDays(
+    viewer.moveInDate || viewer.availableFrom || viewer.available || (viewer.housingPreferences && viewer.housingPreferences.moveInDate),
+    nowTs
+  );
+  const cMove = parseMoveInDays(
+    candidate.moveInDate || candidate.availableFrom || candidate.available || (candidate.housingPreferences && candidate.housingPreferences.moveInDate),
+    nowTs
+  );
 
   if (vMove !== null && cMove !== null) {
     const diff = Math.abs(vMove - cMove);
@@ -573,15 +591,22 @@ export function computeMatch(viewer: any, candidate: any): MatchResult {
   // Overall Weighted Score Aggregation
   // ==========================================
   const knownFactors = factors.filter(f => f.status !== 'unknown' && f.score >= 0);
+  const missingFactors = factors.filter(f => f.status === 'unknown' || f.score < 0).map(f => f.label);
 
-  // If fewer than 2 factors are known, show no % (null). Never show fake or default %.
-  if (knownFactors.length < 2) {
+  // Add verified ID chip if candidate is verified
+  if (candidate.isVerified || candidate.verificationLevel >= 2 || candidate[6] === 1) {
+    if (!chips.includes('ID verified')) chips.push('ID verified');
+  }
+
+  // If fewer than 3 factors are known, show no % (null). Show neutral "Not enough info" state.
+  if (knownFactors.length < 3) {
     return {
       score: null,
       level: 'unknown',
       hasHardConflict,
       factors,
-      chips: chips.slice(0, 3),
+      missingFactors,
+      chips: chips.slice(0, 4),
     };
   }
 
@@ -594,41 +619,43 @@ export function computeMatch(viewer: any, candidate: any): MatchResult {
     finalScore = Math.min(30, finalScore);
   }
 
+  // A 100% score is allowed only when at least 4 factors are known and all of them match.
+  if (finalScore === 100 && knownFactors.length < 4) {
+    finalScore = 95;
+  }
+
   finalScore = Math.max(0, Math.min(100, finalScore));
 
   let level: MatchLevel = 'low';
   if (finalScore >= 75) level = 'high';
   else if (finalScore >= 50) level = 'mid';
 
-  // Add verified ID chip if candidate is verified
-  if (candidate.isVerified || candidate.verificationLevel >= 2 || candidate[6] === 1) {
-    if (!chips.includes('ID verified')) chips.push('ID verified');
-  }
-
   return {
     score: finalScore,
     level,
     hasHardConflict,
     factors,
-    chips: chips.slice(0, 3),
+    missingFactors,
+    chips: chips.slice(0, 4),
   };
 }
 
 /** Render HTML for match breakdown bottom sheet / popover */
 export function renderMatchBreakdownHtml(result: MatchResult, candidateName = 'Candidate'): string {
-  if (!result || result.score === null) {
+  if (!result) {
     return `
       <div class="nm-mb-sheet">
         <div class="nm-mb-header">
           <h3>Compatibility Breakdown</h3>
-          <p class="nm-mb-sub">Not enough shared data between you and ${candidateName} to calculate a verified match percentage.</p>
+          <p class="nm-mb-sub">No compatibility data available.</p>
         </div>
-        <div class="nm-mb-notice">Complete your matching preferences to enable accurate compatibility scores.</div>
       </div>
     `;
   }
 
-  const levelClass = result.level === 'high' ? 'match-high' : result.level === 'mid' ? 'match-mid' : 'match-low';
+  const missingList = Array.isArray(result.missingFactors) && result.missingFactors.length
+    ? result.missingFactors.join(', ')
+    : result.factors.filter(f => f.status === 'unknown').map(f => f.label).join(', ');
 
   const rowsHtml = result.factors.map(f => {
     const icon = f.status === 'match' ? '✓' : f.status === 'partial' ? '〜' : f.status === 'mismatch' ? '✕' : '?';
@@ -644,6 +671,31 @@ export function renderMatchBreakdownHtml(result: MatchResult, candidateName = 'C
     `;
   }).join('');
 
+  if (result.score === null) {
+    const knownCount = result.factors.filter(f => f.status !== 'unknown' && f.score >= 0).length;
+    return `
+      <div class="nm-mb-sheet">
+        <div class="nm-mb-header">
+          <div class="nm-mb-badge" style="background:#f1f3f5;color:#495057;border-color:#ced4da">Compatibility Breakdown</div>
+          <div class="nm-mb-score-ring match-low" style="background:#f8f9fa;border-color:#dee2e6">
+            <span class="nm-mb-score" style="color:#868e96">--</span>
+            <span class="nm-mb-score-lbl" style="color:#868e96">Not enough info</span>
+          </div>
+          <div>
+            <h3>Compatibility with ${candidateName}</h3>
+            <p class="nm-mb-sub">At least 3 factors (such as Budget, Location, Move-in, or Habits) must be shared to calculate a reliable compatibility score. Currently, only ${knownCount} factor${knownCount === 1 ? '' : 's'} can be verified.</p>
+          </div>
+        </div>
+        ${missingList ? `<div class="nm-mb-notice" style="margin:12px 0 16px;padding:10px 14px;background:#fff9db;border:1px solid #ffe066;border-radius:10px;font-size:13px;color:#7c5e10"><b>Missing preferences:</b> ${missingList}. Update your matching preferences to enable full compatibility calculation.</div>` : ''}
+        <div class="nm-mb-factors-list">
+          ${rowsHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  const levelClass = result.level === 'high' ? 'match-high' : result.level === 'mid' ? 'match-mid' : 'match-low';
+
   return `
     <div class="nm-mb-sheet">
       <div class="nm-mb-header">
@@ -657,6 +709,7 @@ export function renderMatchBreakdownHtml(result: MatchResult, candidateName = 'C
           <p class="nm-mb-sub">${result.hasHardConflict ? '⚠️ Gender preference conflict detected' : result.level === 'high' ? 'Great potential fit based on verified preferences' : 'Moderate fit across verified criteria'}</p>
         </div>
       </div>
+      ${missingList ? `<div class="nm-mb-sub" style="font-size:12px;color:var(--ink2);margin-bottom:8px">Unmatched criteria: ${missingList}</div>` : ''}
       <div class="nm-mb-factors-list">
         ${rowsHtml}
       </div>

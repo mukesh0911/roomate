@@ -89,6 +89,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
   }
   async function eligiblePerson(db, uid, candidate) {
     if (!active(candidate) || candidate.onboardingComplete !== true) return null;
+    if (candidate.role === 'admin' || candidate.isAdmin === true) return null;
     if (candidate.roommateDiscoveryEnabled === false) return null;
     const listings = await db.collection('listings').where('ownerId', '==', uid).where('status', '==', 'active').limit(30).get();
     const candidateListings = listings.docs.map(doc => ({ ...doc.data(), id: doc.id })).filter(l => l.isDeleted !== true);
@@ -271,7 +272,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
         const applicants = {};
         await Promise.all([...applicantIds].map(async (applicantId) => {
           const applicantData = await account(db, applicantId, accounts);
-          if (!applicantData || blocked(own, applicantData, uid, applicantId)) return;
+          if (!applicantData || applicantData.role === 'admin' || applicantData.isAdmin === true || blocked(own, applicantData, uid, applicantId)) return;
           const compatibility = calculateCanonicalRoomCompatibility(applicantData, { ...place, id: listingId }, own);
           applicants[applicantId] = {
             compatibility: { ...compatibility, seekerFingerprint: canonicalSeekerFingerprint(applicantData) },
@@ -394,6 +395,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
         const index = next++, snap = page.docs[index], candidate = snap.data();
         if (isPeople) {
           if (SEEDED_UIDS.has(snap.id) || snap.id.startsWith('demo_') || snap.id.startsWith('mock_')) continue;
+          if (candidate.role === 'admin' || candidate.isAdmin === true) continue;
           if ((request.auth && snap.id === request.auth.uid) || (own && request.auth && blocked(own,candidate,request.auth.uid,snap.id))) continue;
           const eligible = await eligiblePerson(db,snap.id,candidate);
           if (eligible) projected[index] = projectPerson(snap.id,candidate,eligible.resolved,viewerProfile,resolvePersonContextListing(viewerListings,eligible.listings));
@@ -421,7 +423,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
           if (!hostId || seenUids.has(hostId) || hostId.startsWith('demo_') || hostId.startsWith('mock_')) continue;
           const hostAccount = await account(db, hostId, accounts);
           if (!hostAccount || !active(hostAccount) || hostAccount.onboardingComplete !== true) continue;
-          if ((hostAccount.role === 'admin' || hostAccount.isAdmin === true) && !hostAccount.housingPreferences?.budgetMax && !hostAccount.budget) continue;
+          if (hostAccount.role === 'admin' || hostAccount.isAdmin === true) continue;
           if (own && request.auth && blocked(own, hostAccount, request.auth.uid, hostId)) continue;
           const hostEligible = await eligiblePerson(db, hostId, hostAccount);
           if (hostEligible) {

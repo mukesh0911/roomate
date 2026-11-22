@@ -331,6 +331,26 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
       expect(resolved.discoveryIneligibilityReason).toBe('admin');
     });
 
+    it('strictly excludes administrators even if they have preferences or listings configured', () => {
+      const adminWithPrefs = {
+        uid: 'admin_02',
+        name: 'Mr Mukesh Ram',
+        role: 'admin',
+        isAdmin: true,
+        status: 'active',
+        city: 'Chennai',
+        housingPreferences: {
+          activeIntents: ['find_room' as const, 'team_up' as const],
+          preferredCities: ['Chennai'],
+          budgetMax: 15000,
+          isActivelySearching: true,
+        },
+      };
+      const resolved = resolveUserHousingIntent(adminWithPrefs);
+      expect(resolved.isDiscoveryEligible).toBe(false);
+      expect(resolved.discoveryIneligibilityReason).toBe('admin');
+    });
+
     it('excludes users who have toggled isActivelySearching = false', () => {
       const inactiveUser = {
         uid: 'inactive_01',

@@ -8,17 +8,42 @@ import {
 } from './matchEngine';
 
 describe('NestMate Core Match Engine (computeMatch)', () => {
-  it('returns null score and unknown level when fewer than 2 factors are known', () => {
-    const viewer = { name: 'Alice' }; // No budget, no city, no habits, no gender
-    const candidate = { name: 'Bob' };
+  it('returns null score and unknown level when fewer than 3 factors are known', () => {
+    // Only 2 factors known: Budget and Location
+    const viewer = { budgetMax: 15000, city: 'Chennai' };
+    const candidate = { monthlyRent: 15000, city: 'Chennai' };
     const res = computeMatch(viewer, candidate);
 
     expect(res.score).toBeNull();
     expect(res.level).toBe('unknown');
-    expect(res.factors.filter(f => f.status !== 'unknown').length).toBeLessThan(2);
+    expect(res.factors.filter(f => f.status !== 'unknown').length).toBe(2);
+    expect(res.missingFactors).toContain('Move-in');
+    expect(res.missingFactors).toContain('Gender');
+    expect(res.missingFactors).toContain('Lifestyle');
   });
 
-  it('calculates 100% high match when all factors align perfectly', () => {
+  it('caps match at 95% when only 3 factors are known and matching (100% requires >= 4 factors)', () => {
+    // 3 factors: Budget, Location, Move-in all match perfectly
+    const viewer = {
+      budgetMax: 15000,
+      city: 'Chennai',
+      localities: ['Anna Nagar'],
+      moveInDate: 'Immediately',
+    };
+    const listing = {
+      monthlyRent: 14000,
+      city: 'Chennai',
+      locality: 'Anna Nagar',
+      availableFrom: 'Immediately',
+    };
+    const res = computeMatch(viewer, listing);
+
+    expect(res.factors.filter(f => f.status !== 'unknown').length).toBe(3);
+    expect(res.score).toBe(95); // Capped at 95% because < 4 factors
+    expect(res.level).toBe('high');
+  });
+
+  it('allows 100% high match only when at least 4 factors are known and all align perfectly', () => {
     const viewer = {
       budgetMax: 15000,
       city: 'Chennai',
@@ -52,6 +77,7 @@ describe('NestMate Core Match Engine (computeMatch)', () => {
 
     const res = computeMatch(viewer, listing);
 
+    expect(res.factors.filter(f => f.status !== 'unknown').length).toBeGreaterThanOrEqual(4);
     expect(res.score).toBe(100);
     expect(res.level).toBe('high');
     expect(res.hasHardConflict).toBe(false);
@@ -123,7 +149,7 @@ describe('NestMate Core Match Engine (computeMatch)', () => {
   });
 
   it('excludes unknown factors from weights instead of penalizing as a mismatch', () => {
-    // Only Budget and Location are known; moveIn, gender, habits missing on candidate
+    // 3 factors are known (Budget, Location, Timeline); gender and habits missing on candidate
     const viewer = {
       budgetMax: 15000,
       city: 'Chennai',
@@ -137,15 +163,16 @@ describe('NestMate Core Match Engine (computeMatch)', () => {
       monthlyRent: 14000,
       city: 'Chennai',
       locality: 'Anna Nagar',
+      availableFrom: 'Immediately',
     };
 
     const res = computeMatch(viewer, bareListing);
 
-    // Both known factors (Budget + Location) match perfectly
-    // Total weight = 25 + 20 = 45. Score should be 100% of known weights!
-    expect(res.score).toBe(100);
+    // Known factors (Budget + Location + Timeline) match perfectly
+    // Total weight = 25 + 20 + 15 = 60. Score is 95% (capped for 3 factors, not penalized by unknown lifestyle/gender)
+    expect(res.score).toBe(95);
     expect(res.level).toBe('high');
-    expect(res.factors.find(f => f.key === 'timeline')?.status).toBe('unknown');
+    expect(res.factors.find(f => f.key === 'timeline')?.status).toBe('match');
     expect(res.factors.find(f => f.key === 'gender')?.status).toBe('unknown');
     expect(res.factors.find(f => f.key === 'lifestyle')?.status).toBe('unknown');
   });
@@ -170,7 +197,7 @@ describe('NestMate Core Match Engine (computeMatch)', () => {
 
   it('evaluates move-in date proximity correctly', () => {
     expect(parseMoveInDays('Immediately')).toBe(0);
-    expect(parseMoveInDays('Within 15 days')).toBe(14);
+    expect(parseMoveInDays('Within 15 days')).toBe(15);
     expect(parseMoveInDays('Within a month')).toBe(30);
 
     const v1 = { moveInDate: 'Immediately', city: 'Chennai', budgetMax: 10000 };
@@ -200,6 +227,7 @@ describe('NestMate Core Match Engine (computeMatch)', () => {
       locality: 'Anna Nagar',
       availableFrom: 'Immediately',
       preferredGender: 'Any',
+      houseRules: { smoke: 'Non-smoker' },
     };
     const applicant = {
       budget: 15000,
@@ -207,6 +235,7 @@ describe('NestMate Core Match Engine (computeMatch)', () => {
       localities: ['Anna Nagar'],
       moveInDate: 'Immediately',
       gender: 'Male',
+      quizAnswers: { smoke: 'Non-smoker' },
     };
 
     const res = computeMatch(listing, applicant);
@@ -276,7 +305,45 @@ describe('NestMate Core Match Engine (computeMatch)', () => {
     expect(locFactor?.status).toBe('match');
     expect(locFactor?.score).toBe(1.0);
     expect(res.chips).toContain('Same locality');
+    expect(res.score).toBe(95);
+  });
+
+  it('evaluates host-viewing-applicant: returns null score if only rent and ID verified are known (<3 factors)', () => {
+    const listing = { monthlyRent: 14000 };
+    const applicant = { isVerified: true, verificationLevel: 2 };
+    const res = computeMatch(listing, applicant);
+
+    expect(res.score).toBeNull();
+    expect(res.level).toBe('unknown');
+    expect(res.factors.filter(f => f.status !== 'unknown').length).toBeLessThan(3);
+    expect(res.chips).toContain('ID verified');
+  });
+
+  it('evaluates host-viewing-applicant: returns verified match when >=3 factors are known', () => {
+    const listing = {
+      monthlyRent: 14000,
+      city: 'Chennai',
+      locality: 'Anna Nagar',
+      preferredGender: 'Male',
+      houseRules: { smoke: 'Non-smoker' },
+    };
+    const applicant = {
+      budgetMax: 15000,
+      city: 'Chennai',
+      locality: 'Anna Nagar',
+      gender: 'Male',
+      quizAnswers: { smoke: 'Non-smoker' },
+      isVerified: true,
+    };
+    const res = computeMatch(listing, applicant);
+
+    expect(res.factors.filter(f => f.status !== 'unknown').length).toBeGreaterThanOrEqual(4);
     expect(res.score).toBe(100);
+    expect(res.level).toBe('high');
+    expect(res.chips).toContain('Fits budget');
+    expect(res.chips).toContain('Same locality');
+    expect(res.chips).toContain('Non-smoker');
+    expect(res.chips).toContain('ID verified');
   });
 
   it('renders rich factor breakdown HTML with icons and detail text', () => {
