@@ -4009,6 +4009,52 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 PF = pf0();
             pf();
         }
+        let touchTooltipEl = null;
+        let touchTimer = null;
+        function removeTouchTooltip() {
+            if (touchTimer) { clearTimeout(touchTimer); touchTimer = null; }
+            if (touchTooltipEl && touchTooltipEl.parentNode) {
+                touchTooltipEl.parentNode.removeChild(touchTooltipEl);
+                touchTooltipEl = null;
+            }
+        }
+        function showTouchTooltip(target, label) {
+            removeTouchTooltip();
+            if (!label) return;
+            const rect = target.getBoundingClientRect();
+            touchTooltipEl = document.createElement("div");
+            touchTooltipEl.className = "nm-touch-tooltip";
+            touchTooltipEl.setAttribute("role", "tooltip");
+            touchTooltipEl.textContent = label;
+            document.body.appendChild(touchTooltipEl);
+            const ttRect = touchTooltipEl.getBoundingClientRect();
+            let top = rect.top - ttRect.height - 8;
+            if (top < 10) top = rect.bottom + 8;
+            let left = rect.left + (rect.width / 2) - (ttRect.width / 2);
+            if (left < 10) left = 10;
+            if (left + ttRect.width > window.innerWidth - 10) {
+                left = window.innerWidth - ttRect.width - 10;
+            }
+            touchTooltipEl.style.top = Math.round(top) + "px";
+            touchTooltipEl.style.left = Math.round(left) + "px";
+            if (typeof navigator !== "undefined" && navigator.vibrate) {
+                try { navigator.vibrate(30); } catch (_) { }
+            }
+        }
+        addDocListener("touchstart", function (e) {
+            removeTouchTooltip();
+            const b = e.target.closest("button[aria-label], [role='button'][aria-label], button[title], [role='button'][title]");
+            if (!b) return;
+            const label = b.getAttribute("aria-label") || b.title;
+            if (!label) return;
+            touchTimer = setTimeout(function () {
+                showTouchTooltip(b, label);
+            }, 350);
+        }, { passive: true });
+        addDocListener("touchend", removeTouchTooltip, { passive: true });
+        addDocListener("touchmove", removeTouchTooltip, { passive: true });
+        addDocListener("touchcancel", removeTouchTooltip, { passive: true });
+        addDocListener("scroll", removeTouchTooltip, { passive: true });
         addDocListener("click", function (e) {
             // Close any open listing overflow menu when clicking outside
             if (!e.target.closest("[data-la='menu']") && !e.target.closest(".ml-menu-dropdown")) {
@@ -7639,10 +7685,33 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             return h;
         }
         function mlf() {
-            const C = ["All", "Active", "Paused", "Draft", "Filled"], q = (S.lq || "").toLowerCase(), cn = function (c) { return c == "All" ? MY.length : MY.filter(function (x) { return x.st == c; }).length; }, ncount = function (k) { return MY[k].ap.filter(function (i) { return stg(k, i) == "New"; }).length; }, totNew = MY.reduce(function (a, x, k) { return a + ncount(k); }, 0), totSl = MY.reduce(function (a, x, k) { return a + x.ap.filter(function (i) { return stg(k, i) == "Shortlisted"; }).length; }, 0), L = MY.map(function (x, k) { return [x, k]; }).filter(function (a) { return (S.lt == 0 || a[0].st == C[S.lt]) && (!q || (a[0].t + a[0].loc).toLowerCase().indexOf(q) > -1); });
-            let h = '<div class="lw">';
-            if (!MY.length)
-                return h + em("You have not posted a room", "Post a room and matching people can message you.", '<br><button class="pill" data-open-post="1" style="margin:16px auto 0;background:var(--brand);color:#fff;border-color:var(--brand)">+ Post a room</button>') + '</div>';
+            const C = ["All", "Active", "Paused", "Draft", "Filled"];
+            const q = (S.lq || "").toLowerCase();
+            const cn = function (c) { return c == "All" ? MY.length : MY.filter(function (x) { return x.st == c; }).length; };
+            const ncount = function (k) { return MY[k].ap.filter(function (i) { return stg(k, i) == "New"; }).length; };
+            const totNew = MY.reduce(function (a, x, k) { return a + ncount(k); }, 0);
+            const totSl = MY.reduce(function (a, x, k) { return a + x.ap.filter(function (i) { return stg(k, i) == "Shortlisted"; }).length; }, 0);
+            const L = MY.map(function (x, k) { return [x, k]; }).filter(function (a) {
+                return (S.lt == 0 || a[0].st == C[S.lt]) && (!q || (a[0].t + a[0].loc).toLowerCase().indexOf(q) > -1);
+            });
+
+            let h = '<div class="lw ml-shell">';
+
+            // 1. Slim Header Section
+            h += '<div class="ml-header-section">' +
+                '<div class="ml-header-text">' +
+                '<h1 class="ml-title" style="margin:0">My listings</h1>' +
+                '<div class="ml-subtitle">Manage your rooms, view applicants and track occupancy</div>' +
+                '</div>' +
+                '<div class="ml-header-actions">' +
+                '<button type="button" class="ml-btn-post-desktop" data-open-post="1">' +
+                '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>' +
+                '<span>+ Post a room</span>' +
+                '</button>' +
+                '</div>' +
+                '</div>';
+
+            // 2. Verification Banners (existing KYC flow)
             const hasPendingListings = MY.some(function (x) { return x && (x.st === "Pending verification" || x.st === "pending_verification"); });
             const isUserVerified = (ME && (ME.ver || (USER_KYC && USER_KYC.status === 'approved')));
             const isKycPending = (USER_KYC && USER_KYC.status === 'pending');
@@ -7650,7 +7719,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const rejReason = (USER_KYC && USER_KYC.doc && (USER_KYC.doc.reviewNote || USER_KYC.doc.rejectionReason)) || '';
             if (hasPendingListings) {
                 if (isUserVerified) {
-                    h += '<div class="ver-banner" style="background:#e6fcf5;border:1px solid #96f2d7;border-radius:14px;padding:16px 20px;margin-bottom:20px;display:flex;align-items:center;gap:14px;box-shadow:0 2px 8px rgba(0,0,0,0.03)">' +
+                    h += '<div class="ver-banner" style="background:#e6fcf5;border:1px solid #96f2d7;border-radius:14px;padding:16px 20px;margin-bottom:8px;display:flex;align-items:center;gap:14px;box-shadow:0 2px 8px rgba(0,0,0,0.03)">' +
                         '<span style="display:flex;width:40px;height:40px;border-radius:50%;background:#c3fae8;align-items:center;justify-content:center;color:#0ca678;flex-shrink:0">' +
                         '<svg style="width:22px;height:22px;fill:currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>' +
                         '</span><div>' +
@@ -7658,7 +7727,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '<span style="font-size:13px;color:#495057">Your verification was approved. Click "Publish listing" below to make your room visible in discovery.</span>' +
                         '</div></div>';
                 } else if (!isKycPending && !isKycRejected) {
-                    h += '<div class="ver-banner" style="background:#fff4e5;border:1px solid #ffd8a8;border-radius:14px;padding:16px 20px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;box-shadow:0 2px 8px rgba(0,0,0,0.03)">' +
+                    h += '<div class="ver-banner" style="background:#fff4e5;border:1px solid #ffd8a8;border-radius:14px;padding:16px 20px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;box-shadow:0 2px 8px rgba(0,0,0,0.03)">' +
                         '<div style="display:flex;gap:14px;align-items:center">' +
                         '<span style="display:flex;width:40px;height:40px;border-radius:50%;background:#ffe8cc;align-items:center;justify-content:center;color:#e8590c;flex-shrink:0">' +
                         '<svg style="width:22px;height:22px;fill:currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>' +
@@ -7666,10 +7735,10 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '<b style="font-size:14.5px;color:#d9480f;display:block">Verification required to publish your rooms</b>' +
                         '<span style="font-size:13px;color:#495057">Your room listing cannot appear in discovery until your identity is verified.</span>' +
                         '</div></div>' +
-                        '<button class="msgb" data-n="profile" data-as="verify" style="height:38px;padding:0 20px;font-size:13px;width:auto"><em>Verify now</em></button>' +
+                        '<button type="button" class="ml-btn ml-btn-primary" data-n="profile" data-as="verify" style="height:38px;padding:0 20px;font-size:13px;width:auto"><em>Verify now</em></button>' +
                         '</div>';
                 } else if (isKycPending) {
-                    h += '<div class="ver-banner" style="background:#e7f5ff;border:1px solid #a5d8ff;border-radius:14px;padding:16px 20px;margin-bottom:20px;display:flex;align-items:center;gap:14px;box-shadow:0 2px 8px rgba(0,0,0,0.03)">' +
+                    h += '<div class="ver-banner" style="background:#e7f5ff;border:1px solid #a5d8ff;border-radius:14px;padding:16px 20px;margin-bottom:8px;display:flex;align-items:center;gap:14px;box-shadow:0 2px 8px rgba(0,0,0,0.03)">' +
                         '<span style="display:flex;width:40px;height:40px;border-radius:50%;background:#d0ebff;align-items:center;justify-content:center;color:#1971c2;flex-shrink:0">' +
                         '<svg style="width:22px;height:22px;fill:currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>' +
                         '</span><div>' +
@@ -7677,40 +7746,272 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '<span style="font-size:13px;color:#495057">Your identity documents are being reviewed. Your listing will be activated once verified.</span>' +
                         '</div></div>';
                 } else if (isKycRejected) {
-                    h += '<div class="ver-banner" style="background:#fde8e8;border:1px solid #f8b4b4;border-radius:14px;padding:16px 20px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;box-shadow:0 2px 8px rgba(0,0,0,0.03)">' +
+                    h += '<div class="ver-banner" style="background:#fde8e8;border:1px solid #f8b4b4;border-radius:14px;padding:16px 20px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;box-shadow:0 2px 8px rgba(0,0,0,0.03)">' +
                         '<div style="display:flex;gap:14px;align-items:center">' +
                         '<span style="display:flex;width:40px;height:40px;border-radius:50%;background:#fbd5d5;align-items:center;justify-content:center;color:#e02424;flex-shrink:0">✕</span>' +
                         '<div>' +
                         '<b style="font-size:14.5px;color:#c81e1e;display:block">Verification needs attention</b>' +
                         '<span style="font-size:13px;color:#495057">' + (rejReason ? 'Reason: ' + esc(rejReason) : 'Your previous document could not be verified.') + ' Re-submit to publish your room listing.</span>' +
                         '</div></div>' +
-                        '<button class="msgb" data-n="profile" data-as="verify" style="height:38px;padding:0 20px;font-size:13px;width:auto;background:#e02424"><em>Re-verify now</em></button>' +
+                        '<button type="button" class="ml-btn" data-n="profile" data-as="verify" style="height:38px;padding:0 20px;font-size:13px;width:auto;background:#e02424;color:#fff"><em>Re-verify now</em></button>' +
                         '</div>';
                 }
             }
-            h += '<div class="lsum"><div><b>' + cn("Active") + '</b><span>Active listings</span></div><div><b>' + totNew + '</b><span>New applicants</span></div><div><b>' + totSl + '</b><span>Shortlisted</span></div></div><div class="lsr">' + P('<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>') + '<input id="lq" placeholder="Search your listings" value="' + esc(S.lq || "") + '" aria-label="Search listings"></div><div class="lcs">' + C.map(function (c, i) { return '<button class="chip" data-lt="' + i + '" aria-pressed="' + (S.lt == i) + '">' + c + '<i>' + cn(c) + '</i></button>'; }).join("") + '</div>';
-            if (!L.length)
+
+            // 3. Compact Stats Strip (Active listings, New applicants, Shortlisted)
+            h += '<div class="ml-stats-strip">' +
+                '<div class="ml-stat-card">' +
+                '<div class="ml-stat-icon ml-stat-icon-active">' +
+                '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>' +
+                '</div>' +
+                '<div class="ml-stat-data">' +
+                '<span class="ml-stat-num">' + cn("Active") + '</span>' +
+                '<span class="ml-stat-label">Active listings</span>' +
+                '</div>' +
+                '</div>' +
+                '<div class="ml-stat-card">' +
+                '<div class="ml-stat-icon ml-stat-icon-applicants">' +
+                '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>' +
+                '</div>' +
+                '<div class="ml-stat-data">' +
+                '<span class="ml-stat-num">' + totNew + '</span>' +
+                '<span class="ml-stat-label">New applicants</span>' +
+                '</div>' +
+                '</div>' +
+                '<div class="ml-stat-card">' +
+                '<div class="ml-stat-icon ml-stat-icon-shortlisted">' +
+                '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>' +
+                '</div>' +
+                '<div class="ml-stat-data">' +
+                '<span class="ml-stat-num">' + totSl + '</span>' +
+                '<span class="ml-stat-label">Shortlisted</span>' +
+                '</div>' +
+                '</div>' +
+                '</div>';
+
+            // 4. Controls: Search Input & Horizontally Scrollable Filter Chips
+            h += '<div class="ml-controls-bar">' +
+                '<div class="ml-search-wrap">' +
+                '<span class="ml-search-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg></span>' +
+                '<input class="ml-search-input" id="lq" placeholder="Search your listings by title or location" value="' + esc(S.lq || "") + '" aria-label="Search listings">' +
+                (S.lq ? '<button type="button" class="ml-search-clear" data-ml-clear="1" aria-label="Clear search">&times;</button>' : '') +
+                '</div>' +
+                '<div class="ml-filter-row">' +
+                '<div class="ml-chip-scroll-container">' +
+                '<div class="ml-chip-track">' +
+                C.map(function (c, i) {
+                    return '<button type="button" class="ml-chip' + (S.lt == i ? ' active' : '') + '" data-lt="' + i + '" aria-pressed="' + (S.lt == i) + '">' +
+                        c + ' <span class="ml-chip-count">' + cn(c) + '</span></button>';
+                }).join("") +
+                '</div>' +
+                '</div>' +
+                '</div>' +
+                '</div>';
+
+            // 5. Dynamic Listings Output (0, 1, 2-6, 7+)
+            if (!MY.length) {
+                h += '<div class="ml-empty-state" style="text-align:center;padding:48px 20px;background:var(--sf);border:1px solid var(--line);border-radius:24px;margin-top:8px">' +
+                    '<div style="width:64px;height:64px;border-radius:50%;background:#fff4e5;color:#f0541e;display:flex;align-items:center;justify-content:center;margin:0 auto 16px">' +
+                    '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>' +
+                    '</div>' +
+                    '<h3 style="font-size:20px;font-weight:800;color:var(--ink);margin:0 0 6px">You have not posted a room</h3>' +
+                    '<p style="font-size:14.5px;color:var(--ink2);max-width:440px;margin:0 auto 20px">Post your room and verified roommates looking in your area will be able to apply and message you.</p>' +
+                    '<button type="button" class="ml-btn-post-desktop" data-open-post="1" style="display:inline-flex;margin:0 auto">+ Post your first room</button>' +
+                    '<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:16px;max-width:800px;margin:36px auto 0;text-align:left">' +
+                    '<div style="padding:16px;border-radius:16px;background:var(--sunk);border:1px solid var(--line)">' +
+                    '<b style="display:block;font-size:13.5px;color:var(--ink);margin-bottom:4px">📸 High-quality photos</b>' +
+                    '<span style="font-size:12.5px;color:var(--ink2)">Rooms with 3+ clear photos receive 3x more applicant responses.</span>' +
+                    '</div>' +
+                    '<div style="padding:16px;border-radius:16px;background:var(--sunk);border:1px solid var(--line)">' +
+                    '<b style="display:block;font-size:13.5px;color:var(--ink);margin-bottom:4px">🛡️ Verified Host badge</b>' +
+                    '<span style="font-size:12.5px;color:var(--ink2)">Verifying your government ID builds instant trust with room seekers.</span>' +
+                    '</div>' +
+                    '<div style="padding:16px;border-radius:16px;background:var(--sunk);border:1px solid var(--line)">' +
+                    '<b style="display:block;font-size:13.5px;color:var(--ink);margin-bottom:4px">⚡ Clear preferences</b>' +
+                    '<span style="font-size:12.5px;color:var(--ink2)">Setting food, smoking, and sleep habits helps our match engine find the best fit.</span>' +
+                    '</div>' +
+                    '</div>' +
+                    '</div>';
+                return h + '</div>';
+            }
+
+            if (!L.length) {
                 h += em("Nothing here", "No listings match your search or filter.");
-            L.forEach(function (a) {
-                const x = a[0], k = a[1], n = x.ap.length, nw = ncount(k);
-                let pri = '';
-                if (x.st == "Draft") {
-                    pri = '<button class="msgb" data-la="edit" data-q="' + k + '"><em>Continue editing</em></button>';
-                } else if (x.st == "Pending verification") {
-                    if (isUserVerified || (x.f && x.f.ownerVerified)) {
-                        pri = '<button class="msgb" data-la="pub" data-q="' + k + '" style="height:38px;padding:0 18px;font-size:13px;width:auto"><em>Publish listing</em></button>';
-                    } else if (isKycPending) {
-                        pri = '<span style="display:inline-flex;align-items:center;padding:6px 12px;border-radius:8px;background:#e7f5ff;color:#1864ab;font-size:12.5px;font-weight:600">Verification in review</span>';
-                    } else if (isKycRejected) {
-                        pri = '<button class="msgb" data-n="profile" data-as="verify" style="height:38px;padding:0 16px;font-size:13px;width:auto;background:#e02424"><em>Re-verify now</em></button>';
-                    } else {
-                        pri = '<button class="msgb" data-n="profile" data-as="verify" style="height:38px;padding:0 16px;font-size:13px;width:auto"><em>Verify now</em></button>';
-                    }
-                } else if (x.st != "Filled" && n > 0) {
-                    pri = '<button class="msgb" data-la="apl" data-q="' + k + '"><em>View applicants (' + n + ')</em></button>';
+                return h + '</div>';
+            }
+
+            function renderListingOverflow(k, x) {
+                const isAct = x.st === "Active";
+                const isPaused = x.st === "Paused";
+                const isFilled = x.st === "Filled";
+                let pzItem = "";
+                if (isAct || isPaused) {
+                    pzItem = '<button type="button" class="ml-menu-item" data-la="pz" data-q="' + k + '">' +
+                        (isAct ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg> Pause listing' : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg> Resume listing') +
+                        '</button>';
                 }
-                h += '<article class="lc"><div class="ph">' + ((x.photo || (x.f && x.f.images && x.f.images[0])) ? '<img src="' + esc(x.photo || x.f.images[0]) + '" alt="" style="width:100%;height:100%;object-fit:cover">' : '') + '<span class="stp st-' + esc(x.st) + '">' + esc(x.st) + '</span></div><div class="lb"><div class="lt"><b>' + esc(x.t) + '</b></div><div class="loc">' + IC.pin + esc(x.loc) + ' · ' + (x.rent ? fmt(x.rent) + " / mo" : "Rent not set") + '</div><div class="lap">' + (x.st == "Draft" ? 'Listing strength ' + esc(x.pct) + '%' : x.st == "Filled" ? 'Roommate: <b style="color:var(--ink)">' + (RM[x.sel] ? esc(RM[x.sel][1]) : "Occupancy not recorded") + '</b>' : n ? '<span class="stk">' + x.ap.slice(0, 3).map(function (i) { return '<i>' + esc(RM[i][0]) + '</i>'; }).join("") + '</span>' + n + ' applicant' + (n > 1 ? "s" : "") + (nw ? '<span class="nw2">' + nw + ' new</span>' : '') : 'No applicants yet') + '</div><div class="lac">' + pri + '<button class="ghb" data-la="edit" data-q="' + k + '">Edit</button>' + (x.st == "Active" || x.st == "Paused" ? '<button class="ghb" data-la="pz" data-q="' + k + '">' + (x.st == "Active" ? "Pause" : "Resume") + '</button>' : '') + '<button class="dl" data-la="del" data-q="' + k + '" aria-label="Delete listing"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div></div></article>';
-            });
+                const fillItem = '<button type="button" class="ml-menu-item" data-la="fill" data-q="' + k + '">' +
+                    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> ' +
+                    (isFilled ? 'Reopen listing' : 'Mark as filled') +
+                    '</button>';
+                const shareItem = '<button type="button" class="ml-menu-item" data-la="shr" data-q="' + k + '">' +
+                    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Share link' +
+                    '</button>';
+                const dupItem = '<button type="button" class="ml-menu-item" data-la="dup" data-q="' + k + '">' +
+                    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Duplicate listing' +
+                    '</button>';
+                const delItem = '<button type="button" class="ml-menu-item" data-la="del" data-q="' + k + '" style="color:#e02424">' +
+                    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg> Delete listing' +
+                    '</button>';
+                return '<div class="ml-overflow-wrap">' +
+                    '<button type="button" class="ml-btn-icon" data-la="menu" data-q="' + k + '" aria-label="More options for ' + esc(x.t) + '" title="More options" aria-haspopup="true" aria-expanded="false">' +
+                    '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>' +
+                    '</button>' +
+                    '<div class="ml-menu-dropdown" data-menu-box="' + k + '" role="menu">' +
+                    pzItem + fillItem + shareItem + dupItem + delItem +
+                    '</div>' +
+                    '</div>';
+            }
+
+            function getStatusBadge(st) {
+                const map = {
+                    Active: '<span class="ml-badge ml-badge-active"><span class="ml-pulse-dot"></span> Active</span>',
+                    Paused: '<span class="ml-badge ml-badge-paused">Paused</span>',
+                    Draft: '<span class="ml-badge ml-badge-draft">Draft</span>',
+                    Filled: '<span class="ml-badge ml-badge-filled">Filled</span>',
+                    "Pending verification": '<span class="ml-badge ml-badge-pending">Pending verification</span>'
+                };
+                return map[st] || ('<span class="ml-badge">' + esc(st) + '</span>');
+            }
+
+            // Single Listing: Wide Hero Card
+            if (MY.length === 1 && L.length === 1 && S.lt === 0 && !q) {
+                const a = L[0], x = a[0], k = a[1], n = x.ap ? x.ap.length : 0, nw = ncount(k);
+                const photoUrl = x.photo || (x.f && x.f.images && x.f.images[0]) || '';
+                const photoHtml = photoUrl ? '<img src="' + esc(photoUrl) + '" alt="' + esc(x.t) + '">' : '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:var(--ink3)">No photo</div>';
+                let pri = '';
+                if (x.st === "Draft") {
+                    pri = '<button type="button" class="ml-btn ml-btn-primary" data-la="edit" data-q="' + k + '">Continue editing</button>';
+                } else if (x.st === "Pending verification") {
+                    if (isUserVerified || (x.f && x.f.ownerVerified)) {
+                        pri = '<button type="button" class="ml-btn ml-btn-primary" data-la="pub" data-q="' + k + '">Publish listing</button>';
+                    } else if (isKycPending) {
+                        pri = '<span class="ml-badge ml-badge-pending">Verification in review</span>';
+                    } else if (isKycRejected) {
+                        pri = '<button type="button" class="ml-btn ml-btn-primary" data-n="profile" data-as="verify" style="background:#e02424">Re-verify now</button>';
+                    } else {
+                        pri = '<button type="button" class="ml-btn ml-btn-primary" data-n="profile" data-as="verify">Verify to publish</button>';
+                    }
+                } else if (x.st !== "Filled") {
+                    pri = '<button type="button" class="ml-btn ml-btn-primary" data-la="apl" data-q="' + k + '">View applicants (' + n + ')</button>';
+                } else {
+                    pri = '<button type="button" class="ml-btn ml-btn-secondary" data-la="apl" data-q="' + k + '">View applicants (' + n + ')</button>';
+                }
+
+                const stackHtml = (n > 0) ? ('<div class="ml-avatar-stack">' + x.ap.slice(0, 3).map(function (i) { return '<span>' + esc(RM[i] ? RM[i][0] : "A") + '</span>'; }).join("") + '</div>') : '';
+                const applicantTxt = (n > 0) ? (n + ' applicant' + (n > 1 ? 's' : '')) : 'No applicants yet';
+                const roomType = (x.f && (x.f.roomType || x.f.type)) || 'Private Room';
+
+                h += '<div class="ml-hero-card">' +
+                    '<div class="ml-hero-media">' +
+                    photoHtml +
+                    '<div class="ml-media-overlay">' +
+                    getStatusBadge(x.st) +
+                    '</div>' +
+                    '</div>' +
+                    '<div class="ml-hero-content">' +
+                    '<div class="ml-hero-top">' +
+                    '<div class="ml-hero-type-row">' +
+                    '<span class="ml-type-pill">' + esc(roomType) + '</span>' +
+                    '</div>' +
+                    '<h2 class="ml-hero-title">' + esc(x.t) + '</h2>' +
+                    '<div class="ml-hero-loc">' +
+                    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>' +
+                    esc(x.loc) +
+                    '</div>' +
+                    '<div class="ml-hero-pricing">' +
+                    '<span class="ml-hero-rent">' + (x.rent ? fmt(x.rent) + ' <small>/ mo</small>' : 'Rent not set') + '</span>' +
+                    (x.deposit ? '<span class="ml-hero-period">· ₹' + x.deposit.toLocaleString('en-IN') + ' deposit</span>' : '') +
+                    '</div>' +
+                    '</div>' +
+                    '<div class="ml-applicants-row">' +
+                    '<div class="ml-applicants-info">' +
+                    stackHtml +
+                    '<span class="ml-applicants-count-text">' + applicantTxt + '</span>' +
+                    (nw ? '<span class="ml-new-tag">' + nw + ' new</span>' : '') +
+                    '</div>' +
+                    '</div>' +
+                    '<div class="ml-hero-actions">' +
+                    pri +
+                    '<button type="button" class="ml-btn ml-btn-secondary" data-la="edit" data-q="' + k + '">Edit</button>' +
+                    renderListingOverflow(k, x) +
+                    '</div>' +
+                    '</div>' +
+                    '</div>';
+            } else {
+                // 2+ Listings: Responsive Grid Layout
+                h += '<div class="ml-cards-grid">';
+                L.forEach(function (a) {
+                    const x = a[0], k = a[1], n = x.ap ? x.ap.length : 0, nw = ncount(k);
+                    const photoUrl = x.photo || (x.f && x.f.images && x.f.images[0]) || '';
+                    const photoHtml = photoUrl ? '<img src="' + esc(photoUrl) + '" alt="' + esc(x.t) + '" loading="lazy">' : '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:var(--ink3)">No photo</div>';
+                    const photosCount = (x.f && Array.isArray(x.f.images) && x.f.images.length) || (photoUrl ? 1 : 0);
+                    let pri = '';
+                    if (x.st === "Draft") {
+                        pri = '<button type="button" class="ml-btn ml-btn-primary" data-la="edit" data-q="' + k + '">Continue editing</button>';
+                    } else if (x.st === "Pending verification") {
+                        if (isUserVerified || (x.f && x.f.ownerVerified)) {
+                            pri = '<button type="button" class="ml-btn ml-btn-primary" data-la="pub" data-q="' + k + '">Publish listing</button>';
+                        } else if (isKycPending) {
+                            pri = '<span class="ml-badge ml-badge-pending">Verification in review</span>';
+                        } else if (isKycRejected) {
+                            pri = '<button type="button" class="ml-btn ml-btn-primary" data-n="profile" data-as="verify" style="background:#e02424">Re-verify now</button>';
+                        } else {
+                            pri = '<button type="button" class="ml-btn ml-btn-primary" data-n="profile" data-as="verify">Verify to publish</button>';
+                        }
+                    } else if (x.st !== "Filled") {
+                        pri = '<button type="button" class="ml-btn ml-btn-primary" data-la="apl" data-q="' + k + '">View applicants (' + n + ')</button>';
+                    } else {
+                        pri = '<button type="button" class="ml-btn ml-btn-secondary" data-la="apl" data-q="' + k + '">View applicants (' + n + ')</button>';
+                    }
+
+                    const applicantTxt = (n > 0) ? (n + ' applicant' + (n > 1 ? 's' : '')) : 'No applicants yet';
+
+                    h += '<article class="ml-card">' +
+                        '<div class="ml-card-media">' +
+                        photoHtml +
+                        '<div class="ml-media-overlay">' +
+                        getStatusBadge(x.st) +
+                        (photosCount > 1 ? '<span class="ml-photo-count">1/' + photosCount + '</span>' : '') +
+                        '</div>' +
+                        '</div>' +
+                        '<div class="ml-card-body">' +
+                        '<div class="ml-card-title-row">' +
+                        '<h3 class="ml-card-title">' + esc(x.t) + '</h3>' +
+                        '</div>' +
+                        '<div class="ml-card-loc">' +
+                        '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>' +
+                        esc(x.loc) +
+                        '</div>' +
+                        '<div class="ml-card-pricing">' +
+                        '<span class="ml-card-rent">' + (x.rent ? fmt(x.rent) + ' <small>/ mo</small>' : 'Rent not set') + '</span>' +
+                        (x.deposit ? '<small style="color:var(--ink2)">₹' + x.deposit.toLocaleString('en-IN') + ' dep</small>' : '') +
+                        '</div>' +
+                        '<div class="ml-card-stats">' +
+                        '<span>' + applicantTxt + '</span>' +
+                        (nw ? '<span class="ml-new-tag">' + nw + ' new</span>' : '') +
+                        '</div>' +
+                        '<div class="ml-card-actions">' +
+                        pri +
+                        '<button type="button" class="ml-btn ml-btn-secondary" data-la="edit" data-q="' + k + '">Edit</button>' +
+                        renderListingOverflow(k, x) +
+                        '</div>' +
+                        '</div>' +
+                        '</article>';
+                });
+                h += '</div>';
+            }
+
             return h + '</div>';
         }
         (ADM = { users: [], listings: [], reports: [], verifications: [], loaded: false, tab: 0, loading: false });

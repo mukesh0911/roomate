@@ -4816,3 +4816,35 @@ html.lock{overflow:hidden}
   background: rgba(255, 255, 255, 0.2) !important;
 }
 
+.nm-touch-tooltip {
+  position: fixed;
+  z-index: 100000;
+  background: rgba(17, 24, 39, 0.95);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 5px 9px;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+  white-space: nowrap;
+  animation: nmTooltipFadeIn 0.15s ease-out;
+}
+@keyframes nmTooltipFadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.nm-explore-root .ml-chip-scroll-container::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 28px;
+  background: linear-gradient(to right, rgba(255, 255, 255, 0), var(--bg, #f8f9fa));
+  pointer-events: none;
+}
+
+

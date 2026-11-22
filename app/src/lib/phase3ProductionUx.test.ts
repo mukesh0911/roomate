@@ -111,4 +111,42 @@ describe('Phase 3 Production UX Suite', () => {
     expect(engine).toContain('disabled title="Please complete:');
     expect(engine).toContain('aria-label="Publish listing disabled until remaining fields are filled"');
   });
+
+  it('10. verifies immediate decline backend write without deferred loss, and instant undo revert', () => {
+    // Immediate write on decision
+    expect(engine).toContain('const backendNext = nextStage === "Declined" ? "rejected" : nextStage === "Selected" ? "selected" : nextStage === "Shortlisted" ? "shortlisted" : "new";');
+    expect(engine).toContain('updateApplicationStatusBackend(appId, backendNext)');
+    // No deferred timeout write
+    const applyBlock = engine.match(/function applyApplicantDecision\(idx, nextStage\) \{([\s\S]*?)\}/);
+    expect(applyBlock).toBeTruthy();
+    expect(applyBlock![1]).not.toContain('setTimeout(');
+    // Instant undo write
+    expect(engine).toContain('const undoEl = e.target.closest("[data-ap-undo]");');
+    expect(engine).toContain('applyApplicantDecision(idx, prev);');
+  });
+
+  it('11. verifies touch devices support long-press tooltips for icon-only buttons', () => {
+    expect(engine).toContain('function showTouchTooltip(target, label)');
+    expect(engine).toContain('function removeTouchTooltip()');
+    expect(engine).toContain('addDocListener("touchstart"');
+    expect(engine).toContain('nm-touch-tooltip');
+    expect(css).toContain('.nm-touch-tooltip');
+  });
+
+  it('12. verifies My Listings redesign contains slim header, compact 3-metric stats, dynamic layouts, and overflow menu', () => {
+    expect(engine).toContain('class="lw ml-shell"');
+    expect(engine).toContain('class="ml-stats-strip"');
+    expect(engine).toContain('Active listings');
+    expect(engine).toContain('New applicants');
+    expect(engine).toContain('Shortlisted');
+    expect(engine).toContain('class="ml-hero-card"');
+    expect(engine).toContain('class="ml-cards-grid"');
+    expect(engine).toContain('renderListingOverflow(k, x)');
+    expect(engine).toContain('class="ml-menu-dropdown"');
+  });
+
+  it('13. verifies Edit preferences toolbar button is available for all authenticated users on Roommates tab or when calibrated', () => {
+    expect(engine).toContain('const isRoommatesTab = N === "explore" && S.cat === 2;');
+    expect(engine).toContain('const showEditBtn = Boolean(authUser) && (isRoommatesTab || (N === "explore" && isCalibrated));');
+  });
 });
