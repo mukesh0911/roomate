@@ -1,4 +1,4 @@
-// v2.3-applicants-dynamic-refresh-20261123-diag
+// v2.4-owner-listings-placesloaded-sync-20261123
 import { useEffect, useRef } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';

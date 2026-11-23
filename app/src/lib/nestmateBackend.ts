@@ -860,117 +860,136 @@ export function subscribeLiveNotifications(
  */
 export function subscribeOwnerListings(ownerId: string, onUpdate: (items: any[]) => void): () => void {
   let places: any[] = [], applications: any[] = [], legacy: any[] = [], generation = 0, disposed = false;
+  let placesLoaded = false;
   const publish = async () => {
+    if (!placesLoaded) return;
     const version = ++generation;
-    const items = await Promise.all(places.map(async d => {
-      const data = d.data();
-      const related = applications.filter(a => a.listingId === d.id).map(a => ({ ...a, fromUserId: a.applicantId, applicationId: a.id }));
-      const old = legacy.filter(c => c.listingId === d.id
-        && !related.some(a => a.fromUserId === c.fromUserId));
-      const all = [...related, ...old].sort((a,b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
-      const latest = new Map(all.map(a => [a.fromUserId, a]));
-      let compatByApplicant: Record<string, any> = {};
-      if (latest.size > 0) {
-        try {
-          const compatRes = await readDiscovery({ action: 'listingApplicantsCompatibility', listingId: d.id });
-          if (compatRes?.applicants && typeof compatRes.applicants === 'object') {
-            compatByApplicant = compatRes.applicants;
-          }
-        } catch {
-          // Graceful fallback when running against mocks or prior backend revision
-        }
-      }
-      const ap = await Promise.all([...latest.values()].map(async a => {
-        let user: any = null;
-        try {
-          const snap = gatewayDocument((await readDiscovery({action:'person',id:a.fromUserId})).record);
-          user = snap.exists() ? mapFirestoreUser(snap) : null;
-        } catch {
-          user = null;
-        }
-        const entry = compatByApplicant[a.fromUserId];
-        const summary = entry?.applicantSummary;
-        const canonicalCompat = entry?.compatibility;
-        let calculatedRoomScore: number | null = null;
-        let calculatedRoomReasons: string[] = [];
-        let calculatedRoomCompat: any = null;
-        if (canonicalCompat?.score == null) {
+    try {
+      const items = await Promise.all(places.map(async d => {
+        const data = d.data();
+        const listingId = String(d.id || '').trim();
+        const isSingleOwnerListing = places.length === 1;
+
+        // Safely match applications to this listing (or sole listing if listingId was omitted)
+        const related = applications.filter(a => {
+          const aListingId = String(a.listingId || '').trim();
+          return aListingId === listingId || (isSingleOwnerListing && !aListingId);
+        }).map(a => ({ ...a, fromUserId: a.applicantId, applicationId: a.id }));
+
+        // Safely match legacy connections to this listing
+        const old = legacy.filter(c => {
+          const cListingId = String(c.listingId || c.placeId || c.contextListingId || c.roomId || '').trim();
+          return (cListingId === listingId || (isSingleOwnerListing && !cListingId))
+            && !related.some(a => a.fromUserId === c.fromUserId);
+        });
+
+        const all = [...related, ...old].sort((a,b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
+        const latest = new Map(all.map(a => [a.fromUserId, a]));
+        let compatByApplicant: Record<string, any> = {};
+        if (latest.size > 0) {
           try {
-            const rawSeeker = (user && user.raw) || (user ? {
-              name: user.name,
-              city: user.city || 'Bengaluru',
-              locality: user.locality || '',
-              localities: user.locality ? [user.locality] : [],
-              budget: Number(user.budget || (user.budgetStr ? parseInt(user.budgetStr.replace(/\D/g, ''), 10) : 0)),
-              gender: user.gender || (user.raw && user.raw.gender) || 'Any',
-              onboardingComplete: true,
-            } : {});
-            const placeData = d.data() || {};
-            const rentVal = Number(placeData.rent || placeData.monthlyRent || placeData.partnerShare || 0);
-            const roomSignal = {
-              ...placeData,
-              id: d.id,
-              monthlyRent: rentVal,
-              partnerShare: rentVal,
-              rent: rentVal,
-              locality: placeData.locality || placeData.loc || '',
-              city: placeData.city || 'Bengaluru',
-              roomType: placeData.roomType || placeData.type || 'Full flat',
-              preferredGender: placeData.preferredGender || placeData.genderPreference || 'Any',
-            };
-            const fit = calculateCanonicalRoomCompatibility(rawSeeker, roomSignal, placeData.ownerProfile || {});
-            if (typeof fit.score === 'number' && Number.isFinite(fit.score) && fit.score > 0) {
-              calculatedRoomScore = fit.score;
-              calculatedRoomReasons = Array.isArray(fit.reasons) ? fit.reasons : [];
-              calculatedRoomCompat = fit;
+            const compatRes = await readDiscovery({ action: 'listingApplicantsCompatibility', listingId: d.id });
+            if (compatRes?.applicants && typeof compatRes.applicants === 'object') {
+              compatByApplicant = compatRes.applicants;
             }
           } catch {
-            // ignore
+            // Graceful fallback when running against mocks or prior backend revision
           }
         }
-        const canonicalScore = typeof canonicalCompat?.score === 'number' && Number.isFinite(canonicalCompat.score)
-          ? Math.max(0, Math.min(100, Math.round(canonicalCompat.score)))
-          : (typeof calculatedRoomScore === 'number' && calculatedRoomScore > 0
-            ? calculatedRoomScore
-            : (typeof a.matchScore === 'number' && Number.isFinite(a.matchScore) && a.matchScore > 0
-              ? Math.max(0, Math.min(100, Math.round(a.matchScore)))
-              : (typeof user?.matchPct === 'number' && Number.isFinite(user.matchPct) ? user.matchPct : 0)));
-        if (!user && summary) {
-          user = mapFirestoreUser({ id: a.fromUserId, data: () => ({ ...summary, uid: a.fromUserId, compatibilityScore: canonicalScore }) });
-        } else if (user) {
-          const nextBudgetStr = (!user.budgetStr || user.budgetStr === 'Flexible') && summary?.budget > 0
-            ? `₹${Number(summary.budget).toLocaleString('en-IN')}`
-            : user.budgetStr;
-          const nextLocality = user.locality || summary?.locality || summary?.city || '';
-          const nextProfession = user.profession || summary?.occupation || '';
-          const nextMoveIn = (a.moveIn && (!user.moveInStr || user.moveInStr === 'Flexible'))
-            ? a.moveIn
-            : ((!user.moveInStr || user.moveInStr === 'Flexible') && summary?.moveInDate ? summary.moveInDate : user.moveInStr);
-          user = {
-            ...user,
-            locality: nextLocality,
-            city: user.city || summary?.city || '',
-            profession: nextProfession,
-            budgetStr: nextBudgetStr,
-            moveInStr: nextMoveIn || 'Flexible',
-            matchPct: canonicalScore,
+        const ap = await Promise.all([...latest.values()].map(async a => {
+          let user: any = null;
+          try {
+            const snap = gatewayDocument((await readDiscovery({action:'person',id:a.fromUserId})).record);
+            user = snap.exists() ? mapFirestoreUser(snap) : null;
+          } catch {
+            user = null;
+          }
+          const entry = compatByApplicant[a.fromUserId];
+          const summary = entry?.applicantSummary;
+          const canonicalCompat = entry?.compatibility;
+          let calculatedRoomScore: number | null = null;
+          let calculatedRoomReasons: string[] = [];
+          let calculatedRoomCompat: any = null;
+          if (canonicalCompat?.score == null) {
+            try {
+              const rawSeeker = (user && user.raw) || (user ? {
+                name: user.name,
+                city: user.city || 'Bengaluru',
+                locality: user.locality || '',
+                localities: user.locality ? [user.locality] : [],
+                budget: Number(user.budget || (user.budgetStr ? parseInt(user.budgetStr.replace(/\D/g, ''), 10) : 0)),
+                gender: user.gender || (user.raw && user.raw.gender) || 'Any',
+                onboardingComplete: true,
+              } : {});
+              const placeData = d.data() || {};
+              const rentVal = Number(placeData.rent || placeData.monthlyRent || placeData.partnerShare || 0);
+              const roomSignal = {
+                ...placeData,
+                id: d.id,
+                monthlyRent: rentVal,
+                partnerShare: rentVal,
+                rent: rentVal,
+                locality: placeData.locality || placeData.loc || '',
+                city: placeData.city || 'Bengaluru',
+                roomType: placeData.roomType || placeData.type || 'Full flat',
+                preferredGender: placeData.preferredGender || placeData.genderPreference || 'Any',
+              };
+              const fit = calculateCanonicalRoomCompatibility(rawSeeker, roomSignal, placeData.ownerProfile || {});
+              if (typeof fit.score === 'number' && Number.isFinite(fit.score) && fit.score > 0) {
+                calculatedRoomScore = fit.score;
+                calculatedRoomReasons = Array.isArray(fit.reasons) ? fit.reasons : [];
+                calculatedRoomCompat = fit;
+              }
+            } catch {
+              // ignore
+            }
+          }
+          const canonicalScore = typeof canonicalCompat?.score === 'number' && Number.isFinite(canonicalCompat.score)
+            ? Math.max(0, Math.min(100, Math.round(canonicalCompat.score)))
+            : (typeof calculatedRoomScore === 'number' && calculatedRoomScore > 0
+              ? calculatedRoomScore
+              : (typeof a.matchScore === 'number' && Number.isFinite(a.matchScore) && a.matchScore > 0
+                ? Math.max(0, Math.min(100, Math.round(a.matchScore)))
+                : (typeof user?.matchPct === 'number' && Number.isFinite(user.matchPct) ? user.matchPct : 0)));
+          if (!user && summary) {
+            user = mapFirestoreUser({ id: a.fromUserId, data: () => ({ ...summary, uid: a.fromUserId, compatibilityScore: canonicalScore }) });
+          } else if (user) {
+            const nextBudgetStr = (!user.budgetStr || user.budgetStr === 'Flexible') && summary?.budget > 0
+              ? `₹${Number(summary.budget).toLocaleString('en-IN')}`
+              : user.budgetStr;
+            const nextLocality = user.locality || summary?.locality || summary?.city || '';
+            const nextProfession = user.profession || summary?.occupation || '';
+            const nextMoveIn = (a.moveIn && (!user.moveInStr || user.moveInStr === 'Flexible'))
+              ? a.moveIn
+              : ((!user.moveInStr || user.moveInStr === 'Flexible') && summary?.moveInDate ? summary.moveInDate : user.moveInStr);
+            user = {
+              ...user,
+              locality: nextLocality,
+              city: user.city || summary?.city || '',
+              profession: nextProfession,
+              budgetStr: nextBudgetStr,
+              moveInStr: nextMoveIn || 'Flexible',
+              matchPct: canonicalScore,
+            };
+          }
+          return {
+            ...a,
+            matchScore: canonicalScore,
+            matchReasons: Array.isArray(canonicalCompat?.reasons) ? canonicalCompat.reasons : (calculatedRoomReasons.length ? calculatedRoomReasons : (Array.isArray(a.matchReasons) ? a.matchReasons : [])),
+            matchBreakdown: canonicalCompat || calculatedRoomCompat || null,
+            note: typeof a.note === 'string' ? a.note : '',
+            moveIn: typeof a.moveIn === 'string' ? a.moveIn : '',
+            roomId: a.roomId || (a.fromUserId && ownerId ? deterministicChatRoomId(a.fromUserId, ownerId) : ''),
+            applicantStage: a.applicationId ? a.status : a.applicantStage || 'pending',
+            user,
           };
-        }
-        return {
-          ...a,
-          matchScore: canonicalScore,
-          matchReasons: Array.isArray(canonicalCompat?.reasons) ? canonicalCompat.reasons : (calculatedRoomReasons.length ? calculatedRoomReasons : (Array.isArray(a.matchReasons) ? a.matchReasons : [])),
-          matchBreakdown: canonicalCompat || calculatedRoomCompat || null,
-          note: typeof a.note === 'string' ? a.note : '',
-          moveIn: typeof a.moveIn === 'string' ? a.moveIn : '',
-          roomId: a.roomId || (a.fromUserId && ownerId ? deterministicChatRoomId(a.fromUserId, ownerId) : ''),
-          applicantStage: a.applicationId ? a.status : a.applicantStage || 'pending',
-          user,
-        };
+        }));
+        return { id: d.id, t: data.title || 'Untitled listing', loc: data.locality || '', rent: listingRent(data) ?? 0, photo: data.images?.[0] || '', pct: 0, st: listingStatusLabel(data.status), ap, f: data };
       }));
-      return { id: d.id, t: data.title || 'Untitled listing', loc: data.locality || '', rent: listingRent(data) ?? 0, photo: data.images?.[0] || '', pct: 0, st: listingStatusLabel(data.status), ap, f: data };
-    }));
-    if (!disposed && version === generation) onUpdate(items);
+      if (!disposed && version === generation) onUpdate(items);
+    } catch (publishErr) {
+      console.warn('[NestMate Backend] Error during owner listings publish:', publishErr);
+    }
   };
   const fail = (error: unknown) => {
     const msg = (error as any)?.message || String(error);
@@ -981,11 +1000,20 @@ export function subscribeOwnerListings(ownerId: string, onUpdate: (items: any[])
   const stops = [
     onSnapshot(query(collection(db, 'listings'), where('ownerId', '==', ownerId)), snap => {
       places = snap.docs;
+      placesLoaded = true;
       console.log('[NestMate Backend] Owner listings snapshot docs count:', snap.docs.length, 'for ownerId:', ownerId);
       void publish().catch(fail);
     }, fail),
-    onSnapshot(query(collection(db, 'applications'), where('ownerId', '==', ownerId)), snap => { applications = snap.docs.map(d => ({ id: d.id, ...d.data() })); void publish().catch(fail); }, fail),
-    onSnapshot(query(collection(db, 'connections'), where('toUserId', '==', ownerId)), snap => { legacy = snap.docs.map(d => ({ id: d.id, ...d.data() })); void publish().catch(fail); }, fail),
+    onSnapshot(query(collection(db, 'applications'), where('ownerId', '==', ownerId)), snap => {
+      applications = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      console.log('[NestMate Backend] Owner applications snapshot docs count:', snap.docs.length, 'for ownerId:', ownerId);
+      void publish().catch(fail);
+    }, fail),
+    onSnapshot(query(collection(db, 'connections'), where('toUserId', '==', ownerId)), snap => {
+      legacy = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      console.log('[NestMate Backend] Owner legacy connections snapshot docs count:', snap.docs.length, 'for ownerId:', ownerId);
+      void publish().catch(fail);
+    }, fail),
   ];
   return () => { disposed = true; generation++; stops.forEach(stop => stop()); };
 }
