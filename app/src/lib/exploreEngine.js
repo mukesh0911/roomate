@@ -3589,7 +3589,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             $("pfp").innerHTML = sanitizeRenderedHtml('<div class="sk"><div class="pvh"><b>How seekers will see it</b><span>Live preview</span><button type="button" class="ghb" data-p="pv" style="height:30px;padding:0 10px;font-size:12px">Close ✕</button></div>' + pvc() + '<div class="hint"><div class="pring" style="--m:' + m + '"><b>' + m + '%</b></div><div><b>Next:</b> ' + pnext() + '</div></div></div>');
             const s = PF.s, is = s == 4 ? pis() : [];
             const disabledReason = is.length ? (' disabled title="Please complete: ' + esc(is.map(function (x) { return x[1]; }).join('; ')) + '" aria-label="Publish listing disabled until remaining fields are filled"') : '';
-            $("pfbar").innerHTML = sanitizeRenderedHtml(PF.pub ? '<span></span><span></span>' : (s ? '<button class="gb" data-p="bk">Back</button>' : '<span></span>') + '<button class="pvb" data-p="pv">Preview</button>' + (s == 4 ? '<button class="go2" data-p="pub"' + disabledReason + '>' + (PF.edit != null ? 'Save changes' : 'Publish listing') + '</button>' : '<button class="go2" data-p="nx">Continue</button>'));
+            $("pfbar").innerHTML = sanitizeRenderedHtml(PF.pub ? '<span></span><span></span>' : (s ? '<button class="gb" data-p="bk">Back</button>' : '<span></span>') + '<button class="pvb" data-p="pv">Preview</button>' + (s == 4 ? '<button class="go2" data-p="pub"' + disabledReason + '>' + (PF.edit != null ? 'Save changes' : 'Publish listing') + '</button>' : '<button class="go2" data-p="nx">Next</button>'));
         }
         const PI = ["M3 11 12 3l9 8v9H3z", "M3 18V7M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5", "M4 3h16v18H4zM8 7h2M14 7h2M8 11h2M14 11h2M10 21v-4h4v4"];
         function pf() {
@@ -4041,6 +4041,20 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             } catch (_) { }
         }
 
+        function setPfOpenState(isOpen) {
+            const pf = $("pf");
+            if (!pf) return;
+            if (isOpen) {
+                pf.classList.add("o");
+                document.body.classList.add("pf-open");
+                try { if ($("nm-explore-root")) $("nm-explore-root").classList.add("pf-open"); } catch (_) {}
+            } else {
+                pf.classList.remove("o");
+                document.body.classList.remove("pf-open");
+                try { if ($("nm-explore-root")) $("nm-explore-root").classList.remove("pf-open"); } catch (_) {}
+            }
+        }
+
         function openPost() {
             if (!authUser || !authUser.uid) {
                 const params = new URLSearchParams(window.location.search);
@@ -4053,7 +4067,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 });
                 return;
             }
-            $("pf").classList.add("o");
+            setPfOpenState(true);
             try {
                 if (!window.history.state || window.history.state.modalOverlay !== 'pf') {
                     window.history.pushState({ ...window.history.state, modalOverlay: 'pf' }, '', window.location.href);
@@ -4149,12 +4163,12 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (isDirty) {
                     cfm("Discard listing draft?", "Your entered details and uploaded photos will be lost.", "Discard draft", true, function () {
                         clearPostUrlParams();
-                        $("pf").classList.remove("o");
+                        setPfOpenState(false);
                         PF = pf0();
                     });
                 } else {
                     clearPostUrlParams();
-                    $("pf").classList.remove("o");
+                    setPfOpenState(false);
                     PF = pf0();
                 }
             }
@@ -4222,19 +4236,19 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             else if (a == "verify") {
                 clearPostUrlParams();
-                $("pf").classList.remove("o");
+                setPfOpenState(false);
                 S.nav = "profile";
                 go("verify");
             }
             else if (a == "view") {
                 clearPostUrlParams();
-                $("pf").classList.remove("o");
+                setPfOpenState(false);
                 S.nav = "listings";
                 render();
             }
             else if (a == "matches") {
                 clearPostUrlParams();
-                $("pf").classList.remove("o");
+                setPfOpenState(false);
                 S.nav = "explore";
                 S.cat = 2; // Switch to Roommates tab
                 if (PF.city) S.city = PF.city;
@@ -4507,7 +4521,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             f.er = {};
             f.s = 4;
             PF = f;
-            $("pf").classList.add("o");
+            setPfOpenState(true);
             pf();
         }
         addDocListener("click", function (e) {
@@ -8955,7 +8969,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 $("cfo").classList.remove("o");
             else if ($("pf").classList.contains("o") && !document.querySelector(".pp.o,.gv.o")) {
                 clearPostUrlParams();
-                $("pf").classList.remove("o");
+                setPfOpenState(false);
             }
         });
         render();
@@ -9096,7 +9110,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (openGv) $("gv").classList.remove("o");
                 if (openPf) {
                     clearPostUrlParams();
-                    $("pf").classList.remove("o");
+                    setPfOpenState(false);
                 }
                 return;
             }
@@ -9498,7 +9512,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             catch (e) { /* ignore */ }
         });
         // Remove any modal or mobile classes added to body/document
-        document.body.classList.remove('chat', 'ns', 'hdn', 'ppo');
+        document.body.classList.remove('chat', 'ns', 'hdn', 'ppo', 'pf-open');
         document.documentElement.classList.remove('lock');
     };
 }
