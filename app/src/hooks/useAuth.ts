@@ -166,97 +166,153 @@ function initSharedAuthListener() {
   if (authListenerInitialized) return;
   authListenerInitialized = true;
 
-  onAuthStateChanged(auth, async (firebaseUser) => {
-    const generation = ++authLoadGeneration;
-    const isCurrent = () => generation === authLoadGeneration && auth.currentUser?.uid === firebaseUser?.uid;
-    if (firebaseUser) {
-      setAuthSingleton({ user: firebaseUser, profile: null, isLoading: true, error: null });
-      try {
-        const userRef = doc(db, 'users', firebaseUser.uid);
-        const profileSnap = await getDoc(userRef);
-        if (!isCurrent()) return;
+  // Fallback timer: Never let the UI hang on isLoading: true for more than 2000ms
+  let safetyTimer: any = null;
+  const resetSafetyTimer = () => {
+    if (safetyTimer) clearTimeout(safetyTimer);
+    safetyTimer = setTimeout(() => {
+      if (authSingleton.isLoading) {
+        console.warn('[useAuth] Auth loading timed out after 2000ms, releasing UI.');
+        setAuthSingleton({ isLoading: false });
+      }
+    }, 2000);
+  };
+  resetSafetyTimer();
 
-        if (profileSnap.exists()) {
-          const data = profileSnap.data() as UserProfile;
-          const googlePhoto = extractGooglePhoto(firebaseUser);
-          if (googlePhoto && (!data.avatar || data.avatar.trim() === '' || data.avatar.includes('dicebear'))) {
-            data.avatar = googlePhoto;
+  onAuthStateChanged(
+    auth,
+    async (firebaseUser) => {
+      const generation = ++authLoadGeneration;
+      const isCurrent = () => generation === authLoadGeneration && auth.currentUser?.uid === firebaseUser?.uid;
+
+      try {
+        if (firebaseUser) {
+          setAuthSingleton({ user: firebaseUser, profile: null, isLoading: true, error: null });
+          resetSafetyTimer();
+
+          const userRef = doc(db, 'users', firebaseUser.uid);
+          let profileSnap: any = null;
+          try {
+            profileSnap = await Promise.race([
+              getDoc(userRef),
+              new Promise<any>((_, reject) => setTimeout(() => reject(new Error('timeout')), 2500))
+            ]);
+          } catch (snapErr) {
+            console.warn('[useAuth] Profile getDoc note:', snapErr);
           }
-          const hydrated = await hydrateOwnProfile({ ...data, uid: firebaseUser.uid });
-          if (!isCurrent()) return;
-          setAuthSingleton({ user: firebaseUser, profile: hydrated, isLoading: false, error: null });
-        } else {
-          if (activeSignupUid === firebaseUser.uid) {
-            // Explicit signup handler is in flight to create/hydrate user doc.
+
+          if (!isCurrent()) {
+            if (generation === authLoadGeneration) setAuthSingleton({ isLoading: false });
             return;
           }
-          // Signup may have committed and hydrated the same account while this
-          // earlier missing-document read was in flight. Preserve that result.
-          const createdProfile = authSingleton.profile?.uid === firebaseUser.uid ? authSingleton.profile : null;
-          if (createdProfile) {
-            setAuthSingleton({ user: firebaseUser, profile: createdProfile, isLoading: false, error: null });
-          } else {
+
+          if (profileSnap && profileSnap.exists()) {
+            const data = profileSnap.data() as UserProfile;
+            const googlePhoto = extractGooglePhoto(firebaseUser);
+            if (googlePhoto && (!data.avatar || data.avatar.trim() === '' || data.avatar.includes('dicebear'))) {
+              data.avatar = googlePhoto;
+            }
+            let hydrated: any = data;
             try {
-              const defaultName = firebaseUser.displayName || (firebaseUser.email ? firebaseUser.email.split('@')[0] : 'User');
-              const googlePhoto = extractGooglePhoto(firebaseUser);
-              const phone = firebaseUser.phoneNumber || '';
-              const email = firebaseUser.email || '';
-              const newProfile: UserProfile = {
-                uid: firebaseUser.uid,
-                phone: '',
-                name: defaultName,
-                email: '',
-                role: null,
-                city: '',
-                localities: [],
-                budget: 0,
-                moveInDate: '',
-                profession: '',
-                company: '',
-                bio: '',
-                age: 0,
-                gender: '',
-                avatar: googlePhoto || '',
-                quizAnswers: {},
-                onboardingComplete: false,
-                isPremium: false,
-                connectsUsed: 0,
-                connectsLimit: 5,
-                verificationLevel: 0,
-                isVerified: false,
-                status: 'active',
-                workEmailVerified: false,
-                savedProfileIds: [],
-                savedRoomIds: [],
-                skippedUserIds: [],
-                blockedUserIds: [],
-                createdAt: serverTimestamp(),
-                updatedAt: serverTimestamp(),
-              };
-              await persistPublicUser(
-                firebaseUser.uid,
-                newProfile as unknown as Record<string, unknown>,
-                { phone, email }
-              );
-              if (!isCurrent()) return;
-              const hydrated = await hydrateOwnProfile({ ...newProfile, phone, email });
-              setAuthSingleton({ user: firebaseUser, profile: hydrated, isLoading: false, error: null });
-            } catch (healErr) {
-              console.warn('Self-healing fallback user profile note:', healErr);
-              if (!isCurrent()) return;
-              setAuthSingleton({ user: firebaseUser, profile: null, isLoading: false, error: null });
+              hydrated = await Promise.race([
+                hydrateOwnProfile({ ...data, uid: firebaseUser.uid }),
+                new Promise<any>((resolve) => setTimeout(() => resolve(data), 2000))
+              ]);
+            } catch {
+              hydrated = data;
+            }
+            if (!isCurrent()) {
+              if (generation === authLoadGeneration) setAuthSingleton({ isLoading: false });
+              return;
+            }
+            if (safetyTimer) clearTimeout(safetyTimer);
+            setAuthSingleton({ user: firebaseUser, profile: hydrated, isLoading: false, error: null });
+          } else {
+            if (activeSignupUid === firebaseUser.uid) {
+              if (safetyTimer) clearTimeout(safetyTimer);
+              return;
+            }
+            const createdProfile = authSingleton.profile?.uid === firebaseUser.uid ? authSingleton.profile : null;
+            if (createdProfile) {
+              if (safetyTimer) clearTimeout(safetyTimer);
+              setAuthSingleton({ user: firebaseUser, profile: createdProfile, isLoading: false, error: null });
+            } else {
+              try {
+                const defaultName = firebaseUser.displayName || (firebaseUser.email ? firebaseUser.email.split('@')[0] : 'User');
+                const googlePhoto = extractGooglePhoto(firebaseUser);
+                const phone = firebaseUser.phoneNumber || '';
+                const email = firebaseUser.email || '';
+                const newProfile: UserProfile = {
+                  uid: firebaseUser.uid,
+                  phone: '',
+                  name: defaultName,
+                  email: '',
+                  role: null,
+                  city: '',
+                  localities: [],
+                  budget: 0,
+                  moveInDate: '',
+                  profession: '',
+                  company: '',
+                  bio: '',
+                  age: 0,
+                  gender: '',
+                  avatar: googlePhoto || '',
+                  quizAnswers: {},
+                  onboardingComplete: false,
+                  isPremium: false,
+                  connectsUsed: 0,
+                  connectsLimit: 5,
+                  verificationLevel: 0,
+                  isVerified: false,
+                  status: 'active',
+                  workEmailVerified: false,
+                  savedProfileIds: [],
+                  savedRoomIds: [],
+                  skippedUserIds: [],
+                  blockedUserIds: [],
+                  createdAt: serverTimestamp(),
+                  updatedAt: serverTimestamp(),
+                };
+                await persistPublicUser(
+                  firebaseUser.uid,
+                  newProfile as unknown as Record<string, unknown>,
+                  { phone, email }
+                );
+                if (!isCurrent()) {
+                  if (generation === authLoadGeneration) setAuthSingleton({ isLoading: false });
+                  return;
+                }
+                const hydrated = await hydrateOwnProfile({ ...newProfile, phone, email }).catch(() => newProfile);
+                if (safetyTimer) clearTimeout(safetyTimer);
+                setAuthSingleton({ user: firebaseUser, profile: hydrated, isLoading: false, error: null });
+              } catch (healErr) {
+                console.warn('Self-healing fallback user profile note:', healErr);
+                if (safetyTimer) clearTimeout(safetyTimer);
+                setAuthSingleton({ user: firebaseUser, profile: null, isLoading: false, error: null });
+              }
             }
           }
+        } else {
+          if (safetyTimer) clearTimeout(safetyTimer);
+          setAuthSingleton({ user: null, profile: null, isLoading: false, error: null });
         }
       } catch (err: any) {
-        if (!isCurrent()) return;
+        if (safetyTimer) clearTimeout(safetyTimer);
         console.error('Unable to read user profile during auth load:', err);
         setAuthSingleton({ user: firebaseUser, profile: null, isLoading: false, error: 'Unable to load profile data. Please refresh or contact support.' });
+      } finally {
+        if (generation === authLoadGeneration && authSingleton.isLoading) {
+          setAuthSingleton({ isLoading: false });
+        }
       }
-    } else {
+    },
+    (err) => {
+      if (safetyTimer) clearTimeout(safetyTimer);
+      console.warn('[useAuth] onAuthStateChanged error:', err);
       setAuthSingleton({ user: null, profile: null, isLoading: false, error: null });
     }
-  });
+  );
 }
 
 

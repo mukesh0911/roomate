@@ -21,7 +21,10 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
   const { openAuthModal } = useStore();
 
   useEffect(() => {
-    if (!rootRef.current || authLoading) return;
+    if (!rootRef.current) return;
+    const currentNav = location.pathname.replace(/^\//, '') || initialNav;
+    const isPublicRoute = ['explore', 'rooms', 'roommates', 'pg'].includes(currentNav) || !currentNav;
+    if (authLoading && !isPublicRoute) return;
 
     // The imperative renderer also writes native history. Re-read the current
     // URL when auth/profile updates remount it, rather than a stale route snapshot.
@@ -30,7 +33,11 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
       openAuthModal,refreshProfile,logout,navigate});
   }, [initialNav, location, searchParams, navigate, user, profile, openAuthModal, refreshProfile, logout, authLoading]);
 
-  if (authLoading) return <main role="status" aria-live="polite" style={{ padding: '2rem' }}>Loading your account...</main>;
+  const currentNav = location.pathname.replace(/^\//, '') || initialNav;
+  const isPublicRoute = ['explore', 'rooms', 'roommates', 'pg'].includes(currentNav) || !currentNav;
+  if (authLoading && !isPublicRoute) {
+    return <main role="status" aria-live="polite" style={{ padding: '2rem' }}>Loading your account...</main>;
+  }
 
   return (
     <div className="nm-explore-root" ref={rootRef}>
