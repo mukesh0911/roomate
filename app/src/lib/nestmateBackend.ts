@@ -979,7 +979,11 @@ export function subscribeOwnerListings(ownerId: string, onUpdate: (items: any[])
     }
   };
   const stops = [
-    onSnapshot(query(collection(db, 'listings'), where('ownerId', '==', ownerId)), snap => { places = snap.docs; void publish().catch(fail); }, fail),
+    onSnapshot(query(collection(db, 'listings'), where('ownerId', '==', ownerId)), snap => {
+      places = snap.docs;
+      console.log('[NestMate Backend] Owner listings snapshot docs count:', snap.docs.length, 'for ownerId:', ownerId);
+      void publish().catch(fail);
+    }, fail),
     onSnapshot(query(collection(db, 'applications'), where('ownerId', '==', ownerId)), snap => { applications = snap.docs.map(d => ({ id: d.id, ...d.data() })); void publish().catch(fail); }, fail),
     onSnapshot(query(collection(db, 'connections'), where('toUserId', '==', ownerId)), snap => { legacy = snap.docs.map(d => ({ id: d.id, ...d.data() })); void publish().catch(fail); }, fail),
   ];

@@ -7849,7 +7849,12 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>' +
                     '</div>' +
                     '<h3 style="font-size:20px;font-weight:800;color:var(--ink);margin:0 0 6px">You have not posted a room</h3>' +
-                    '<p style="font-size:14.5px;color:var(--ink2);max-width:440px;margin:0 auto 20px">Post your room and verified roommates looking in your area will be able to apply and message you.</p>' +
+                    '<p style="font-size:14.5px;color:var(--ink2);max-width:440px;margin:0 auto 12px">Post your room and verified roommates looking in your area will be able to apply and message you.</p>' +
+                    (authUser ? '<div style="margin:0 auto 20px;display:inline-flex;flex-direction:column;align-items:center;gap:6px">' +
+                        '<span style="display:inline-flex;align-items:center;padding:5px 14px;border-radius:999px;background:var(--sunk);border:1px solid var(--line);font-size:12.5px;color:var(--ink2)">Signed in as: <strong style="color:var(--ink);margin-left:4px">' + esc(authUser.email || authUser.displayName || authUser.uid) + '</strong></span>' +
+                        '<button type="button" class="ghb" data-so="1" style="font-size:12px;padding:4px 12px;border-radius:999px;cursor:pointer">Sign in with a different account</button>' +
+                        (isCurrentAdmin ? '<button type="button" class="chip" data-n="admin" style="font-size:12px;color:var(--brand);font-weight:600;margin-top:4px">View All Listings in Admin Portal →</button>' : '') +
+                        '</div>' : '') +
                     '<button type="button" class="ml-btn-post-desktop" data-open-post="1" style="display:inline-flex;margin:0 auto">+ Post your first room</button>' +
                     '<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:16px;max-width:800px;margin:36px auto 0;text-align:left">' +
                     '<div style="padding:16px;border-radius:16px;background:var(--sunk);border:1px solid var(--line)">' +
@@ -9268,6 +9273,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const unsubOwner = subscribeOwnerListings(authUser.uid, function (ownerListings) {
                 S.myLoaded = true;
                 window.APC_MAP = window.APC_MAP || {};
+                console.log('[NestMate ExploreEngine] Owner listings update received. Count:', ownerListings ? ownerListings.length : 0, 'User email:', authUser ? authUser.email : 'anon');
                 MY = (ownerListings || []).map(function (item, kIdx) {
                     const mappedAp = [];
                     if (Array.isArray(item.ap)) {
@@ -9325,7 +9331,12 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                                 }
                             });
                             const lObj = item.f ? Object.assign({}, item.f, { rent: item.rent, loc: item.loc, id: item.id }) : item;
-                            const directMatch = computeMatch(lObj, applicantRaw);
+                            let directMatch = null;
+                            try {
+                                directMatch = computeMatch(lObj, applicantRaw);
+                            } catch (dmErr) {
+                                directMatch = null;
+                            }
                             const canonicalApplicantScore = directMatch && directMatch.score !== null
                                 ? directMatch.score
                                 : (typeof applicant.matchScore === 'number' && Number.isFinite(applicant.matchScore) ? Math.max(0, Math.min(100, Math.round(applicant.matchScore))) : null);
