@@ -3682,8 +3682,12 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '</div></div>';
                 }
             }
-            else if (s == 0)
-                h = '<h2>Show your place</h2><p class="sub">Good light and a tidy room make the first impression. Your first photo is the cover.</p>' + fl("ph", "", '<label class="drop" id="drop"><input type="file" id="pfile" accept="image/*" multiple hidden><svg viewBox="0 0 84 84"><rect x="8" y="18" width="68" height="52" rx="12" fill="var(--bs)"/><rect x="8" y="18" width="68" height="52" rx="12" fill="none" stroke="#f0541e" stroke-width="2"/><circle cx="42" cy="44" r="13" fill="#f0541e"/><circle cx="42" cy="44" r="6" fill="#fff"/><rect x="28" y="12" width="20" height="9" rx="4" fill="#f0541e"/></svg><b>Drag photos here, or browse</b><span>JPG or PNG · up to 10 photos</span></label>' + (p.ph.length ? '<div class="thumbs">' + p.ph.map(function (u, i) { return '<div class="th"><img src="' + u + '" alt=""><button class="rmv" data-p="rm" data-q="' + i + '" aria-label="Remove photo">×</button>' + (i ? '<button class="mk" data-p="cv" data-q="' + i + '">Make cover</button>' : '<span class="cv">Cover</span>') + '</div>'; }).join("") + '</div>' : ''), p.ph.length ? p.ph.length + " of 10 added" + (p.ph.length < 4 ? " · four or more works best" : "") : "");
+            else if (s == 0) {
+                const dropContent = PF.compressing
+                    ? '<div class="drop-loading" style="display:flex;flex-direction:column;align-items:center;gap:12px"><div class="drop-spinner"></div><b style="font-size:16px">Optimizing & adding photos...</b><span style="color:var(--ink2);font-size:13.5px">Please wait a moment</span></div>'
+                    : '<svg viewBox="0 0 84 84"><rect x="8" y="18" width="68" height="52" rx="12" fill="var(--bs)"/><rect x="8" y="18" width="68" height="52" rx="12" fill="none" stroke="#f0541e" stroke-width="2"/><circle cx="42" cy="44" r="13" fill="#f0541e"/><circle cx="42" cy="44" r="6" fill="#fff"/><rect x="28" y="12" width="20" height="9" rx="4" fill="#f0541e"/></svg><b>Tap to upload or drag photos here</b><span>JPG or PNG · up to 10 photos</span>';
+                h = '<h2>Show your place</h2><p class="sub">Good light and a tidy room make the first impression. Your first photo is the cover.</p>' + fl("ph", "", '<label for="pfile" class="drop' + (PF.compressing ? ' is-loading' : '') + '" id="drop" role="button" tabindex="0"><input type="file" id="pfile" name="photos" accept="image/*" multiple style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0,0,0,0);pointer-events:none">' + dropContent + '</label>' + (p.ph.length ? '<div class="thumbs">' + p.ph.map(function (u, i) { return '<div class="th"><img src="' + u + '" alt=""><button class="rmv" data-p="rm" data-q="' + i + '" aria-label="Remove photo">×</button>' + (i ? '<button class="mk" data-p="cv" data-q="' + i + '">Make cover</button>' : '<span class="cv">Cover</span>') + '</div>'; }).join("") + '</div>' : ''), p.ph.length ? p.ph.length + " of 10 added" + (p.ph.length < 4 ? " · four or more works best" : "") : "");
+            }
             else if (s == 1) {
                 const curCity = p.city || (currentProfile && currentProfile.city) || S.city || "Bengaluru";
                 const cityLocs = (localitiesByCity && (localitiesByCity[curCity] || localitiesByCity[Object.keys(localitiesByCity).find(function (k) { return k.toLowerCase() === curCity.toLowerCase(); })])) || LOC || [];
@@ -3720,8 +3724,30 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             $("pfm").innerHTML = sanitizeRenderedHtml('<div class="pfi2">' + (p.pub ? "" : '<div class="eb">' + (s < 4 ? "Step " + (s + 1) + " of 4 · " + PS[s] : "Final check") + '</div>') + h + '</div>');
             pfu();
             const f = $("pfile");
-            if (f)
-                f.onchange = function () { addf(this.files); };
+            const dropEl = $("drop");
+            if (f) {
+                f.onchange = function () {
+                    if (this.files && this.files.length) {
+                        addf(this.files);
+                    }
+                };
+            }
+            if (dropEl && f) {
+                dropEl.onclick = function (e) {
+                    if (PF.compressing) return;
+                    if (e.target !== f) {
+                        e.preventDefault();
+                        f.click();
+                    }
+                };
+                dropEl.onkeydown = function (e) {
+                    if (PF.compressing) return;
+                    if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        f.click();
+                    }
+                };
+            }
         }
         addDocListener("change", function (event) {
             if (event.target.id == "resident-confirm")
@@ -3736,27 +3762,45 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
         });
         async function addf(fs) {
+            if (!fs || !fs.length) return;
             const files = [].slice.call(fs).slice(0, 10 - PF.ph.length);
-            for (let i = 0; i < files.length; i++) {
-                const f = files[i];
-                try {
-                    const compressed = await compressImage(f, 1200, 1200, 0.82);
-                    const r = new FileReader();
-                    r.onload = function () {
-                        PF.ph.push(r.result);
-                        PF.er = {};
-                        pf();
-                    };
-                    r.readAsDataURL(compressed);
-                } catch (_) {
-                    const r = new FileReader();
-                    r.onload = function () {
-                        PF.ph.push(r.result);
-                        PF.er = {};
-                        pf();
-                    };
-                    r.readAsDataURL(f);
+            if (!files.length) return;
+            PF.compressing = true;
+            pf();
+            try {
+                for (let i = 0; i < files.length; i++) {
+                    const file = files[i];
+                    try {
+                        const compressed = await compressImage(file, 1200, 1200, 0.8);
+                        const dataUrl = await new Promise((resolve, reject) => {
+                            const r = new FileReader();
+                            r.onload = () => resolve(r.result);
+                            r.onerror = reject;
+                            r.readAsDataURL(compressed);
+                        });
+                        if (dataUrl && typeof dataUrl === "string") {
+                            PF.ph.push(dataUrl);
+                        }
+                    } catch (_) {
+                        try {
+                            const dataUrl = await new Promise((resolve) => {
+                                const r = new FileReader();
+                                r.onload = () => resolve(r.result);
+                                r.onerror = () => resolve("");
+                                r.readAsDataURL(file);
+                            });
+                            if (dataUrl && typeof dataUrl === "string") {
+                                PF.ph.push(dataUrl);
+                            }
+                        } catch (__) {
+                            /* skip unreadable */
+                        }
+                    }
                 }
+            } finally {
+                PF.compressing = false;
+                PF.er = {};
+                pf();
             }
         }
 
@@ -5307,7 +5351,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
 
             return h + '<div class="cp2">' +
-                '<label class="at" title="Attach photo"><span class="vh">Attach photo</span><input type="file" id="cfile" accept="image/*" hidden>' + IS.clip + '</label>' +
+                '<label for="cfile" class="at" title="Attach photo" role="button"><span class="vh">Attach photo</span><input type="file" id="cfile" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none">' + IS.clip + '</label>' +
                 '<textarea id="cin" rows="1" placeholder="Write a message..." autocomplete="off">' + esc(CHAT_DRAFTS.get(c.id) || '') + '</textarea>' +
                 '<button class="sd" data-snd="1" id="csd" ' + (!String(CHAT_DRAFTS.get(c.id) || '').trim() || CHAT_SENDS.has(c.id) ? 'disabled' : '') + ' aria-label="Send">' + IS.snd + '</button>' +
                 '</div>';
@@ -6051,7 +6095,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '</p>' +
                 '</div>';
 
-            return '<h1>Edit profile</h1><div class="sub3">This is what people see when they open your profile.</div><div class="cd"><div class="phd">' + avm(d) + '<div><label class="ghb" style="cursor:pointer"><input type="file" id="efile" accept="image/*" hidden>Change photo</label>' + (d.ph ? ' <button class="ghb" data-rph="1">Remove</button>' : '') + '<div class="hp" style="margin-top:8px">A clear face photo builds trust.</div></div></div></div>' +
+            return '<h1>Edit profile</h1><div class="sub3">This is what people see when they open your profile.</div><div class="cd"><div class="phd">' + avm(d) + '<div><label for="efile" class="ghb" style="cursor:pointer" role="button"><input type="file" id="efile" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none">Change photo</label>' + (d.ph ? ' <button class="ghb" data-rph="1">Remove</button>' : '') + '<div class="hp" style="margin-top:8px">A clear face photo builds trust.</div></div></div></div>' +
                 '<div class="cd">' + ff("n", "Full name", '<div class="pin"><input id="ed-n" aria-label="Full name" value="' + esc(d.n || '') + '" placeholder="Your name"></div>') + ff("job", "What do you do?", '<div class="pin"><input id="ed-job" value="' + esc(d.job || '') + '" placeholder="e.g. Product manager"></div>') + ff("city", "City", '<div class="pin"><input id="ed-city" aria-label="City" value="' + esc(d.city || '') + '" placeholder="Your city" maxlength="64"></div>') + ff("area", "Locality", '<div class="pin"><input id="ed-area" aria-label="Locality" value="' + esc(d.area || '') + '" placeholder="Your locality" maxlength="128"></div>') + ff("bio", "About you", '<textarea class="tx" id="ed-bio" placeholder="A few lines about how you live">' + esc(d.bio || '') + '</textarea><div class="hp"><span id="bc">' + esc((d.bio || '').length) + '</span>/280</div>') + '</div>' +
                 intentCardsHtml +
                 '<div class="cd"><h3>Lifestyle</h3><div class="s2">Used to calculate your match with rooms and roommates.</div>' + [["diet", "Diet", HABIT_OPTIONS.diet], ["smoke", "Smoking", HABIT_OPTIONS.smoke], ["sleep", "Sleep", HABIT_OPTIONS.sleep], ["pets", "Pets", HABIT_OPTIONS.pets], ["guests", "Guests", HABIT_OPTIONS.guests], ["clean", "Cleanliness", HABIT_OPTIONS.clean]].map(function (q) { return ff(q[0], q[1], chp(q[0], q[2])); }).join("") + '</div>' + sv();
