@@ -107,7 +107,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         let activeThreadUnsub = null, activeThreadRoomId = "", declinePickerAppId = "", userPickedInboxBox = false, pendingChatId = searchParams.get('chat') || '';
         cleanupFns.push(function () { if (activeThreadUnsub) { activeThreadUnsub(); activeThreadUnsub = null; } });
         let D = [];
-        const S = { q: "", max: 100000, move: 999, gender: "Any", types: [], furn: 0, ver: 0, hiMatch: 0, sort: "m", view: "grid", nav: "explore", cat: 0, inboxBox: "", appId: "", pageLimit: { 0: 12, 1: 12, 2: 12, 3: 12 } }, SV = {};
+        const S = { q: "", max: 100000, move: 999, gender: "Any", types: [], furn: 0, ver: 0, hiMatch: 0, sort: "m", view: "grid", nav: "explore", cat: 0, inboxBox: "", appId: "", myLoaded: false, pageLimit: { 0: 12, 1: 12, 2: 12, 3: 12 } }, SV = {};
         function isRoomSaved(x, idx) {
             if (!x) return false;
             const id = x[12];
@@ -7477,6 +7477,12 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         function apl() {
             const k = S.ck, l = MY[k], f = AF;
             if (!l) {
+                if (!S.myLoaded) {
+                    return '<div class="lw ap-shell">' +
+                        '<div class="ap-panel"><div class="ap-panel-top"><div class="ap-top-nav"><button class="ap-back" data-n="listings">← My listings</button></div></div></div>' +
+                        '<div class="card sk" style="height:120px;margin:20px 0;border-radius:16px"><div class="bd"><i style="width:60%;height:18px"></i><i style="width:40%;height:14px"></i></div></div>' +
+                        '</div>';
+                }
                 return '<div class="lw ap-shell">' +
                     '<div class="ap-panel"><div class="ap-panel-top"><div class="ap-top-nav"><button class="ap-back" data-n="listings">← My listings</button></div></div></div>' +
                     em("Listing unavailable", "Return to My listings to pick an active room.", '<br><button class="post" data-n="listings">My listings</button>') +
@@ -7831,6 +7837,12 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
 
             // 5. Dynamic Listings Output (0, 1, 2-6, 7+)
+            if (!S.myLoaded) {
+                h += '<div class="ml-cards-list" role="status" aria-label="Loading listings">' +
+                    '<div class="card sk" style="height:110px;margin-bottom:12px;border-radius:16px"><div class="bd"><i style="width:60%;height:18px"></i><i style="width:40%;height:14px"></i><i style="width:30%;height:12px"></i></div></div>' +
+                    '</div>';
+                return h + '</div>';
+            }
             if (!MY.length) {
                 h += '<div class="ml-empty-state" style="text-align:center;padding:48px 20px;background:var(--sf);border:1px solid var(--line);border-radius:24px;margin-top:8px">' +
                     '<div style="width:64px;height:64px;border-radius:50%;background:#fff4e5;color:#f0541e;display:flex;align-items:center;justify-content:center;margin:0 auto 16px">' +
@@ -9254,6 +9266,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             });
             cleanupFns.push(unsubNotifs);
             const unsubOwner = subscribeOwnerListings(authUser.uid, function (ownerListings) {
+                S.myLoaded = true;
                 window.APC_MAP = window.APC_MAP || {};
                 MY = (ownerListings || []).map(function (item, kIdx) {
                     const mappedAp = [];
@@ -9268,6 +9281,13 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                                     idx = r;
                                     break;
                                 }
+                            }
+                            if (aUid && (!applicant.user || !applicant.user.name || applicant.user.name === 'Applicant')) {
+                                ensurePerson(aUid).then(function (persIdx) {
+                                    if (persIdx >= 0 && (S.nav === 'listings' || S.nav === 'applicants')) {
+                                        render();
+                                    }
+                                }).catch(function () {});
                             }
                             const u = applicant.user || {
                                 uid: aUid,
@@ -9394,6 +9414,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     render();
             });
             cleanupFns.push(unsubUserApps);
+        } else {
+            S.myLoaded = true;
         }
         // Initial render
         render();

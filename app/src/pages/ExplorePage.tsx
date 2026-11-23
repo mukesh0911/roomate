@@ -1,3 +1,4 @@
+// v2.2-applicants-dynamic-refresh-20261123-production-ready
 import { useEffect, useRef } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
