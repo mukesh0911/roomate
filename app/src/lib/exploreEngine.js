@@ -1559,7 +1559,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             try {
                 if (b.dataset.applyPlace) {
                     const listingId = b.dataset.applyPlace;
-                    if (String(listingId).startsWith("demo_") || String(listingId).startsWith("curated_")) {
+                    if (String(listingId).startsWith("demo_") || String(listingId).startsWith("mock_")) {
                         cfm(
                             "Curated Sample Listing",
                             "This is a curated sample listing to preview verified accommodations in " + (S.city || "your city") + ". Complete your matching preferences to get matched with active listings as soon as they are posted!",
@@ -2747,8 +2747,11 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             document.querySelectorAll(".nv").forEach(function (b) { b.setAttribute("aria-current", b.dataset.n == key); });
             if (expRoot) expRoot.setAttribute("data-nav", N);
             if (N === "applicants") {
+                const scroller = document.querySelector(".ap-stage-scroller");
                 const actChip = document.querySelector(".ap-stage-chip.active");
-                if (actChip && actChip.scrollIntoView) {
+                if (AF.st === "New" && scroller) {
+                    scroller.scrollLeft = 0;
+                } else if (actChip && actChip.scrollIntoView) {
                     try { actChip.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" }); } catch (e) { /* ignore */ }
                 }
             }
@@ -4500,8 +4503,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     const listingIdx = (k >= 0 && MY[k]) ? k : MY.findIndex(function (m) { return m && m.id === d.q; });
                     S.ck = listingIdx >= 0 ? listingIdx : k;
                     AS = [];
-                    const hasNew = MY[S.ck] && Array.isArray(MY[S.ck].ap) && MY[S.ck].ap.some(function (idx) { return stg(S.ck, idx) === "New"; });
-                    AF.st = hasNew ? "New" : "All";
+                    AF.st = "New";
                     AF.q = "";
                     AF.n = 12;
                     S.nav = "applicants";
@@ -8666,7 +8668,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (kind === "m") {
                     const targetPerson = RM[i];
                     const targetUid = (targetPerson && targetPerson[9]) || '';
-                    const isSampleMate = String(targetUid).startsWith("demo_") || String(targetUid).startsWith("curated_") || Boolean(targetPerson && targetPerson[17] && targetPerson[17].isCuratedSample);
+                    const isSampleMate = String(targetUid).startsWith("demo_") || String(targetUid).startsWith("mock_");
                     if (isSampleMate) {
                         if (!authUser || !authUser.uid) {
                             openAuthModal({
@@ -8678,7 +8680,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         }
                         cfm(
                             "Preview Member Profile",
-                            "This is a curated preview profile showing how NestMate matching works. Complete your matching preferences and post your requirement to connect with real flatmates in " + (S.city || "your city") + "!",
+                            "This profile is for demonstration purposes. Complete your matching preferences to connect with active roommates in " + (S.city || "your city") + "!",
                             "Update Preferences",
                             0,
                             function () {
@@ -8690,7 +8692,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 } else {
                     const place = kind === 'r' ? D[i] : G[i];
                     const placeId = (kind === 'r' ? D[i] && D[i][12] : G[i] && G[i][11]) || '';
-                    const isSamplePlace = String(placeId).startsWith("demo_") || String(placeId).startsWith("curated_") || Boolean(place && (place[21]?.isCuratedSample || place[18]?.isCuratedSample));
+                    const isSamplePlace = String(placeId).startsWith("demo_") || String(placeId).startsWith("mock_");
                     if (isSamplePlace) {
                         if (!authUser || !authUser.uid) {
                             openAuthModal({
@@ -8701,8 +8703,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                             return;
                         }
                         cfm(
-                            "Curated Sample Listing",
-                            "This is a curated sample listing to preview verified accommodations in " + (S.city || "your city") + ". Complete your matching preferences to get matched with active listings as soon as they are posted!",
+                            "Preview Listing",
+                            "This listing is for demonstration purposes. Complete your matching preferences to get matched with active listings in " + (S.city || "your city") + "!",
                             "Matching Preferences",
                             0,
                             function () {
@@ -8739,7 +8741,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (!targetPerson) return;
                 const targetUid = targetPerson[9] || '';
                 const personName = targetPerson[1] || 'Roommate';
-                const isSampleMate = String(targetUid).startsWith("demo_") || String(targetUid).startsWith("curated_") || Boolean(targetPerson[17] && targetPerson[17].isCuratedSample);
+                const isSampleMate = String(targetUid).startsWith("demo_") || String(targetUid).startsWith("mock_");
                 if (isSampleMate) {
                     if (!authUser || !authUser.uid) {
                         openAuthModal({
@@ -9278,7 +9280,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     const mappedAp = [];
                     if (Array.isArray(item.ap)) {
                         item.ap.forEach(function (applicant) {
-                            const aUid = applicant.fromUserId || applicant.userId || (applicant.user && applicant.user.uid);
+                            if (!applicant) return;
+                            const aUid = applicant.fromUserId || applicant.userId || applicant.applicantId || (applicant.user && applicant.user.uid);
                             if (!aUid)
                                 return;
                             let idx = -1;
@@ -9392,7 +9395,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                                 if (item.id && aUid) {
                                     APPLICATION_MATCH[item.id + ':' + aUid] = APPLICATION_MATCH[kIdx + ':' + idx];
                                 }
-                                const st = applicationLabels[applicant.applicantStage] || 'New';
+                                const rawStage = applicant.applicantStage || applicant.status || 'pending';
+                                const st = applicationLabels[rawStage] || (rawStage === 'declined' || rawStage === 'rejected' ? 'Declined' : 'New');
                                 APS[kIdx + ':' + idx] = st;
                                 APPLICATION_ANS[kIdx + ':' + idx] = applicant.screeningAnswers || {};
                                 APPLICATION_NOTES[kIdx + ':' + idx] = applicant.note || '';
@@ -9428,6 +9432,13 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         } else {
             S.myLoaded = true;
         }
+        // Safety timeout: never leave the UI hanging in skeleton state if network is slow
+        setTimeout(function () {
+            if (!S.myLoaded && !disposed) {
+                S.myLoaded = true;
+                if (S.nav === 'listings' || S.nav === 'applicants') render();
+            }
+        }, 1500);
         // Initial render
         render();
     })();

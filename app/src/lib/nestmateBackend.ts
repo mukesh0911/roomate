@@ -870,36 +870,50 @@ export function subscribeOwnerListings(ownerId: string, onUpdate: (items: any[])
         const listingId = String(d.id || '').trim();
         const isSingleOwnerListing = places.length === 1;
 
-        // Safely match applications to this listing (or sole listing if listingId was omitted)
+        // Safely match applications to this listing (or sole listing if single-listing owner)
         const related = applications.filter(a => {
-          const aListingId = String(a.listingId || '').trim();
-          return aListingId === listingId || (isSingleOwnerListing && !aListingId);
-        }).map(a => ({ ...a, fromUserId: a.applicantId, applicationId: a.id }));
+          const aListingId = String(a.listingId || a.placeId || a.roomId || '').trim();
+          return aListingId === listingId || isSingleOwnerListing;
+        }).map(a => ({
+          ...a,
+          fromUserId: a.applicantId || a.fromUserId || a.userId,
+          applicationId: a.id
+        }));
 
         // Safely match legacy connections to this listing
         const old = legacy.filter(c => {
           const cListingId = String(c.listingId || c.placeId || c.contextListingId || c.roomId || '').trim();
-          return (cListingId === listingId || (isSingleOwnerListing && !cListingId))
-            && !related.some(a => a.fromUserId === c.fromUserId);
-        });
+          return (cListingId === listingId || isSingleOwnerListing)
+            && !related.some(a => a.fromUserId === (c.fromUserId || c.userId || c.applicantId));
+        }).map(c => ({
+          ...c,
+          fromUserId: c.fromUserId || c.userId || c.applicantId,
+        }));
 
         const all = [...related, ...old].sort((a,b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
-        const latest = new Map(all.map(a => [a.fromUserId, a]));
+        const latest = new Map(all.filter(a => a && a.fromUserId).map(a => [a.fromUserId, a]));
         let compatByApplicant: Record<string, any> = {};
         if (latest.size > 0) {
           try {
-            const compatRes = await readDiscovery({ action: 'listingApplicantsCompatibility', listingId: d.id });
+            const compatRes = await Promise.race([
+              readDiscovery({ action: 'listingApplicantsCompatibility', listingId: d.id }),
+              new Promise<any>((_, reject) => setTimeout(() => reject(new Error('timeout')), 2500))
+            ]);
             if (compatRes?.applicants && typeof compatRes.applicants === 'object') {
               compatByApplicant = compatRes.applicants;
             }
           } catch {
-            // Graceful fallback when running against mocks or prior backend revision
+            // Graceful fallback when running against mocks, timeout, or prior backend revision
           }
         }
-        const ap = await Promise.all([...latest.values()].map(async a => {
+        const ap = (await Promise.all([...latest.values()].map(async a => {
+          if (!a || !a.fromUserId) return null;
           let user: any = null;
           try {
-            const snap = gatewayDocument((await readDiscovery({action:'person',id:a.fromUserId})).record);
+            const snap = gatewayDocument((await Promise.race([
+              readDiscovery({ action: 'person', id: a.fromUserId }),
+              new Promise<any>((_, reject) => setTimeout(() => reject(new Error('timeout')), 2500))
+            ])).record);
             user = snap.exists() ? mapFirestoreUser(snap) : null;
           } catch {
             user = null;
@@ -948,7 +962,7 @@ export function subscribeOwnerListings(ownerId: string, onUpdate: (items: any[])
             ? Math.max(0, Math.min(100, Math.round(canonicalCompat.score)))
             : (typeof calculatedRoomScore === 'number' && calculatedRoomScore > 0
               ? calculatedRoomScore
-              : (typeof a.matchScore === 'number' && Number.isFinite(a.matchScore) && a.matchScore > 0
+              : (typeof a.matchScore === 'number' && Number.isFinite(a.matchScore) && a.matchScore > 0 && a.matchScore !== 34
                 ? Math.max(0, Math.min(100, Math.round(a.matchScore)))
                 : (typeof user?.matchPct === 'number' && Number.isFinite(user.matchPct) ? user.matchPct : 0)));
           if (!user && summary) {
@@ -983,22 +997,36 @@ export function subscribeOwnerListings(ownerId: string, onUpdate: (items: any[])
             applicantStage: a.applicationId ? a.status : a.applicantStage || 'pending',
             user,
           };
-        }));
+        }))).filter(Boolean);
         return { id: d.id, t: data.title || 'Untitled listing', loc: data.locality || '', rent: listingRent(data) ?? 0, photo: data.images?.[0] || '', pct: 0, st: listingStatusLabel(data.status), ap, f: data };
       }));
       if (!disposed && version === generation) onUpdate(items);
     } catch (publishErr) {
       console.warn('[NestMate Backend] Error during owner listings publish:', publishErr);
+      if (!disposed && version === generation) {
+        onUpdate([]);
+      }
     }
   };
   const fail = (error: unknown) => {
     const msg = (error as any)?.message || String(error);
+    if (!placesLoaded) {
+      placesLoaded = true;
+      if (!disposed) onUpdate([]);
+    }
     if (!msg.includes('permission-denied') && !msg.includes('Missing or insufficient permissions')) {
       console.warn('Owner records note:', msg);
     }
   };
+  const safetyTimer = setTimeout(() => {
+    if (!placesLoaded && !disposed) {
+      placesLoaded = true;
+      onUpdate([]);
+    }
+  }, 2000);
   const stops = [
     onSnapshot(query(collection(db, 'listings'), where('ownerId', '==', ownerId)), snap => {
+      clearTimeout(safetyTimer);
       places = snap.docs;
       placesLoaded = true;
       console.log('[NestMate Backend] Owner listings snapshot docs count:', snap.docs.length, 'for ownerId:', ownerId);
@@ -1015,7 +1043,12 @@ export function subscribeOwnerListings(ownerId: string, onUpdate: (items: any[])
       void publish().catch(fail);
     }, fail),
   ];
-  return () => { disposed = true; generation++; stops.forEach(stop => stop()); };
+  return () => {
+    disposed = true;
+    generation++;
+    clearTimeout(safetyTimer);
+    stops.forEach(stop => stop());
+  };
 }
 
 /**

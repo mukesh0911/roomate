@@ -4147,17 +4147,10 @@ html.lock{overflow:hidden}
   background: linear-gradient(to right, rgba(26, 25, 24, 0), var(--bg, #121110));
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .nm-explore-root .ap-stage-dock-v2::after,
-  .nm-explore-root:not([data-theme="light"]) .ap-stage-dock-v2::after {
-    background: linear-gradient(to right, rgba(26, 25, 24, 0), var(--bg, #121110));
-  }
-}
-
 .nm-explore-root .ap-stage-scroller {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   overflow-x: auto;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
@@ -4170,7 +4163,7 @@ html.lock{overflow:hidden}
 
 .nm-explore-root .ap-stage-chip {
   height: 34px;
-  padding: 0 14px;
+  padding: 0 12px;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--sf);
@@ -4179,7 +4172,7 @@ html.lock{overflow:hidden}
   font-weight: 600;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   white-space: nowrap;
   flex-shrink: 0;
   cursor: pointer;
