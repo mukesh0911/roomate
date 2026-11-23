@@ -5,9 +5,9 @@ const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, Timestamp } = require('firebase-admin/firestore');
 const { getStorage } = require('firebase-admin/storage');
 const { PERSONAS, BY_KEY: P, IDS } = require('../data/emulator-universe.cjs');
+const { SCENARIO_CLOCK_ISO } = require('../helpers/scenarioClock.cjs');
 
 const PROJECT_ID = 'demo-nestmate';
-const SCENARIO_CLOCK_ISO = '2026-10-01T06:00:00.000Z';
 const command = process.argv[2] || 'seed';
 
 function failClosed() {

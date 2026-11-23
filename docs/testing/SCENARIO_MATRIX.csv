@@ -1,0 +1,38 @@
+CaseId,Area,Role,Viewport,Network,DataCompleteness,VolumeTier,ListingStatus,ApplicationStatus,ScenarioClock,ExpectedResult
+ACQ-01,Acquisition,new_user,390,fast,full,standard,none,none,2026-10-01,Onboarding success -> Explore unlocked
+ACQ-02,Acquisition,new_user,360,slow_3g,missing_photo,standard,none,none,2026-10-01,Completes onboarding with default avatar
+ACQ-03,Acquisition,new_user,768,offline_mid,missing_budget,standard,none,none,2026-10-01,Offline banner -> completes on reconnect
+ACQ-04,Acquisition,new_user,1440,fast,non_ascii_tamil,standard,none,none,2026-10-01,Tamil name and locality rendered correctly
+DISC-01,Discovery,seeker_find_room,390,fast,full,standard,active,none,2026-10-01,12 cards loaded with match score
+DISC-02,Discovery,seeker_find_room,1440,fast,full,market,active,none,2026-10-01,450 listings paginated cleanly via cursor
+DISC-03,Discovery,team_up_seeker,390,fast,full,standard,active,none,2026-10-01,Roommate feed prioritizes team-up seekers
+DISC-04,Discovery,seeker_find_room,360,slow_3g,missing_localities,standard,active,none,2026-10-01,Whole city fallback matching active
+DISC-05,Discovery,blocked_user,390,fast,full,standard,active,none,2026-10-01,Peer completely hidden from results
+DISC-06,Discovery,suspended_user,390,fast,full,standard,active,none,2026-10-01,Access blocked by security rules
+MATCH-01,Matching,seeker_find_room,390,fast,full,standard,active,none,2026-10-01,Rent 20k Budget 20k -> 100% budget match
+MATCH-02,Matching,seeker_find_room,390,fast,full,standard,active,none,2026-10-01,Rent 20k Budget 17k -> 60% budget partial
+MATCH-03,Matching,seeker_find_room,390,fast,full,standard,active,none,2026-10-01,Rent 20k Budget 16.99k -> 0% budget mismatch
+MATCH-04,Matching,seeker_find_room,390,fast,full,standard,active,none,2026-10-01,Move-in Day 0 vs Day 15 -> 100% timeline match
+MATCH-05,Matching,seeker_find_room,390,fast,full,standard,active,none,2026-10-01,Move-in Day 0 vs Day 16 -> 60% timeline partial
+MATCH-06,Matching,seeker_find_room,390,fast,full,standard,active,none,2026-10-01,Move-in Day 0 vs Day 45 -> 60% timeline partial
+MATCH-07,Matching,seeker_find_room,390,fast,full,standard,active,none,2026-10-01,Move-in Day 0 vs Day 46 -> 0% timeline mismatch
+MATCH-08,Matching,seeker_find_room,390,fast,full,standard,active,none,2026-10-01,Male seeker female only -> score capped at 30%
+MATCH-09,Matching,seeker_find_room,390,fast,missing_quiz,standard,active,none,2026-10-01,2 known factors -> score null not enough info
+MATCH-10,Matching,seeker_find_room,390,fast,missing_localities,standard,active,none,2026-10-01,3 known factors -> score capped at 95%
+HOST-01,Hosting,live_in_host,1440,fast,full,standard,active,none,2026-10-01,Post room wizard completes -> published
+HOST-02,Hosting,live_in_host,390,fast,full,standard,active,none,2026-10-01,Pause listing -> vanishes from explore
+HOST-03,Hosting,live_in_host,390,fast,full,standard,paused,none,2026-10-01,Resume listing -> reappears in explore
+HOST-04,Hosting,live_in_host,390,fast,full,standard,active,none,2026-10-01,Mark filled -> applicants notified
+HOST-05,Hosting,live_in_host,390,fast,full,standard,active,none,2026-10-01,Soft delete -> vanishes from all feeds
+APP-01,Applications,seeker_find_room,390,fast,full,standard,active,pending,2026-10-01,Submit screening -> host sees new applicant
+APP-02,Applications,live_in_host,1440,fast,full,standard,active,shortlisted,2026-10-01,Host shortlists -> applicant notified
+APP-03,Applications,live_in_host,1440,fast,full,standard,active,selected,2026-10-01,Host selects -> offer sent
+APP-04,Applications,live_in_host,1440,fast,full,standard,active,rejected,2026-10-01,Host declines -> moves to declined tab
+APP-05,Applications,live_in_host,390,fast,full,standard,active,rejected,2026-10-01,Host declines -> clicks Undo -> restores stage
+APP-06,Applications,seeker_find_room,390,fast,full,standard,active,withdrawn,2026-10-01,Applicant withdraws -> can reapply
+CHAT-01,Social,seeker_find_room,390,fast,full,standard,active,none,2026-10-01,Real-time message delivered optimistic update
+CHAT-02,Social,seeker_find_room,390,fast,full,standard,active,none,2026-10-01,Recipient receives unread badge increment
+CHAT-03,Social,seeker_find_room,390,fast,full,standard,active,none,2026-10-01,User blocks peer -> conversation locked
+CRIT-01,EndToEnd,seeker_find_room,390,fast,full,standard,active,selected,2026-10-01,Full acquisition to selection flow verified
+CRIT-02,EndToEnd,live_in_host,1440,fast,full,standard,active,none,2026-10-01,Multi-context listing publish and signal sync
+CRIT-03,EndToEnd,seeker_find_room,390,fast,full,standard,filled,rejected,2026-10-01,Last bed collision concurrency race resolved

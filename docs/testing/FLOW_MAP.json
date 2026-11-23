@@ -1,0 +1,210 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "version": "1.0.0",
+  "title": "NestMate Flow Graph",
+  "nodes": [
+    { "id": "NODE_LANDING", "name": "Landing Page", "route": "/", "authRequired": false },
+    { "id": "NODE_AUTH", "name": "Authentication Modal", "route": null, "authRequired": false },
+    { "id": "NODE_ONB_INTENT", "name": "Onboarding Intent Choice", "route": "/profile?section=prefs", "authRequired": true },
+    { "id": "NODE_ONB_PREFS", "name": "Onboarding Preferences & Quiz", "route": "/profile?section=prefs", "authRequired": true },
+    { "id": "NODE_EXPLORE", "name": "Explore All / Rooms / Roommates / PG", "route": "/explore", "authRequired": false },
+    { "id": "NODE_ROOM_DETAIL", "name": "Room Detail Drawer", "route": null, "authRequired": false },
+    { "id": "NODE_MATCH_BREAKDOWN", "name": "Match Breakdown Modal", "route": null, "authRequired": false },
+    { "id": "NODE_SCREENING", "name": "Application Screening Questions Modal", "route": null, "authRequired": true },
+    { "id": "NODE_POST_ROOM", "name": "Post Room Wizard (Steps 1-4)", "route": "/explore?action=post", "authRequired": true },
+    { "id": "NODE_MY_LISTINGS", "name": "Host Dashboard (My Listings)", "route": "/listings", "authRequired": true },
+    { "id": "NODE_APPLICANTS", "name": "Listing Applicants View", "route": "/listings?tab=applicants", "authRequired": true },
+    { "id": "NODE_MESSAGES", "name": "Messages Inbox", "route": "/messages", "authRequired": true },
+    { "id": "NODE_CHAT", "name": "Chat Thread", "route": "/messages?room={roomId}", "authRequired": true },
+    { "id": "NODE_NOTIFICATIONS", "name": "Notifications Feed", "route": "/notifications", "authRequired": true },
+    { "id": "NODE_PROFILE", "name": "User Profile Page", "route": "/profile", "authRequired": true },
+    { "id": "NODE_SAVED", "name": "Saved Listings", "route": "/saved", "authRequired": true }
+  ],
+  "edges": [
+    {
+      "id": "E01",
+      "from": "NODE_LANDING",
+      "to": "NODE_AUTH",
+      "action": "CLICK_SIGN_IN",
+      "preconditions": { "authenticated": false },
+      "sideEffects": { "writes": [], "signals": [] },
+      "dependencies": ["NODE_AUTH"]
+    },
+    {
+      "id": "E02",
+      "from": "NODE_AUTH",
+      "to": "NODE_ONB_INTENT",
+      "action": "SIGN_UP_SUCCESS",
+      "preconditions": { "newUser": true },
+      "sideEffects": {
+        "writes": ["users/{uid}", "privateUserData/{uid}"],
+        "signals": []
+      },
+      "dependencies": ["NODE_ONB_INTENT"]
+    },
+    {
+      "id": "E03",
+      "from": "NODE_ONB_INTENT",
+      "to": "NODE_ONB_PREFS",
+      "action": "SELECT_HOUSING_INTENT",
+      "preconditions": { "authenticated": true, "onboardingComplete": false },
+      "sideEffects": { "writes": [], "signals": [] },
+      "dependencies": ["NODE_ONB_PREFS"]
+    },
+    {
+      "id": "E04",
+      "from": "NODE_ONB_PREFS",
+      "to": "NODE_EXPLORE",
+      "action": "SAVE_PROFILE_PREFERENCES",
+      "preconditions": { "requiredFieldsValid": true },
+      "sideEffects": {
+        "writes": ["users/{uid}"],
+        "flagsChanged": { "onboardingComplete": true, "roommateDiscoveryEnabled": true },
+        "signals": ["discoverySignals/global"]
+      },
+      "dependencies": ["NODE_EXPLORE", "NODE_PROFILE"]
+    },
+    {
+      "id": "E05",
+      "from": "NODE_EXPLORE",
+      "to": "NODE_ROOM_DETAIL",
+      "action": "CLICK_LISTING_CARD",
+      "preconditions": {},
+      "sideEffects": { "writes": ["listingViews/{id}"] },
+      "dependencies": ["NODE_ROOM_DETAIL"]
+    },
+    {
+      "id": "E06",
+      "from": "NODE_ROOM_DETAIL",
+      "to": "NODE_SCREENING",
+      "action": "CLICK_APPLY_TO_ROOM",
+      "preconditions": {
+        "authenticated": true,
+        "onboardingComplete": true,
+        "isNotOwner": true,
+        "listingStatus": "active",
+        "hasNoActiveLock": true
+      },
+      "sideEffects": {},
+      "dependencies": ["NODE_SCREENING"]
+    },
+    {
+      "id": "E07",
+      "from": "NODE_SCREENING",
+      "to": "NODE_ROOM_DETAIL",
+      "action": "SUBMIT_APPLICATION",
+      "preconditions": { "allQuestionsAnswered": true },
+      "sideEffects": {
+        "writes": [
+          "applications/{appId}",
+          "applicationLocks/{listingId}___{applicantId}",
+          "notifications/{ownerId}_pending",
+          "chatRooms/{roomId}/messages/{msgId}"
+        ],
+        "countersChanged": ["ownerApplicantsCount", "ownerUnreadNotificationsCount"]
+      },
+      "dependencies": ["NODE_ROOM_DETAIL", "NODE_APPLICANTS", "NODE_NOTIFICATIONS", "NODE_CHAT"]
+    },
+    {
+      "id": "E08",
+      "from": "NODE_APPLICANTS",
+      "to": "NODE_APPLICANTS",
+      "action": "SHORTLIST_APPLICANT",
+      "preconditions": { "isOwner": true, "applicationStatus": "pending" },
+      "sideEffects": {
+        "writes": [
+          "applications/{appId}",
+          "notifications/{applicantId}_shortlisted"
+        ]
+      },
+      "dependencies": ["NODE_APPLICANTS", "NODE_NOTIFICATIONS", "NODE_CHAT"]
+    },
+    {
+      "id": "E09",
+      "from": "NODE_APPLICANTS",
+      "to": "NODE_APPLICANTS",
+      "action": "SELECT_APPLICANT",
+      "preconditions": { "isOwner": true, "applicationStatusIn": ["pending", "shortlisted"] },
+      "sideEffects": {
+        "writes": [
+          "applications/{appId}",
+          "notifications/{applicantId}_selected"
+        ]
+      },
+      "dependencies": ["NODE_APPLICANTS", "NODE_NOTIFICATIONS", "NODE_CHAT"]
+    },
+    {
+      "id": "E10",
+      "from": "NODE_APPLICANTS",
+      "to": "NODE_APPLICANTS",
+      "action": "REJECT_APPLICANT",
+      "preconditions": { "isOwner": true, "applicationStatusIn": ["pending", "shortlisted", "selected"] },
+      "sideEffects": {
+        "writes": [
+          "applications/{appId}",
+          "notifications/{applicantId}_rejected"
+        ]
+      },
+      "dependencies": ["NODE_APPLICANTS", "NODE_NOTIFICATIONS", "NODE_CHAT"]
+    },
+    {
+      "id": "E11",
+      "from": "NODE_ROOM_DETAIL",
+      "to": "NODE_ROOM_DETAIL",
+      "action": "WITHDRAW_APPLICATION",
+      "preconditions": { "isApplicant": true, "applicationStatusIn": ["pending", "shortlisted", "selected"] },
+      "sideEffects": {
+        "writes": ["applications/{appId}"]
+      },
+      "dependencies": ["NODE_ROOM_DETAIL", "NODE_APPLICANTS"]
+    },
+    {
+      "id": "E12",
+      "from": "NODE_MY_LISTINGS",
+      "to": "NODE_MY_LISTINGS",
+      "action": "PAUSE_LISTING",
+      "preconditions": { "isOwner": true, "status": "active" },
+      "sideEffects": {
+        "writes": ["listings/{listingId}"],
+        "signals": ["discoverySignals/global"]
+      },
+      "dependencies": ["NODE_EXPLORE", "NODE_SAVED", "NODE_MY_LISTINGS"]
+    },
+    {
+      "id": "E13",
+      "from": "NODE_MY_LISTINGS",
+      "to": "NODE_MY_LISTINGS",
+      "action": "MARK_LISTING_FILLED",
+      "preconditions": { "isOwner": true, "statusIn": ["active", "paused"] },
+      "sideEffects": {
+        "writes": ["listings/{listingId}"],
+        "signals": ["discoverySignals/global"]
+      },
+      "dependencies": ["NODE_EXPLORE", "NODE_SAVED", "NODE_MY_LISTINGS", "NODE_APPLICANTS"]
+    },
+    {
+      "id": "E14",
+      "from": "NODE_MY_LISTINGS",
+      "to": "NODE_MY_LISTINGS",
+      "action": "DELETE_LISTING",
+      "preconditions": { "isOwner": true },
+      "sideEffects": {
+        "writes": ["listings/{listingId}"],
+        "flagsChanged": { "isDeleted": true, "status": "closed" },
+        "signals": ["discoverySignals/global"]
+      },
+      "dependencies": ["NODE_EXPLORE", "NODE_SAVED", "NODE_MY_LISTINGS"]
+    },
+    {
+      "id": "E15",
+      "from": "NODE_CHAT",
+      "to": "NODE_EXPLORE",
+      "action": "BLOCK_USER",
+      "preconditions": { "authenticated": true },
+      "sideEffects": {
+        "writes": ["users/{uid}"]
+      },
+      "dependencies": ["NODE_EXPLORE", "NODE_CHAT", "NODE_APPLICANTS"]
+    }
+  ]
+}
