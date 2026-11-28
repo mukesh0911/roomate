@@ -95,7 +95,7 @@ function makeFakeDb(initial = {}) {
 
 function baseFixture() {
   return {
-    'users/seeker': { name: 'Riya', status: 'active', city: 'Bengaluru', budgetMax: 18000, isVerified: true, quizAnswers: { smoking: 'never', pets: 'no' } },
+    'users/seeker': { name: 'Riya', localities: ['Indiranagar'], bio: 'Looking for a room', status: 'active', city: 'Bengaluru', budgetMax: 18000, isVerified: true, quizAnswers: { smoking: 'never', pets: 'no' } },
     'users/host': { name: 'Aarav', status: 'active', city: 'Bengaluru', isVerified: true, quizAnswers: { smoking: 'never' } },
     'listings/room1': {
       ownerId: 'host',
@@ -131,6 +131,7 @@ test('submitRoomApplication atomically creates application, chatRoom, applicatio
 
   const app = store.get(`applications/${res.applicationId}`);
   assert.equal(app.listingId, 'room1');
+  assert.equal(app.listingTitle, 'Sunlit 2BHK in Indiranagar');
   assert.equal(app.applicantId, 'seeker');
   assert.equal(app.ownerId, 'host');
   assert.equal(app.roomId, res.roomId);
@@ -180,7 +181,7 @@ test('submitRoomApplication is idempotent for active lock and preserves existing
   assert.equal(second.roomId, first.roomId);
 });
 
-test('decideRoomApplication handles shortlist, accept/unlock, and reject/decline lock removal', async () => {
+test('decideRoomApplication handles shortlist and selection without granting chat, then rejection', async () => {
   const { store, service } = makeFakeDb(baseFixture());
   const submitted = await service.submitRoomApplication({
     auth: { uid: 'seeker' },
@@ -211,14 +212,14 @@ test('decideRoomApplication handles shortlist, accept/unlock, and reject/decline
     auth: { uid: 'host' },
     data: { applicationId: submitted.applicationId, nextStatus: 'selected' },
   });
-  assert.equal(accepted.unlocked, true);
-  assert.equal(accepted.inboxBox, 'chats');
-  assert.equal(store.get('listingPairs/seeker_host').applicationId, submitted.applicationId);
-  assert.equal(store.get('listingPairs/host_seeker').applicationId, submitted.applicationId);
-  assert.equal(store.get(`chatRooms/${submitted.roomId}`).unlocked, true);
-  assert.deepEqual(store.get(`chatRooms/${submitted.roomId}`).inboxBucketByUser, { seeker: 'chats', host: 'chats' });
+  assert.equal(accepted.unlocked, false);
+  assert.equal(accepted.inboxBox, 'requests');
+  assert.equal(store.has('listingPairs/seeker_host'), false);
+  assert.equal(store.has('listingPairs/host_seeker'), false);
+  assert.equal(store.get(`chatRooms/${submitted.roomId}`).unlocked, false);
+  assert.deepEqual(store.get(`chatRooms/${submitted.roomId}`).inboxBucketByUser, { seeker: 'requests', host: 'requests' });
   assert.equal(store.get(`chatRooms/${submitted.roomId}/messages/sys_${submitted.applicationId}_selected`).senderId, 'system');
-  assert.equal(store.get(`notifications/${submitted.applicationId}_selected`).inboxBox, 'chats');
+  assert.equal(store.get(`notifications/${submitted.applicationId}_selected`).inboxBox, 'requests');
 
   // Host rejects after selection -> removes listingPairs grant, moves to closed with reason
   const rejected = await service.decideRoomApplication({
@@ -249,4 +250,19 @@ test('applicant can re-apply after rejection and get fresh application card', as
   assert.equal(second.alreadyExists, false);
   assert.notEqual(second.applicationId, first.applicationId);
   assert.equal(second.roomId, first.roomId);
+});
+
+// A portfolio job may lag the authoritative account decision. New V2 actions
+// must reject immediately while existing legacy inventory remains compatible.
+test('V2 application admission checks current publisher identity before any side effect', async () => {
+  for (const verified of [false, undefined]) {
+    const fixture = baseFixture(); fixture['users/host'].isVerified = verified;
+    Object.assign(fixture['listings/room1'], { publicationVersion: 2, contentApprovedVersion: 'reviewed', ownerVerified: true });
+    const { store, service } = makeFakeDb(fixture), before = [...store.entries()];
+    await assert.rejects(service.submitRoomApplication({ auth: { uid: 'seeker' }, data: { listingId: 'room1', answers: { 'Do you smoke?': 'No', 'When do you move in?': 'Next month' } } }), error => error.code === 'failed-precondition');
+    assert.deepEqual([...store.entries()], before);
+  }
+  const fixture = baseFixture(); fixture['users/host'].isVerified = false; fixture['listings/room1'].ownerVerified = true;
+  const { service } = makeFakeDb(fixture);
+  assert.equal((await service.submitRoomApplication({ auth: { uid: 'seeker' }, data: { listingId: 'room1', answers: { 'Do you smoke?': 'No', 'When do you move in?': 'Next month' } } })).status, 'pending');
 });

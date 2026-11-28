@@ -69,7 +69,7 @@ export default function FeaturedListingsSection() {
             id: d.id,
             title: data.title || 'Untitled listing',
             price: rent != null ? `₹ ${rent.toLocaleString()}` : 'Rent not provided',
-            period: rent != null ? '/ month' : '',
+            period: rent != null ? `/ month · ${['room', 'bed', 'property'].includes(data.priceUnit) ? 'per ' + data.priceUnit : 'unit not confirmed'}` : '',
             image: hasRealPhotos && photos[0] ? photos[0] : undefined,
             tags,
             verified: data.ownerVerified === true,
@@ -192,7 +192,7 @@ export default function FeaturedListingsSection() {
                   {item.verified && (
                     <div className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/95 backdrop-blur-md text-[10px] font-bold text-emerald-700 shadow-xs">
                       <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                      <span>Verified</span>
+                      <span>Identity reviewed</span>
                     </div>
                   )}
                 </div>
@@ -337,7 +337,7 @@ export default function FeaturedListingsSection() {
                     {item.verified && (
                       <div className="absolute bottom-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/90 backdrop-blur-md text-[10px] font-bold text-emerald-700 shadow-xs">
                         <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                        <span>Verified</span>
+                        <span>Identity reviewed</span>
                       </div>
                     )}
                   </div>

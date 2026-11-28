@@ -1,0 +1,5108 @@
+[
+  {
+    "file": "app/src/components/AuthModal.tsx",
+    "line": 170,
+    "tag": "button",
+    "label": "\"Close\"",
+    "attributes": {
+      "onClick": "{onClose}",
+      "aria-label": "\"Close\"",
+      "className": "\"absolute top-3 right-3 touch-target p-2 rounded-full text-ink/40 hover:text-ink hover:bg-cream/60 transition-all flex items-center justify-center\""
+    },
+    "controlId": "C001",
+    "contract": "AUTH"
+  },
+  {
+    "file": "app/src/components/AuthModal.tsx",
+    "line": 191,
+    "tag": "button",
+    "label": " handleDemoLogin('seeker')} disabled={loadingRole !== null} className=\"w-full flex items-center justify-between p-3.5 rounded-2xl border border-fire/30 bg-gradient-to-r from-fire/5 to-transparent hover:from-fire/10 hover",
+    "attributes": {
+      "onClick": "{() => handleDemoLogin('seeker')}",
+      "disabled": "{loadingRole !== null}",
+      "className": "\"w-full flex items-center justify-between p-3.5 rounded-2xl border border-fire/30 bg-gradient-to-r from-fire/5 to-transparent hover:from-fire/10 hover:border-fire transition-all group text-left\""
+    },
+    "controlId": "C002",
+    "contract": "AUTH"
+  },
+  {
+    "file": "app/src/components/AuthModal.tsx",
+    "line": 208,
+    "tag": "button",
+    "label": " handleDemoLogin('owner')} disabled={loadingRole !== null} className=\"w-full flex items-center justify-between p-3.5 rounded-2xl border border-navy/20 bg-gradient-to-r from-navy/5 to-transparent hover:from-navy/10 hover:",
+    "attributes": {
+      "onClick": "{() => handleDemoLogin('owner')}",
+      "disabled": "{loadingRole !== null}",
+      "className": "\"w-full flex items-center justify-between p-3.5 rounded-2xl border border-navy/20 bg-gradient-to-r from-navy/5 to-transparent hover:from-navy/10 hover:border-navy/40 transition-all group text-left\""
+    },
+    "controlId": "C003",
+    "contract": "AUTH"
+  },
+  {
+    "file": "app/src/components/AuthModal.tsx",
+    "line": 233,
+    "tag": "form",
+    "label": " { event.preventDefault(); void submitAuth(); }}> {mode === 'signup' && ( Full Name setFullName(event.target.value)} /> )} Email setEmail(event.target.value)} /> {mode !== 'reset' && Password setPassword(event.target.val",
+    "attributes": {
+      "className": "\"space-y-3 mb-4\"",
+      "onSubmit": "{(event) => { event.preventDefault(); void submitAuth(); }}"
+    },
+    "controlId": "C004",
+    "contract": "AUTH"
+  },
+  {
+    "file": "app/src/components/AuthModal.tsx",
+    "line": 236,
+    "tag": "input",
+    "label": " Full Name setFullName(event.target.value)} /> ",
+    "attributes": {
+      "className": "\"mt-1 w-full rounded-xl border border-border p-3 text-sm\"",
+      "type": "\"text\"",
+      "autoComplete": "\"name\"",
+      "minLength": "{2}",
+      "maxLength": "{80}",
+      "placeholder": "\"Your full name\"",
+      "required": "true",
+      "value": "{fullName}",
+      "onChange": "{(event) => setFullName(event.target.value)}"
+    },
+    "controlId": "C005",
+    "contract": "AUTH"
+  },
+  {
+    "file": "app/src/components/AuthModal.tsx",
+    "line": 250,
+    "tag": "input",
+    "label": " Email setEmail(event.target.value)} /> ",
+    "attributes": {
+      "className": "\"mt-1 w-full rounded-xl border border-border p-3 text-sm\"",
+      "type": "\"email\"",
+      "autoComplete": "\"email\"",
+      "required": "true",
+      "value": "{email}",
+      "onChange": "{(event) => setEmail(event.target.value)}"
+    },
+    "controlId": "C006",
+    "contract": "AUTH"
+  },
+  {
+    "file": "app/src/components/AuthModal.tsx",
+    "line": 253,
+    "tag": "input",
+    "label": " Password setPassword(event.target.value)} /> ",
+    "attributes": {
+      "className": "\"mt-1 w-full rounded-xl border border-border p-3 text-sm\"",
+      "type": "\"password\"",
+      "autoComplete": "{mode === 'signup' ? 'new-password' : 'current-password'}",
+      "minLength": "{mode === 'signup' ? 8 : undefined}",
+      "required": "true",
+      "value": "{password}",
+      "onChange": "{(event) => setPassword(event.target.value)}"
+    },
+    "controlId": "C007",
+    "contract": "AUTH"
+  },
+  {
+    "file": "app/src/components/AuthModal.tsx",
+    "line": 256,
+    "tag": "button",
+    "label": " {authBusy ? 'Please wait…' : mode === 'signup' ? 'Create account' : mode === 'reset' ? 'Send reset email' : 'Sign in with email'} ",
+    "attributes": {
+      "disabled": "{authBusy || loadingRole !== null}",
+      "className": "\"w-full py-3 rounded-xl bg-ink text-white text-sm font-bold\"",
+      "type": "\"submit\""
+    },
+    "controlId": "C008",
+    "contract": "AUTH"
+  },
+  {
+    "file": "app/src/components/AuthModal.tsx",
+    "line": 258,
+    "tag": "button",
+    "label": " { setMode(mode === 'signup' ? 'signin' : 'signup'); setAuthError(''); }}>{mode === 'signup' ? 'Already have an account? Sign in' : 'Create an account'} ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => { setMode(mode === 'signup' ? 'signin' : 'signup'); setAuthError(''); }}"
+    },
+    "controlId": "C009",
+    "contract": "AUTH"
+  },
+  {
+    "file": "app/src/components/AuthModal.tsx",
+    "line": 259,
+    "tag": "button",
+    "label": " { setMode(mode === 'reset' ? 'signin' : 'reset'); setAuthError(''); }}>{mode === 'reset' ? 'Back to sign in' : 'Forgot password?'} ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => { setMode(mode === 'reset' ? 'signin' : 'reset'); setAuthError(''); }}"
+    },
+    "controlId": "C010",
+    "contract": "AUTH"
+  },
+  {
+    "file": "app/src/components/AuthModal.tsx",
+    "line": 262,
+    "tag": "button",
+    "label": " void submitAuth(true)} className=\"w-full py-3.5 rounded-2xl bg-white border border-border text-ink text-sm font-bold hover:bg-stone-50 transition-all flex items-center justify-center gap-2.5 shadow-xs\" > Continue with G",
+    "attributes": {
+      "disabled": "{authBusy || loadingRole !== null}",
+      "onClick": "{() => void submitAuth(true)}",
+      "className": "\"w-full py-3.5 rounded-2xl bg-white border border-border text-ink text-sm font-bold hover:bg-stone-50 transition-all flex items-center justify-center gap-2.5 shadow-xs\""
+    },
+    "controlId": "C011",
+    "contract": "AUTH"
+  },
+  {
+    "file": "app/src/components/landing/CommunityTestimonialSection.tsx",
+    "line": 77,
+    "tag": "button",
+    "label": "\"Previous story\"",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{handlePrev}",
+      "className": "\"w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white border border-gray-200/80 flex items-center justify-center text-gray-600 hover:text-[#FF5A36] hover:border-[#FF5A36] transition-colors cursor-pointer\"",
+      "aria-label": "\"Previous story\""
+    },
+    "controlId": "C012",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/CommunityTestimonialSection.tsx",
+    "line": 85,
+    "tag": "button",
+    "label": "\"Next story\"",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{handleNext}",
+      "className": "\"w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white border border-gray-200/80 flex items-center justify-center text-gray-600 hover:text-[#FF5A36] hover:border-[#FF5A36] transition-colors cursor-pointer\"",
+      "aria-label": "\"Next story\""
+    },
+    "controlId": "C013",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/FeaturedListingsSection.tsx",
+    "line": 142,
+    "tag": "button",
+    "label": " setRetry(value => value + 1)}>Try again ",
+    "attributes": {
+      "className": "\"underline\"",
+      "onClick": "{() => setRetry(value => value + 1)}"
+    },
+    "controlId": "C014",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/FeaturedListingsSection.tsx",
+    "line": 143,
+    "tag": "Link",
+    "label": " Explore places ",
+    "attributes": {
+      "className": "\"underline\"",
+      "to": "\"/explore\""
+    },
+    "controlId": "C015",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/FeaturedListingsSection.tsx",
+    "line": 176,
+    "tag": "button",
+    "label": "{(isFav ? 'Unsave ' : 'Save ') + item.title}",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{(e) => toggleFavorite(e, item.id)}",
+      "aria-label": "{(isFav ? 'Unsave ' : 'Save ') + item.title}",
+      "aria-pressed": "{isFav}",
+      "disabled": "{saving[item.id]}",
+      "className": "\"absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/90 backdrop-blur-md flex items-center justify-center text-slate-700 shadow-xs cursor-pointer\""
+    },
+    "controlId": "C016",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/FeaturedListingsSection.tsx",
+    "line": 205,
+    "tag": "Link",
+    "label": " event.stopPropagation()}>{item.title} ",
+    "attributes": {
+      "to": "{'/explore?room=' + encodeURIComponent(item.id)}",
+      "onClick": "{(event) => event.stopPropagation()}"
+    },
+    "controlId": "C017",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/FeaturedListingsSection.tsx",
+    "line": 241,
+    "tag": "button",
+    "label": " navigate('/explore?tab=rooms')} className=\"w-full max-w-[280px] py-2.5 px-5 rounded-full border border-gray-200 bg-white text-xs font-semibold text-[#1E2229] hover:bg-gray-50 shadow-xs flex items-center justify-center g",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => navigate('/explore?tab=rooms')}",
+      "className": "\"w-full max-w-[280px] py-2.5 px-5 rounded-full border border-gray-200 bg-white text-xs font-semibold text-[#1E2229] hover:bg-gray-50 shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer\""
+    },
+    "controlId": "C018",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/FeaturedListingsSection.tsx",
+    "line": 268,
+    "tag": "Link",
+    "label": " View all listings ",
+    "attributes": {
+      "to": "\"/explore?tab=rooms\"",
+      "className": "\"inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#FF5A36] hover:text-[#C4410F] transition-colors group\""
+    },
+    "controlId": "C019",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/FeaturedListingsSection.tsx",
+    "line": 280,
+    "tag": "button",
+    "label": "\"Previous listings\"",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => scroll('left')}",
+      "className": "\"hidden md:flex absolute -left-5 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white shadow-lg border border-border/80 items-center justify-center text-slate-700 hover:text-[#FF5A36] hover:scale-105 transition-all cursor-pointer\"",
+      "aria-label": "\"Previous listings\""
+    },
+    "controlId": "C020",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/FeaturedListingsSection.tsx",
+    "line": 289,
+    "tag": "button",
+    "label": "\"Next listings\"",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => scroll('right')}",
+      "className": "\"hidden md:flex absolute -right-5 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white shadow-lg border border-border/80 items-center justify-center text-slate-700 hover:text-[#FF5A36] hover:scale-105 transition-all cursor-pointer\"",
+      "aria-label": "\"Next listings\""
+    },
+    "controlId": "C021",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/FeaturedListingsSection.tsx",
+    "line": 321,
+    "tag": "button",
+    "label": "{(isFav ? 'Unsave ' : 'Save ') + item.title}",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{(e) => toggleFavorite(e, item.id)}",
+      "aria-label": "{(isFav ? 'Unsave ' : 'Save ') + item.title}",
+      "aria-pressed": "{isFav}",
+      "disabled": "{saving[item.id]}",
+      "className": "\"absolute top-3 right-3 w-9 h-9 rounded-full bg-white/80 backdrop-blur-md flex items-center justify-center text-slate-700 hover:bg-white hover:scale-110 transition-all shadow-xs cursor-pointer\""
+    },
+    "controlId": "C022",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/FeaturedListingsSection.tsx",
+    "line": 349,
+    "tag": "Link",
+    "label": " event.stopPropagation()}>{item.title} ",
+    "attributes": {
+      "to": "{'/explore?room=' + encodeURIComponent(item.id)}",
+      "onClick": "{(event) => event.stopPropagation()}"
+    },
+    "controlId": "C023",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/FinalCTASection.tsx",
+    "line": 38,
+    "tag": "Link",
+    "label": " Get Started → ",
+    "attributes": {
+      "to": "\"/login\"",
+      "className": "\"inline-flex items-center justify-center gap-2 px-6 sm:px-7 py-3 rounded-full bg-[#FF5A36] hover:bg-[#E54E2B] text-white text-[13px] sm:text-sm font-semibold shadow-md shadow-orange-900/10 transition-all cursor-pointer text-center min-h-[44px]\""
+    },
+    "controlId": "C024",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/FinalCTASection.tsx",
+    "line": 46,
+    "tag": "Link",
+    "label": " Explore Listings ",
+    "attributes": {
+      "to": "\"/explore?tab=rooms\"",
+      "className": "\"inline-flex items-center justify-center px-6 sm:px-7 py-3 rounded-full bg-white/95 border border-gray-200 text-[#1E2229] hover:border-gray-300 text-[13px] sm:text-sm font-semibold hover:bg-gray-50/80 transition-all shadow-xs cursor-pointer text-center min-h-[44px]\""
+    },
+    "controlId": "C025",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/HeroSearchModule.tsx",
+    "line": 156,
+    "tag": "button",
+    "label": " setActiveTab('rooms')} className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer ${ activeTab === 'rooms' ? 'bg-[#FFF2EB] text-[#FF5A36] b",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => setActiveTab('rooms')}",
+      "className": "{`flex items-center justify-center gap-2 py-2.5 px-4 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer ${\r\n            activeTab === 'rooms'\r\n              ? 'bg-[#FFF2EB] text-[#FF5A36] border border-[#FF5A36]/30 shadow-xs'\r\n              : 'bg-white/90 text-gray-600 hover:text-gray-900 border border-gray-200/80'\r\n          }`}"
+    },
+    "controlId": "C026",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/HeroSearchModule.tsx",
+    "line": 169,
+    "tag": "button",
+    "label": " setActiveTab('flatmates')} className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer ${ activeTab === 'flatmates' ? 'bg-[#FFF2EB] text-[#F",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => setActiveTab('flatmates')}",
+      "className": "{`flex items-center justify-center gap-2 py-2.5 px-4 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer ${\r\n            activeTab === 'flatmates'\r\n              ? 'bg-[#FFF2EB] text-[#FF5A36] border border-[#FF5A36]/30 shadow-xs'\r\n              : 'bg-white/90 text-gray-600 hover:text-gray-900 border border-gray-200/80'\r\n          }`}"
+    },
+    "controlId": "C027",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/HeroSearchModule.tsx",
+    "line": 185,
+    "tag": "form",
+    "label": " {/* City / Area / Landmark */} setCityAreaQuery(e.target.value)} placeholder=\"Enter city, area or landmark\" className=\"w-full bg-transparent text-xs sm:text-sm font-medium text-[#1E2229] placeholder:text-gray-400 focus:",
+    "attributes": {
+      "onSubmit": "{handleSearch}",
+      "className": "\"flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-0\""
+    },
+    "controlId": "C028",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/HeroSearchModule.tsx",
+    "line": 189,
+    "tag": "input",
+    "label": " setCityAreaQuery(e.target.value)} placeholder=\"Enter city, area or landmark\" className=\"w-full bg-transparent text-xs sm:text-sm font-medium text-[#1E2229] placeholder:text-gray-400 focus:outline-none truncate\" /> ",
+    "attributes": {
+      "id": "{searchInputId}",
+      "type": "\"text\"",
+      "value": "{cityAreaQuery}",
+      "onChange": "{(e) => setCityAreaQuery(e.target.value)}",
+      "placeholder": "\"Enter city, area or landmark\"",
+      "className": "\"w-full bg-transparent text-xs sm:text-sm font-medium text-[#1E2229] placeholder:text-gray-400 focus:outline-none truncate\""
+    },
+    "controlId": "C029",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/HeroSearchModule.tsx",
+    "line": 203,
+    "tag": "button",
+    "label": " { setIsDateOpen(!isDateOpen); setIsBudgetOpen(false); }} className=\"w-full flex items-center justify-between gap-1.5 text-left cursor-pointer\" > {moveInDate === 'Any date' ? 'Move-in date' : moveInDate} ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => {\r\n                setIsDateOpen(!isDateOpen);\r\n                setIsBudgetOpen(false);\r\n              }}",
+      "className": "\"w-full flex items-center justify-between gap-1.5 text-left cursor-pointer\""
+    },
+    "controlId": "C030",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/HeroSearchModule.tsx",
+    "line": 223,
+    "tag": "button",
+    "label": " { setMoveInDate(opt); setIsDateOpen(false); }} className={`w-full text-left px-3.5 py-2 sm:py-1.5 text-xs font-medium hover:bg-orange-50/50 transition-colors ${ moveInDate === opt ? 'text-[#FF5A36] font-bold bg-[#FF5A36",
+    "attributes": {
+      "key": "{opt}",
+      "type": "\"button\"",
+      "onClick": "{() => {\r\n                      setMoveInDate(opt);\r\n                      setIsDateOpen(false);\r\n                    }}",
+      "className": "{`w-full text-left px-3.5 py-2 sm:py-1.5 text-xs font-medium hover:bg-orange-50/50 transition-colors ${\r\n                      moveInDate === opt ? 'text-[#FF5A36] font-bold bg-[#FF5A36]/5' : 'text-slate-700'\r\n                    }`}"
+    },
+    "controlId": "C031",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/HeroSearchModule.tsx",
+    "line": 245,
+    "tag": "button",
+    "label": " { setIsBudgetOpen(!isBudgetOpen); setIsDateOpen(false); }} className=\"w-full flex items-center justify-between gap-1.5 text-left cursor-pointer\" > {budgetRange === 'Any budget' ? 'Budget range' : budgetRange} ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => {\r\n                setIsBudgetOpen(!isBudgetOpen);\r\n                setIsDateOpen(false);\r\n              }}",
+      "className": "\"w-full flex items-center justify-between gap-1.5 text-left cursor-pointer\""
+    },
+    "controlId": "C032",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/HeroSearchModule.tsx",
+    "line": 265,
+    "tag": "button",
+    "label": " { setBudgetRange(opt.label); setIsBudgetOpen(false); }} className={`w-full text-left px-3.5 py-2 sm:py-1.5 text-xs font-medium hover:bg-orange-50/50 transition-colors ${ budgetRange === opt.label ? 'text-[#FF5A36] font-",
+    "attributes": {
+      "key": "{opt.label}",
+      "type": "\"button\"",
+      "onClick": "{() => {\r\n                      setBudgetRange(opt.label);\r\n                      setIsBudgetOpen(false);\r\n                    }}",
+      "className": "{`w-full text-left px-3.5 py-2 sm:py-1.5 text-xs font-medium hover:bg-orange-50/50 transition-colors ${\r\n                      budgetRange === opt.label ? 'text-[#FF5A36] font-bold bg-[#FF5A36]/5' : 'text-slate-700'\r\n                    }`}"
+    },
+    "controlId": "C033",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/HeroSearchModule.tsx",
+    "line": 284,
+    "tag": "button",
+    "label": "\"Search\"",
+    "attributes": {
+      "type": "\"submit\"",
+      "aria-label": "\"Search\"",
+      "className": "\"w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 sm:py-3 rounded-xl sm:rounded-full bg-[#FF5A36] hover:bg-[#E54E2B] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all active:scale-[0.98] cursor-pointer shrink-0 mt-0.5 sm:mt-0 min-h-[40px]\""
+    },
+    "controlId": "C034",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/HeroSearchModule.tsx",
+    "line": 366,
+    "tag": "button",
+    "label": " { updateFilters({ city: c }); navigate(`/explore?tab=${activeTab === 'flatmates' ? 'roommates' : 'rooms'}&city=${c}`); }} className=\"px-2.5 py-1 rounded-full text-xs font-semibold bg-white hover:bg-orange-50 hover:text-",
+    "attributes": {
+      "key": "{c}",
+      "type": "\"button\"",
+      "onClick": "{() => {\r\n              updateFilters({ city: c });\r\n              navigate(`/explore?tab=${activeTab === 'flatmates' ? 'roommates' : 'rooms'}&city=${c}`);\r\n            }}",
+      "className": "\"px-2.5 py-1 rounded-full text-xs font-semibold bg-white hover:bg-orange-50 hover:text-[#FF5A36] text-slate-700 border border-gray-200/80 shadow-2xs transition-colors cursor-pointer\""
+    },
+    "controlId": "C035",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 29,
+    "tag": "Link",
+    "label": " NestMate ",
+    "attributes": {
+      "to": "\"/\"",
+      "className": "\"inline-flex items-center gap-2 mb-3\""
+    },
+    "controlId": "C036",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 67,
+    "tag": "button",
+    "label": " toggleSection('product')} className=\"w-full py-3.5 flex items-center justify-between text-[13px] font-bold text-[#1E2229] cursor-pointer\" > Product {openSection === 'product' ? '−' : '+'} ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => toggleSection('product')}",
+      "className": "\"w-full py-3.5 flex items-center justify-between text-[13px] font-bold text-[#1E2229] cursor-pointer\""
+    },
+    "controlId": "C037",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 80,
+    "tag": "Link",
+    "label": " Find a Room ",
+    "attributes": {
+      "to": "\"/explore?tab=rooms\"",
+      "className": "\"hover:text-[#FF5A36] py-0.5 inline-block\""
+    },
+    "controlId": "C038",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 83,
+    "tag": "Link",
+    "label": " Find Roommates ",
+    "attributes": {
+      "to": "\"/explore?tab=roommates\"",
+      "className": "\"hover:text-[#FF5A36] py-0.5 inline-block\""
+    },
+    "controlId": "C039",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 86,
+    "tag": "button",
+    "label": " List Your Space ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{onListSpace}",
+      "className": "\"hover:text-[#FF5A36] cursor-pointer text-left py-0.5 inline-block\""
+    },
+    "controlId": "C040",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 91,
+    "tag": "button",
+    "label": " scrollToSection('how-it-works')} className=\"hover:text-[#FF5A36] cursor-pointer text-left py-0.5 inline-block\"> How It Works ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => scrollToSection('how-it-works')}",
+      "className": "\"hover:text-[#FF5A36] cursor-pointer text-left py-0.5 inline-block\""
+    },
+    "controlId": "C041",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 96,
+    "tag": "button",
+    "label": " scrollToSection('trust')} className=\"hover:text-[#FF5A36] cursor-pointer text-left py-0.5 inline-block\">Safety ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => scrollToSection('trust')}",
+      "className": "\"hover:text-[#FF5A36] cursor-pointer text-left py-0.5 inline-block\""
+    },
+    "controlId": "C042",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 104,
+    "tag": "button",
+    "label": " toggleSection('company')} className=\"w-full py-3.5 flex items-center justify-between text-[13px] font-bold text-[#1E2229] cursor-pointer\" > Company {openSection === 'company' ? '−' : '+'} ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => toggleSection('company')}",
+      "className": "\"w-full py-3.5 flex items-center justify-between text-[13px] font-bold text-[#1E2229] cursor-pointer\""
+    },
+    "controlId": "C043",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 116,
+    "tag": "Link",
+    "label": " About NestMate ",
+    "attributes": {
+      "to": "\"/help#workflow-help\"",
+      "className": "\"hover:text-[#FF5A36] py-0.5 inline-block\""
+    },
+    "controlId": "C044",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 120,
+    "tag": "Link",
+    "label": " Contact ",
+    "attributes": {
+      "to": "\"/help\"",
+      "className": "\"hover:text-[#FF5A36] py-0.5 inline-block\""
+    },
+    "controlId": "C045",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 127,
+    "tag": "button",
+    "label": " toggleSection('resources')} className=\"w-full py-3.5 flex items-center justify-between text-[13px] font-bold text-[#1E2229] cursor-pointer\" > Resources {openSection === 'resources' ? '−' : '+'} ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => toggleSection('resources')}",
+      "className": "\"w-full py-3.5 flex items-center justify-between text-[13px] font-bold text-[#1E2229] cursor-pointer\""
+    },
+    "controlId": "C046",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 139,
+    "tag": "Link",
+    "label": " Help Center ",
+    "attributes": {
+      "to": "\"/help\"",
+      "className": "\"hover:text-[#FF5A36] py-0.5 inline-block\""
+    },
+    "controlId": "C047",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 140,
+    "tag": "button",
+    "label": " scrollToSection('trust')} className=\"hover:text-[#FF5A36] cursor-pointer text-left py-0.5 inline-block\">Community Guidelines ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => scrollToSection('trust')}",
+      "className": "\"hover:text-[#FF5A36] cursor-pointer text-left py-0.5 inline-block\""
+    },
+    "controlId": "C048",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 141,
+    "tag": "button",
+    "label": " scrollToSection('trust')} className=\"hover:text-[#FF5A36] cursor-pointer text-left py-0.5 inline-block\">Safety Tips ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => scrollToSection('trust')}",
+      "className": "\"hover:text-[#FF5A36] cursor-pointer text-left py-0.5 inline-block\""
+    },
+    "controlId": "C049",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 142,
+    "tag": "button",
+    "label": " scrollToSection('faq')} className=\"hover:text-[#FF5A36] cursor-pointer text-left py-0.5 inline-block\">Living Guide & FAQ ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => scrollToSection('faq')}",
+      "className": "\"hover:text-[#FF5A36] cursor-pointer text-left py-0.5 inline-block\""
+    },
+    "controlId": "C050",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 143,
+    "tag": "Link",
+    "label": " Sitemap ",
+    "attributes": {
+      "to": "\"/explore\"",
+      "className": "\"hover:text-[#FF5A36] py-0.5 inline-block\""
+    },
+    "controlId": "C051",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 150,
+    "tag": "button",
+    "label": " toggleSection('loop')} className=\"w-full py-3.5 flex items-center justify-between text-[13px] font-bold text-[#1E2229] cursor-pointer\" > Stay in the loop {openSection === 'loop' ? '−' : '+'} ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => toggleSection('loop')}",
+      "className": "\"w-full py-3.5 flex items-center justify-between text-[13px] font-bold text-[#1E2229] cursor-pointer\""
+    },
+    "controlId": "C052",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 166,
+    "tag": "input",
+    "label": "\"Newsletter unavailable\"",
+    "attributes": {
+      "type": "\"email\"",
+      "disabled": "true",
+      "aria-label": "\"Newsletter unavailable\"",
+      "placeholder": "\"Newsletter unavailable\"",
+      "className": "\"w-full bg-[#F5F2EC] rounded-xl pl-3 pr-10 py-2.5 text-[13px] sm:text-xs text-[#1E2229] placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#FF5A36] min-h-[42px]\""
+    },
+    "controlId": "C053",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 173,
+    "tag": "button",
+    "label": "\"Newsletter unavailable\"",
+    "attributes": {
+      "type": "\"submit\"",
+      "aria-label": "\"Newsletter unavailable\"",
+      "disabled": "true",
+      "className": "\"absolute right-1 top-1 bottom-1 w-8 rounded-lg bg-[#1E2229] text-white flex items-center justify-center cursor-pointer\""
+    },
+    "controlId": "C054",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 191,
+    "tag": "Link",
+    "label": " NestMate ",
+    "attributes": {
+      "to": "\"/\"",
+      "className": "\"inline-flex items-center gap-2.5 mb-4 group\""
+    },
+    "controlId": "C055",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 241,
+    "tag": "Link",
+    "label": " Find a Room ",
+    "attributes": {
+      "to": "\"/explore?tab=rooms\"",
+      "className": "\"hover:text-[#FF5A36] transition-colors\""
+    },
+    "controlId": "C056",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 246,
+    "tag": "Link",
+    "label": " Find Roommates ",
+    "attributes": {
+      "to": "\"/explore?tab=roommates\"",
+      "className": "\"hover:text-[#FF5A36] transition-colors\""
+    },
+    "controlId": "C057",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 251,
+    "tag": "button",
+    "label": " List Your Space ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{onListSpace}",
+      "className": "\"hover:text-[#FF5A36] transition-colors cursor-pointer text-left\""
+    },
+    "controlId": "C058",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 260,
+    "tag": "button",
+    "label": " scrollToSection('how-it-works')} className=\"hover:text-[#FF5A36] transition-colors cursor-pointer text-left\" > How It Works ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => scrollToSection('how-it-works')}",
+      "className": "\"hover:text-[#FF5A36] transition-colors cursor-pointer text-left\""
+    },
+    "controlId": "C059",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 269,
+    "tag": "Link",
+    "label": " Safety ",
+    "attributes": {
+      "to": "\"/safety\"",
+      "className": "\"hover:text-[#FF5A36] transition-colors\""
+    },
+    "controlId": "C060",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 283,
+    "tag": "Link",
+    "label": " About NestMate ",
+    "attributes": {
+      "to": "\"/help#workflow-help\"",
+      "className": "\"hover:text-[#FF5A36] transition-colors\""
+    },
+    "controlId": "C061",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 286,
+    "tag": "Link",
+    "label": " Find roommates ",
+    "attributes": {
+      "to": "\"/explore?tab=roommates\"",
+      "className": "\"hover:text-[#FF5A36] transition-colors\""
+    },
+    "controlId": "C062",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 289,
+    "tag": "Link",
+    "label": " Room search ",
+    "attributes": {
+      "to": "\"/explore?tab=rooms\"",
+      "className": "\"hover:text-[#FF5A36] transition-colors\""
+    },
+    "controlId": "C063",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 292,
+    "tag": "Link",
+    "label": " My account ",
+    "attributes": {
+      "to": "\"/profile\"",
+      "className": "\"hover:text-[#FF5A36] transition-colors\""
+    },
+    "controlId": "C064",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 295,
+    "tag": "Link",
+    "label": " Contact ",
+    "attributes": {
+      "to": "\"/help\"",
+      "className": "\"hover:text-[#FF5A36] transition-colors\""
+    },
+    "controlId": "C065",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 309,
+    "tag": "Link",
+    "label": " Help Center ",
+    "attributes": {
+      "to": "\"/help\"",
+      "className": "\"hover:text-[#FF5A36] transition-colors\""
+    },
+    "controlId": "C066",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 314,
+    "tag": "Link",
+    "label": " Community Guidelines ",
+    "attributes": {
+      "to": "\"/trust\"",
+      "className": "\"hover:text-[#FF5A36] transition-colors\""
+    },
+    "controlId": "C067",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 319,
+    "tag": "Link",
+    "label": " Safety Tips ",
+    "attributes": {
+      "to": "\"/safety\"",
+      "className": "\"hover:text-[#FF5A36] transition-colors\""
+    },
+    "controlId": "C068",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 324,
+    "tag": "Link",
+    "label": " Living Guide ",
+    "attributes": {
+      "to": "\"/how-it-works\"",
+      "className": "\"hover:text-[#FF5A36] transition-colors\""
+    },
+    "controlId": "C069",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 329,
+    "tag": "Link",
+    "label": " Sitemap ",
+    "attributes": {
+      "to": "\"/explore\"",
+      "className": "\"hover:text-[#FF5A36] transition-colors\""
+    },
+    "controlId": "C070",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 346,
+    "tag": "input",
+    "label": "\"Newsletter unavailable\"",
+    "attributes": {
+      "type": "\"email\"",
+      "disabled": "true",
+      "aria-label": "\"Newsletter unavailable\"",
+      "placeholder": "\"Newsletter unavailable\"",
+      "className": "\"w-full bg-[#F5F2EC] rounded-xl pl-3 pr-10 py-2.5 text-xs text-[#1E2229] placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#FF5A36]\""
+    },
+    "controlId": "C071",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 353,
+    "tag": "button",
+    "label": "\"Newsletter unavailable\"",
+    "attributes": {
+      "type": "\"submit\"",
+      "aria-label": "\"Newsletter unavailable\"",
+      "disabled": "true",
+      "className": "\"absolute right-1 top-1 bottom-1 w-8 rounded-lg bg-[#1E2229] hover:bg-black text-white flex items-center justify-center transition-colors cursor-pointer\""
+    },
+    "controlId": "C072",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 368,
+    "tag": "Link",
+    "label": " Privacy requests ",
+    "attributes": {
+      "to": "\"/help?topic=privacy\"",
+      "className": "\"hover:text-slate-600 transition-colors\""
+    },
+    "controlId": "C073",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 369,
+    "tag": "Link",
+    "label": " Help & safety ",
+    "attributes": {
+      "to": "\"/help#workflow-help\"",
+      "className": "\"hover:text-slate-600 transition-colors\""
+    },
+    "controlId": "C074",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingFooter.tsx",
+    "line": 370,
+    "tag": "Link",
+    "label": " Account settings ",
+    "attributes": {
+      "to": "\"/profile?section=settings\"",
+      "className": "\"hover:text-slate-600 transition-colors\""
+    },
+    "controlId": "C075",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 109,
+    "tag": "Link",
+    "label": " NestMate ",
+    "attributes": {
+      "to": "\"/\"",
+      "className": "\"flex items-center gap-2 sm:gap-2.5 group shrink-0\""
+    },
+    "controlId": "C076",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 130,
+    "tag": "Link",
+    "label": " Find a Room ",
+    "attributes": {
+      "to": "\"/explore?tab=rooms\"",
+      "className": "\"text-xs font-semibold text-[#1E2229]/80 hover:text-[#FF5A36] transition-colors\""
+    },
+    "controlId": "C077",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 136,
+    "tag": "Link",
+    "label": " Find Roommates ",
+    "attributes": {
+      "to": "\"/explore?tab=roommates\"",
+      "className": "\"text-xs font-semibold text-[#1E2229]/80 hover:text-[#FF5A36] transition-colors\""
+    },
+    "controlId": "C078",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 142,
+    "tag": "button",
+    "label": " List Your Space ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{onListSpace}",
+      "className": "\"text-xs font-semibold text-[#1E2229]/80 hover:text-[#FF5A36] transition-colors cursor-pointer\""
+    },
+    "controlId": "C079",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 149,
+    "tag": "button",
+    "label": " scrollToSection('how-it-works')} className=\"text-xs font-semibold text-[#1E2229]/80 hover:text-[#FF5A36] transition-colors cursor-pointer\" > How It Works ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => scrollToSection('how-it-works')}",
+      "className": "\"text-xs font-semibold text-[#1E2229]/80 hover:text-[#FF5A36] transition-colors cursor-pointer\""
+    },
+    "controlId": "C080",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 156,
+    "tag": "button",
+    "label": " scrollToSection('trust')} className=\"text-xs font-semibold text-[#1E2229]/80 hover:text-[#FF5A36] transition-colors cursor-pointer\" > Safety ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => scrollToSection('trust')}",
+      "className": "\"text-xs font-semibold text-[#1E2229]/80 hover:text-[#FF5A36] transition-colors cursor-pointer\""
+    },
+    "controlId": "C081",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 163,
+    "tag": "button",
+    "label": " scrollToSection('community')} className=\"text-xs font-semibold text-[#1E2229]/80 hover:text-[#FF5A36] transition-colors cursor-pointer\" > Community ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => scrollToSection('community')}",
+      "className": "\"text-xs font-semibold text-[#1E2229]/80 hover:text-[#FF5A36] transition-colors cursor-pointer\""
+    },
+    "controlId": "C082",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 176,
+    "tag": "button",
+    "label": " setLangDropdownOpen(!langDropdownOpen)} className=\"flex items-center gap-1.5 text-xs font-medium text-[#1E2229] bg-white border border-gray-200/80 px-3.5 py-1.5 rounded-full hover:border-gray-300 hover:bg-gray-50/50 sha",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => setLangDropdownOpen(!langDropdownOpen)}",
+      "className": "\"flex items-center gap-1.5 text-xs font-medium text-[#1E2229] bg-white border border-gray-200/80 px-3.5 py-1.5 rounded-full hover:border-gray-300 hover:bg-gray-50/50 shadow-xs transition-colors cursor-pointer\""
+    },
+    "controlId": "C083",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 191,
+    "tag": "button",
+    "label": " { useStore.getState().updateFilters({ city: '' }); setSelectedLang('All India'); setLangDropdownOpen(false); navigate('/explore'); }} className=\"w-full text-left px-3.5 py-1.5 text-gray-700 hover:text-[#FF5A36] hover:bg",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => {\r\n                    useStore.getState().updateFilters({ city: '' });\r\n                    setSelectedLang('All India');\r\n                    setLangDropdownOpen(false);\r\n                    navigate('/explore');\r\n                  }}",
+      "className": "\"w-full text-left px-3.5 py-1.5 text-gray-700 hover:text-[#FF5A36] hover:bg-orange-50/40 transition-colors font-medium border-b border-gray-100\""
+    },
+    "controlId": "C084",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 204,
+    "tag": "button",
+    "label": " { useStore.getState().updateFilters({ city }); setSelectedLang(city); setLangDropdownOpen(false); navigate(`/explore?city=${encodeURIComponent(city)}`); }} className=\"w-full text-left px-3.5 py-1.5 text-gray-700 hover:t",
+    "attributes": {
+      "key": "{city}",
+      "type": "\"button\"",
+      "onClick": "{() => {\r\n                      useStore.getState().updateFilters({ city });\r\n                      setSelectedLang(city);\r\n                      setLangDropdownOpen(false);\r\n                      navigate(`/explore?city=${encodeURIComponent(city)}`);\r\n                    }}",
+      "className": "\"w-full text-left px-3.5 py-1.5 text-gray-700 hover:text-[#FF5A36] hover:bg-orange-50/40 transition-colors font-medium\""
+    },
+    "controlId": "C085",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 224,
+    "tag": "Link",
+    "label": " Dashboard ",
+    "attributes": {
+      "to": "{dashboardPath}",
+      "className": "\"inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#1E2229] text-white text-xs font-semibold hover:bg-black transition-all shadow-xs\""
+    },
+    "controlId": "C086",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 231,
+    "tag": "button",
+    "label": " ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{handleSignOut}",
+      "className": "\"p-1.5 rounded-full text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors\"",
+      "title": "\"Sign Out\""
+    },
+    "controlId": "C087",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 242,
+    "tag": "Link",
+    "label": " { event.preventDefault(); setMobileMenuOpen(false); openAuthModal(); }} className=\"px-2.5 py-1.5 text-xs font-semibold text-[#1E2229] hover:text-[#FF5A36] transition-colors\" > Sign In ",
+    "attributes": {
+      "to": "\"/explore\"",
+      "onClick": "{(event) => { event.preventDefault(); setMobileMenuOpen(false); openAuthModal(); }}",
+      "className": "\"px-2.5 py-1.5 text-xs font-semibold text-[#1E2229] hover:text-[#FF5A36] transition-colors\""
+    },
+    "controlId": "C088",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 248,
+    "tag": "Link",
+    "label": " { event.preventDefault(); setMobileMenuOpen(false); openAuthModal(); }} className=\"px-5 py-2 rounded-full bg-[#1E2229] text-xs font-semibold text-white hover:bg-black transition-all shadow-xs\" > Get Started ",
+    "attributes": {
+      "to": "\"/explore\"",
+      "onClick": "{(event) => { event.preventDefault(); setMobileMenuOpen(false); openAuthModal(); }}",
+      "className": "\"px-5 py-2 rounded-full bg-[#1E2229] text-xs font-semibold text-white hover:bg-black transition-all shadow-xs\""
+    },
+    "controlId": "C089",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 262,
+    "tag": "button",
+    "label": " setLangDropdownOpen(!langDropdownOpen)} className=\"flex items-center gap-1 text-[11px] font-medium text-[#1E2229] bg-white border border-gray-200 px-2.5 py-1 rounded-full shadow-xs cursor-pointer max-w-[120px]\" > {selec",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => setLangDropdownOpen(!langDropdownOpen)}",
+      "className": "\"flex items-center gap-1 text-[11px] font-medium text-[#1E2229] bg-white border border-gray-200 px-2.5 py-1 rounded-full shadow-xs cursor-pointer max-w-[120px]\""
+    },
+    "controlId": "C090",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 277,
+    "tag": "button",
+    "label": " { useStore.getState().updateFilters({ city: '' }); setSelectedLang('All India'); setLangDropdownOpen(false); navigate('/explore'); }} className=\"w-full text-left px-3 py-1.5 text-gray-700 hover:text-[#FF5A36] hover:bg-o",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => {\r\n                    useStore.getState().updateFilters({ city: '' });\r\n                    setSelectedLang('All India');\r\n                    setLangDropdownOpen(false);\r\n                    navigate('/explore');\r\n                  }}",
+      "className": "\"w-full text-left px-3 py-1.5 text-gray-700 hover:text-[#FF5A36] hover:bg-orange-50/40 transition-colors font-medium border-b border-gray-100\""
+    },
+    "controlId": "C091",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 290,
+    "tag": "button",
+    "label": " { useStore.getState().updateFilters({ city }); setSelectedLang(city); setLangDropdownOpen(false); navigate(`/explore?city=${encodeURIComponent(city)}`); }} className=\"w-full text-left px-3 py-1.5 text-gray-700 hover:tex",
+    "attributes": {
+      "key": "{city}",
+      "type": "\"button\"",
+      "onClick": "{() => {\r\n                      useStore.getState().updateFilters({ city });\r\n                      setSelectedLang(city);\r\n                      setLangDropdownOpen(false);\r\n                      navigate(`/explore?city=${encodeURIComponent(city)}`);\r\n                    }}",
+      "className": "\"w-full text-left px-3 py-1.5 text-gray-700 hover:text-[#FF5A36] hover:bg-orange-50/40 transition-colors font-medium\""
+    },
+    "controlId": "C092",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 308,
+    "tag": "button",
+    "label": "\"Toggle navigation menu\"",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => setMobileMenuOpen(!mobileMenuOpen)}",
+      "className": "\"p-1.5 rounded-xl text-[#1E2229] hover:bg-black/5 transition-colors cursor-pointer\"",
+      "aria-label": "\"Toggle navigation menu\""
+    },
+    "controlId": "C093",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 324,
+    "tag": "button",
+    "label": "\"Toggle navigation menu\"",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => setMobileMenuOpen(!mobileMenuOpen)}",
+      "className": "\"p-2 rounded-xl text-[#1E2229] hover:bg-black/5 transition-colors cursor-pointer\"",
+      "aria-label": "\"Toggle navigation menu\""
+    },
+    "controlId": "C094",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 358,
+    "tag": "button",
+    "label": " { setMobileMenuOpen(false); navigate('/explore?openCity=1'); }} className=\"text-[11px] font-bold text-[#FF5A36] hover:underline cursor-pointer\" > Change ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => {\r\n                setMobileMenuOpen(false);\r\n                navigate('/explore?openCity=1');\r\n              }}",
+      "className": "\"text-[11px] font-bold text-[#FF5A36] hover:underline cursor-pointer\""
+    },
+    "controlId": "C095",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 372,
+    "tag": "Link",
+    "label": " setMobileMenuOpen(false)} className=\"flex items-center justify-between px-3 py-2.5 rounded-2xl hover:bg-orange-50/70 active:bg-orange-50 text-[#1E2229] hover:text-[#FF5A36] transition-all group cursor-pointer\" > Find a ",
+    "attributes": {
+      "to": "\"/explore?tab=rooms\"",
+      "onClick": "{() => setMobileMenuOpen(false)}",
+      "className": "\"flex items-center justify-between px-3 py-2.5 rounded-2xl hover:bg-orange-50/70 active:bg-orange-50 text-[#1E2229] hover:text-[#FF5A36] transition-all group cursor-pointer\""
+    },
+    "controlId": "C096",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 393,
+    "tag": "Link",
+    "label": " setMobileMenuOpen(false)} className=\"flex items-center justify-between px-3 py-2.5 rounded-2xl hover:bg-orange-50/70 active:bg-orange-50 text-[#1E2229] hover:text-[#FF5A36] transition-all group cursor-pointer\" > Find Ro",
+    "attributes": {
+      "to": "\"/explore?tab=roommates\"",
+      "onClick": "{() => setMobileMenuOpen(false)}",
+      "className": "\"flex items-center justify-between px-3 py-2.5 rounded-2xl hover:bg-orange-50/70 active:bg-orange-50 text-[#1E2229] hover:text-[#FF5A36] transition-all group cursor-pointer\""
+    },
+    "controlId": "C097",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 414,
+    "tag": "button",
+    "label": " { setMobileMenuOpen(false); onListSpace(); }} className=\"w-full flex items-center justify-between px-3 py-2.5 rounded-2xl hover:bg-orange-50/70 active:bg-orange-50 text-[#1E2229] hover:text-[#FF5A36] transition-all grou",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => {\r\n                setMobileMenuOpen(false);\r\n                onListSpace();\r\n              }}",
+      "className": "\"w-full flex items-center justify-between px-3 py-2.5 rounded-2xl hover:bg-orange-50/70 active:bg-orange-50 text-[#1E2229] hover:text-[#FF5A36] transition-all group cursor-pointer text-left\""
+    },
+    "controlId": "C098",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 438,
+    "tag": "button",
+    "label": " scrollToSection('how-it-works')} className=\"w-full flex items-center justify-between px-3 py-2.5 rounded-2xl hover:bg-orange-50/70 active:bg-orange-50 text-[#1E2229] hover:text-[#FF5A36] transition-all group cursor-poin",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => scrollToSection('how-it-works')}",
+      "className": "\"w-full flex items-center justify-between px-3 py-2.5 rounded-2xl hover:bg-orange-50/70 active:bg-orange-50 text-[#1E2229] hover:text-[#FF5A36] transition-all group cursor-pointer text-left\""
+    },
+    "controlId": "C099",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 459,
+    "tag": "button",
+    "label": " scrollToSection('trust')} className=\"w-full flex items-center justify-between px-3 py-2.5 rounded-2xl hover:bg-orange-50/70 active:bg-orange-50 text-[#1E2229] hover:text-[#FF5A36] transition-all group cursor-pointer tex",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => scrollToSection('trust')}",
+      "className": "\"w-full flex items-center justify-between px-3 py-2.5 rounded-2xl hover:bg-orange-50/70 active:bg-orange-50 text-[#1E2229] hover:text-[#FF5A36] transition-all group cursor-pointer text-left\""
+    },
+    "controlId": "C100",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 480,
+    "tag": "button",
+    "label": " scrollToSection('community')} className=\"w-full flex items-center justify-between px-3 py-2.5 rounded-2xl hover:bg-orange-50/70 active:bg-orange-50 text-[#1E2229] hover:text-[#FF5A36] transition-all group cursor-pointer",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => scrollToSection('community')}",
+      "className": "\"w-full flex items-center justify-between px-3 py-2.5 rounded-2xl hover:bg-orange-50/70 active:bg-orange-50 text-[#1E2229] hover:text-[#FF5A36] transition-all group cursor-pointer text-left\""
+    },
+    "controlId": "C101",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 520,
+    "tag": "Link",
+    "label": " setMobileMenuOpen(false)} className=\"w-full py-3.5 rounded-full bg-[#1E2229] text-white font-bold text-sm text-center shadow-sm hover:bg-black active:scale-[0.99] transition-all\" > Go to Dashboard ",
+    "attributes": {
+      "to": "{dashboardPath}",
+      "onClick": "{() => setMobileMenuOpen(false)}",
+      "className": "\"w-full py-3.5 rounded-full bg-[#1E2229] text-white font-bold text-sm text-center shadow-sm hover:bg-black active:scale-[0.99] transition-all\""
+    },
+    "controlId": "C102",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 527,
+    "tag": "button",
+    "label": " Sign Out ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{handleSignOut}",
+      "className": "\"w-full py-2 text-xs font-semibold text-rose-600 hover:text-rose-700 transition-colors cursor-pointer\""
+    },
+    "controlId": "C103",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 538,
+    "tag": "Link",
+    "label": " { event.preventDefault(); setMobileMenuOpen(false); openAuthModal(); }} className=\"py-3 rounded-full border border-gray-300 text-center text-sm font-bold text-[#1E2229] bg-white hover:bg-gray-50 active:scale-[0.99] tran",
+    "attributes": {
+      "to": "\"/explore\"",
+      "onClick": "{(event) => { event.preventDefault(); setMobileMenuOpen(false); openAuthModal(); }}",
+      "className": "\"py-3 rounded-full border border-gray-300 text-center text-sm font-bold text-[#1E2229] bg-white hover:bg-gray-50 active:scale-[0.99] transition-all shadow-xs\""
+    },
+    "controlId": "C104",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LandingNavbar.tsx",
+    "line": 544,
+    "tag": "Link",
+    "label": " { event.preventDefault(); setMobileMenuOpen(false); openAuthModal(); }} className=\"py-3 rounded-full bg-[#1E2229] text-white text-center text-sm font-bold shadow-md hover:bg-black active:scale-[0.99] transition-all flex",
+    "attributes": {
+      "to": "\"/explore\"",
+      "onClick": "{(event) => { event.preventDefault(); setMobileMenuOpen(false); openAuthModal(); }}",
+      "className": "\"py-3 rounded-full bg-[#1E2229] text-white text-center text-sm font-bold shadow-md hover:bg-black active:scale-[0.99] transition-all flex items-center justify-center gap-1.5\""
+    },
+    "controlId": "C105",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/LivingOptionsSection.tsx",
+    "line": 57,
+    "tag": "button",
+    "label": " navigate('/explore?tab=rooms')} className=\"text-xs font-semibold text-[#FF5A36] hover:underline cursor-pointer pb-0.5 shrink-0\" > See all → ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => navigate('/explore?tab=rooms')}",
+      "className": "\"text-xs font-semibold text-[#FF5A36] hover:underline cursor-pointer pb-0.5 shrink-0\""
+    },
+    "controlId": "C106",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/PopularCitiesSection.tsx",
+    "line": 111,
+    "tag": "button",
+    "label": " navigate('/explore?tab=rooms')} className=\"mt-3 sm:mt-0 text-xs font-semibold text-[#FF5A36] hover:text-[#E54E2B] hover:underline flex items-center gap-1 cursor-pointer self-start sm:self-auto\" > View all cities → ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => navigate('/explore?tab=rooms')}",
+      "className": "\"mt-3 sm:mt-0 text-xs font-semibold text-[#FF5A36] hover:text-[#E54E2B] hover:underline flex items-center gap-1 cursor-pointer self-start sm:self-auto\""
+    },
+    "controlId": "C107",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/RentalGuideFaqSection.tsx",
+    "line": 69,
+    "tag": "button",
+    "label": " toggle(idx)} className=\"w-full py-4 px-5 flex items-center justify-between text-left gap-4 cursor-pointer\" aria-expanded={isOpen} > {item.question} ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => toggle(idx)}",
+      "className": "\"w-full py-4 px-5 flex items-center justify-between text-left gap-4 cursor-pointer\"",
+      "aria-expanded": "{isOpen}"
+    },
+    "controlId": "C108",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/TrustSection.tsx",
+    "line": 73,
+    "tag": "Link",
+    "label": " Get Started → ",
+    "attributes": {
+      "to": "\"/explore\"",
+      "className": "\"inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2.5 sm:py-3 rounded-full bg-[#1E2229] hover:bg-black text-white text-xs sm:text-sm font-semibold shadow-xs transition-all text-center\""
+    },
+    "controlId": "C109",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/components/landing/TrustSection.tsx",
+    "line": 81,
+    "tag": "Link",
+    "label": " Our Story ",
+    "attributes": {
+      "to": "\"/explore?tab=rooms\"",
+      "className": "\"inline-flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 sm:py-3 rounded-full border border-gray-200 hover:border-gray-300 bg-white text-xs sm:text-sm font-semibold text-[#1E2229] hover:bg-gray-50 transition-all shadow-xs text-center\""
+    },
+    "controlId": "C110",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 55,
+    "tag": "button",
+    "label": " { const next = new URLSearchParams(params); next.set('tab', 'rooms'); next.delete('category'); setParams(next); }}>All listings ",
+    "attributes": {
+      "className": "\"chip\"",
+      "aria-pressed": "{!people && !params.get('category')}",
+      "onClick": "{() => { const next = new URLSearchParams(params); next.set('tab', 'rooms'); next.delete('category'); setParams(next); }}"
+    },
+    "controlId": "C111",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 56,
+    "tag": "button",
+    "label": " { const next = new URLSearchParams(params); next.set('tab', 'rooms'); next.set('category', 'rooms'); setParams(next); }}>Rooms & flats ",
+    "attributes": {
+      "className": "\"chip\"",
+      "aria-pressed": "{!people && params.get('category') === 'rooms'}",
+      "onClick": "{() => { const next = new URLSearchParams(params); next.set('tab', 'rooms'); next.set('category', 'rooms'); setParams(next); }}"
+    },
+    "controlId": "C112",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 57,
+    "tag": "button",
+    "label": " change('tab', 'roommates')}>Roommates ",
+    "attributes": {
+      "className": "\"chip\"",
+      "aria-pressed": "{people}",
+      "onClick": "{() => change('tab', 'roommates')}"
+    },
+    "controlId": "C113",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 58,
+    "tag": "button",
+    "label": " { const next = new URLSearchParams(params); next.set('tab', 'rooms'); next.set('category', 'pg'); setParams(next); }}>PG & coliving ",
+    "attributes": {
+      "className": "\"chip\"",
+      "aria-pressed": "{!people && params.get('category') === 'pg'}",
+      "onClick": "{() => { const next = new URLSearchParams(params); next.set('tab', 'rooms'); next.set('category', 'pg'); setParams(next); }}"
+    },
+    "controlId": "C114",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 60,
+    "tag": "button",
+    "label": " change('tab', 'rooms')}>Rooms & homes ",
+    "attributes": {
+      "className": "\"chip\"",
+      "aria-pressed": "{!people}",
+      "onClick": "{() => change('tab', 'rooms')}"
+    },
+    "controlId": "C115",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 60,
+    "tag": "button",
+    "label": " change('tab', 'roommates')}>Roommates ",
+    "attributes": {
+      "className": "\"chip\"",
+      "aria-pressed": "{people}",
+      "onClick": "{() => change('tab', 'roommates')}"
+    },
+    "controlId": "C116",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 62,
+    "tag": "select",
+    "label": "\"Sort\"",
+    "attributes": {
+      "className": "\"pill\"",
+      "aria-label": "\"Sort\"",
+      "value": "{params.get('sort') || 'newest'}",
+      "onChange": "{e => change('sort', e.target.value)}"
+    },
+    "controlId": "C117",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 63,
+    "tag": "button",
+    "label": " setFiltersOpen(true)}> Filters{activeFilters > 0 && {activeFilters} } ",
+    "attributes": {
+      "className": "\"pill\"",
+      "onClick": "{() => setFiltersOpen(true)}"
+    },
+    "controlId": "C118",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 64,
+    "tag": "Link",
+    "label": " Edit preferences ",
+    "attributes": {
+      "className": "\"pill nm-edit-prefs\"",
+      "to": "{'/profile?section=prefs&returnTo=' + encodeURIComponent('/explore?' + params)}"
+    },
+    "controlId": "C119",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 65,
+    "tag": "button",
+    "label": "\"Grid view\"",
+    "attributes": {
+      "aria-label": "\"Grid view\"",
+      "aria-pressed": "{!listView}",
+      "onClick": "{() => change('view', '')}"
+    },
+    "controlId": "C120",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 65,
+    "tag": "button",
+    "label": "\"List view\"",
+    "attributes": {
+      "aria-label": "\"List view\"",
+      "aria-pressed": "{listView}",
+      "onClick": "{() => change('view', 'list')}"
+    },
+    "controlId": "C121",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 67,
+    "tag": "form",
+    "label": "\"Filter discovery\"",
+    "attributes": {
+      "className": "\"mp-search nm-filter-form\"",
+      "onSubmit": "{e => e.preventDefault()}",
+      "aria-label": "\"Filter discovery\""
+    },
+    "controlId": "C122",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 68,
+    "tag": "Field",
+    "label": "\"City\"",
+    "attributes": {
+      "label": "\"City\""
+    },
+    "controlId": "C123",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 68,
+    "tag": "select",
+    "label": " change('city', e.target.value)}> All supported cities {cities.map(c => {c} )} ",
+    "attributes": {
+      "value": "{city}",
+      "onChange": "{e => change('city', e.target.value)}"
+    },
+    "controlId": "C124",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 69,
+    "tag": "Field",
+    "label": "\"Locality\"",
+    "attributes": {
+      "label": "\"Locality\""
+    },
+    "controlId": "C125",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 69,
+    "tag": "input",
+    "label": " change('locality', e.target.value)}/> {(localitiesByCity[city] || []).map(l => )} ",
+    "attributes": {
+      "list": "\"mp-localities\"",
+      "value": "{locality}",
+      "placeholder": "\"Choose an area\"",
+      "onChange": "{e => change('locality', e.target.value)}"
+    },
+    "controlId": "C126",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 70,
+    "tag": "Field",
+    "label": "\"Minimum rent / budget\"",
+    "attributes": {
+      "label": "\"Minimum rent / budget\""
+    },
+    "controlId": "C127",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 70,
+    "tag": "input",
+    "label": " change('min', e.target.value)} placeholder=\"Any\"/> ",
+    "attributes": {
+      "type": "\"number\"",
+      "min": "\"0\"",
+      "value": "{params.get('min') || ''}",
+      "onChange": "{e => change('min', e.target.value)}",
+      "placeholder": "\"Any\""
+    },
+    "controlId": "C128",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 71,
+    "tag": "Field",
+    "label": "\"Maximum rent / budget\"",
+    "attributes": {
+      "label": "\"Maximum rent / budget\""
+    },
+    "controlId": "C129",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 71,
+    "tag": "input",
+    "label": " change('max', e.target.value)} placeholder=\"Any\"/> ",
+    "attributes": {
+      "type": "\"number\"",
+      "min": "\"0\"",
+      "value": "{params.get('max') || ''}",
+      "onChange": "{e => change('max', e.target.value)}",
+      "placeholder": "\"Any\""
+    },
+    "controlId": "C130",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 72,
+    "tag": "Field",
+    "label": "\"Price unit\"",
+    "attributes": {
+      "label": "\"Price unit\""
+    },
+    "controlId": "C131",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 72,
+    "tag": "select",
+    "label": " change('unit', e.target.value)}> All (no rent ordering) Per room Per bed Whole property ",
+    "attributes": {
+      "value": "{params.get('unit') || ''}",
+      "onChange": "{e => change('unit', e.target.value)}"
+    },
+    "controlId": "C132",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 72,
+    "tag": "Field",
+    "label": "\"Sort\"",
+    "attributes": {
+      "label": "\"Sort\""
+    },
+    "controlId": "C133",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 72,
+    "tag": "select",
+    "label": " change('sort', e.target.value)}> Newest {params.get('unit') && Rent: low to high Rent: high to low } ",
+    "attributes": {
+      "value": "{params.get('sort') || 'newest'}",
+      "onChange": "{e => change('sort', e.target.value)}"
+    },
+    "controlId": "C134",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 72,
+    "tag": "summary",
+    "label": " More filters ",
+    "attributes": {},
+    "controlId": "C135",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 72,
+    "tag": "Field",
+    "label": "\"Available by\"",
+    "attributes": {
+      "label": "\"Available by\""
+    },
+    "controlId": "C136",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 72,
+    "tag": "input",
+    "label": " change('date', e.target.value)}/> ",
+    "attributes": {
+      "type": "\"date\"",
+      "value": "{params.get('date') || ''}",
+      "onChange": "{e => change('date', e.target.value)}"
+    },
+    "controlId": "C137",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 72,
+    "tag": "Field",
+    "label": "\"Room type\"",
+    "attributes": {
+      "label": "\"Room type\""
+    },
+    "controlId": "C138",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 72,
+    "tag": "select",
+    "label": " change('type', e.target.value)}> Any {['Private room', 'Shared room', 'Entire flat'].map(t => {t} )} ",
+    "attributes": {
+      "value": "{params.get('type') || ''}",
+      "onChange": "{e => change('type', e.target.value)}"
+    },
+    "controlId": "C139",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 72,
+    "tag": "Field",
+    "label": "\"Furnishing\"",
+    "attributes": {
+      "label": "\"Furnishing\""
+    },
+    "controlId": "C140",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 72,
+    "tag": "select",
+    "label": " change('furnishing', e.target.value)}> Any {['Furnished', 'Semi-furnished', 'Unfurnished'].map(t => {t} )} ",
+    "attributes": {
+      "value": "{params.get('furnishing') || ''}",
+      "onChange": "{e => change('furnishing', e.target.value)}"
+    },
+    "controlId": "C141",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 72,
+    "tag": "Field",
+    "label": "\"Declared eligibility\"",
+    "attributes": {
+      "label": "\"Declared eligibility\""
+    },
+    "controlId": "C142",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 72,
+    "tag": "select",
+    "label": " change('gender', e.target.value)}> Any listing {['Any', 'Female', 'Male'].map(t => {t} )} ",
+    "attributes": {
+      "value": "{params.get('gender') || ''}",
+      "onChange": "{e => change('gender', e.target.value)}"
+    },
+    "controlId": "C143",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 73,
+    "tag": "button",
+    "label": " setFiltersOpen(false)}>Show results ",
+    "attributes": {
+      "className": "\"mp-button\"",
+      "onClick": "{() => setFiltersOpen(false)}"
+    },
+    "controlId": "C144",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 73,
+    "tag": "button",
+    "label": " { const next = new URLSearchParams(); if (city) next.set('city', city); if (people) next.set('tab', 'roommates'); setParams(next); }}>Clear filters ",
+    "attributes": {
+      "onClick": "{() => { const next = new URLSearchParams(); if (city) next.set('city', city); if (people) next.set('tab', 'roommates'); setParams(next); }}"
+    },
+    "controlId": "C145",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 74,
+    "tag": "button",
+    "label": " Continue to sign in ",
+    "attributes": {
+      "className": "\"mp-button\"",
+      "onClick": "{auth}"
+    },
+    "controlId": "C146",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 75,
+    "tag": "Link",
+    "label": " Set my preferences → ",
+    "attributes": {
+      "className": "\"mp-text-link\"",
+      "to": "{`/profile?section=prefs&returnTo=${encodeURIComponent('/explore?' + params)}`}"
+    },
+    "controlId": "C147",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 75,
+    "tag": "button",
+    "label": "\"Dismiss matching setup invitation\"",
+    "attributes": {
+      "aria-label": "\"Dismiss matching setup invitation\"",
+      "className": "\"mp-icon\"",
+      "onClick": "{() => setDismissed(true)}"
+    },
+    "controlId": "C148",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 77,
+    "tag": "ActionButton",
+    "label": " save(row.id, !people, true)}>Remove from Saved ",
+    "attributes": {
+      "action": "{() => save(row.id, !people, true)}"
+    },
+    "controlId": "C149",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 78,
+    "tag": "button",
+    "label": " { const currentGeneration = generation.current; setMoreBusy(true); try { const page = await readDiscoveryV2({ action: people ? 'people' : 'places', filters: JSON.parse(filtersKey), limit: 12, cursor }); if (currentGener",
+    "attributes": {
+      "disabled": "{moreBusy}",
+      "onClick": "{async () => { const currentGeneration = generation.current; setMoreBusy(true); try { const page = await readDiscoveryV2({ action: people ? 'people' : 'places', filters: JSON.parse(filtersKey), limit: 12, cursor }); if (currentGeneration !== generation.current) return; setRows(previous => [...new Map([...previous, ...page.records].map(r => [r.id || r.uid, r])).values()]); setCursor(page.cursor); setMore(page.hasMore); } catch (e) { if (currentGeneration === generation.current) setError(errorText(e)); } finally { if (currentGeneration === generation.current) setMoreBusy(false); } }}"
+    },
+    "controlId": "C150",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 100,
+    "tag": "Link",
+    "label": " ← Back to {person ? 'roommates' : 'rooms'} ",
+    "attributes": {
+      "className": "\"ghb back mp-text-link\"",
+      "to": "{person ? '/explore?tab=roommates' : '/explore?tab=rooms'}"
+    },
+    "controlId": "C151",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 102,
+    "tag": "button",
+    "label": "{`View photo ${i + 1}`}",
+    "attributes": {
+      "className": "\"nm-gallery-item\"",
+      "aria-label": "{`View photo ${i + 1}`}",
+      "key": "{src}",
+      "onClick": "{() => setPhotoIndex(i)}"
+    },
+    "controlId": "C152",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 102,
+    "tag": "button",
+    "label": " setPhotoIndex(0)}>Show all photos ({row.images.length}) ",
+    "attributes": {
+      "className": "\"ghb nm-show-photos\"",
+      "onClick": "{() => setPhotoIndex(0)}"
+    },
+    "controlId": "C153",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 104,
+    "tag": "ActionButton",
+    "label": " { if (!user) { openAuthModal({ redirect: window.location.pathname + window.location.search }); return Promise.resolve(); } return saveUserBookmarkBackend(person ? row.uid : id, !person, !(person ? profile?.savedProfileI",
+    "attributes": {
+      "action": "{() => { if (!user) { openAuthModal({ redirect: window.location.pathname + window.location.search }); return Promise.resolve(); } return saveUserBookmarkBackend(person ? row.uid : id, !person, !(person ? profile?.savedProfileIds : profile?.savedRoomIds)?.includes(id)); }}"
+    },
+    "controlId": "C154",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 104,
+    "tag": "Link",
+    "label": " View this resident’s available room → ",
+    "attributes": {
+      "to": "{'/explore?room=' + encodeURIComponent(row.residentListingId)}"
+    },
+    "controlId": "C155",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 105,
+    "tag": "ActionButton",
+    "label": " start('connect')}>{context.data?.accepted ? 'Message' : context.data?.pending ? context.data.pending.incoming ? 'Review incoming request' : 'Request pending' : 'Request to chat'} ",
+    "attributes": {
+      "className": "\"mp-button\"",
+      "action": "{() => start('connect')}"
+    },
+    "controlId": "C156",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 105,
+    "tag": "ActionButton",
+    "label": " start('apply')}>Apply for this room ",
+    "attributes": {
+      "action": "{() => start('apply')}"
+    },
+    "controlId": "C157",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 105,
+    "tag": "ActionButton",
+    "label": " blockUserBackend(target)}>Block member ",
+    "attributes": {
+      "action": "{() => blockUserBackend(target)}"
+    },
+    "controlId": "C158",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 105,
+    "tag": "Link",
+    "label": " Manage this listing ",
+    "attributes": {
+      "className": "\"mp-button\"",
+      "to": "\"/listings\""
+    },
+    "controlId": "C159",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 105,
+    "tag": "Link",
+    "label": " Help & safety ",
+    "attributes": {
+      "to": "\"/help\""
+    },
+    "controlId": "C160",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 106,
+    "tag": "button",
+    "label": " setPhotoIndex(i => (i! - 1 + row.images.length) % row.images.length)}>Previous photo ",
+    "attributes": {
+      "onClick": "{() => setPhotoIndex(i => (i! - 1 + row.images.length) % row.images.length)}"
+    },
+    "controlId": "C161",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 106,
+    "tag": "button",
+    "label": " setPhotoIndex(i => (i! + 1) % row.images.length)}>Next photo ",
+    "attributes": {
+      "onClick": "{() => setPhotoIndex(i => (i! + 1) % row.images.length)}"
+    },
+    "controlId": "C162",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 110,
+    "tag": "form",
+    "label": " { e.preventDefault(); if (busy) return; setBusy(true); setError(''); try { if (action === 'apply') await submitApplicationBackend(row.id, answers, { note }); else await sendConnectionRequestBackend(person ? row.uid : ro",
+    "attributes": {
+      "onSubmit": "{async e => { e.preventDefault(); if (busy) return; setBusy(true); setError(''); try { if (action === 'apply') await submitApplicationBackend(row.id, answers, { note }); else await sendConnectionRequestBackend(person ? row.uid : row.ownerId, person ? undefined : row.id, { note }); done(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); } }}"
+    },
+    "controlId": "C163",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 110,
+    "tag": "Field",
+    "label": "\"Your introduction\"",
+    "attributes": {
+      "label": "\"Your introduction\""
+    },
+    "controlId": "C164",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 110,
+    "tag": "textarea",
+    "label": " setNote(e.target.value)} placeholder=\"A little about you and what you are looking for…\"/> ",
+    "attributes": {
+      "required": "true",
+      "minLength": "{2}",
+      "maxLength": "{2000}",
+      "value": "{note}",
+      "onChange": "{e => setNote(e.target.value)}",
+      "placeholder": "\"A little about you and what you are looking for…\""
+    },
+    "controlId": "C165",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 110,
+    "tag": "Field",
+    "label": "{question}",
+    "attributes": {
+      "key": "{question}",
+      "label": "{question}"
+    },
+    "controlId": "C166",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 110,
+    "tag": "textarea",
+    "label": " setAnswers({ ...answers, [question]: e.target.value })}/> ",
+    "attributes": {
+      "required": "true",
+      "maxLength": "{2000}",
+      "value": "{answers[question] || ''}",
+      "onChange": "{e => setAnswers({ ...answers, [question]: e.target.value })}"
+    },
+    "controlId": "C167",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Discovery.tsx",
+    "line": 110,
+    "tag": "button",
+    "label": " {busy ? 'Sending…' : action === 'apply' ? 'Submit application' : 'Send request'} ",
+    "attributes": {
+      "className": "\"mp-button\"",
+      "disabled": "{busy}"
+    },
+    "controlId": "C168",
+    "contract": "DISCOVERY"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 23,
+    "tag": "Link",
+    "label": " + List a room ",
+    "attributes": {
+      "className": "\"mp-button\"",
+      "to": "\"/listings?new=1\""
+    },
+    "controlId": "C169",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 24,
+    "tag": "button",
+    "label": " setStatus(value)}>{label} {myListings.filter(p => value === 'all' || p.status === value).length} ",
+    "attributes": {
+      "className": "{`ml-chip${status === value ? ' active' : ''}`}",
+      "aria-pressed": "{status === value}",
+      "key": "{value}",
+      "onClick": "{() => setStatus(value)}"
+    },
+    "controlId": "C170",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 24,
+    "tag": "input",
+    "label": "\"Search listings\"",
+    "attributes": {
+      "className": "\"ml-search-input\"",
+      "aria-label": "\"Search listings\"",
+      "placeholder": "\"Search your listings by title or location\"",
+      "value": "{search}",
+      "onChange": "{e => setSearch(e.target.value)}"
+    },
+    "controlId": "C171",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 27,
+    "tag": "summary",
+    "label": "{'Manage listing ' + p.title}",
+    "attributes": {
+      "aria-label": "{'Manage listing ' + p.title}"
+    },
+    "controlId": "C172",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 27,
+    "tag": "button",
+    "label": " setEditing({ ...p, ...revision?.fields, revisionVersion: revision?.version || '' })} disabled={/pg|coliving|hostel/i.test(`${p.flatType || ''} ${p.propertyType || ''}`)}>Edit listing ",
+    "attributes": {
+      "onClick": "{() => setEditing({ ...p, ...revision?.fields, revisionVersion: revision?.version || '' })}",
+      "disabled": "{/pg|coliving|hostel/i.test(`${p.flatType || ''} ${p.propertyType || ''}`)}"
+    },
+    "controlId": "C173",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 27,
+    "tag": "button",
+    "label": " setEditing({ ...p, revisionVersion: revision?.version || '' })}>Review & submit ",
+    "attributes": {
+      "onClick": "{() => setEditing({ ...p, revisionVersion: revision?.version || '' })}"
+    },
+    "controlId": "C174",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 27,
+    "tag": "ActionButton",
+    "label": " manageListingV2({ listingId: p.id, action: 'reconfirm' })}>Confirm still available ",
+    "attributes": {
+      "action": "{() => manageListingV2({ listingId: p.id, action: 'reconfirm' })}"
+    },
+    "controlId": "C175",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 27,
+    "tag": "ActionButton",
+    "label": " manageListingV2({ listingId: p.id, action: 'status', status: 'paused' })}>Pause ",
+    "attributes": {
+      "action": "{() => manageListingV2({ listingId: p.id, action: 'status', status: 'paused' })}"
+    },
+    "controlId": "C176",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 27,
+    "tag": "ActionButton",
+    "label": " manageListingV2({ listingId: p.id, action: 'status', status: 'filled' })}>Mark filled ",
+    "attributes": {
+      "action": "{() => manageListingV2({ listingId: p.id, action: 'status', status: 'filled' })}"
+    },
+    "controlId": "C177",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 27,
+    "tag": "ActionButton",
+    "label": " manageListingV2({ listingId: p.id, action: 'status', status: 'active' })}>Make available ",
+    "attributes": {
+      "action": "{() => manageListingV2({ listingId: p.id, action: 'status', status: 'active' })}"
+    },
+    "controlId": "C178",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 27,
+    "tag": "button",
+    "label": " setRemove(p.id)}>Remove listing ",
+    "attributes": {
+      "onClick": "{() => setRemove(p.id)}"
+    },
+    "controlId": "C179",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 27,
+    "tag": "Link",
+    "label": " View public listing ",
+    "attributes": {
+      "to": "{'/explore?room=' + encodeURIComponent(p.id)}"
+    },
+    "controlId": "C180",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 28,
+    "tag": "summary",
+    "label": " Applicants ({applicants.length}) ",
+    "attributes": {
+      "className": "\"ml-btn-compact-pri\""
+    },
+    "controlId": "C181",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 28,
+    "tag": "input",
+    "label": " setSelected(prev => prev.includes(a.id) ? prev.filter(id => id !== a.id) : [...prev, a.id])}/>Compare ",
+    "attributes": {
+      "type": "\"checkbox\"",
+      "checked": "{selected.includes(a.id)}",
+      "onChange": "{() => setSelected(prev => prev.includes(a.id) ? prev.filter(id => id !== a.id) : [...prev, a.id])}"
+    },
+    "controlId": "C182",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 28,
+    "tag": "ActionButton",
+    "label": " updateApplicationStatusBackend(a.id, 'shortlisted')}>Shortlist ",
+    "attributes": {
+      "action": "{() => updateApplicationStatusBackend(a.id, 'shortlisted')}"
+    },
+    "controlId": "C183",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 28,
+    "tag": "ActionButton",
+    "label": " updateApplicationStatusBackend(a.id, 'selected')}>Select applicant ",
+    "attributes": {
+      "action": "{() => updateApplicationStatusBackend(a.id, 'selected')}"
+    },
+    "controlId": "C184",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 28,
+    "tag": "ActionButton",
+    "label": " updateApplicationStatusBackend(a.id, 'rejected')}>Decline ",
+    "attributes": {
+      "action": "{() => updateApplicationStatusBackend(a.id, 'rejected')}"
+    },
+    "controlId": "C185",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 28,
+    "tag": "Link",
+    "label": " Open in Inbox ",
+    "attributes": {
+      "to": "{'/messages?app=' + encodeURIComponent(a.id)}"
+    },
+    "controlId": "C186",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 30,
+    "tag": "button",
+    "label": " setSelected([])}>Clear comparison ",
+    "attributes": {
+      "onClick": "{() => setSelected([])}"
+    },
+    "controlId": "C187",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 31,
+    "tag": "Link",
+    "label": " Complete essentials ",
+    "attributes": {
+      "className": "\"mp-button\"",
+      "to": "{'/profile?section=essentials&returnTo=' + encodeURIComponent('/listings?new=1')}"
+    },
+    "controlId": "C188",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 32,
+    "tag": "ActionButton",
+    "label": " { await manageListingV2({ action: 'remove', listingId: remove }); setRemove(null); }}>Remove listing ",
+    "attributes": {
+      "className": "\"mp-button\"",
+      "action": "{async () => { await manageListingV2({ action: 'remove', listingId: remove }); setRemove(null); }}"
+    },
+    "controlId": "C189",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 57,
+    "tag": "form",
+    "label": " { e.preventDefault(); if (step s + 1); return; } if (busy) return; setBusy(true); setError(''); try { await save(true); } catch (e) { setError(errorText(e)); } finally { setBusy(false); } }}> {step === 1 && set('title',",
+    "attributes": {
+      "onSubmit": "{async e => { e.preventDefault(); if (step < 3) { setStep(s => s + 1); return; } if (busy) return; setBusy(true); setError(''); try { await save(true); } catch (e) { setError(errorText(e)); } finally { setBusy(false); } }}"
+    },
+    "controlId": "C190",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 58,
+    "tag": "Field",
+    "label": "\"Listing title\"",
+    "attributes": {
+      "label": "\"Listing title\""
+    },
+    "controlId": "C191",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 58,
+    "tag": "input",
+    "label": " set('title', e.target.value)}/> ",
+    "attributes": {
+      "required": "true",
+      "minLength": "{3}",
+      "maxLength": "{160}",
+      "value": "{form.title}",
+      "onChange": "{e => set('title', e.target.value)}"
+    },
+    "controlId": "C192",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 58,
+    "tag": "Field",
+    "label": "\"City\"",
+    "attributes": {
+      "label": "\"City\""
+    },
+    "controlId": "C193",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 58,
+    "tag": "select",
+    "label": " { set('city', e.target.value); set('locality', ''); }}> Choose a city {cities.map(c => {c} )} ",
+    "attributes": {
+      "required": "true",
+      "value": "{form.city}",
+      "onChange": "{e => { set('city', e.target.value); set('locality', ''); }}"
+    },
+    "controlId": "C194",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 58,
+    "tag": "Field",
+    "label": "\"Locality\"",
+    "attributes": {
+      "label": "\"Locality\""
+    },
+    "controlId": "C195",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 58,
+    "tag": "input",
+    "label": " set('locality', e.target.value)}/> {(localitiesByCity[form.city] || []).map(l => {l} )} ",
+    "attributes": {
+      "list": "\"listing-localities\"",
+      "required": "true",
+      "value": "{form.locality}",
+      "onChange": "{e => set('locality', e.target.value)}"
+    },
+    "controlId": "C196",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 58,
+    "tag": "Field",
+    "label": "\"Room type\"",
+    "attributes": {
+      "label": "\"Room type\""
+    },
+    "controlId": "C197",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 58,
+    "tag": "select",
+    "label": " set('roomType', e.target.value)}> Choose a room type {['Private room', 'Shared room', 'Entire flat'].map(t => {t} )} ",
+    "attributes": {
+      "required": "true",
+      "value": "{form.roomType}",
+      "onChange": "{e => set('roomType', e.target.value)}"
+    },
+    "controlId": "C198",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 58,
+    "tag": "Field",
+    "label": "\"Furnishing\"",
+    "attributes": {
+      "label": "\"Furnishing\""
+    },
+    "controlId": "C199",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 58,
+    "tag": "select",
+    "label": " set('furnishing', e.target.value)}> Choose furnishing {['Furnished', 'Semi-furnished', 'Unfurnished'].map(t => {t} )} ",
+    "attributes": {
+      "required": "true",
+      "value": "{form.furnishing}",
+      "onChange": "{e => set('furnishing', e.target.value)}"
+    },
+    "controlId": "C200",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 58,
+    "tag": "Field",
+    "label": "\"Monthly rent (₹)\"",
+    "attributes": {
+      "label": "\"Monthly rent (₹)\""
+    },
+    "controlId": "C201",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 58,
+    "tag": "input",
+    "label": " set('monthlyRent', e.target.value)}/> ",
+    "attributes": {
+      "type": "\"number\"",
+      "min": "{1}",
+      "required": "true",
+      "value": "{form.monthlyRent}",
+      "onChange": "{e => set('monthlyRent', e.target.value)}"
+    },
+    "controlId": "C202",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 58,
+    "tag": "Field",
+    "label": "\"Deposit (₹)\"",
+    "attributes": {
+      "label": "\"Deposit (₹)\""
+    },
+    "controlId": "C203",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 58,
+    "tag": "input",
+    "label": " set('deposit', e.target.value)}/> ",
+    "attributes": {
+      "type": "\"number\"",
+      "min": "{0}",
+      "required": "true",
+      "value": "{form.deposit}",
+      "onChange": "{e => set('deposit', e.target.value)}"
+    },
+    "controlId": "C204",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 58,
+    "tag": "Field",
+    "label": "\"Available from\"",
+    "attributes": {
+      "label": "\"Available from\""
+    },
+    "controlId": "C205",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 58,
+    "tag": "input",
+    "label": " set('availableFrom', e.target.value)}/> ",
+    "attributes": {
+      "type": "\"date\"",
+      "required": "true",
+      "value": "{/^\\d{4}-/.test(form.availableFrom) ? form.availableFrom : ''}",
+      "onChange": "{e => set('availableFrom', e.target.value)}"
+    },
+    "controlId": "C206",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 58,
+    "tag": "Field",
+    "label": "\"Description\"",
+    "attributes": {
+      "label": "\"Description\""
+    },
+    "controlId": "C207",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 58,
+    "tag": "textarea",
+    "label": " set('description', e.target.value)}/> ",
+    "attributes": {
+      "required": "true",
+      "maxLength": "{10000}",
+      "value": "{form.description}",
+      "onChange": "{e => set('description', e.target.value)}"
+    },
+    "controlId": "C208",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 58,
+    "tag": "input",
+    "label": " set('isLiveInRoom', e.target.checked)}/>I currently live in this home ",
+    "attributes": {
+      "type": "\"checkbox\"",
+      "checked": "{form.isLiveInRoom}",
+      "onChange": "{e => set('isLiveInRoom', e.target.checked)}"
+    },
+    "controlId": "C209",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 59,
+    "tag": "Field",
+    "label": "\"Photos (up to 10 total)\"",
+    "attributes": {
+      "label": "\"Photos (up to 10 total)\""
+    },
+    "controlId": "C210",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 59,
+    "tag": "input",
+    "label": " { const selected = Array.from(e.target.files || []); if (selected.length + form.images.length > 10 || selected.some(f => f.size > 10 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(f.type))) { setEr",
+    "attributes": {
+      "type": "\"file\"",
+      "accept": "\"image/jpeg,image/png,image/webp\"",
+      "multiple": "true",
+      "onChange": "{e => { const selected = Array.from(e.target.files || []); if (selected.length + form.images.length > 10 || selected.some(f => f.size > 10 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(f.type))) { setError('Choose up to 10 JPEG, PNG or WebP photos, each under 10 MiB.'); return; } setFiles(selected); }}"
+    },
+    "controlId": "C211",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 59,
+    "tag": "button",
+    "label": " set('images', form.images.filter((s: string) => s !== src))}>Remove photo ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => set('images', form.images.filter((s: string) => s !== src))}"
+    },
+    "controlId": "C212",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 59,
+    "tag": "Field",
+    "label": "\"Declared gender eligibility\"",
+    "attributes": {
+      "label": "\"Declared gender eligibility\""
+    },
+    "controlId": "C213",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 59,
+    "tag": "select",
+    "label": " set('preferredGender', e.target.value)}>{['Any', 'Female', 'Male'].map(g => {g} )} ",
+    "attributes": {
+      "value": "{form.preferredGender}",
+      "onChange": "{e => set('preferredGender', e.target.value)}"
+    },
+    "controlId": "C214",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 59,
+    "tag": "Field",
+    "label": "\"House rules (one per line)\"",
+    "attributes": {
+      "label": "\"House rules (one per line)\""
+    },
+    "controlId": "C215",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 59,
+    "tag": "textarea",
+    "label": " set('houseRules', e.target.value)} placeholder=\"No smoking\\nNo pets\"/> ",
+    "attributes": {
+      "value": "{form.houseRules}",
+      "onChange": "{e => set('houseRules', e.target.value)}",
+      "placeholder": "\"No smoking\\nNo pets\""
+    },
+    "controlId": "C216",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 59,
+    "tag": "Field",
+    "label": "\"Amenities (one per line)\"",
+    "attributes": {
+      "label": "\"Amenities (one per line)\""
+    },
+    "controlId": "C217",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 59,
+    "tag": "textarea",
+    "label": " set('amenities', e.target.value)}/> ",
+    "attributes": {
+      "value": "{form.amenities}",
+      "onChange": "{e => set('amenities', e.target.value)}"
+    },
+    "controlId": "C218",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 59,
+    "tag": "Field",
+    "label": "\"Screening questions (up to 10, one per line)\"",
+    "attributes": {
+      "label": "\"Screening questions (up to 10, one per line)\""
+    },
+    "controlId": "C219",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 59,
+    "tag": "textarea",
+    "label": " set('screeningQuestions', e.target.value)}/> ",
+    "attributes": {
+      "value": "{form.screeningQuestions}",
+      "onChange": "{e => set('screeningQuestions', e.target.value)}"
+    },
+    "controlId": "C220",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 59,
+    "tag": "Field",
+    "label": "{String(label)}",
+    "attributes": {
+      "key": "{String(key)}",
+      "label": "{String(label)}"
+    },
+    "controlId": "C221",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 59,
+    "tag": "select",
+    "label": " set('householdLifestyle', { answers: { ...form.householdLifestyle.answers, [String(key)]: e.target.value } })}> Not provided {(choices as string[][]).map(([value, text]) => {text} )} ",
+    "attributes": {
+      "value": "{form.householdLifestyle.answers[String(key)] || ''}",
+      "onChange": "{e => set('householdLifestyle', { answers: { ...form.householdLifestyle.answers, [String(key)]: e.target.value } })}"
+    },
+    "controlId": "C222",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 61,
+    "tag": "input",
+    "label": " setAuthority(e.target.checked)}/>I am authorised to advertise this accommodation and confirm the details are accurate. ",
+    "attributes": {
+      "type": "\"checkbox\"",
+      "checked": "{authority}",
+      "onChange": "{e => setAuthority(e.target.checked)}"
+    },
+    "controlId": "C223",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 61,
+    "tag": "button",
+    "label": " setStep(s => s - 1)}>Back ",
+    "attributes": {
+      "type": "\"button\"",
+      "disabled": "{busy}",
+      "onClick": "{() => setStep(s => s - 1)}"
+    },
+    "controlId": "C224",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 61,
+    "tag": "button",
+    "label": " {busy ? 'Saving…' : step ",
+    "attributes": {
+      "className": "\"mp-button\"",
+      "disabled": "{busy}"
+    },
+    "controlId": "C225",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Hosting.tsx",
+    "line": 61,
+    "tag": "button",
+    "label": " { if (busy) return; setBusy(true); setError(''); try { await save(false); } catch (e) { setError(errorText(e)); } finally { setBusy(false); } }}>Save draft ",
+    "attributes": {
+      "type": "\"button\"",
+      "disabled": "{busy}",
+      "onClick": "{async () => { if (busy) return; setBusy(true); setError(''); try { await save(false); } catch (e) { setError(errorText(e)); } finally { setBusy(false); } }}"
+    },
+    "controlId": "C226",
+    "contract": "HOSTING"
+  },
+  {
+    "file": "app/src/features/marketplace/HousingOutcome.tsx",
+    "line": 9,
+    "tag": "button",
+    "label": " setOpen(true)}>Update my housing outcome ",
+    "attributes": {
+      "onClick": "{() => setOpen(true)}"
+    },
+    "controlId": "C227",
+    "contract": "OUTCOME"
+  },
+  {
+    "file": "app/src/features/marketplace/HousingOutcome.tsx",
+    "line": 9,
+    "tag": "Field",
+    "label": "\"What changed?\"",
+    "attributes": {
+      "label": "\"What changed?\""
+    },
+    "controlId": "C228",
+    "contract": "OUTCOME"
+  },
+  {
+    "file": "app/src/features/marketplace/HousingOutcome.tsx",
+    "line": 9,
+    "tag": "select",
+    "label": " setKind(e.target.value)}> I found housing I agreed to team up I moved in I am still looking ",
+    "attributes": {
+      "value": "{kind}",
+      "onChange": "{e => setKind(e.target.value)}"
+    },
+    "controlId": "C229",
+    "contract": "OUTCOME"
+  },
+  {
+    "file": "app/src/features/marketplace/HousingOutcome.tsx",
+    "line": 9,
+    "tag": "input",
+    "label": " setEnded(values => values.includes(intent) ? values.filter(v => v !== intent) : [...values, intent])}/>{intent.replaceAll('_', ' ')} ",
+    "attributes": {
+      "type": "\"checkbox\"",
+      "checked": "{ended.includes(intent)}",
+      "onChange": "{() => setEnded(values => values.includes(intent) ? values.filter(v => v !== intent) : [...values, intent])}"
+    },
+    "controlId": "C230",
+    "contract": "OUTCOME"
+  },
+  {
+    "file": "app/src/features/marketplace/HousingOutcome.tsx",
+    "line": 9,
+    "tag": "ActionButton",
+    "label": " { const activeIntents = intents.filter(i => !ended.includes(i)); await updateUserProfileBackend({ housingOutcome: { kind, source: 'self_reported', declaredAt: serverTimestamp() }, housingPreferences: { ...profile?.housi",
+    "attributes": {
+      "className": "\"mp-button\"",
+      "action": "{async () => { const activeIntents = intents.filter(i => !ended.includes(i)); await updateUserProfileBackend({ housingOutcome: { kind, source: 'self_reported', declaredAt: serverTimestamp() }, housingPreferences: { ...profile?.housingPreferences, activeIntents }, housingIntent: activeIntents.length === 1 ? activeIntents[0] : '', ...(activeIntents.length === 0 ? { roommateDiscoveryEnabled: false } : {}) }); await refreshProfile(); setOpen(false); }}"
+    },
+    "controlId": "C231",
+    "contract": "OUTCOME"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 25,
+    "tag": "Link",
+    "label": "\"Back to Explore\"",
+    "attributes": {
+      "className": "\"nm-inbox-exit\"",
+      "to": "\"/explore\"",
+      "aria-label": "\"Back to Explore\""
+    },
+    "controlId": "C232",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 25,
+    "tag": "input",
+    "label": "\"Search Inbox\"",
+    "attributes": {
+      "aria-label": "\"Search Inbox\"",
+      "placeholder": "\"Search Inbox\"",
+      "value": "{search}",
+      "onChange": "{e => setSearch(e.target.value)}"
+    },
+    "controlId": "C233",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 26,
+    "tag": "button",
+    "label": " selectBox(b)}>{b[0].toUpperCase() + b.slice(1)} ",
+    "attributes": {
+      "key": "{b}",
+      "aria-pressed": "{box === b || b === 'applications' && !!appId}",
+      "onClick": "{() => selectBox(b)}"
+    },
+    "controlId": "C234",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 28,
+    "tag": "button",
+    "label": " setParams({ box, request: r.id })}> {r.senderSummary?.name?.slice(0,1) || 'N'} {r.fromUserId === user?.uid ? 'Your introduction' : r.senderSummary?.name || 'Member'} {r.listingId ? 'Room enquiry' : 'Roommate connection'",
+    "attributes": {
+      "className": "{`nm-request-row${selectedRequest?.id === r.id ? ' selected' : ''}`}",
+      "key": "{r.id}",
+      "onClick": "{() => setParams({ box, request: r.id })}"
+    },
+    "controlId": "C235",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 28,
+    "tag": "Link",
+    "label": " Manage my applicants → ",
+    "attributes": {
+      "to": "\"/listings\""
+    },
+    "controlId": "C236",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 30,
+    "tag": "Link",
+    "label": " View room → ",
+    "attributes": {
+      "to": "{'/explore?room=' + encodeURIComponent(a.listingId)}"
+    },
+    "controlId": "C237",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 30,
+    "tag": "ActionButton",
+    "label": " updateApplicationStatusBackend(a.id, 'withdrawn')}>Withdraw application ",
+    "attributes": {
+      "action": "{() => updateApplicationStatusBackend(a.id, 'withdrawn')}"
+    },
+    "controlId": "C238",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 30,
+    "tag": "ActionButton",
+    "label": " updateApplicationStatusBackend(a.id, 'declined_by_applicant')}>Decline selection ",
+    "attributes": {
+      "action": "{() => updateApplicationStatusBackend(a.id, 'declined_by_applicant')}"
+    },
+    "controlId": "C239",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 30,
+    "tag": "Link",
+    "label": " Review in My listings ",
+    "attributes": {
+      "to": "\"/listings\""
+    },
+    "controlId": "C240",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 31,
+    "tag": "Link",
+    "label": " ← All requests ",
+    "attributes": {
+      "className": "\"nm-inbox-back\"",
+      "to": "\"/messages?box=requests\""
+    },
+    "controlId": "C241",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 32,
+    "tag": "Link",
+    "label": " Explore rooms → ",
+    "attributes": {
+      "className": "\"mp-text-link\"",
+      "to": "\"/explore\""
+    },
+    "controlId": "C242",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 40,
+    "tag": "Link",
+    "label": " Room context → ",
+    "attributes": {
+      "to": "{'/explore?room=' + encodeURIComponent(row.listingId)}"
+    },
+    "controlId": "C243",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 40,
+    "tag": "ActionButton",
+    "label": " { const result = await updateConnectionStatusBackend(row.id, 'accepted'); const roomId = result.roomId || await getOrCreateChatRoomBackend(peer, row.listingId); navigate('/messages?chat=' + encodeURIComponent(roomId)); ",
+    "attributes": {
+      "className": "\"mp-button\"",
+      "action": "{async () => { const result = await updateConnectionStatusBackend(row.id, 'accepted'); const roomId = result.roomId || await getOrCreateChatRoomBackend(peer, row.listingId); navigate('/messages?chat=' + encodeURIComponent(roomId)); }}"
+    },
+    "controlId": "C244",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 40,
+    "tag": "ActionButton",
+    "label": " updateConnectionStatusBackend(row.id, 'rejected')}>Decline request ",
+    "attributes": {
+      "action": "{() => updateConnectionStatusBackend(row.id, 'rejected')}"
+    },
+    "controlId": "C245",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 40,
+    "tag": "ActionButton",
+    "label": " withdrawConnectionRequestBackend(row.id)}>Withdraw request ",
+    "attributes": {
+      "action": "{() => withdrawConnectionRequestBackend(row.id)}"
+    },
+    "controlId": "C246",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 40,
+    "tag": "ActionButton",
+    "label": " blockUserBackend(peer)}>Block member ",
+    "attributes": {
+      "action": "{() => blockUserBackend(peer)}"
+    },
+    "controlId": "C247",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 46,
+    "tag": "Link",
+    "label": " {identity?.name?.slice(0,1) || 'N'} {identity?.name || 'Conversation'} {row.lastMessage || 'Start your conversation'} {time(row.lastMessageAt)} {row.unreadBy?.[uid] > 0 && {row.unreadBy[uid]} } ",
+    "attributes": {
+      "className": "\"mp-conversation nm-thread-row\"",
+      "to": "{'/messages?chat=' + encodeURIComponent(row.id)}"
+    },
+    "controlId": "C248",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 85,
+    "tag": "Link",
+    "label": " ← All conversations ",
+    "attributes": {
+      "to": "\"/messages\""
+    },
+    "controlId": "C249",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 85,
+    "tag": "Link",
+    "label": " View profile ",
+    "attributes": {
+      "to": "{'/explore?tab=roommates&person=' + encodeURIComponent(peer)}"
+    },
+    "controlId": "C250",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 85,
+    "tag": "ActionButton",
+    "label": " blockUserBackend(peer)}>Block member ",
+    "attributes": {
+      "action": "{() => blockUserBackend(peer)}"
+    },
+    "controlId": "C251",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 85,
+    "tag": "ActionButton",
+    "label": " disconnectConnectionBackend(c.id)}>Disconnect ",
+    "attributes": {
+      "key": "{c.id}",
+      "action": "{() => disconnectConnectionBackend(c.id)}"
+    },
+    "controlId": "C252",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 87,
+    "tag": "ActionButton",
+    "label": " { historyStarted.current = true; const result = await loadOlderMessagesBackend(roomId, cursor); olderUrls.current.push(...result.objectUrls); setOlder(previous => [...result.messages, ...previous]); setCursor(result.cur",
+    "attributes": {
+      "action": "{async () => { historyStarted.current = true; const result = await loadOlderMessagesBackend(roomId, cursor); olderUrls.current.push(...result.objectUrls); setOlder(previous => [...result.messages, ...previous]); setCursor(result.cursor); setHasOlder(result.hasOlder); }}"
+    },
+    "controlId": "C253",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 90,
+    "tag": "form",
+    "label": " { e.preventDefault(); if (busy || !canSend || !text.trim() && !file) return; setBusy(true); setError(''); try { if (!attempt.current || attempt.current.text !== text || attempt.current.file !== file) attempt.current = {",
+    "attributes": {
+      "onSubmit": "{async e => { e.preventDefault(); if (busy || !canSend || !text.trim() && !file) return; setBusy(true); setError(''); try { if (!attempt.current || attempt.current.text !== text || attempt.current.file !== file) attempt.current = { id: crypto.randomUUID(), text, file, path: '' }; draft.attempt = attempt.current; const current = attempt.current; if (file && !current.path) current.path = await uploadChatImageBackend(roomId, file); await sendMessageBackend(roomId, current.text, current.path, current.id); setText(''); setFile(null); attempt.current = null; draft.attempt = null; } catch (e) { setError(errorText(e)); } finally { setBusy(false); } }}"
+    },
+    "controlId": "C254",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 91,
+    "tag": "Field",
+    "label": "\"Message\"",
+    "attributes": {
+      "label": "\"Message\""
+    },
+    "controlId": "C255",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 91,
+    "tag": "textarea",
+    "label": " setText(e.target.value)} disabled={!canSend || busy} placeholder=\"Write your message…\"/> ",
+    "attributes": {
+      "required": "{!file}",
+      "maxLength": "{10000}",
+      "value": "{text}",
+      "onChange": "{e => setText(e.target.value)}",
+      "disabled": "{!canSend || busy}",
+      "placeholder": "\"Write your message…\""
+    },
+    "controlId": "C256",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 91,
+    "tag": "input",
+    "label": " Attach a photo setFile(e.target.files?.[0] || null)}/> ",
+    "attributes": {
+      "type": "\"file\"",
+      "accept": "\"image/jpeg,image/png,image/webp\"",
+      "disabled": "{!canSend || busy}",
+      "onChange": "{e => setFile(e.target.files?.[0] || null)}"
+    },
+    "controlId": "C257",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 91,
+    "tag": "button",
+    "label": " setFile(null)}>Remove ",
+    "attributes": {
+      "type": "\"button\"",
+      "onClick": "{() => setFile(null)}"
+    },
+    "controlId": "C258",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Inbox.tsx",
+    "line": 91,
+    "tag": "button",
+    "label": " {busy ? 'Sending…' : attempt.current ? 'Retry send' : 'Send message'} ",
+    "attributes": {
+      "className": "\"mp-button\"",
+      "disabled": "{!canSend || busy}"
+    },
+    "controlId": "C259",
+    "contract": "COMMUNICATION"
+  },
+  {
+    "file": "app/src/features/marketplace/Notifications.tsx",
+    "line": 23,
+    "tag": "ActionButton",
+    "label": " markAllNotificationsReadBackend(user!.uid)}>Mark all read ",
+    "attributes": {
+      "action": "{() => markAllNotificationsReadBackend(user!.uid)}"
+    },
+    "controlId": "C260",
+    "contract": "NOTIFICATIONS"
+  },
+  {
+    "file": "app/src/features/marketplace/Notifications.tsx",
+    "line": 23,
+    "tag": "Link",
+    "label": " void markNotificationReadBackend(n.id).catch(e => setDeliveryError(errorText(e)))}>Open update → ",
+    "attributes": {
+      "to": "{destination}",
+      "onClick": "{() => void markNotificationReadBackend(n.id).catch(e => setDeliveryError(errorText(e)))}"
+    },
+    "controlId": "C261",
+    "contract": "NOTIFICATIONS"
+  },
+  {
+    "file": "app/src/features/marketplace/Notifications.tsx",
+    "line": 23,
+    "tag": "ActionButton",
+    "label": " markNotificationReadBackend(n.id)}>Mark read ",
+    "attributes": {
+      "action": "{() => markNotificationReadBackend(n.id)}"
+    },
+    "controlId": "C262",
+    "contract": "NOTIFICATIONS"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 19,
+    "tag": "ActionButton",
+    "label": " { await updateUserProfileBackend({ name: user?.displayName || user?.email?.split('@')[0] || 'NestMate Member' }); await refreshProfile(); }}>Retry account setup ",
+    "attributes": {
+      "action": "{async () => { await updateUserProfileBackend({ name: user?.displayName || user?.email?.split('@')[0] || 'NestMate Member' }); await refreshProfile(); }}"
+    },
+    "controlId": "C263",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 56,
+    "tag": "Link",
+    "label": " My listings ",
+    "attributes": {
+      "className": "\"mp-button\"",
+      "to": "\"/listings\""
+    },
+    "controlId": "C264",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 57,
+    "tag": "button",
+    "label": " go(id)}> {label} ",
+    "attributes": {
+      "className": "\"al\"",
+      "aria-current": "{section === id ? 'true' : undefined}",
+      "key": "{id}",
+      "onClick": "{() => go(id)}"
+    },
+    "controlId": "C265",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 57,
+    "tag": "Link",
+    "label": " Staff workspace ",
+    "attributes": {
+      "className": "\"al\"",
+      "to": "\"/admin\""
+    },
+    "controlId": "C266",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 57,
+    "tag": "ActionButton",
+    "label": " { await logout(); navigate('/'); }}> Sign out ",
+    "attributes": {
+      "className": "\"al\"",
+      "action": "{async () => { await logout(); navigate('/'); }}"
+    },
+    "controlId": "C267",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 57,
+    "tag": "button",
+    "label": " go(id)}>{label} ",
+    "attributes": {
+      "className": "\"chip\"",
+      "aria-pressed": "{section === id}",
+      "key": "{id}",
+      "onClick": "{() => go(id)}"
+    },
+    "controlId": "C268",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 57,
+    "tag": "ActionButton",
+    "label": " { await logout(); navigate('/'); }}>Sign out ",
+    "attributes": {
+      "className": "\"chip\"",
+      "action": "{async () => { await logout(); navigate('/'); }}"
+    },
+    "controlId": "C269",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 58,
+    "tag": "button",
+    "label": " go('edit')}>Edit profile ",
+    "attributes": {
+      "className": "\"msgb\"",
+      "onClick": "{() => go('edit')}"
+    },
+    "controlId": "C270",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 58,
+    "tag": "button",
+    "label": " setPreview(true)}>Preview profile ",
+    "attributes": {
+      "className": "\"gh\"",
+      "onClick": "{() => setPreview(true)}"
+    },
+    "controlId": "C271",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 58,
+    "tag": "button",
+    "label": " go('verify')}>Manage verification ",
+    "attributes": {
+      "className": "\"mp-text-link\"",
+      "onClick": "{() => go('verify')}"
+    },
+    "controlId": "C272",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 59,
+    "tag": "form",
+    "label": " { e.preventDefault(); if (busy || uploading) return; setBusy(true); setError(''); try { await save(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); } }}> Shared essentials Your introduction is shared",
+    "attributes": {
+      "className": "\"mp-panel\"",
+      "hidden": "{!['edit', 'prefs'].includes(section)}",
+      "onSubmit": "{async e => { e.preventDefault(); if (busy || uploading) return; setBusy(true); setError(''); try { await save(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); } }}"
+    },
+    "controlId": "C273",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 61,
+    "tag": "Field",
+    "label": "\"Name\"",
+    "attributes": {
+      "label": "\"Name\""
+    },
+    "controlId": "C274",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 61,
+    "tag": "input",
+    "label": " set('name', e.target.value)} autoComplete=\"name\"/> ",
+    "attributes": {
+      "required": "true",
+      "minLength": "{2}",
+      "maxLength": "{80}",
+      "value": "{draft.name}",
+      "onChange": "{e => set('name', e.target.value)}",
+      "autoComplete": "\"name\""
+    },
+    "controlId": "C275",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 61,
+    "tag": "Field",
+    "label": "\"City\"",
+    "attributes": {
+      "label": "\"City\""
+    },
+    "controlId": "C276",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 61,
+    "tag": "select",
+    "label": " { set('city', e.target.value); set('localities', []); }}> Choose a city {cities.map(c => {c} )} ",
+    "attributes": {
+      "required": "true",
+      "value": "{draft.city}",
+      "onChange": "{e => { set('city', e.target.value); set('localities', []); }}"
+    },
+    "controlId": "C277",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 62,
+    "tag": "Field",
+    "label": "\"Preferred localities (up to 3)\"",
+    "attributes": {
+      "label": "\"Preferred localities (up to 3)\""
+    },
+    "controlId": "C278",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 62,
+    "tag": "select",
+    "label": " set('localities', Array.from(e.target.selectedOptions).map(o => o.value).slice(0, 3))}>{[...new Set([...(localitiesByCity[draft.city] || []), ...draft.localities])].map(l => {l} )} ",
+    "attributes": {
+      "multiple": "true",
+      "required": "true",
+      "value": "{draft.localities}",
+      "onChange": "{e => set('localities', Array.from(e.target.selectedOptions).map(o => o.value).slice(0, 3))}"
+    },
+    "controlId": "C279",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 63,
+    "tag": "Field",
+    "label": "\"Occupation (optional)\"",
+    "attributes": {
+      "label": "\"Occupation (optional)\""
+    },
+    "controlId": "C280",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 63,
+    "tag": "input",
+    "label": " set('profession', e.target.value)}/> ",
+    "attributes": {
+      "value": "{draft.profession}",
+      "maxLength": "{64}",
+      "onChange": "{e => set('profession', e.target.value)}"
+    },
+    "controlId": "C281",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 64,
+    "tag": "Field",
+    "label": "\"Gender (optional)\"",
+    "attributes": {
+      "label": "\"Gender (optional)\""
+    },
+    "controlId": "C282",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 64,
+    "tag": "select",
+    "label": " set('gender', e.target.value)}> Not provided {['Female', 'Male', 'Non-binary', 'Prefer not to say'].map(g => {g} )} ",
+    "attributes": {
+      "value": "{draft.gender}",
+      "onChange": "{e => set('gender', e.target.value)}"
+    },
+    "controlId": "C283",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 65,
+    "tag": "Field",
+    "label": "\"Profile photo (optional)\"",
+    "attributes": {
+      "label": "\"Profile photo (optional)\"",
+      "hint": "\"The photo changes only when you save.\""
+    },
+    "controlId": "C284",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 65,
+    "tag": "input",
+    "label": " { const file = e.target.files?.[0]; if (!file) return; if (file.size > 10 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { setError('Choose a JPEG, PNG or WebP under 10 MiB.'); return; ",
+    "attributes": {
+      "type": "\"file\"",
+      "accept": "\"image/jpeg,image/png,image/webp\"",
+      "disabled": "{uploading}",
+      "onChange": "{async e => { const file = e.target.files?.[0]; if (!file) return; if (file.size > 10 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { setError('Choose a JPEG, PNG or WebP under 10 MiB.'); return; } setUploading(true); try { set('avatar', await uploadProfileAvatarBackend(file)); } catch (e) { setError(errorText(e)); } finally { setUploading(false); } }}"
+    },
+    "controlId": "C285",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 66,
+    "tag": "Field",
+    "label": "\"Introduction (optional)\"",
+    "attributes": {
+      "label": "\"Introduction (optional)\""
+    },
+    "controlId": "C286",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 66,
+    "tag": "textarea",
+    "label": " set('bio', e.target.value)}/> ",
+    "attributes": {
+      "value": "{draft.bio}",
+      "maxLength": "{280}",
+      "onChange": "{e => set('bio', e.target.value)}"
+    },
+    "controlId": "C287",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 67,
+    "tag": "input",
+    "label": " toggle('intents', id)}/>{label} ",
+    "attributes": {
+      "type": "\"checkbox\"",
+      "checked": "{draft.intents.includes(id)}",
+      "onChange": "{() => toggle('intents', id)}"
+    },
+    "controlId": "C288",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 68,
+    "tag": "Field",
+    "label": "\"Minimum monthly budget (optional)\"",
+    "attributes": {
+      "label": "\"Minimum monthly budget (optional)\""
+    },
+    "controlId": "C289",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 68,
+    "tag": "input",
+    "label": " set('min', e.target.value)}/> ",
+    "attributes": {
+      "type": "\"number\"",
+      "min": "{0}",
+      "value": "{draft.min}",
+      "onChange": "{e => set('min', e.target.value)}"
+    },
+    "controlId": "C290",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 68,
+    "tag": "Field",
+    "label": "\"Maximum monthly budget (optional)\"",
+    "attributes": {
+      "label": "\"Maximum monthly budget (optional)\""
+    },
+    "controlId": "C291",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 68,
+    "tag": "input",
+    "label": " set('max', e.target.value)}/> ",
+    "attributes": {
+      "type": "\"number\"",
+      "min": "{0}",
+      "value": "{draft.max}",
+      "onChange": "{e => set('max', e.target.value)}"
+    },
+    "controlId": "C292",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 68,
+    "tag": "Field",
+    "label": "\"Move-in date (optional)\"",
+    "attributes": {
+      "label": "\"Move-in date (optional)\""
+    },
+    "controlId": "C293",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 68,
+    "tag": "input",
+    "label": " set('move', e.target.value)}/> ",
+    "attributes": {
+      "type": "\"date\"",
+      "value": "{/^\\d{4}-/.test(draft.move) ? draft.move : ''}",
+      "onChange": "{e => set('move', e.target.value)}"
+    },
+    "controlId": "C294",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 68,
+    "tag": "Field",
+    "label": "\"Preferred occupancy\"",
+    "attributes": {
+      "label": "\"Preferred occupancy\""
+    },
+    "controlId": "C295",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 68,
+    "tag": "select",
+    "label": " set('occupancy', e.target.value)}> No preference provided Single Shared ",
+    "attributes": {
+      "value": "{draft.occupancy}",
+      "onChange": "{e => set('occupancy', e.target.value)}"
+    },
+    "controlId": "C296",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 69,
+    "tag": "input",
+    "label": " toggle('roomTypes', t)}/>{t} ",
+    "attributes": {
+      "type": "\"checkbox\"",
+      "checked": "{draft.roomTypes.includes(t)}",
+      "onChange": "{() => toggle('roomTypes', t)}"
+    },
+    "controlId": "C297",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 69,
+    "tag": "input",
+    "label": " set('searching', e.target.checked)}/>I am actively looking ",
+    "attributes": {
+      "type": "\"checkbox\"",
+      "checked": "{draft.searching}",
+      "onChange": "{e => set('searching', e.target.checked)}"
+    },
+    "controlId": "C298",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 71,
+    "tag": "Field",
+    "label": "{label}",
+    "attributes": {
+      "key": "{key}",
+      "label": "{label}"
+    },
+    "controlId": "C299",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 71,
+    "tag": "select",
+    "label": " set('habits', { ...draft.habits, [key]: e.target.value })}> Not provided {options.map(([value, text]) => {text} )} ",
+    "attributes": {
+      "value": "{draft.habits[key] || ''}",
+      "onChange": "{e => set('habits', { ...draft.habits, [key]: e.target.value })}"
+    },
+    "controlId": "C300",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 72,
+    "tag": "Field",
+    "label": "\"Smoking preference\"",
+    "attributes": {
+      "label": "\"Smoking preference\""
+    },
+    "controlId": "C301",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 72,
+    "tag": "select",
+    "label": " set('desired', { ...draft.desired, smoking: e.target.value })}> No preference Non-smoker Outside only ",
+    "attributes": {
+      "value": "{draft.desired.smoking || ''}",
+      "onChange": "{e => set('desired', { ...draft.desired, smoking: e.target.value })}"
+    },
+    "controlId": "C302",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 72,
+    "tag": "Field",
+    "label": "\"Pet preference\"",
+    "attributes": {
+      "label": "\"Pet preference\""
+    },
+    "controlId": "C303",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 72,
+    "tag": "select",
+    "label": " set('desired', { ...draft.desired, pets: e.target.value })}> No preference No pets Pet-friendly ",
+    "attributes": {
+      "value": "{draft.desired.pets || ''}",
+      "onChange": "{e => set('desired', { ...draft.desired, pets: e.target.value })}"
+    },
+    "controlId": "C304",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 73,
+    "tag": "button",
+    "label": " {busy ? 'Saving…' : uploading ? 'Uploading photo…' : 'Save changes'} ",
+    "attributes": {
+      "className": "\"mp-button\"",
+      "disabled": "{busy || uploading}"
+    },
+    "controlId": "C305",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 73,
+    "tag": "button",
+    "label": " { setDraft(initial()); setError(''); setMessage('Unsaved changes discarded.'); }}>Discard changes ",
+    "attributes": {
+      "type": "\"button\"",
+      "disabled": "{busy || uploading}",
+      "onClick": "{() => { setDraft(initial()); setError(''); setMessage('Unsaved changes discarded.'); }}"
+    },
+    "controlId": "C306",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 74,
+    "tag": "button",
+    "label": " setPreview(true)}>Preview & publish ",
+    "attributes": {
+      "className": "\"mp-button\"",
+      "onClick": "{() => setPreview(true)}"
+    },
+    "controlId": "C307",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 74,
+    "tag": "ActionButton",
+    "label": " { await updateUserProfileBackend({ roommateDiscoveryEnabled: false }); await refresh(); }}>Make my profile private ",
+    "attributes": {
+      "action": "{async () => { await updateUserProfileBackend({ roommateDiscoveryEnabled: false }); await refresh(); }}"
+    },
+    "controlId": "C308",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 76,
+    "tag": "Link",
+    "label": " Staff workspace ",
+    "attributes": {
+      "to": "\"/admin\""
+    },
+    "controlId": "C309",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 76,
+    "tag": "button",
+    "label": " setIdentityOpen(true)}>Submit publisher ID ",
+    "attributes": {
+      "onClick": "{() => setIdentityOpen(true)}"
+    },
+    "controlId": "C310",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 76,
+    "tag": "button",
+    "label": " setSecurity(true)}>Account security ",
+    "attributes": {
+      "onClick": "{() => setSecurity(true)}"
+    },
+    "controlId": "C311",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 76,
+    "tag": "Link",
+    "label": " Support & privacy requests ",
+    "attributes": {
+      "to": "\"/help\""
+    },
+    "controlId": "C312",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 77,
+    "tag": "ActionButton",
+    "label": " { await unblockUserBackend(uid); await refresh(); }}>Unblock ",
+    "attributes": {
+      "action": "{async () => { await unblockUserBackend(uid); await refresh(); }}"
+    },
+    "controlId": "C313",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 78,
+    "tag": "ActionButton",
+    "label": " { const result = await prepareAccountExportBackend(); const url = URL.createObjectURL(result.blob); const a = document.createElement('a'); a.href = url; a.download = result.fileName; a.click(); setTimeout(() => URL.revo",
+    "attributes": {
+      "action": "{async () => { const result = await prepareAccountExportBackend(); const url = URL.createObjectURL(result.blob); const a = document.createElement('a'); a.href = url; a.download = result.fileName; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000); }}"
+    },
+    "controlId": "C314",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 78,
+    "tag": "Link",
+    "label": " Request account assistance ",
+    "attributes": {
+      "to": "\"/help\""
+    },
+    "controlId": "C315",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 80,
+    "tag": "ActionButton",
+    "label": " save(true)}>Save & publish my profile ",
+    "attributes": {
+      "className": "\"mp-button\"",
+      "action": "{() => save(true)}"
+    },
+    "controlId": "C316",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 94,
+    "tag": "Field",
+    "label": "\"Name on document\"",
+    "attributes": {
+      "label": "\"Name on document\""
+    },
+    "controlId": "C317",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 94,
+    "tag": "input",
+    "label": " setName(e.target.value)} required/> ",
+    "attributes": {
+      "value": "{name}",
+      "onChange": "{e => setName(e.target.value)}",
+      "required": "true"
+    },
+    "controlId": "C318",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 94,
+    "tag": "Field",
+    "label": "\"Document type\"",
+    "attributes": {
+      "label": "\"Document type\""
+    },
+    "controlId": "C319",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 94,
+    "tag": "select",
+    "label": " setType(e.target.value)}>{['passport', 'driving_license', 'voter_id', 'masked_aadhaar'].map(t => {t.replaceAll('_', ' ')} )} ",
+    "attributes": {
+      "value": "{type}",
+      "onChange": "{e => setType(e.target.value)}"
+    },
+    "controlId": "C320",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 94,
+    "tag": "Field",
+    "label": "\"Document\"",
+    "attributes": {
+      "label": "\"Document\""
+    },
+    "controlId": "C321",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 94,
+    "tag": "input",
+    "label": " setFile(e.target.files?.[0] || null)}/> ",
+    "attributes": {
+      "type": "\"file\"",
+      "accept": "\"image/jpeg,image/png,application/pdf\"",
+      "onChange": "{e => setFile(e.target.files?.[0] || null)}"
+    },
+    "controlId": "C322",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 94,
+    "tag": "input",
+    "label": " setConsent(e.target.checked)}/>I consent to private manual identity review. ",
+    "attributes": {
+      "type": "\"checkbox\"",
+      "checked": "{consent}",
+      "onChange": "{e => setConsent(e.target.checked)}"
+    },
+    "controlId": "C323",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 94,
+    "tag": "ActionButton",
+    "label": " { if (!file || !name.trim() || !consent) throw new Error('Add your document, declared name and consent.'); await submitManualKycBackend(file, type, name, consent); setMessage('Document submitted for review.'); }}>Submit",
+    "attributes": {
+      "className": "\"mp-button\"",
+      "action": "{async () => { if (!file || !name.trim() || !consent) throw new Error('Add your document, declared name and consent.'); await submitManualKycBackend(file, type, name, consent); setMessage('Document submitted for review.'); }}"
+    },
+    "controlId": "C324",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 99,
+    "tag": "Field",
+    "label": "\"Current password\"",
+    "attributes": {
+      "label": "\"Current password\""
+    },
+    "controlId": "C325",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 99,
+    "tag": "input",
+    "label": " setPassword(e.target.value)}/> ",
+    "attributes": {
+      "type": "\"password\"",
+      "autoComplete": "\"current-password\"",
+      "value": "{password}",
+      "onChange": "{e => setPassword(e.target.value)}"
+    },
+    "controlId": "C326",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 99,
+    "tag": "Field",
+    "label": "\"New password\"",
+    "attributes": {
+      "label": "\"New password\""
+    },
+    "controlId": "C327",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 99,
+    "tag": "input",
+    "label": " setNext(e.target.value)}/> ",
+    "attributes": {
+      "type": "\"password\"",
+      "autoComplete": "\"new-password\"",
+      "minLength": "{8}",
+      "value": "{next}",
+      "onChange": "{e => setNext(e.target.value)}"
+    },
+    "controlId": "C328",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 99,
+    "tag": "ActionButton",
+    "label": " { if (!user?.email || next.length Change password ",
+    "attributes": {
+      "action": "{async () => { if (!user?.email || next.length < 8) throw new Error('Use at least 8 characters.'); await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password)); await updatePassword(user, next); setPassword(''); setNext(''); setMessage('Password changed.'); }}"
+    },
+    "controlId": "C329",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Profile.tsx",
+    "line": 99,
+    "tag": "ActionButton",
+    "label": " { await sendEmailVerification(user); setMessage('Verification email requested. Check your inbox.'); }}>Send verification email ",
+    "attributes": {
+      "action": "{async () => { await sendEmailVerification(user); setMessage('Verification email requested. Check your inbox.'); }}"
+    },
+    "controlId": "C330",
+    "contract": "PROFILE"
+  },
+  {
+    "file": "app/src/features/marketplace/Reporting.tsx",
+    "line": 8,
+    "tag": "button",
+    "label": " { if (!user) { openAuthModal({ redirect: window.location.pathname + window.location.search }); return; } setOpen(true); }}>Report {type === 'listing' ? 'listing' : 'member'} ",
+    "attributes": {
+      "onClick": "{() => { if (!user) { openAuthModal({ redirect: window.location.pathname + window.location.search }); return; } setOpen(true); }}"
+    },
+    "controlId": "C331",
+    "contract": "REPORTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Reporting.tsx",
+    "line": 8,
+    "tag": "Field",
+    "label": "\"Reason\"",
+    "attributes": {
+      "label": "\"Reason\""
+    },
+    "controlId": "C332",
+    "contract": "REPORTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Reporting.tsx",
+    "line": 8,
+    "tag": "select",
+    "label": " setReason(e.target.value)}> Spam or scam Harassment Misleading content Inappropriate content Other concern ",
+    "attributes": {
+      "value": "{reason}",
+      "onChange": "{e => setReason(e.target.value)}"
+    },
+    "controlId": "C333",
+    "contract": "REPORTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Reporting.tsx",
+    "line": 8,
+    "tag": "Field",
+    "label": "\"Report details\"",
+    "attributes": {
+      "label": "\"Report details\""
+    },
+    "controlId": "C334",
+    "contract": "REPORTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Reporting.tsx",
+    "line": 8,
+    "tag": "textarea",
+    "label": " setDetails(e.target.value)}/> ",
+    "attributes": {
+      "maxLength": "{2000}",
+      "value": "{details}",
+      "onChange": "{e => setDetails(e.target.value)}"
+    },
+    "controlId": "C335",
+    "contract": "REPORTING"
+  },
+  {
+    "file": "app/src/features/marketplace/Reporting.tsx",
+    "line": 8,
+    "tag": "ActionButton",
+    "label": " setReceipt(await submitReportBackend(type, targetId, reason, details))}>Submit report ",
+    "attributes": {
+      "className": "\"mp-button\"",
+      "action": "{async () => setReceipt(await submitReportBackend(type, targetId, reason, details))}"
+    },
+    "controlId": "C336",
+    "contract": "REPORTING"
+  },
+  {
+    "file": "app/src/features/marketplace/UI.tsx",
+    "line": 9,
+    "tag": "button",
+    "label": " Try again ",
+    "attributes": {
+      "onClick": "{retry}"
+    },
+    "controlId": "C337",
+    "contract": "SHARED_UI"
+  },
+  {
+    "file": "app/src/features/marketplace/UI.tsx",
+    "line": 16,
+    "tag": "dialog",
+    "label": " {title} {children} ",
+    "attributes": {
+      "ref": "{ref}",
+      "className": "{`mp-dialog ${className}`}",
+      "aria-labelledby": "{id}",
+      "onCancel": "{close}"
+    },
+    "controlId": "C338",
+    "contract": "SHARED_UI"
+  },
+  {
+    "file": "app/src/features/marketplace/UI.tsx",
+    "line": 16,
+    "tag": "button",
+    "label": "\"Close dialog\"",
+    "attributes": {
+      "className": "\"mp-icon\"",
+      "aria-label": "\"Close dialog\"",
+      "onClick": "{close}"
+    },
+    "controlId": "C339",
+    "contract": "SHARED_UI"
+  },
+  {
+    "file": "app/src/features/marketplace/UI.tsx",
+    "line": 24,
+    "tag": "button",
+    "label": " { setBusy(true); setError(''); try { await action(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); } }}>{busy ? 'Please wait…' : children} ",
+    "attributes": {
+      "type": "\"button\"",
+      "className": "{className}",
+      "disabled": "{busy}",
+      "onClick": "{async () => { setBusy(true); setError(''); try { await action(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); } }}"
+    },
+    "controlId": "C340",
+    "contract": "SHARED_UI"
+  },
+  {
+    "file": "app/src/features/marketplace/UI.tsx",
+    "line": 29,
+    "tag": "button",
+    "label": " setOpen(true)}>{fit.score === null ? 'Not enough match information' : `${fit.score}% ${fit.kind === 'room' ? 'room fit' : 'team-up fit'}`} ",
+    "attributes": {
+      "className": "\"mp-fit\"",
+      "onClick": "{() => setOpen(true)}"
+    },
+    "controlId": "C341",
+    "contract": "SHARED_UI"
+  },
+  {
+    "file": "app/src/features/marketplace/UI.tsx",
+    "line": 33,
+    "tag": "Link",
+    "label": " {row.images?.[0] ? : Photos not provided } ",
+    "attributes": {
+      "to": "{url}",
+      "className": "\"mp-card-image\""
+    },
+    "controlId": "C342",
+    "contract": "SHARED_UI"
+  },
+  {
+    "file": "app/src/features/marketplace/UI.tsx",
+    "line": 34,
+    "tag": "Link",
+    "label": " {row.title} ",
+    "attributes": {
+      "to": "{url}"
+    },
+    "controlId": "C343",
+    "contract": "SHARED_UI"
+  },
+  {
+    "file": "app/src/features/marketplace/UI.tsx",
+    "line": 34,
+    "tag": "button",
+    "label": "{saved ? 'Remove saved room' : 'Save room'}",
+    "attributes": {
+      "className": "{`ib sv mp-save ${saved ? 'is-saved' : ''}`}",
+      "aria-label": "{saved ? 'Remove saved room' : 'Save room'}",
+      "aria-pressed": "{!!saved}",
+      "onClick": "{toggle}"
+    },
+    "controlId": "C344",
+    "contract": "SHARED_UI"
+  },
+  {
+    "file": "app/src/features/marketplace/UI.tsx",
+    "line": 36,
+    "tag": "Link",
+    "label": " View room ",
+    "attributes": {
+      "className": "\"msgb\"",
+      "to": "{url}"
+    },
+    "controlId": "C345",
+    "contract": "SHARED_UI"
+  },
+  {
+    "file": "app/src/features/marketplace/UI.tsx",
+    "line": 41,
+    "tag": "Link",
+    "label": " {row.avatar ? : row.name?.slice(0, 1)}{row.isVerified && } ",
+    "attributes": {
+      "to": "{url}",
+      "className": "\"av2 mp-person-avatar\""
+    },
+    "controlId": "C346",
+    "contract": "SHARED_UI"
+  },
+  {
+    "file": "app/src/features/marketplace/UI.tsx",
+    "line": 41,
+    "tag": "Link",
+    "label": " {row.name} ",
+    "attributes": {
+      "to": "{url}"
+    },
+    "controlId": "C347",
+    "contract": "SHARED_UI"
+  },
+  {
+    "file": "app/src/features/marketplace/UI.tsx",
+    "line": 41,
+    "tag": "button",
+    "label": "{saved ? 'Remove saved person' : 'Save person'}",
+    "attributes": {
+      "className": "{`ib sv mp-save ${saved ? 'is-saved' : ''}`}",
+      "aria-label": "{saved ? 'Remove saved person' : 'Save person'}",
+      "aria-pressed": "{!!saved}",
+      "onClick": "{toggle}"
+    },
+    "controlId": "C348",
+    "contract": "SHARED_UI"
+  },
+  {
+    "file": "app/src/features/marketplace/UI.tsx",
+    "line": 42,
+    "tag": "Link",
+    "label": " View profile ",
+    "attributes": {
+      "className": "\"msgb\"",
+      "to": "{url}"
+    },
+    "controlId": "C349",
+    "contract": "SHARED_UI"
+  },
+  {
+    "file": "app/src/lib/RouteErrorBoundary.tsx",
+    "line": 21,
+    "tag": "button",
+    "label": " window.location.reload()}>Reload page ",
+    "attributes": {
+      "onClick": "{() => window.location.reload()}"
+    },
+    "controlId": "C350",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/lib/RouteErrorBoundary.tsx",
+    "line": 22,
+    "tag": "a",
+    "label": " Return home ",
+    "attributes": {
+      "href": "\"/\""
+    },
+    "controlId": "C351",
+    "contract": "LANDING"
+  },
+  {
+    "file": "app/src/pages/HelpPage.tsx",
+    "line": 49,
+    "tag": "Link",
+    "label": " NestMate ",
+    "attributes": {
+      "to": "\"/\"",
+      "className": "\"text-xl font-bold text-orange-600\""
+    },
+    "controlId": "C352",
+    "contract": "SUPPORT"
+  },
+  {
+    "file": "app/src/pages/HelpPage.tsx",
+    "line": 49,
+    "tag": "Link",
+    "label": " Explore places and people ",
+    "attributes": {
+      "to": "\"/explore\"",
+      "className": "\"font-medium\""
+    },
+    "controlId": "C353",
+    "contract": "SUPPORT"
+  },
+  {
+    "file": "app/src/pages/HelpPage.tsx",
+    "line": 57,
+    "tag": "Link",
+    "label": " Connections ",
+    "attributes": {
+      "className": "\"underline\"",
+      "to": "\"/connections\""
+    },
+    "controlId": "C354",
+    "contract": "SUPPORT"
+  },
+  {
+    "file": "app/src/pages/HelpPage.tsx",
+    "line": 59,
+    "tag": "Link",
+    "label": " Settings ",
+    "attributes": {
+      "className": "\"underline\"",
+      "to": "\"/profile?section=settings\""
+    },
+    "controlId": "C355",
+    "contract": "SUPPORT"
+  },
+  {
+    "file": "app/src/pages/HelpPage.tsx",
+    "line": 67,
+    "tag": "button",
+    "label": " { setReceipt(''); setMessage(''); }}>Send another request ",
+    "attributes": {
+      "className": "\"mt-4 rounded-xl border px-4 py-3\"",
+      "onClick": "{() => { setReceipt(''); setMessage(''); }}"
+    },
+    "controlId": "C356",
+    "contract": "SUPPORT"
+  },
+  {
+    "file": "app/src/pages/HelpPage.tsx",
+    "line": 68,
+    "tag": "form",
+    "label": " Include the relevant listing or conversation reference. Do not include passwords, identity-document numbers or payment credentials. Topic setTopic(e.target.value)} disabled={pending} className={inputClass}> {supportTopi",
+    "attributes": {
+      "onSubmit": "{send}",
+      "className": "\"mt-4 space-y-5\"",
+      "aria-busy": "{pending}"
+    },
+    "controlId": "C357",
+    "contract": "SUPPORT"
+  },
+  {
+    "file": "app/src/pages/HelpPage.tsx",
+    "line": 70,
+    "tag": "select",
+    "label": " setTopic(e.target.value)} disabled={pending} className={inputClass}> {supportTopics.map(value => {value[0].toUpperCase() + value.slice(1)} )} ",
+    "attributes": {
+      "id": "\"support-topic\"",
+      "value": "{topic}",
+      "onChange": "{e => setTopic(e.target.value)}",
+      "disabled": "{pending}",
+      "className": "{inputClass}"
+    },
+    "controlId": "C358",
+    "contract": "SUPPORT"
+  },
+  {
+    "file": "app/src/pages/HelpPage.tsx",
+    "line": 73,
+    "tag": "textarea",
+    "label": " Message setMessage(e.target.value)} disabled={pending} aria-describedby={error ? 'support-error' : undefined} className={inputClass} /> ",
+    "attributes": {
+      "id": "\"support-message\"",
+      "required": "true",
+      "maxLength": "{4000}",
+      "rows": "{6}",
+      "value": "{message}",
+      "onChange": "{e => setMessage(e.target.value)}",
+      "disabled": "{pending}",
+      "aria-describedby": "{error ? 'support-error' : undefined}",
+      "className": "{inputClass}"
+    },
+    "controlId": "C359",
+    "contract": "SUPPORT"
+  },
+  {
+    "file": "app/src/pages/HelpPage.tsx",
+    "line": 75,
+    "tag": "button",
+    "label": " {pending ? 'Sending...' : user ? 'Send request' : 'Sign in to send'} ",
+    "attributes": {
+      "type": "\"submit\"",
+      "disabled": "{pending || isLoading}",
+      "className": "\"rounded-xl bg-orange-600 px-5 py-3 font-semibold text-white disabled:opacity-50\""
+    },
+    "controlId": "C360",
+    "contract": "SUPPORT"
+  },
+  {
+    "file": "app/src/pages/MarketplacePage.tsx",
+    "line": 29,
+    "tag": "a",
+    "label": " Skip to content ",
+    "attributes": {
+      "className": "\"mp-skip\"",
+      "href": "\"#marketplace-content\""
+    },
+    "controlId": "C361",
+    "contract": "NAVIGATION"
+  },
+  {
+    "file": "app/src/pages/MarketplacePage.tsx",
+    "line": 30,
+    "tag": "Link",
+    "label": "\"NestMate home\"",
+    "attributes": {
+      "className": "\"lg\"",
+      "to": "\"/\"",
+      "aria-label": "\"NestMate home\""
+    },
+    "controlId": "C362",
+    "contract": "NAVIGATION"
+  },
+  {
+    "file": "app/src/pages/MarketplacePage.tsx",
+    "line": 30,
+    "tag": "NavLink",
+    "label": " {label} ",
+    "attributes": {
+      "className": "\"nv\"",
+      "key": "{to}",
+      "to": "{to}"
+    },
+    "controlId": "C363",
+    "contract": "NAVIGATION"
+  },
+  {
+    "file": "app/src/pages/MarketplacePage.tsx",
+    "line": 30,
+    "tag": "Link",
+    "label": " Help & safety ",
+    "attributes": {
+      "className": "\"nv\"",
+      "to": "\"/help\""
+    },
+    "controlId": "C364",
+    "contract": "NAVIGATION"
+  },
+  {
+    "file": "app/src/pages/MarketplacePage.tsx",
+    "line": 30,
+    "tag": "button",
+    "label": " Sign in ",
+    "attributes": {
+      "className": "\"nv\"",
+      "onClick": "{login}"
+    },
+    "controlId": "C365",
+    "contract": "NAVIGATION"
+  },
+  {
+    "file": "app/src/pages/MarketplacePage.tsx",
+    "line": 31,
+    "tag": "Link",
+    "label": "\"NestMate home\"",
+    "attributes": {
+      "className": "\"lgm\"",
+      "to": "\"/\"",
+      "aria-label": "\"NestMate home\""
+    },
+    "controlId": "C366",
+    "contract": "NAVIGATION"
+  },
+  {
+    "file": "app/src/pages/MarketplacePage.tsx",
+    "line": 32,
+    "tag": "form",
+    "label": " { e.preventDefault(); search(e.currentTarget); }}> { const form = e.currentTarget.form!; (form.elements.namedItem('locality') as HTMLInputElement).value = ''; search(form); }}> All Cities {cities.map(city => {city} )} ",
+    "attributes": {
+      "className": "\"search\"",
+      "role": "\"search\"",
+      "key": "{path + ':' + (params.get('city') || '') + ':' + (params.get('locality') || '')}",
+      "onSubmit": "{e => { e.preventDefault(); search(e.currentTarget); }}"
+    },
+    "controlId": "C367",
+    "contract": "NAVIGATION"
+  },
+  {
+    "file": "app/src/pages/MarketplacePage.tsx",
+    "line": 33,
+    "tag": "select",
+    "label": "\"Search city\"",
+    "attributes": {
+      "className": "\"city\"",
+      "name": "\"city\"",
+      "aria-label": "\"Search city\"",
+      "defaultValue": "{params.get('city') || ''}",
+      "onChange": "{e => { const form = e.currentTarget.form!; (form.elements.namedItem('locality') as HTMLInputElement).value = ''; search(form); }}"
+    },
+    "controlId": "C368",
+    "contract": "NAVIGATION"
+  },
+  {
+    "file": "app/src/pages/MarketplacePage.tsx",
+    "line": 34,
+    "tag": "input",
+    "label": "\"Search locality\"",
+    "attributes": {
+      "name": "\"locality\"",
+      "placeholder": "\"Search locality\"",
+      "aria-label": "\"Search locality\"",
+      "defaultValue": "{params.get('locality') || params.get('q') || ''}"
+    },
+    "controlId": "C369",
+    "contract": "NAVIGATION"
+  },
+  {
+    "file": "app/src/pages/MarketplacePage.tsx",
+    "line": 34,
+    "tag": "button",
+    "label": "\"Search\"",
+    "attributes": {
+      "className": "\"go\"",
+      "aria-label": "\"Search\"",
+      "title": "\"Search\""
+    },
+    "controlId": "C370",
+    "contract": "NAVIGATION"
+  },
+  {
+    "file": "app/src/pages/MarketplacePage.tsx",
+    "line": 35,
+    "tag": "Link",
+    "label": " Post a room ",
+    "attributes": {
+      "className": "\"post\"",
+      "to": "\"/listings?new=1\""
+    },
+    "controlId": "C371",
+    "contract": "NAVIGATION"
+  },
+  {
+    "file": "app/src/pages/MarketplacePage.tsx",
+    "line": 35,
+    "tag": "Link",
+    "label": "\"Notifications\"",
+    "attributes": {
+      "className": "\"ib\"",
+      "aria-label": "\"Notifications\"",
+      "title": "\"Notifications\"",
+      "to": "\"/notifications\""
+    },
+    "controlId": "C372",
+    "contract": "NAVIGATION"
+  },
+  {
+    "file": "app/src/pages/MarketplacePage.tsx",
+    "line": 35,
+    "tag": "button",
+    "label": " Sign in ",
+    "attributes": {
+      "className": "\"nm-header-signin\"",
+      "onClick": "{login}"
+    },
+    "controlId": "C373",
+    "contract": "NAVIGATION"
+  },
+  {
+    "file": "app/src/pages/MarketplacePage.tsx",
+    "line": 37,
+    "tag": "button",
+    "label": " Sign in or create account ",
+    "attributes": {
+      "className": "\"mp-button\"",
+      "onClick": "{login}"
+    },
+    "controlId": "C374",
+    "contract": "NAVIGATION"
+  },
+  {
+    "file": "app/src/pages/MarketplacePage.tsx",
+    "line": 37,
+    "tag": "Link",
+    "label": " Browse rooms first → ",
+    "attributes": {
+      "to": "\"/explore?tab=rooms\""
+    },
+    "controlId": "C375",
+    "contract": "NAVIGATION"
+  },
+  {
+    "file": "app/src/pages/MarketplacePage.tsx",
+    "line": 38,
+    "tag": "NavLink",
+    "label": " {label} ",
+    "attributes": {
+      "className": "\"nv\"",
+      "to": "{to}",
+      "key": "{to}"
+    },
+    "controlId": "C376",
+    "contract": "NAVIGATION"
+  },
+  {
+    "file": "app/src/pages/MarketplacePage.tsx",
+    "line": 38,
+    "tag": "Link",
+    "label": "\"Post a room\"",
+    "attributes": {
+      "className": "\"nm-post-nav\"",
+      "to": "\"/listings?new=1\"",
+      "aria-label": "\"Post a room\""
+    },
+    "controlId": "C377",
+    "contract": "NAVIGATION"
+  },
+  {
+    "file": "app/src/pages/MarketplacePage.tsx",
+    "line": 38,
+    "tag": "NavLink",
+    "label": " {label} ",
+    "attributes": {
+      "className": "\"nv\"",
+      "to": "{to}",
+      "key": "{to}"
+    },
+    "controlId": "C378",
+    "contract": "NAVIGATION"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 26,
+    "tag": "Link",
+    "label": " NestMate . ",
+    "attributes": {
+      "className": "\"mp-brand\"",
+      "to": "\"/\""
+    },
+    "controlId": "C379",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 26,
+    "tag": "Link",
+    "label": " Back to marketplace ",
+    "attributes": {
+      "to": "\"/explore\""
+    },
+    "controlId": "C380",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 26,
+    "tag": "button",
+    "label": " openAuthModal({ redirect: '/admin', title: 'Staff sign in' })}>Sign in to staff workspace ",
+    "attributes": {
+      "className": "\"mp-button\"",
+      "onClick": "{() => openAuthModal({ redirect: '/admin', title: 'Staff sign in' })}"
+    },
+    "controlId": "C381",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 37,
+    "tag": "button",
+    "label": " setMenuOpen(true)}> Review navigation ",
+    "attributes": {
+      "className": "\"nm-staff-menu\"",
+      "onClick": "{() => setMenuOpen(true)}"
+    },
+    "controlId": "C382",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 37,
+    "tag": "button",
+    "label": "\"Close staff navigation\"",
+    "attributes": {
+      "className": "\"nm-staff-close\"",
+      "aria-label": "\"Close staff navigation\"",
+      "onClick": "{() => setMenuOpen(false)}"
+    },
+    "controlId": "C383",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 37,
+    "tag": "button",
+    "label": " { setTab(id); setMenuOpen(false); }}> {label} ",
+    "attributes": {
+      "className": "\"nv\"",
+      "aria-current": "{tab === id ? 'true' : undefined}",
+      "key": "{id}",
+      "onClick": "{() => { setTab(id); setMenuOpen(false); }}"
+    },
+    "controlId": "C384",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 37,
+    "tag": "Link",
+    "label": " Back to marketplace ",
+    "attributes": {
+      "className": "\"nv\"",
+      "to": "\"/explore\""
+    },
+    "controlId": "C385",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 37,
+    "tag": "button",
+    "label": " setTab(t)}>{t} ",
+    "attributes": {
+      "key": "{t}",
+      "aria-pressed": "{t === tab}",
+      "onClick": "{() => setTab(t)}"
+    },
+    "controlId": "C386",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 39,
+    "tag": "Field",
+    "label": "\"Staff email\"",
+    "attributes": {
+      "label": "\"Staff email\""
+    },
+    "controlId": "C387",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 39,
+    "tag": "input",
+    "label": " setStaffEmail(e.target.value)}/> ",
+    "attributes": {
+      "type": "\"email\"",
+      "value": "{staffEmail}",
+      "onChange": "{e => setStaffEmail(e.target.value)}"
+    },
+    "controlId": "C388",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 39,
+    "tag": "Field",
+    "label": "\"Granted role\"",
+    "attributes": {
+      "label": "\"Granted role\""
+    },
+    "controlId": "C389",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 39,
+    "tag": "select",
+    "label": " setStaffRole(e.target.value)}> Content moderation and support Administrator including identity review ",
+    "attributes": {
+      "value": "{staffRole}",
+      "onChange": "{e => setStaffRole(e.target.value)}"
+    },
+    "controlId": "C390",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 39,
+    "tag": "input",
+    "label": " setStaffActive(e.target.checked)}/> Access enabled ",
+    "attributes": {
+      "type": "\"checkbox\"",
+      "checked": "{staffActive}",
+      "onChange": "{e => setStaffActive(e.target.checked)}"
+    },
+    "controlId": "C391",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 39,
+    "tag": "Field",
+    "label": "\"Access change reason\"",
+    "attributes": {
+      "label": "\"Access change reason\""
+    },
+    "controlId": "C392",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 39,
+    "tag": "textarea",
+    "label": " setStaffNote(e.target.value)} maxLength={2000}/> ",
+    "attributes": {
+      "value": "{staffNote}",
+      "onChange": "{e => setStaffNote(e.target.value)}",
+      "maxLength": "{2000}"
+    },
+    "controlId": "C393",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 39,
+    "tag": "ActionButton",
+    "label": " { const email = staffEmail.trim().toLowerCase(); const entry = registry.records.find(r => r.id === email); await manageStaffV2({ email, role: staffRole, active: staffActive, note: staffNote, expectedRevision: entry?.rev",
+    "attributes": {
+      "action": "{async () => { const email = staffEmail.trim().toLowerCase(); const entry = registry.records.find(r => r.id === email); await manageStaffV2({ email, role: staffRole, active: staffActive, note: staffNote, expectedRevision: entry?.revision || 0 }); setStaffNote(''); }}"
+    },
+    "controlId": "C394",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 40,
+    "tag": "button",
+    "label": " { setReview(r); setNote(''); }}>Inspect submitted version ",
+    "attributes": {
+      "onClick": "{() => { setReview(r); setNote(''); }}"
+    },
+    "controlId": "C395",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 41,
+    "tag": "button",
+    "label": " { setTicket(t); setNote(''); }}>Update handling ",
+    "attributes": {
+      "onClick": "{() => { setTicket(t); setNote(''); }}"
+    },
+    "controlId": "C396",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 42,
+    "tag": "button",
+    "label": " { setReport(r); setNote(''); }}>Review report ",
+    "attributes": {
+      "onClick": "{() => { setReport(r); setNote(''); }}"
+    },
+    "controlId": "C397",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 43,
+    "tag": "button",
+    "label": " { setIdentity(v); setNote(''); }}>Open private submission ",
+    "attributes": {
+      "onClick": "{() => { setIdentity(v); setNote(''); }}"
+    },
+    "controlId": "C398",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 45,
+    "tag": "Field",
+    "label": "\"Review note\"",
+    "attributes": {
+      "label": "\"Review note\""
+    },
+    "controlId": "C399",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 45,
+    "tag": "textarea",
+    "label": " setNote(e.target.value)} maxLength={2000}/> ",
+    "attributes": {
+      "value": "{note}",
+      "onChange": "{e => setNote(e.target.value)}",
+      "maxLength": "{2000}"
+    },
+    "controlId": "C400",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 45,
+    "tag": "ActionButton",
+    "label": " { await reviewListingV2({ listingId: review.listingId, version: review.version, approve: true, note }); setReview(null); }}>Approve this version ",
+    "attributes": {
+      "className": "\"mp-button\"",
+      "action": "{async () => { await reviewListingV2({ listingId: review.listingId, version: review.version, approve: true, note }); setReview(null); }}"
+    },
+    "controlId": "C401",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 45,
+    "tag": "ActionButton",
+    "label": " { await reviewListingV2({ listingId: review.listingId, version: review.version, approve: false, note }); setReview(null); }}>Request changes ",
+    "attributes": {
+      "action": "{async () => { await reviewListingV2({ listingId: review.listingId, version: review.version, approve: false, note }); setReview(null); }}"
+    },
+    "controlId": "C402",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 47,
+    "tag": "Field",
+    "label": "\"Private handling note\"",
+    "attributes": {
+      "label": "\"Private handling note\""
+    },
+    "controlId": "C403",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 47,
+    "tag": "textarea",
+    "label": " setNote(e.target.value)} maxLength={2000}/> ",
+    "attributes": {
+      "value": "{note}",
+      "onChange": "{e => setNote(e.target.value)}",
+      "maxLength": "{2000}"
+    },
+    "controlId": "C404",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 47,
+    "tag": "ActionButton",
+    "label": " { await updateSupportTicket({ ticketId: ticket.id, expectedStatus: ticket.status, status, note }); setTicket(null); }}>{status.replaceAll('_', ' ')} ",
+    "attributes": {
+      "key": "{status}",
+      "action": "{async () => { await updateSupportTicket({ ticketId: ticket.id, expectedStatus: ticket.status, status, note }); setTicket(null); }}"
+    },
+    "controlId": "C405",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 48,
+    "tag": "Field",
+    "label": "\"Outcome and reason\"",
+    "attributes": {
+      "label": "\"Outcome and reason\""
+    },
+    "controlId": "C406",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 48,
+    "tag": "textarea",
+    "label": " setNote(e.target.value)} required/> ",
+    "attributes": {
+      "value": "{note}",
+      "onChange": "{e => setNote(e.target.value)}",
+      "required": "true"
+    },
+    "controlId": "C407",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 48,
+    "tag": "ActionButton",
+    "label": " { if (!note.trim()) throw new Error('Record an outcome.'); await adminResolveReportBackend(report.id, 'resolved', note); setReport(null); }}>Resolve without sanction ",
+    "attributes": {
+      "action": "{async () => { if (!note.trim()) throw new Error('Record an outcome.'); await adminResolveReportBackend(report.id, 'resolved', note); setReport(null); }}"
+    },
+    "controlId": "C408",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 48,
+    "tag": "ActionButton",
+    "label": " { if (!note.trim()) throw new Error('Record a reason.'); await adminUpdateUserStatusBackend(report.targetId, 'suspended'); await adminResolveReportBackend(report.id, 'resolved', note); setReport(null); }}>Suspend accoun",
+    "attributes": {
+      "action": "{async () => { if (!note.trim()) throw new Error('Record a reason.'); await adminUpdateUserStatusBackend(report.targetId, 'suspended'); await adminResolveReportBackend(report.id, 'resolved', note); setReport(null); }}"
+    },
+    "controlId": "C409",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 54,
+    "tag": "a",
+    "label": " Open private PDF ",
+    "attributes": {
+      "href": "{url}",
+      "target": "\"_blank\"",
+      "rel": "\"noreferrer\""
+    },
+    "controlId": "C410",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 54,
+    "tag": "Field",
+    "label": "\"Review note\"",
+    "attributes": {
+      "label": "\"Review note\""
+    },
+    "controlId": "C411",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 54,
+    "tag": "textarea",
+    "label": " setNote(e.target.value)}/> ",
+    "attributes": {
+      "value": "{note}",
+      "onChange": "{e => setNote(e.target.value)}"
+    },
+    "controlId": "C412",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 54,
+    "tag": "ActionButton",
+    "label": " { await adminApproveVerificationBackend(submission.userId || submission.id, user!.email!, note, submission.documentPath); close(); }}>Approve identity only ",
+    "attributes": {
+      "className": "\"mp-button\"",
+      "action": "{async () => { await adminApproveVerificationBackend(submission.userId || submission.id, user!.email!, note, submission.documentPath); close(); }}"
+    },
+    "controlId": "C413",
+    "contract": "STAFF"
+  },
+  {
+    "file": "app/src/pages/StaffPage.tsx",
+    "line": 54,
+    "tag": "ActionButton",
+    "label": " { await adminRejectVerificationBackend(submission.userId || submission.id, user!.email!, note, submission.documentPath); close(); }}>Reject with reason ",
+    "attributes": {
+      "action": "{async () => { await adminRejectVerificationBackend(submission.userId || submission.id, user!.email!, note, submission.documentPath); close(); }}"
+    },
+    "controlId": "C414",
+    "contract": "STAFF"
+  }
+]

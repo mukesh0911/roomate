@@ -1,4 +1,5 @@
 import { initializeApp, getApps } from 'firebase/app';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import { getAuth, connectAuthEmulator } from 'firebase/auth';
 import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 import { getStorage, connectStorageEmulator } from 'firebase/storage';
@@ -27,6 +28,9 @@ if (missingFirebaseConfig.length > 0) {
 // Prevent re-initialization during HMR
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
 
+const appCheckKey=import.meta.env.VITE_FIREBASE_APP_CHECK_KEY;
+if(import.meta.env.VITE_APP_CHECK_ENFORCED==='true'&&!appCheckKey)throw new Error('App Check is enforced but its public site key is missing.');
+if(appCheckKey&&import.meta.env.VITE_USE_FIREBASE_EMULATORS!=='true')initializeAppCheck(app,{provider:new ReCaptchaEnterpriseProvider(appCheckKey),isTokenAutoRefreshEnabled:true});
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 export const storage = getStorage(app);

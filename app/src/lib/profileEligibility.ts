@@ -28,6 +28,6 @@ export function hasCompatibilityAnswers(profile: ProfileLike | null | undefined)
  * is retained privately but is never interpreted as consent to publish it.
  */
 export function isRoommateDiscoverable(profile: ProfileLike | null | undefined): boolean {
-  if (!hasSharedProfileEssentials(profile) || !hasCompatibilityAnswers(profile)) return false;
+  if (!hasSharedProfileEssentials(profile)) return false;
   return profile?.roommateDiscoveryEnabled === true;
 }

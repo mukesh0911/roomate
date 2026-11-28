@@ -386,8 +386,7 @@ export function resolveUserHousingIntent(
 
   if (
     user.housingPreferences &&
-    Array.isArray(user.housingPreferences.activeIntents) &&
-    user.housingPreferences.activeIntents.length > 0
+    Array.isArray(user.housingPreferences.activeIntents)
   ) {
     const valid = user.housingPreferences.activeIntents.filter((i: any): i is HousingIntent =>
       i === 'find_room' || i === 'team_up' || i === 'have_room'
@@ -396,7 +395,7 @@ export function resolveUserHousingIntent(
     isFromCanonical = true;
   }
 
-  if (intents.length === 0) {
+  if (intents.length === 0 && !isFromCanonical) {
     const rawIntentStr = typeof user.housingIntent === 'string' && user.housingIntent.trim().length > 0
       ? user.housingIntent.trim()
       : undefined;
@@ -470,7 +469,7 @@ export function resolveUserHousingIntent(
       // Must have reliable occupancy evidence (isLiveInRoom === true).
       // Never infer residence from roomType, partnersNeeded, listing ownership alone,
       // or an unverified user role.
-      if (matchedExplicit.isLiveInRoom === true && ownerType !== 'landlord') {
+      if (matchedExplicit.isLiveInRoom === true) {
         validLiveInListing = matchedExplicit;
       } else {
         // Unverified resident declaration or commercial landlord
@@ -485,7 +484,7 @@ export function resolveUserHousingIntent(
     // An ambiguous association must NOT qualify the user as a verified Live-in Host.
     isListingAssociationAmbiguous = true;
     validLiveInListing = undefined;
-  } else if (validCandidateListings.length === 1 && validCandidateListings[0].isLiveInRoom === true && ownerType !== 'landlord') {
+  } else if (validCandidateListings.length === 1 && validCandidateListings[0].isLiveInRoom === true) {
     // Single unambiguous active listing with verified occupancy evidence (isLiveInRoom)
     validLiveInListing = validCandidateListings[0];
   } else {
@@ -497,12 +496,12 @@ export function resolveUserHousingIntent(
   const hasValidAvailableRoom = Boolean(validLiveInListing);
 
   // If user declared 'have_room' or has live-in flatmate role
-  const claimsHaveRoom = intents.includes('have_room') || ownerType === 'owner_flatmate';
-  const isLiveInHost = claimsHaveRoom && hasValidAvailableRoom && ownerType !== 'landlord';
+  const claimsHaveRoom = intents.includes('have_room') || (!isFromCanonical && ownerType === 'owner_flatmate');
+  const isLiveInHost = claimsHaveRoom && hasValidAvailableRoom;
 
   // Commercial landlord distinction:
   // Role 'owner' with ownerType 'landlord', or owner who does not have verified live-in status and does not have seeker team-up intent.
-  const isPropertyHost = role === 'owner' && (ownerType === 'landlord' || (!isLiveInHost && !claimsHaveRoom));
+  const isPropertyHost = role === 'owner' && !isLiveInHost && (ownerType === 'landlord' || !claimsHaveRoom);
 
   const isLookingForRoom = intents.includes('find_room');
   const isTeamUpSeeker = intents.includes('team_up');

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Globe,
@@ -34,6 +34,7 @@ export default function LandingNavbar({ onListSpace }: LandingNavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
   const [selectedLang, setSelectedLang] = useState('EN');
+  const headerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -45,13 +46,31 @@ export default function LandingNavbar({ onListSpace }: LandingNavbarProps) {
 
   // Lock body scroll when mobile menu is open to prevent background scrolling
   useEffect(() => {
-    if (mobileMenuOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+    if (!mobileMenuOpen) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const overflow = document.body.style.overflow;
+    const background = Array.from(document.querySelectorAll<HTMLElement>('.nm-landing > main, .nm-landing > footer'));
+    const inert = background.map(element => element.inert);
+    background.forEach(element => { element.inert = true; });
+    document.body.style.overflow = 'hidden';
+    const controls = () => Array.from(headerRef.current?.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled)') || [])
+      .filter(element => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== 'hidden');
+    controls().find(element => element.getAttribute('aria-controls') === 'landing-mobile-navigation')?.focus();
+    const trapFocus = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      const items = controls(), first = items[0], last = items.at(-1);
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    };
+    const closeOnDesktop = () => { if (window.innerWidth >= 1024) setMobileMenuOpen(false); };
+    document.addEventListener('keydown', trapFocus);
+    window.addEventListener('resize', closeOnDesktop);
     return () => {
-      document.body.style.overflow = '';
+      document.body.style.overflow = overflow;
+      background.forEach((element, index) => { element.inert = inert[index]; });
+      document.removeEventListener('keydown', trapFocus);
+      window.removeEventListener('resize', closeOnDesktop);
+      if (previous?.isConnected) previous.focus();
     };
   }, [mobileMenuOpen]);
 
@@ -94,6 +113,10 @@ export default function LandingNavbar({ onListSpace }: LandingNavbarProps) {
 
   return (
     <header
+      ref={headerRef}
+      role={mobileMenuOpen ? 'dialog' : undefined}
+      aria-modal={mobileMenuOpen ? true : undefined}
+      aria-label={mobileMenuOpen ? 'Navigation menu' : undefined}
       className={`fixed top-0 left-0 right-0 z-50 transition-colors duration-200 ${
         mobileMenuOpen
           ? 'bg-white border-b border-gray-100 shadow-xs'
@@ -310,6 +333,8 @@ export default function LandingNavbar({ onListSpace }: LandingNavbarProps) {
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="p-1.5 rounded-xl text-[#1E2229] hover:bg-black/5 transition-colors cursor-pointer"
             aria-label="Toggle navigation menu"
+            aria-expanded={mobileMenuOpen}
+            aria-controls="landing-mobile-navigation"
           >
             {mobileMenuOpen ? (
               <X className="w-5 h-5 text-[#1E2229]" />
@@ -326,6 +351,8 @@ export default function LandingNavbar({ onListSpace }: LandingNavbarProps) {
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="p-2 rounded-xl text-[#1E2229] hover:bg-black/5 transition-colors cursor-pointer"
             aria-label="Toggle navigation menu"
+            aria-expanded={mobileMenuOpen}
+            aria-controls="landing-mobile-navigation"
           >
             {mobileMenuOpen ? (
               <X className="w-6 h-6 text-[#1E2229]" />
@@ -338,6 +365,7 @@ export default function LandingNavbar({ onListSpace }: LandingNavbarProps) {
 
       {/* Immersive Full-Height Mobile Navigation Drawer — Zero Gap, Premium UI/UX */}
       <div
+        id="landing-mobile-navigation"
         className={`fixed inset-x-0 bottom-0 top-14 sm:top-16 bg-[#FBFBFC] z-40 lg:hidden flex flex-col justify-between transition-all duration-300 ease-out overflow-y-auto overscroll-contain ${
           mobileMenuOpen
             ? 'opacity-100 pointer-events-auto translate-y-0 visible'
@@ -383,7 +411,7 @@ export default function LandingNavbar({ onListSpace }: LandingNavbarProps) {
                     Find a Room
                   </span>
                   <span className="text-[10px] text-stone-500 block">
-                    Verified private & shared flats
+                    Private & shared room listings
                   </span>
                 </div>
               </div>
@@ -428,7 +456,7 @@ export default function LandingNavbar({ onListSpace }: LandingNavbarProps) {
                     List Your Space
                   </span>
                   <span className="text-[10px] text-stone-500 block">
-                    Zero brokerage, instant reach
+                    Create a draft for review
                   </span>
                 </div>
               </div>
@@ -470,7 +498,7 @@ export default function LandingNavbar({ onListSpace }: LandingNavbarProps) {
                     Safety & Trust
                   </span>
                   <span className="text-[10px] text-stone-500 block">
-                    ID-verified profiles & privacy
+                    Identity review & privacy
                   </span>
                 </div>
               </div>
@@ -491,7 +519,7 @@ export default function LandingNavbar({ onListSpace }: LandingNavbarProps) {
                     Community
                   </span>
                   <span className="text-[10px] text-stone-500 block">
-                    Reviews & happy residents
+                    Getting to know your roommates
                   </span>
                 </div>
               </div>
@@ -550,7 +578,7 @@ export default function LandingNavbar({ onListSpace }: LandingNavbarProps) {
                 </Link>
               </div>
               <p className="text-center text-[10px] font-medium text-stone-400">
-                Zero Brokerage · 100% Verified Listings · Free to Join
+                Room Search · Private Profiles · Free to Join
               </p>
             </>
           )}

@@ -1,0 +1,367 @@
+{
+  "generatedAt": "2026-11-25T16:48:02.561400+00:00",
+  "baselineStartedAt": "2026-11-25T16:27:43.177Z",
+  "sourceHash": "48e65de97b59225c4d8d98f57f2e0fa6d4105364027eef2aa9ae4c9b4c064541",
+  "checks": [
+    {
+      "name": "typecheck",
+      "exitCode": 0,
+      "startedAt": "2026-11-25T16:27:44.4520800Z",
+      "completedAt": "2026-11-25T16:28:00.5159898Z"
+    },
+    {
+      "name": "lint",
+      "exitCode": 0,
+      "startedAt": "2026-11-25T16:28:00.8336164Z",
+      "completedAt": "2026-11-25T16:28:28.1680946Z"
+    },
+    {
+      "name": "source-tests",
+      "exitCode": 0,
+      "startedAt": "2026-11-25T16:28:28.1774302Z",
+      "completedAt": "2026-11-25T16:29:25.0260429Z"
+    },
+    {
+      "name": "functions-check",
+      "exitCode": 0,
+      "startedAt": "2026-11-25T16:29:25.0308533Z",
+      "completedAt": "2026-11-25T16:29:27.9743215Z"
+    },
+    {
+      "name": "build",
+      "exitCode": 0,
+      "startedAt": "2026-11-25T16:29:27.9776059Z",
+      "completedAt": "2026-11-25T16:29:47.9198135Z"
+    }
+  ],
+  "sourceTests": {
+    "numPassedTests": 586,
+    "numFailedTests": 0,
+    "numPendingTests": 115,
+    "numTotalTests": 701
+  },
+  "functionsPassed": 38,
+  "workflow": {
+    "fresh": true,
+    "generatedAt": "2026-11-25T16:39:50.148Z",
+    "sourceHash": "48e65de97b59225c4d8d98f57f2e0fa6d4105364027eef2aa9ae4c9b4c064541",
+    "results": [
+      {
+        "name": "Concurrent reverse requests create one record, one charge and one recipient notification",
+        "status": "PASS"
+      },
+      {
+        "name": "Browser and staff clients cannot forge requests or monthly allowance records",
+        "status": "PASS"
+      },
+      {
+        "name": "Monthly limit uses server time and renews without converting lifetime counters",
+        "status": "PASS"
+      },
+      {
+        "name": "Decline prevents another unsolicited request but allows recipient initiation",
+        "status": "PASS"
+      },
+      {
+        "name": "Incomplete members can browse people without publishing or answering a quiz",
+        "status": "PASS"
+      },
+      {
+        "name": "Discovery filters before output pagination and binds continuation to viewer and filters",
+        "status": "PASS"
+      },
+      {
+        "name": "Stable detail loads independently and immediately excludes removed or private records",
+        "status": "PASS"
+      },
+      {
+        "name": "Applications remain independent from communication and selection never fills inventory",
+        "status": "PASS"
+      },
+      {
+        "name": "Request decisions reuse application conversations, require current recipient consent and retry without extra charges",
+        "status": "PASS"
+      },
+      {
+        "name": "Versioned content approval requires independent identity approval and preserves live content during edits",
+        "status": "PASS"
+      },
+      {
+        "name": "Staff support updates enforce capability and stale-version protection",
+        "status": "PASS"
+      },
+      {
+        "name": "Server rollback switches stop mutations without reopening private reads",
+        "status": "PASS"
+      },
+      {
+        "name": "Staff administration is distinct, audited and unavailable to ordinary administrators",
+        "status": "PASS"
+      },
+      {
+        "name": "Projection migration dry run and repeatable apply preserve all source record counts",
+        "status": "PASS"
+      },
+      {
+        "name": "Complete Firestore and Storage rule suites pass against real emulator principals",
+        "status": "PASS"
+      },
+      {
+        "name": "Anonymous room deep links work and people remain sign-in gated",
+        "status": "PASS"
+      },
+      {
+        "name": "Original navigation, compact cards, gallery and filter controls use the V2 discovery contract",
+        "status": "PASS"
+      },
+      {
+        "name": "Authentication resumes the requested destination without an intent card or quiz",
+        "status": "PASS"
+      },
+      {
+        "name": "New email signup resumes its room action, essentials resume safely, and publication is explicit",
+        "status": "PASS"
+      },
+      {
+        "name": "Preference save does not publish a profile and Discard preserves saved personal information",
+        "status": "PASS"
+      },
+      {
+        "name": "A failed photo upload keeps one recoverable draft and retry submits content without changing personal habits",
+        "status": "PASS"
+      },
+      {
+        "name": "Application selection stays in Applications, preserves availability and does not open chat or consume allowance",
+        "status": "PASS"
+      },
+      {
+        "name": "Listing chat consent, accepted conversation reuse and two-user message delivery work",
+        "status": "PASS"
+      },
+      {
+        "name": "Reports persist a real recipient-bound moderation record and show a receipt",
+        "status": "PASS"
+      },
+      {
+        "name": "Chat drafts survive live updates and a block disables stale open composers",
+        "status": "PASS"
+      },
+      {
+        "name": "Saved resolves missing records independently and offers removal without a fake empty feed",
+        "status": "PASS"
+      },
+      {
+        "name": "A missing callable shows a recoverable service error without removing Saved records",
+        "status": "PASS"
+      },
+      {
+        "name": "A refreshed feed invalidates an older in-flight continuation without skipping boundary records",
+        "status": "PASS"
+      },
+      {
+        "name": "Core screens fit five viewport widths with keyboard-visible navigation",
+        "status": "PASS"
+      },
+      {
+        "name": "Original staff navigation keeps identity access separate and support handling remains a trusted action",
+        "status": "PASS"
+      },
+      {
+        "name": "No unhandled browser exceptions or unexplained console errors occur in accepted journeys",
+        "status": "PASS"
+      },
+      {
+        "name": "Acceptance evidence matches unchanged application and service source",
+        "status": "PASS"
+      }
+    ]
+  },
+  "security": {
+    "generatedAt": "2026-11-25T16:29:58.776Z",
+    "project": "demo-nestmate-workflows",
+    "boundary": "Loaded local emulator rules; synthetic audit principals; own fixtures cleaned up; production untouched",
+    "results": [
+      {
+        "id": "SEC-private-peer",
+        "observed": "DENIED",
+        "details": "permission-denied"
+      },
+      {
+        "id": "SEC-trust",
+        "observed": "DENIED",
+        "details": "permission-denied"
+      },
+      {
+        "id": "SEC-preferences",
+        "observed": "ALLOWED",
+        "details": "Own invalid enum, numeric habit and malformed search preferences persisted"
+      },
+      {
+        "id": "SEC-listing-object",
+        "observed": "ALLOWED",
+        "details": "Non-owner created a public object under another listing prefix using own metadata"
+      },
+      {
+        "id": "SEC-admin-publication",
+        "observed": "ALLOWED",
+        "details": "Admin browser wrote publication approval without listingRevisions/audit command"
+      },
+      {
+        "id": "SEC-anonymous-support",
+        "observed": "ALLOWED",
+        "details": "Unauthenticated ticket created without server timestamp or per-user rate gate"
+      }
+    ]
+  },
+  "logic": {
+    "generatedAt": "2026-11-25T16:49:35.458Z",
+    "boundary": "Shared pure engine and trusted listing handler against demo emulator; own synthetic fixtures cleaned up",
+    "results": [
+      {
+        "id": "LOGIC-partial-draft",
+        "observed": "REJECTED",
+        "code": "invalid-argument",
+        "message": "Complete the listing facts."
+      },
+      {
+        "id": "LOGIC-partial-factor",
+        "observed": "COVERAGE_INCLUDES_UNKNOWN_OCCUPANCY",
+        "score": 47,
+        "coverage": 60,
+        "factor": {
+          "key": "preferences",
+          "label": "Room and occupancy",
+          "weight": 15,
+          "known": true,
+          "points": 8,
+          "explanation": "Room and occupancy preferences compared"
+        },
+        "missingFactors": [
+          "Declared eligibility",
+          "Household lifestyle"
+        ]
+      },
+      {
+        "id": "LOGIC-pet-semantics",
+        "observed": "FRIENDLY_ANSWER_TREATED_AS_PET_OWNERSHIP",
+        "uiChoice": "Pet-friendly => yes",
+        "conflicts": [
+          "Pets conflict with house rules"
+        ],
+        "score": null
+      },
+      {
+        "id": "LOGIC-symmetric-team-up",
+        "observed": "SYMMETRIC",
+        "forward": 64,
+        "reverse": 64
+      },
+      {
+        "id": "LOGIC-insufficient-data",
+        "observed": "NULL"
+      },
+      {
+        "id": "LOGIC-calendar-date",
+        "observed": "INVALID_CALENDAR_DATE_SAVED",
+        "value": "2026-02-31"
+      }
+    ]
+  },
+  "ui": {
+    "generatedAt": "2026-11-25T16:35:50.529Z",
+    "boundary": "Local demo; read-only navigation and injected stats outage; no profile save",
+    "results": [
+      {
+        "id": "UI-save-visibility",
+        "value": {
+          "rect": {
+            "x": 46,
+            "y": 844.703125,
+            "width": 130.15625,
+            "height": 42.296875
+          },
+          "display": "flex",
+          "visibility": "visible",
+          "color": "rgb(255, 255, 255)",
+          "background": "rgba(0, 0, 0, 0)",
+          "font": "14px"
+        }
+      },
+      {
+        "id": "UI-save-hit-target",
+        "observed": "ACCESSIBLE"
+      },
+      {
+        "id": "UI-pg-category",
+        "url": "http://127.0.0.1:3001/explore?tab=pg",
+        "heading": "Rooms & flats"
+      },
+      {
+        "id": "UI-any-budget",
+        "url": "http://127.0.0.1:3001/explore?tab=rooms&q=&min=0&max=100000&move=Any+date",
+        "max": "100000"
+      },
+      {
+        "id": "UI-stats-outage",
+        "fallbackProfiles": 1,
+        "fallbackListings": 1
+      }
+    ]
+  },
+  "cloud": {
+    "generatedAt": "2026-11-25T16:33:58.857Z",
+    "operation": "Public discovery read only",
+    "url": "https://us-central1-nestmate-eb562.cloudfunctions.net/readDiscoveryV2",
+    "status": 404,
+    "bodyRetained": false,
+    "productionWrites": false
+  },
+  "layout": {
+    "generatedAt": "2026-11-25T16:34:09.489Z",
+    "sampleCount": 121,
+    "widths": [
+      320,
+      360,
+      375,
+      390,
+      414,
+      430,
+      768,
+      1024,
+      1280,
+      1440,
+      1920
+    ],
+    "documentOverflows": 0,
+    "unhandledExceptions": [],
+    "httpErrors": []
+  },
+  "counts": {
+    "High": 6,
+    "Medium": 27,
+    "Low": 4
+  },
+  "runtimeRemediationApplied": false,
+  "productionWrites": false,
+  "stagingProvisioned": false,
+  "physicalDevicesVerified": false,
+  "ruleTests": {
+    "firestorePassed": 63,
+    "storagePassed": 14,
+    "source": "Fresh workflow runner rule logs",
+    "boundary": "Local demo emulators"
+  },
+  "customControlDeclarations": 6,
+  "packageVerification": {
+    "completedAt": "2026-11-25T16:50:09.380615+00:00",
+    "reports": 20,
+    "sourceAndConfigHashesUnchanged": 174,
+    "localLinksValid": true,
+    "utf8AndCodeFencesValid": true,
+    "newWorkingTreeEntries": [
+      "?? docs/production-readiness-v2/"
+    ],
+    "runtimeSourceChangesFromAudit": false,
+    "previewHttpStatus": 200
+  }
+}

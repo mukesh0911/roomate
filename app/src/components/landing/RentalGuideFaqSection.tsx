@@ -8,30 +8,25 @@ interface FaqItem {
 
 const FAQS: FaqItem[] = [
   {
-    question: 'How do I find verified roommates without paying any brokerage fee?',
-    answer:
-      'NestMate is a 100% direct peer-to-peer and owner-to-tenant platform. All profiles and room listings undergo identity and phone verification. You can filter by lifestyle, food preferences, smoking/drinking habits, and workplace location to connect directly with roommates without intermediary broker commissions.',
+    "question": "Can I browse before completing my profile?",
+    "answer": "Yes. Browse Rooms without signing in. People discovery requires sign-in. To send a request or application, add your name, city, at least one locality and an introduction. Lifestyle preferences are optional."
   },
   {
-    question: 'How does NestMate ensure safety and privacy for female seekers?',
-    answer:
-      'We provide dedicated filters for "Female Flatmates Only", private contact hiding, and in-app secure chat. Users can chat and verify mutual compatibility before sharing phone numbers or scheduling physical visits. Only verified members can initiate connection requests.',
+    "question": "What do identity and listing review mean?",
+    "answer": "A publisher identity badge records an identity review. New listing content is reviewed separately. These checks do not certify property ownership, accommodation safety or a member’s behaviour. Use the report or block controls if you have a concern."
   },
   {
-    question: 'How does phone number privacy and direct messaging work?',
-    answer:
-      'You can chat safely inside NestMate without revealing your personal phone number. Only after both parties accept a connection request can mutual phone numbers be shared for site visits and calls.',
+    "question": "Does accepting a chat share my phone number?",
+    "answer": "No. Your private phone number and email are not automatically shared. Chat opens after both participants agree. You choose what to share in a conversation."
   },
   {
-    question: 'How does the lifestyle and habit compatibility matching work?',
-    answer:
-      'When onboarding, users select their daily habits across 12 criteria (cleanliness, sleep schedule, smoking, drinking, pet tolerance, work-from-home, guest frequency, food preferences). Our matching algorithm calculates a compatibility percentage score for each prospective flatmate.',
+    "question": "Do I need to complete a lifestyle quiz?",
+    "answer": "No. You can browse and add optional preferences at your own pace. Room fit and team-up fit use declared information. A percentage appears only when enough evidence is available; identity review is a separate trust signal."
   },
   {
-    question: 'How do I post a room or shared flat if I have a vacancy?',
-    answer:
-      'Click the "+ Post Room" button in the navigation header. Provide details such as locality, monthly rent, security deposit, room photos, available amenities (Wi-Fi, AC, Geyser, Parking), and preferences for prospective flatmates. Your listing will go live within minutes.',
-  },
+    "question": "How do I publish a room listing?",
+    "answer": "Choose Post a room, sign in and start a draft. Add the home details and photos when you are ready. Publication requires both publisher identity approval and listing content approval. Identity approval alone does not publish the listing; review time is not guaranteed."
+  }
 ];
 
 export default function RentalGuideFaqSection() {
@@ -100,9 +95,9 @@ export default function RentalGuideFaqSection() {
           <ShieldCheck className="w-5 h-5" />
         </div>
         <div>
-          <h4 className="text-xs font-bold text-[#1E2229]">100% Zero Brokerage Guarantee</h4>
+          <h4 className="text-xs font-bold text-[#1E2229]">Direct housing connections</h4>
           <p className="text-[11px] text-gray-600 mt-0.5">
-            Never pay any commission or advance visit fees to anyone claiming to be an agent on NestMate.
+            NestMate does not handle bookings or collect rent. Use the report action or Help if you have a concern.
           </p>
         </div>
       </div>

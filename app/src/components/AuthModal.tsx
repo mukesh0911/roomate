@@ -1,14 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
-import { createUserWithEmailAndPassword } from 'firebase/auth';
-import { doc, setDoc } from 'firebase/firestore';
-import { auth, db } from '@/lib/firebase';
+import { auth } from '@/lib/firebase';
 import { toast } from 'sonner';
-import { X, Sparkles, User, Building2, ShieldCheck, Loader2 } from 'lucide-react';
-import { DEMO_MODE_ENABLED } from '@/lib/runtimeConfig';
-import { savePrivateUserData } from '@/lib/privateUserData';
-import { updateUserProfileBackend } from '@/lib/nestmateBackend';
+import { X, Sparkles } from 'lucide-react';
 import { getSafeReturnDestination } from '@/lib/roleNavigation';
 
 interface AuthModalProps {
@@ -27,9 +22,12 @@ export default function AuthModal({
   redirectAfterLogin,
 }: AuthModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const authRun = useRef(0);
   useEffect(() => {
     if(!isOpen)return;
     const previous=document.activeElement as HTMLElement|null;
+    const previousOverflow=document.body.style.overflow;
+    document.body.style.overflow='hidden';
     const dialog=dialogRef.current;
     dialog?.querySelector<HTMLElement>('button,input')?.focus();
     const handleKey=(event:KeyboardEvent) => {
@@ -41,167 +39,62 @@ export default function AuthModal({
       else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
     };
     document.addEventListener('keydown',handleKey);
-    return ()=>{document.removeEventListener('keydown',handleKey);previous?.focus();};
+    return ()=>{document.removeEventListener('keydown',handleKey);document.body.style.overflow=previousOverflow;previous?.focus();};
   },[isOpen,onClose]);
   const navigate = useNavigate();
-  const { signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword, refreshProfile } = useAuth();
-  const [mode, setMode] = useState<'signin' | 'signup' | 'reset' | 'intent'>('signin');
+  const { signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword } = useAuth();
+  const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>('signin');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
-  const [intentBusy, setIntentBusy] = useState(false);
-  const [pendingRedirect, setPendingRedirect] = useState('');
   useEffect(() => {
     if (!isOpen) {
+      authRun.current++; setPassword('');
       setMode('signin');
       setAuthError('');
-      setIntentBusy(false);
-      setPendingRedirect('');
     }
   }, [isOpen]);
-  const continueAfterAuth = (authRes: any) => {
-    const safeRedirect = getSafeReturnDestination(redirectAfterLogin) || '';
-    if (authRes?.isNew || authRes?.onboardingComplete === false) {
-      setPendingRedirect(safeRedirect);
-      setMode('intent');
-      setAuthError('');
-      return;
-    }
+  const continueAfterAuth = () => {
+    const destination = getSafeReturnDestination(redirectAfterLogin) || '/explore?tab=rooms';
     onClose();
-    navigate(safeRedirect || '/explore');
+    navigate(destination);
   };
   const submitAuth = async (google = false) => {
     if (authBusy) return;
     setAuthBusy(true); setAuthError('');
+    const previousUid = auth.currentUser?.uid;
+    const run = ++authRun.current;
     try {
-      let authRes: any = null;
-      if (google) authRes = await signInWithGoogle();
+
+      if (google) await signInWithGoogle();
       else if (mode === 'reset') {
         await resetPassword(email.trim());
+        if (run !== authRun.current) return;
         toast.success('Password reset requested. Check your email.');
         setMode('signin'); return;
-      } else if (mode === 'signup') authRes = await signUpWithEmail(email.trim(), password, fullName.trim());
-      else authRes = await signInWithEmail(email.trim(), password);
-      continueAfterAuth(authRes);
-    } catch (error: any) { setAuthError(error?.message || 'Unable to sign in. Please try again.'); }
+      } else if (mode === 'signup') await signUpWithEmail(email.trim(), password, fullName.trim());
+      else await signInWithEmail(email.trim(), password);
+      if (run === authRun.current) continueAfterAuth();
+    } catch (error: any) {
+      if (run !== authRun.current) return;
+      if (auth.currentUser && auth.currentUser.uid !== previousUid) {
+        toast.message('You are signed in. Your account setup can be retried from Profile.');
+        continueAfterAuth();
+      } else setAuthError(error?.message || 'Unable to sign in. Please try again.');
+    }
     finally { setAuthBusy(false); }
   };
-  const [loadingRole, setLoadingRole] = useState<'seeker' | 'owner' | null>(null);
-  const resolvedSubtitle = subtitle || (DEMO_MODE_ENABLED
-    ? 'Create your account or try a local demo to evaluate the complete workflow.'
-    : 'Sign in or create your account to connect, chat, and save rooms.');
+  const resolvedSubtitle = subtitle || 'Sign in or create your account to connect, chat, and save rooms.';
 
   if (!isOpen) return null;
 
-  const chooseIntent = async (intent: 'find_room' | 'team_up' | 'have_room' | 'both' | 'explore') => {
-    if (intentBusy) return;
-    setIntentBusy(true);
-    setAuthError('');
-    try {
-      if (intent !== 'explore') {
-        const activeIntents = intent === 'team_up'
-          ? ['find_room', 'team_up']
-          : intent === 'both'
-            ? ['find_room', 'have_room']
-            : [intent];
-        await updateUserProfileBackend({
-          role: intent === 'have_room' ? 'owner' : 'seeker',
-          housingIntent: activeIntents.length === 1 ? activeIntents[0] : '',
-          housingPreferences: { activeIntents },
-          roommateDiscoveryEnabled: intent === 'team_up',
-        });
-        await refreshProfile();
-      }
-      onClose();
-      if (pendingRedirect) {
-        navigate(pendingRedirect);
-      } else if (intent === 'have_room') {
-        navigate('/explore?post=1');
-      } else if (intent === 'team_up') {
-        navigate('/profile?section=prefs&returnTo=' + encodeURIComponent('/explore?tab=roommates'));
-      } else if (intent === 'find_room' || intent === 'both') {
-        navigate('/profile?section=prefs&returnTo=' + encodeURIComponent('/explore?tab=rooms'));
-      } else {
-        navigate('/explore');
-      }
-    } catch (error: any) {
-      setAuthError(error?.message || 'Could not save your starting goal. Please try again.');
-    } finally {
-      setIntentBusy(false);
-    }
-  };
-
-  const handleDemoLogin = async (role: 'seeker' | 'owner') => {
-    if (!DEMO_MODE_ENABLED) return;
-    setLoadingRole(role);
-    try {
-      // Anonymous Auth is disabled on the NestMate Firebase project.
-      // Use ephemeral email/password demo accounts instead (no paid dependency).
-      const stamp = Date.now();
-      const demoEmail = `demo.${role}.${stamp}@nestmate.app`;
-      const demoPassword = `Demo!${stamp}`;
-      const userCred = await createUserWithEmailAndPassword(auth, demoEmail, demoPassword);
-      const uid = userCred.user.uid;
-
-      await setDoc(doc(db, 'users', uid), {
-        uid,
-        name: role === 'seeker' ? 'Rohan (Demo Seeker)' : 'Priya (Demo Owner)',
-        // Sprint 2E: quarantine flag — demo accounts are excluded from
-        // discovery, matching and analytics via lib/demoUsers.ts
-        isDemo: true,
-        phone: '',
-        email: '',
-        role,
-        age: role === 'seeker' ? 25 : 28,
-        gender: role === 'seeker' ? 'male' : 'female',
-        ...(role === 'seeker'
-          ? {
-            profession: 'Software Engineer',
-            company: 'Zoho',
-            localities: ['Velachery', 'Adyar'],
-            budget: 12000,
-            quizAnswers: { q1: '1', q2: '2', q3: '1', q4: '3', q5: '2', q6: '1', q7: '4', q8: '2', q9: '1', q10: '3' },
-          }
-          : { savedRoomIds: [] }),
-        city: '',
-        bio: '',
-        onboardingComplete: true,
-        isPremium: false,
-        isVerified: false,
-        // Sprint 4A (truth): even demo accounts start unverified.
-        verificationLevel: 0,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-
-      await savePrivateUserData(uid, {
-        phone: role === 'seeker' ? '+919999900001' : '+919999900002',
-        email: demoEmail,
-      });
-
-      toast.success(`Demo ${role} account ready`);
-      onClose();
-      const safeRedirect = getSafeReturnDestination(redirectAfterLogin);
-      if (safeRedirect) {
-        navigate(safeRedirect);
-      } else {
-        navigate(role === 'owner' ? '/listings' : '/explore?tab=rooms');
-      }
-    } catch (err: any) {
-      console.error('Demo login error:', err);
-      toast.error(err?.message || 'Demo login failed. Please try email signup instead.');
-    } finally {
-      setLoadingRole(null);
-    }
-  };
-
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-ink/60 backdrop-blur-sm animate-fade-in">
+    <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-ink/60 backdrop-blur-sm animate-fade-in">
       <div
         ref={dialogRef}
-        role="dialog" aria-modal="true" aria-labelledby="auth-modal-title"
+        role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" data-auth-dialog
         className="bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-border relative animate-scale-up max-h-[90dvh] overflow-y-auto pb-safe"
         onClick={(e) => e.stopPropagation()}
       >
@@ -217,81 +110,9 @@ export default function AuthModal({
           <div className="w-12 h-12 rounded-2xl gradient-fire flex items-center justify-center mx-auto mb-3 shadow-md">
             <Sparkles className="w-6 h-6 text-white" />
           </div>
-          <h2 id="auth-modal-title" className="text-xl font-bold text-ink tracking-tight">{mode === 'intent' ? 'What brings you to NestMate?' : title}</h2>
-          <p className="text-xs text-ink/60 mt-1.5 leading-relaxed">{mode === 'intent' ? 'Choose a starting goal. You can change it or do both later.' : resolvedSubtitle}</p>
+          <h2 id="auth-modal-title" className="text-xl font-bold text-ink tracking-tight">{title}</h2>
+          <p className="text-xs text-ink/70 mt-1.5 leading-relaxed">{resolvedSubtitle}</p>
         </div>
-
-        {mode === 'intent' ? (
-          <div className="space-y-2.5" aria-label="Choose your starting goal">
-            {[
-              ['find_room', 'Find a room', 'Set your city, budget, and matching preferences.'],
-              ['team_up', 'Team up with roommates', 'Build your preferences and appear in roommate discovery.'],
-              ['have_room', 'List a room or flat', 'Create a listing and manage interested applicants.'],
-              ['both', 'Find a room and host too', 'Start with room preferences; list a place whenever you are ready.'],
-              ['explore', 'Explore first', 'Browse rooms now and choose a goal later.'],
-            ].map(([value, label, description]) => (
-              <button
-                key={value}
-                type="button"
-                disabled={intentBusy}
-                onClick={() => void chooseIntent(value as 'find_room' | 'team_up' | 'have_room' | 'both' | 'explore')}
-                className="w-full rounded-2xl border border-border p-3.5 text-left hover:border-fire hover:bg-fire/5 disabled:opacity-60"
-              >
-                <span className="block text-sm font-bold text-ink">{label}</span>
-                <span className="mt-0.5 block text-xs text-ink/60">{description}</span>
-              </button>
-            ))}
-            {intentBusy && <p role="status" className="text-center text-xs text-ink/60">Saving your choice…</p>}
-            {authError && <p role="alert" className="text-xs text-red-600">{authError}</p>}
-          </div>
-        ) : <>
-
-        {DEMO_MODE_ENABLED && <div className="space-y-3 my-4">
-          <div className="text-[11px] font-bold text-ink/40 uppercase tracking-wider text-center">
-            Instant 1-Click Evaluation
-          </div>
-
-          <button
-            onClick={() => handleDemoLogin('seeker')}
-            disabled={loadingRole !== null}
-            className="w-full flex items-center justify-between p-3.5 rounded-2xl border border-fire/30 bg-gradient-to-r from-fire/5 to-transparent hover:from-fire/10 hover:border-fire transition-all group text-left"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-fire/10 text-fire flex items-center justify-center group-hover:scale-105 transition-transform">
-                {loadingRole === 'seeker' ? <Loader2 className="w-5 h-5 animate-spin" /> : <User className="w-5 h-5" />}
-              </div>
-              <div>
-                <div className="text-sm font-bold text-ink">Continue as Seeker</div>
-                <div className="text-[11px] text-ink/50">Browse matches &amp; send connects</div>
-              </div>
-            </div>
-            <ShieldCheck className="w-4 h-4 text-fire/40" />
-          </button>
-
-          <button
-            onClick={() => handleDemoLogin('owner')}
-            disabled={loadingRole !== null}
-            className="w-full flex items-center justify-between p-3.5 rounded-2xl border border-navy/20 bg-gradient-to-r from-navy/5 to-transparent hover:from-navy/10 hover:border-navy/40 transition-all group text-left"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-navy/10 text-navy flex items-center justify-center group-hover:scale-105 transition-transform">
-                {loadingRole === 'owner' ? <Loader2 className="w-5 h-5 animate-spin" /> : <Building2 className="w-5 h-5" />}
-              </div>
-              <div>
-                <div className="text-sm font-bold text-ink">Continue as Owner</div>
-                <div className="text-[11px] text-ink/50">Manage listing &amp; applicants</div>
-              </div>
-            </div>
-            <ShieldCheck className="w-4 h-4 text-navy/40" />
-          </button>
-        </div>}
-
-        {DEMO_MODE_ENABLED && <div className="relative my-5">
-          <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div>
-          <div className="relative flex justify-center text-[10px] uppercase tracking-widest">
-            <span className="bg-white px-3 text-ink/40 font-bold">or</span>
-          </div>
-        </div>}
 
         <form className="space-y-3 mb-4" onSubmit={(event) => { event.preventDefault(); void submitAuth(); }}>
           {mode === 'signup' && (
@@ -316,14 +137,14 @@ export default function AuthModal({
             <input className="mt-1 w-full rounded-xl border border-border p-3 text-sm" type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={mode === 'signup' ? 8 : undefined} required value={password} onChange={(event) => setPassword(event.target.value)} />
           </label>}
           {authError && <p role="alert" className="text-xs text-red-600">{authError}</p>}
-          <button disabled={authBusy || loadingRole !== null} className="w-full py-3 rounded-xl bg-ink text-white text-sm font-bold" type="submit">{authBusy ? 'Please wait…' : mode === 'signup' ? 'Create account' : mode === 'reset' ? 'Send reset email' : 'Sign in with email'}</button>
+          <button disabled={authBusy} className="w-full py-3 rounded-xl bg-ink text-white text-sm font-bold" type="submit">{authBusy ? 'Please wait…' : mode === 'signup' ? 'Create account' : mode === 'reset' ? 'Send reset email' : 'Sign in with email'}</button>
           <div className="flex justify-between gap-3 text-xs">
             <button type="button" onClick={() => { setMode(mode === 'signup' ? 'signin' : 'signup'); setAuthError(''); }}>{mode === 'signup' ? 'Already have an account? Sign in' : 'Create an account'}</button>
             <button type="button" onClick={() => { setMode(mode === 'reset' ? 'signin' : 'reset'); setAuthError(''); }}>{mode === 'reset' ? 'Back to sign in' : 'Forgot password?'}</button>
           </div>
         </form>
         <button
-          disabled={authBusy || loadingRole !== null}
+          disabled={authBusy}
           onClick={() => void submitAuth(true)}
           className="w-full py-3.5 rounded-2xl bg-white border border-border text-ink text-sm font-bold hover:bg-stone-50 transition-all flex items-center justify-center gap-2.5 shadow-xs"
         >
@@ -335,7 +156,6 @@ export default function AuthModal({
           </svg>
           Continue with Google
         </button>
-        </>}
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 /* NestMate Admin Panel Official Stylesheet (Direct Design Reference) */
-:root {
+.nm-admin-root {
   --bg: #faf9f7;
   --sf: #fff;
   --sunk: #f5f4f2;
@@ -14,7 +14,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  .nm-admin-root:not([data-theme="light"]) {
     --bg: #0e0d0c;
     --sf: #1a1918;
     --sunk: #242321;
@@ -28,7 +28,7 @@
   }
 }
 
-:root[data-theme="dark"] {
+.nm-admin-root[data-theme="dark"] {
   --bg: #0e0d0c;
   --sf: #1a1918;
   --sunk: #242321;

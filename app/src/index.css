@@ -313,3 +313,14 @@
     opacity: 0.6;
   }
 }
+/* Readable focus-only global skip navigation. */
+body > .nm-skip-link:focus { background: #bc4023; color: #fff; }
+
+/* Keep mobile form focus readable without triggering automatic Safari zoom. */
+@media (max-width: 900px) {
+  :is(.nm-landing, .marketplace, .mp-dialog, [data-auth-dialog]) :is(input, select, textarea) {
+    font-size: 16px !important;
+  }
+  [data-auth-dialog] { overscroll-behavior: contain; scroll-padding-block: 24px; }
+  [data-auth-dialog] button { min-height: 44px; min-width: 44px; }
+}

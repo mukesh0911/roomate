@@ -555,6 +555,7 @@ export function canonicalSeekerFingerprint(seeker: any = {}): string {
     .sort()
     .map(k => `${k}:${q[k]}`);
   return JSON.stringify([
+    s.preferencesV2?.revision || 0,
     isUserMatchingCalibrated(s) ? 1 : 0,
     resolveSeekerBudget(s),
     norm(resolveSeekerCity(s)),

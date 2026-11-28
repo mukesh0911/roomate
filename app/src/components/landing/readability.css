@@ -1,0 +1,19 @@
+/* Keep the original layout and orange identity; small text needs AA contrast. */
+.nm-landing [class~="text-[#FF5A36]"],
+.nm-landing [class~="text-[#FF5A36]/80"] { color: #b53c20; }
+.nm-landing [class~="text-gray-400"],
+.nm-landing [class~="text-slate-400"],
+.nm-landing [class~="text-stone-400"],
+.nm-landing [class~="text-gray-500"] { color: #606873; }
+.nm-landing :is(a, button)[class~="bg-[#FF5A36]"] { background-color: #bc4023; }
+.nm-landing :is(a, button)[class~="bg-[#FF5A36]"]:hover { background-color: #a7331a; }
+.nm-landing [class~="hover:text-[#FF5A36]"]:hover { color: #b53c20; }
+
+@media (max-width: 1023px) {
+  .nm-landing button { min-height: 44px; min-width: 44px; }
+  .nm-landing input { min-height: 44px; }
+  .nm-landing .hero-date-dropdown,
+  .nm-landing .hero-budget-dropdown { padding-top: 0; padding-bottom: 0; }
+  .nm-landing :is(.hero-date-dropdown, .hero-budget-dropdown) > button { padding-block: 10px; }
+  .nm-landing #landing-mobile-navigation { padding-bottom: env(safe-area-inset-bottom, 0px); }
+}

@@ -56,11 +56,11 @@ export default function HeroSearchModule() {
   }, [isDateOpen, isBudgetOpen]);
 
   const budgetOptions = [
-    { label: 'Any budget', min: 0, max: 100000 },
+    { label: 'Any budget', min: 0, max: null },
     { label: 'Under ₹10,000', min: 0, max: 10000 },
     { label: '₹10,000 - ₹20,000', min: 10000, max: 20000 },
     { label: '₹20,000 - ₹35,000', min: 20000, max: 35000 },
-    { label: '₹35,000+', min: 35000, max: 100000 },
+    { label: '₹35,000+', min: 35000, max: null },
   ];
 
   const dateOptions = [
@@ -122,7 +122,7 @@ export default function HeroSearchModule() {
       city: detectedCity || rawQuery || '',
       localities: detectedLocality ? [detectedLocality] : (rawQuery ? [rawQuery] : []),
       budgetMin: selectedBudget.min,
-      budgetMax: selectedBudget.max,
+      budgetMax: selectedBudget.max ?? Number.MAX_SAFE_INTEGER,
       flatType: flatTypeForTab,
     });
 
@@ -130,9 +130,9 @@ export default function HeroSearchModule() {
       tab: activeTab === 'flatmates' ? 'roommates' : 'rooms',
       q: detectedLocality || (detectedCity ? '' : cityAreaQuery.trim()),
       min: String(selectedBudget.min),
-      max: String(selectedBudget.max),
       move: moveInDate,
     });
+    if (selectedBudget.max !== null) params.set('max', String(selectedBudget.max));
     if (detectedCity) {
       params.set('city', detectedCity);
     }
@@ -140,6 +140,12 @@ export default function HeroSearchModule() {
       params.delete('q');
     }
 
+    if (!['Any date', 'Flexible'].includes(moveInDate)) {
+      const date = new Date();
+      if (moveInDate === 'Within 15 days') date.setDate(date.getDate() + 15);
+      if (moveInDate === 'Next month') { date.setMonth(date.getMonth() + 2, 0); }
+      params.set('date', [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-'));
+    }
     navigate('/explore?' + params.toString());
   };
 
@@ -185,7 +191,7 @@ export default function HeroSearchModule() {
               type="text"
               value={cityAreaQuery}
               onChange={(e) => setCityAreaQuery(e.target.value)}
-              placeholder="Enter city, area or landmark"
+              placeholder="City or locality"
               className="w-full bg-transparent text-xs sm:text-sm font-medium text-[#1E2229] placeholder:text-gray-400 focus:outline-none truncate"
             />
           </div>
@@ -294,7 +300,7 @@ export default function HeroSearchModule() {
             ✓
           </div>
           <span className="text-[10px] text-gray-600 font-medium leading-tight">
-            Verified<br />listings
+            Identity<br />review
           </span>
         </div>
         <div className="flex flex-col items-center text-center">
@@ -302,7 +308,7 @@ export default function HeroSearchModule() {
             👥
           </div>
           <span className="text-[10px] text-gray-600 font-medium leading-tight">
-            Genuine<br />people
+            Member<br />profiles
           </span>
         </div>
         <div className="flex flex-col items-center text-center">
@@ -318,7 +324,7 @@ export default function HeroSearchModule() {
             🔒
           </div>
           <span className="text-[10px] text-gray-600 font-medium leading-tight">
-            Safe &amp;<br />private chat
+            Consent-based<br />chat
           </span>
         </div>
       </div>
@@ -329,13 +335,13 @@ export default function HeroSearchModule() {
           <div className="w-4 h-4 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-[10px] shrink-0">
             ✓
           </div>
-          <span className="truncate">Verified listings</span>
+          <span className="truncate">Identity review</span>
         </div>
         <div className="flex items-center gap-1.5 min-w-0">
           <div className="w-4 h-4 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center text-[10px] shrink-0">
             ✓
           </div>
-          <span className="truncate">Genuine people</span>
+          <span className="truncate">Member profiles</span>
         </div>
         <div className="flex items-center gap-1.5 min-w-0">
           <div className="w-4 h-4 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-[10px] shrink-0">
@@ -347,7 +353,7 @@ export default function HeroSearchModule() {
           <div className="w-4 h-4 rounded-full bg-teal-100 text-teal-600 flex items-center justify-center text-[10px] shrink-0">
             🛡
           </div>
-          <span className="truncate">Safe &amp; private chat</span>
+          <span className="truncate">Consent-based chat</span>
         </div>
       </div>
 

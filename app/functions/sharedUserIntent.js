@@ -1,4 +1,4 @@
-// Generated from src/lib/userIntent.ts (273dd6948a1c2171839a83ac41c912d70f8c26f3807a7ba054823415947d3ddf).
+// Generated from src/lib/userIntent.ts (2b25265b0c4fcd5d0a0ee43113d53101e21fc281a509477b8642b48998a50eef).
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -221,14 +221,14 @@ function resolveUserHousingIntent(user, userListings, options) {
   }
   let intents = [];
   let isFromCanonical = false;
-  if (user.housingPreferences && Array.isArray(user.housingPreferences.activeIntents) && user.housingPreferences.activeIntents.length > 0) {
+  if (user.housingPreferences && Array.isArray(user.housingPreferences.activeIntents)) {
     const valid = user.housingPreferences.activeIntents.filter(
       (i) => i === "find_room" || i === "team_up" || i === "have_room"
     );
     intents = Array.from(new Set(valid));
     isFromCanonical = true;
   }
-  if (intents.length === 0) {
+  if (intents.length === 0 && !isFromCanonical) {
     const rawIntentStr = typeof user.housingIntent === "string" && user.housingIntent.trim().length > 0 ? user.housingIntent.trim() : void 0;
     const rawSeekingType = typeof user.roommateSeekingType === "string" && user.roommateSeekingType.trim().length > 0 ? user.roommateSeekingType.trim() : void 0;
     const hasRoomBool = typeof user.hasRoom === "boolean" ? user.hasRoom : void 0;
@@ -265,7 +265,7 @@ function resolveUserHousingIntent(user, userListings, options) {
   if (explicitId) {
     const matchedExplicit = validCandidateListings.find((l) => l.id === explicitId);
     if (matchedExplicit) {
-      if (matchedExplicit.isLiveInRoom === true && ownerType !== "landlord") {
+      if (matchedExplicit.isLiveInRoom === true) {
         validLiveInListing = matchedExplicit;
       } else {
         validLiveInListing = void 0;
@@ -276,15 +276,15 @@ function resolveUserHousingIntent(user, userListings, options) {
   } else if (validCandidateListings.length > 1) {
     isListingAssociationAmbiguous = true;
     validLiveInListing = void 0;
-  } else if (validCandidateListings.length === 1 && validCandidateListings[0].isLiveInRoom === true && ownerType !== "landlord") {
+  } else if (validCandidateListings.length === 1 && validCandidateListings[0].isLiveInRoom === true) {
     validLiveInListing = validCandidateListings[0];
   } else {
     validLiveInListing = void 0;
   }
   const hasValidAvailableRoom = Boolean(validLiveInListing);
-  const claimsHaveRoom = intents.includes("have_room") || ownerType === "owner_flatmate";
-  const isLiveInHost = claimsHaveRoom && hasValidAvailableRoom && ownerType !== "landlord";
-  const isPropertyHost = role === "owner" && (ownerType === "landlord" || !isLiveInHost && !claimsHaveRoom);
+  const claimsHaveRoom = intents.includes("have_room") || !isFromCanonical && ownerType === "owner_flatmate";
+  const isLiveInHost = claimsHaveRoom && hasValidAvailableRoom;
+  const isPropertyHost = role === "owner" && !isLiveInHost && (ownerType === "landlord" || !claimsHaveRoom);
   const isLookingForRoom = intents.includes("find_room");
   const isTeamUpSeeker = intents.includes("team_up");
   const needsIntentCompletion = !isPropertyHost && intents.length === 0;

@@ -2,14 +2,49 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {createDiscoveryGateway,projectPlace}=require('./discoveryGateway');
 class HttpsError extends Error {constructor(code,message){super(message);this.code=code;}}
+test('statistics report actual aggregate counts including zero',async()=>{
+ const gateway=createDiscoveryGateway({getDb:()=>({collection:name=>({where:()=>({count:()=>({get:async()=>({data:()=>({count:name==='users'?0:7})})})})})}),HttpsError});
+ assert.deepEqual(await gateway.read({data:{action:'stats'}}),{usersCount:0,listingsCount:7});
+});
+test('statistics query failures never fabricate community counts',async()=>{
+ const gateway=createDiscoveryGateway({getDb:()=>({collection:()=>({where:()=>({count:()=>({get:async()=>{throw Error('aggregate unavailable');}})})})}),HttpsError});
+ await assert.rejects(gateway.read({data:{action:'stats'}}),{code:'unavailable'});
+});
 function harness(extra={}) {
  const reads={};
- const member={name:'Member',status:'active',onboardingComplete:true,roommateDiscoveryEnabled:true,housingPreferences:{activeIntents:['team_up']}};
+ const member={city:'Pune',localities:['Baner'],name:'Member',status:'active',onboardingComplete:true,roommateDiscoveryEnabled:true,housingPreferences:{activeIntents:['team_up']}};
  const records={'users/a':{...member},'users/b':{...member,email:'private',quiz:{secret:'private'},unknown:{private:true}},'listings/room':{ownerId:'b',title:'Room',status:'active',monthlyRent:12000,ownerName:'legacy identity',contact:'private',unknown:'private'},...extra};
  const snap=path=>({id:path.split('/').at(-1),exists:!!records[path],data:()=>records[path]});
  const query=(collection,filters=[],after=null,cap=null)=>({where:(key,_op,value)=>query(collection,[...filters,[key,value]],after,cap),orderBy:()=>query(collection,filters,after,cap),startAfter:(cursor)=>query(collection,filters,cursor.id,cap),limit:(n)=>query(collection,filters,after,n),get:async()=>{let keys=Object.keys(records).filter(path=>path.startsWith(collection+'/')&&filters.every(([key,value])=>records[path][key]===value));if(after){const idx=keys.indexOf(collection+'/'+after);keys=idx>=0?keys.slice(idx+1):keys;}if(cap!=null)keys=keys.slice(0,cap);const docs=keys.map(snap);return{docs,empty:!docs.length,size:docs.length};}});
  return {records,reads,...createDiscoveryGateway({getDb:()=>({doc:path=>({get:async()=>{reads[path]=(reads[path]||0)+1;return snap(path);}}),collection:name=>query(name)}),HttpsError})};
 }
+test('legacy discovery hides marked demo owners and inventory without deleting records',async()=>{
+ for(const flag of ['isDemo','isMock']) {
+  const h=harness();h.records['users/b'][flag]=true;
+  assert.deepEqual((await h.read({data:{action:'places'}})).records,[]);
+  await assert.rejects(h.read({data:{action:'place',id:'room'}}),{code:'not-found'});
+  await assert.rejects(h.read({auth:{uid:'a'},data:{action:'person',id:'b'}}),{code:'permission-denied'});
+  assert.equal(h.records['listings/room'].title,'Room');
+  delete h.records['users/b'][flag];h.records['listings/room'][flag]=true;
+  assert.deepEqual((await h.read({data:{action:'places'}})).records,[]);
+ }
+});
+test('V2 deep links reject demo/mock inventory and publishers while preserving live records',async()=>{
+ const {createDiscoveryV2}=require('./discoveryV2'),now=Date.now();
+ const records={'discoveryConfig/v2':{ready:true},'users/b':{name:'Real member',status:'active'},'listings/room':{ownerId:'b',title:'Live room',status:'active',monthlyRent:12345,lastConfirmedAt:{toMillis:()=>now}}};
+ const service=createDiscoveryV2({getDb:()=>({doc:path=>({get:async()=>({exists:!!records[path],data:()=>records[path]})})}),HttpsError,now:()=>now});
+ assert.equal((await service.read({data:{action:'place',id:'room'}})).record.title,'Live room');
+ for(const flag of ['isDemo','isMock']) {
+  records['listings/room'][flag]=true;
+  await assert.rejects(service.read({data:{action:'place',id:'room'}}),{code:'not-found'});
+  delete records['listings/room'][flag];records['users/b'][flag]=true;
+  await assert.rejects(service.read({data:{action:'place',id:'room'}}),{code:'not-found'});
+  delete records['users/b'][flag];
+ }
+ records['listings/mock_room']={...records['listings/room']};
+ await assert.rejects(service.read({data:{action:'place',id:'mock_room'}}),{code:'not-found'});
+ assert.equal(records['listings/room'].monthlyRent,12345);
+});
 test('physical projection excludes identity anonymously and all unknown private fields',()=>{
  const projected=projectPlace('room',{ownerId:'b',ownerName:'Secret',email:'secret',address:'exact',monthlyRent:12000,nested:{secret:true}},false);
  assert.equal(projected.monthlyRent,12000);
@@ -19,7 +54,7 @@ test('anonymous people and incomplete members are denied',async()=>{
  const h=harness({'users/c':{status:'active',onboardingComplete:false}});
  await assert.rejects(h.read({data:{action:'people'}}),{code:'unauthenticated'});
  await assert.rejects(h.read({auth:{uid:'c'},data:{action:'people'}}),{code:'permission-denied'});
- await assert.rejects(h.interaction({auth:{uid:'c'},data:{targetUid:'b',listingId:'room'}}),{code:'permission-denied'});
+ assert.equal((await h.interaction({auth:{uid:'c'},data:{targetUid:'b',listingId:'room'}})).accepted,false);
 });
 test('public person response exposes neither raw quiz nor future private fields',async()=>{
  const h=harness();const {record}=await h.read({auth:{uid:'a'},data:{action:'person',id:'b'}});
@@ -62,7 +97,7 @@ test('a page shares repeated owner/viewer reads only within that request and pre
 
 test('inline raster images remain complete across discovery and peer projections',async()=>{
  const avatar='data:image/avif;base64,'+Buffer.alloc(6000,1).toString('base64');
- const h=harness({'users/b':{name:'Member',status:'active',onboardingComplete:true,roommateDiscoveryEnabled:true,housingPreferences:{activeIntents:['team_up']},avatar}});
+ const h=harness({'users/b':{name:'Member',city:'Pune',localities:['Baner'],status:'active',onboardingComplete:true,roommateDiscoveryEnabled:true,housingPreferences:{activeIntents:['team_up']},avatar}});
  assert.equal((await h.read({auth:{uid:'a'},data:{action:'person',id:'b'}})).record.avatar,avatar);
  assert.equal((await h.read({auth:{uid:'a'},data:{action:'place',id:'room'}})).record.ownerAvatar,avatar);
  assert.equal((await h.interaction({auth:{uid:'a'},data:{targetUid:'b',listingId:'room'}})).identity.avatar,avatar);
@@ -83,15 +118,15 @@ test('foreign, mismatched and fabricated rooms never disclose private peer ident
 
 test('people discovery includes active accounts that omit status and excludes suspended accounts across cursor pages',async()=>{
  const h=harness({
-  'users/a':{name:'Viewer',status:'active',onboardingComplete:true,roommateDiscoveryEnabled:true,city:'Bengaluru'},
-  'users/b':{name:'Neha',onboardingComplete:true,roommateDiscoveryEnabled:true,city:'Bengaluru',housingPreferences:{activeIntents:['team_up']}},
-  'users/c':{name:'Rohan',onboardingComplete:true,roommateDiscoveryEnabled:true,city:'Bengaluru',housingPreferences:{activeIntents:['team_up']}},
-  'users/d':{name:'Blocked',status:'suspended',onboardingComplete:true,roommateDiscoveryEnabled:true,city:'Bengaluru',housingPreferences:{activeIntents:['team_up']}},
+  'users/a':{name:'Viewer',status:'active',onboardingComplete:true,roommateDiscoveryEnabled:true,city:'Bengaluru',localities:['Koramangala']},
+  'users/b':{name:'Neha',onboardingComplete:true,roommateDiscoveryEnabled:true,city:'Bengaluru',localities:['Koramangala'],housingPreferences:{activeIntents:['team_up']}},
+  'users/c':{name:'Rohan',onboardingComplete:true,roommateDiscoveryEnabled:true,city:'Bengaluru',localities:['Koramangala'],housingPreferences:{activeIntents:['team_up']}},
+  'users/d':{name:'Blocked',status:'suspended',onboardingComplete:true,roommateDiscoveryEnabled:true,city:'Bengaluru',localities:['Koramangala'],housingPreferences:{activeIntents:['team_up']}},
  });
- const page1=await h.read({auth:{uid:'a'},data:{action:'people',city:'Bengaluru',limit:2}});
+ const page1=await h.read({auth:{uid:'a'},data:{action:'people',city:'Bengaluru',localities:['Koramangala'],limit:2}});
  assert.deepEqual(page1.records.map(r=>r.uid),['b']);
  assert.equal(page1.cursor,'b');
- const page2=await h.read({auth:{uid:'a'},data:{action:'people',city:'Bengaluru',cursor:page1.cursor,limit:5}});
+ const page2=await h.read({auth:{uid:'a'},data:{action:'people',city:'Bengaluru',localities:['Koramangala'],cursor:page1.cursor,limit:5}});
  assert.deepEqual(page2.records.map(r=>r.uid),['c']);
 });
 
@@ -109,4 +144,16 @@ test('application-backed listingPairs unlock interaction when selected and respe
  h.records['users/b'].communicationRevokedAt={a:{toMillis:()=>9000}};
  const revoked=await h.interaction({auth:{uid:'a'},data:{targetUid:'b',listingId:'room'}});
  assert.equal(revoked.accepted,false);
+});
+
+test('legacy callable cannot expose a V2 listing or resident identity while publisher review is invalid', async () => {
+  for (const verified of [false, undefined]) {
+    const h = harness(); h.records['users/b'].isVerified = verified; h.records['users/b'].housingPreferences = { activeIntents: ['have_room'], associatedListingId: 'room' };
+    Object.assign(h.records['listings/room'], { publicationVersion: 2, contentApprovedVersion: 'approved', ownerVerified: true, isLiveInRoom: true, lastConfirmedAt: { seconds: Math.floor(Date.now()/1000) } });
+    await assert.rejects(h.read({ data: { action: 'place', id: 'room' } }), { code: 'not-found' });
+    await assert.rejects(h.interaction({ auth: { uid: 'a' }, data: { targetUid: 'b', listingId: 'room' } }), { code: 'permission-denied' });
+    h.records['users/b'].isVerified = true; delete h.records['listings/room'].contentApprovedVersion;
+    await assert.rejects(h.read({ data: { action: 'place', id: 'room' } }), { code: 'not-found' });
+  }
+  const legacy = harness(); assert.equal((await legacy.read({ data: { action: 'place', id: 'room' } })).record.id, 'room');
 });

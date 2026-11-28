@@ -2,7 +2,9 @@
 
 Room and roommate discovery with consent-based messaging and independent listing applications.
 
-Implementation is in progress. [Current acceptance and remaining work](docs/workflow-correction/ACCEPTANCE_STATUS.md) is the release-status source of truth. Local verification does not authorize deployment or production migrations.
+Implementation is in progress. See the [current launch execution and release gates](docs/production-readiness-v2/launch-execution-2026-11-27.md) and [readiness report](docs/production-readiness-v2/20-readiness-report.md). Earlier workflow acceptance remains historical evidence. Production promotion requires verified staging acceptance and its explicit release marker.
+
+The user-requested [fresh live start](docs/production-readiness-v2/live-reset-and-launch-2026-11-27.md) is deployed at [NestMate](https://nestmate-eb562.web.app). Previous app accounts and user data were cleared; all 30 backend Functions, current security rules and the application are deployed. Public discovery and signup-form checks pass. Administrator enrollment awaits the user's selected email; signed-in real-member acceptance and the broader release gates remain outstanding.
 
 ## Project layout
 

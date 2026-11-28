@@ -70,22 +70,22 @@ describe('roleNavigation utilities', () => {
   });
 
   describe('resolvePostRoomAction (Unified Account & Listing Creation)', () => {
-    it('prompts auth with redirect to /explore?post=1 when unauthenticated', () => {
+    it('prompts auth with redirect to /listings?new=1 when unauthenticated', () => {
       const action = resolvePostRoomAction(false, null);
       expect(action.type).toBe('auth_prompt');
-      expect(action.path).toBe('/explore?post=1');
+      expect(action.path).toBe('/listings?new=1');
     });
 
-    it('navigates directly to /explore?post=1 for Owners', () => {
+    it('navigates directly to /listings?new=1 for Owners', () => {
       const action = resolvePostRoomAction(true, 'owner');
       expect(action.type).toBe('navigate_new_listing');
-      expect(action.path).toBe('/explore?post=1');
+      expect(action.path).toBe('/listings?new=1');
     });
 
-    it('navigates seamlessly to /explore?post=1 for Seekers without requiring role switch', () => {
+    it('navigates seamlessly to /listings?new=1 for Seekers without requiring role switch', () => {
       const action = resolvePostRoomAction(true, 'seeker');
       expect(action.type).toBe('navigate_new_listing');
-      expect(action.path).toBe('/explore?post=1');
+      expect(action.path).toBe('/listings?new=1');
     });
   });
 
@@ -101,8 +101,8 @@ describe('roleNavigation utilities', () => {
 
   describe('onboarding return destinations', () => {
     it('preserves valid local destinations and rejects unsafe or looping paths', () => {
-      expect(getSafeReturnDestination('/edit-listing/new')).toBe('/edit-listing/new');
-      expect(getSafeReturnDestination('/room/room-1?source=cta')).toBe('/room/room-1?source=cta');
+      expect(getSafeReturnDestination('/listings?new=1')).toBe('/listings?new=1');
+      expect(getSafeReturnDestination('/explore?room=room-1&source=cta')).toBe('/explore?room=room-1&source=cta');
       expect(getSafeReturnDestination('https://example.com')).toBeNull();
       expect(getSafeReturnDestination('//example.com')).toBeNull();
       expect(getSafeReturnDestination('/login')).toBeNull();
@@ -110,7 +110,7 @@ describe('roleNavigation utilities', () => {
     });
 
     it('uses the return destination first, otherwise follows the selected intent', () => {
-      expect(getPostOnboardingDestination('find_room', '/edit-listing/new')).toBe('/edit-listing/new');
+      expect(getPostOnboardingDestination('find_room', '/listings?new=1')).toBe('/listings?new=1');
       expect(getPostOnboardingDestination('find_room')).toBe('/explore?tab=rooms');
       expect(getPostOnboardingDestination('team_up')).toBe('/explore?tab=roommates');
     });

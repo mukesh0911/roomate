@@ -31,7 +31,7 @@ export default function FinalCTASection() {
           </h2>
 
           <p className="text-[13px] sm:text-base text-gray-600 mb-5 sm:mb-8 leading-relaxed max-w-xs sm:max-w-md">
-            Join thousands who are already living better with NestMate.
+            Find a room and people that fit your next chapter.
           </p>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3.5 w-full sm:w-auto max-w-xs sm:max-w-none">

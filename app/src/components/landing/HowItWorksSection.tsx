@@ -4,26 +4,26 @@ export default function HowItWorksSection() {
   const steps = [
     {
       num: '1',
-      title: 'Create Your Profile',
-      desc: 'Sign up and verify your identity.',
+      title: 'Explore First',
+      desc: 'Browse available rooms without signing up.',
       illustration: LANDING_ASSETS.illustrations.createProfile,
     },
     {
       num: '2',
-      title: 'Explore Options',
-      desc: 'Browse rooms, PGs or roommates.',
+      title: 'Add Your Preferences',
+      desc: 'Share what matters when you are ready.',
       illustration: LANDING_ASSETS.illustrations.exploreOptions,
     },
     {
       num: '3',
       title: 'Find Your Match',
-      desc: 'Connect with people who fit your lifestyle.',
+      desc: 'Introduce yourself and chat after consent.',
       illustration: LANDING_ASSETS.illustrations.findYourMatch,
     },
     {
       num: '4',
-      title: 'Move In Happily',
-      desc: 'Start your next chapter!',
+      title: 'Find Your Next Home',
+      desc: 'Arrange a viewing and confirm the details together.',
       illustration: LANDING_ASSETS.illustrations.moveInHappily,
     },
   ];

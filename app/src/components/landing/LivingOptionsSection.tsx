@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { LANDING_ASSETS } from '@/lib/landingAssets';
 import { useStore } from '@/store/useStore';
 
@@ -26,21 +26,16 @@ export default function LivingOptionsSection() {
       desc: 'Managed stays, hassle-free.',
       image: LANDING_ASSETS.photos.pgHostel,
       filter: { flatType: ['PG', 'Hostel'] },
-      destination: '/explore?tab=pg',
+      destination: '/explore?tab=rooms&category=pg',
     },
     {
       title: 'Coliving Spaces',
       desc: 'Live, work and belong.',
       image: LANDING_ASSETS.photos.colivingSpace,
       filter: { flatType: ['Coliving', 'PG', 'Shared Room'] },
-      destination: '/explore?tab=pg&propertyType=coliving',
+      destination: '/explore?tab=rooms&category=pg',
     },
   ];
-
-  const handleCardClick = (option: typeof options[0]) => {
-    updateFilters(option.filter);
-    navigate(option.destination);
-  };
 
   return (
     <section className="py-8 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-[1280px] mx-auto">
@@ -66,9 +61,10 @@ export default function LivingOptionsSection() {
       {/* MOBILE: 2x2 Grid of Category Cards (Exact match to reference mockup) */}
       <div className="grid grid-cols-2 gap-2.5 md:hidden">
         {options.map((opt, idx) => (
-          <div
+          <Link
             key={idx}
-            onClick={() => handleCardClick(opt)}
+            to={opt.destination}
+            onClick={() => updateFilters(opt.filter)}
             className="group bg-white rounded-2xl p-2 shadow-xs border border-gray-100 transition-all duration-300 cursor-pointer flex flex-col text-left"
           >
             {/* Image container */}
@@ -100,16 +96,17 @@ export default function LivingOptionsSection() {
                 <span className="text-[10px] leading-none">↗</span>
               </div>
             </div>
-          </div>
+          </Link>
         ))}
       </div>
 
       {/* DESKTOP (>= md): Original 4-col grid untouched */}
       <div className="hidden md:grid md:grid-cols-4 gap-5">
         {options.map((opt, idx) => (
-          <div
+          <Link
             key={idx}
-            onClick={() => handleCardClick(opt)}
+            to={opt.destination}
+            onClick={() => updateFilters(opt.filter)}
             className="group bg-white rounded-2xl p-2.5 shadow-sm hover:shadow-md border border-gray-100 transition-all duration-300 cursor-pointer flex flex-col"
           >
             {/* Image container */}
@@ -141,7 +138,7 @@ export default function LivingOptionsSection() {
                 <span className="text-sm leading-none">→</span>
               </div>
             </div>
-          </div>
+          </Link>
         ))}
       </div>
     </section>

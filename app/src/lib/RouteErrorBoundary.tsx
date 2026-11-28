@@ -15,7 +15,7 @@ export class RouteErrorBoundary extends Component<{ children: ReactNode }, { fai
   render() {
     if (this.state.failed) {
       return (
-        <main role="alert" style={{ padding: '2rem', maxWidth: '36rem', margin: 'auto' }}>
+        <main id="main-content" tabIndex={-1} role="alert" style={{ padding: '2rem', maxWidth: '36rem', margin: 'auto' }}>
           <h1>This page couldn’t load</h1>
           <p>Reload the page to try again. If the problem continues, return to the home page.</p>
           <button onClick={() => window.location.reload()}>Reload page</button>{' '}

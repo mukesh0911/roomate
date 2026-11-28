@@ -39,16 +39,16 @@ describe('E2E Owner & Seeker Unified User Journey Verification', () => {
   });
 
   describe('Scenario 3: Seeker Access to "Post a Room" Without Logging Out', () => {
-    it('navigates seamlessly to /explore?post=1 without requiring role switch in Settings', () => {
+    it('navigates seamlessly to /listings?new=1 without requiring role switch in Settings', () => {
       const action = resolvePostRoomAction(true, seekerUser.role);
       expect(action.type).toBe('navigate_new_listing');
-      expect(action.path).toBe('/explore?post=1');
+      expect(action.path).toBe('/listings?new=1');
     });
 
-    it('prompts unauthenticated users to log in with direct /explore?post=1 redirect', () => {
+    it('prompts unauthenticated users to log in with direct /listings?new=1 redirect', () => {
       const action = resolvePostRoomAction(false, null);
       expect(action.type).toBe('auth_prompt');
-      expect(action.path).toBe('/explore?post=1');
+      expect(action.path).toBe('/listings?new=1');
     });
   });
 
@@ -75,12 +75,12 @@ describe('E2E Owner & Seeker Unified User Journey Verification', () => {
       expect(listingPayload.monthlyRent).toBeGreaterThan(0);
     });
 
-    it('both Owner and Seeker enter the identical creation route /explore?post=1', () => {
+    it('both Owner and Seeker enter the identical creation route /listings?new=1', () => {
       const seekerAction = resolvePostRoomAction(true, seekerUser.role);
       const ownerAction = resolvePostRoomAction(true, ownerUser.role);
 
-      expect(seekerAction.path).toBe('/explore?post=1');
-      expect(ownerAction.path).toBe('/explore?post=1');
+      expect(seekerAction.path).toBe('/listings?new=1');
+      expect(ownerAction.path).toBe('/listings?new=1');
     });
   });
 

@@ -1,3 +1,4 @@
+import type {PreferenceAnswer} from '@/lib/preferenceSchema';
 import { useState, useEffect, useCallback, useSyncExternalStore } from 'react';
 import {
   signOut,
@@ -10,7 +11,7 @@ import {
   sendPasswordResetEmail,
   type User as FirebaseUser,
 } from 'firebase/auth';
-import { doc, setDoc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, runTransaction, getDoc, onSnapshot, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { useStore } from '@/store/useStore';
 import { hydrateOwnProfile, savePrivateUserData } from '@/lib/privateUserData';
@@ -43,17 +44,18 @@ async function persistPublicUser(
     await savePrivateUserData(uid, privateFields);
   }
   const { phone: _p, email: _e, workEmail: _w, ...rest } = data;
-  await setDoc(
-    doc(db, 'users', uid),
-    {
+  // Concurrent signup/session recovery must never overwrite an existing profile.
+  await runTransaction(db, async transaction => {
+    const ref = doc(db, 'users', uid);
+    if ((await transaction.get(ref)).exists()) return;
+    transaction.set(ref, {
       ...rest,
       phone: '',
       email: '',
       workEmail: '',
       updatedAt: serverTimestamp(),
-    },
-    { merge: true }
-  );
+    });
+  });
 }
 
 declare global {
@@ -63,6 +65,7 @@ declare global {
 }
 
 export interface UserProfile {
+  preferencesV2?: {schemaVersion:2;revision:number;answers:Record<string,PreferenceAnswer>};
   uid: string;
   phone: string;
   name: string;
@@ -83,6 +86,9 @@ export interface UserProfile {
   avatar: string;
   geoLocation?: { lat: number; lng: number; formattedAddress?: string } | null;
   quizAnswers: Record<string, string>;
+  personalLifestyle?: { version: 1; answers: Record<string, string> };
+  occupancyPreference?: string;
+  preferencesComplete?: boolean;
   onboardingComplete: boolean;
   isPremium: boolean;
   isVerified: boolean;
@@ -133,6 +139,7 @@ interface AuthSingletonState {
   error: string | null;
 }
 
+let stopProfileSnapshot: (() => void) | null = null;
 let authSingleton: AuthSingletonState = {
   user: auth.currentUser,
   profile: null,
@@ -182,6 +189,7 @@ function initSharedAuthListener() {
   onAuthStateChanged(
     auth,
     async (firebaseUser) => {
+      stopProfileSnapshot?.(); stopProfileSnapshot = null;
       const generation = ++authLoadGeneration;
       const isCurrent = () => generation === authLoadGeneration && auth.currentUser?.uid === firebaseUser?.uid;
 
@@ -206,8 +214,9 @@ function initSharedAuthListener() {
             return;
           }
 
-          if (profileSnap && profileSnap.exists()) {
-            const data = profileSnap.data() as UserProfile;
+          if (!profileSnap) throw new Error('Your account could not be read. Retry without creating another account.');
+          if (profileSnap.exists()) {
+            const data = { ...profileSnap.data(), uid: firebaseUser.uid } as UserProfile;
             const googlePhoto = extractGooglePhoto(firebaseUser);
             if (googlePhoto && (!data.avatar || data.avatar.trim() === '' || data.avatar.includes('dicebear'))) {
               data.avatar = googlePhoto;
@@ -284,9 +293,11 @@ function initSharedAuthListener() {
                   return;
                 }
                 const hydrated = await hydrateOwnProfile({ ...newProfile, phone, email }).catch(() => newProfile);
+                if (!isCurrent()) return;
                 if (safetyTimer) clearTimeout(safetyTimer);
                 setAuthSingleton({ user: firebaseUser, profile: hydrated, isLoading: false, error: null });
               } catch (healErr) {
+                if (!isCurrent()) return;
                 console.warn('Self-healing fallback user profile note:', healErr);
                 if (safetyTimer) clearTimeout(safetyTimer);
                 setAuthSingleton({ user: firebaseUser, profile: null, isLoading: false, error: null });
@@ -298,16 +309,34 @@ function initSharedAuthListener() {
           setAuthSingleton({ user: null, profile: null, isLoading: false, error: null });
         }
       } catch (err: any) {
+        if (!isCurrent()) return;
         if (safetyTimer) clearTimeout(safetyTimer);
         console.error('Unable to read user profile during auth load:', err);
         setAuthSingleton({ user: firebaseUser, profile: null, isLoading: false, error: 'Unable to load profile data. Please refresh or contact support.' });
       } finally {
+        if (firebaseUser && isCurrent()) {
+          let snapshotVersion = 0;
+          try {
+            stopProfileSnapshot = onSnapshot(doc(db, 'users', firebaseUser.uid), async snapshot => {
+              const version = ++snapshotVersion;
+              if (!isCurrent()) return;
+              if (!snapshot.exists()) {
+                setAuthSingleton({ profile: null, isLoading: false, error: 'Your profile is unavailable. Please refresh or contact support.' });
+                return;
+              }
+              const data = await hydrateOwnProfile({ ...snapshot.data(), uid: firebaseUser.uid } as UserProfile).catch(() => ({ ...snapshot.data(), uid: firebaseUser.uid } as UserProfile));
+              if (isCurrent() && version === snapshotVersion) setAuthSingleton({ profile: data, error: null, isLoading: false });
+            }, error => { if (isCurrent()) setAuthSingleton({ ...(['permission-denied','unauthenticated'].includes(error.code) ? { profile: null } : {}), error: 'Account updates could not refresh. Retry or contact support.' }); });
+          } catch { /* The initial authenticated read remains available if the listener cannot start. */ }
+        }
         if (generation === authLoadGeneration && authSingleton.isLoading) {
           setAuthSingleton({ isLoading: false });
         }
       }
     },
     (err) => {
+      ++authLoadGeneration;
+      stopProfileSnapshot?.(); stopProfileSnapshot = null;
       if (safetyTimer) clearTimeout(safetyTimer);
       console.warn('[useAuth] onAuthStateChanged error:', err);
       setAuthSingleton({ user: null, profile: null, isLoading: false, error: null });

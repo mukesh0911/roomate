@@ -99,7 +99,7 @@ describe('Phase 2 — Final Security & Occupancy Verification Regression Suite',
   // ---------------------------------------------------------------------------
   // Req 3.4: Commercial landlord excluded even with a private-room listing
   // ---------------------------------------------------------------------------
-  it('Req 3.4: Commercial landlord is excluded even with a private-room listing', () => {
+  it('Req 3.4: Explicit residence and an active linked room override a legacy landlord label', () => {
     const privateRoomListing: ListingVerificationContext = {
       id: 'list_commercial_pvt',
       ownerId: 'commercial_landlord_uid',
@@ -107,7 +107,7 @@ describe('Phase 2 — Final Security & Occupancy Verification Regression Suite',
       isDeleted: false,
       roomType: 'Private room',
       partnersNeeded: 1,
-      isLiveInRoom: true, // Even if landlord claims live-in room
+      isLiveInRoom: true, // Explicit residence declaration for this home
     };
 
     const commercialLandlord = {
@@ -123,10 +123,10 @@ describe('Phase 2 — Final Security & Occupancy Verification Regression Suite',
     };
 
     const resolved = resolveUserHousingIntent(commercialLandlord, [privateRoomListing]);
-    expect(resolved.isPropertyHost).toBe(true);
-    expect(resolved.isLiveInHost).toBe(false);
-    expect(resolved.isDiscoveryEligible).toBe(false);
-    expect(resolved.discoveryIneligibilityReason).toBe('commercial_landlord_only');
+    expect(resolved.isPropertyHost).toBe(false);
+    expect(resolved.isLiveInHost).toBe(true);
+    expect(resolved.isDiscoveryEligible).toBe(true);
+    expect(resolved.discoveryIneligibilityReason).toBeUndefined();
   });
 
   // ---------------------------------------------------------------------------

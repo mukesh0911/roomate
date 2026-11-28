@@ -15,11 +15,11 @@ export default function StatsStrip() {
         const res = await readDiscovery({ action: 'stats' });
         if (!mounted) return;
         setStatsData({
-          usersCount: typeof res?.usersCount === 'number' && res.usersCount > 0 ? res.usersCount : null,
-          listingsCount: typeof res?.listingsCount === 'number' && res.listingsCount > 0 ? res.listingsCount : null,
+          usersCount: typeof res?.usersCount === 'number' && res.usersCount >= 0 ? res.usersCount : null,
+          listingsCount: typeof res?.listingsCount === 'number' && res.listingsCount >= 0 ? res.listingsCount : null,
         });
       } catch {
-        // Fallback to platform benchmarks without firing forbidden direct client queries
+        // Unknown counts remain unavailable until the public aggregate succeeds.
       }
     }
     const handle = typeof window !== 'undefined' && 'requestIdleCallback' in window
@@ -40,15 +40,15 @@ export default function StatsStrip() {
     {
       value: statsData.usersCount !== null
         ? `${statsData.usersCount.toLocaleString()}`
-        : '500+',
-      label: 'Registered Profiles',
+        : 'Unavailable',
+      label: 'Active Accounts',
       icon: Users,
       iconBg: 'bg-blue-50 text-blue-600',
     },
     {
       value: statsData.listingsCount !== null
         ? `${statsData.listingsCount.toLocaleString()}`
-        : '150+',
+        : 'Unavailable',
       label: 'Active Listing Records',
       icon: Home,
       iconBg: 'bg-orange-50 text-[#FF5A36]',
@@ -86,7 +86,7 @@ export default function StatsStrip() {
                     <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
                   <div className="min-w-0 text-left">
-                    <div className="text-base sm:text-2xl font-bold text-[#1E2229] tracking-tight">
+                    <div className="text-sm sm:text-2xl font-bold text-[#1E2229] tracking-tight break-words">
                       {stat.value}
                     </div>
                     <div className="text-[10px] sm:text-xs text-gray-500 font-medium leading-tight mt-0.5 truncate">

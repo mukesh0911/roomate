@@ -4,12 +4,14 @@ const fake = vi.hoisted(() => ({
   getDocs: vi.fn(), getDoc: vi.fn(), addDoc: vi.fn(), updateDoc: vi.fn(),
   deleteDoc: vi.fn(), transaction: vi.fn(), batch: vi.fn(),
   upload: vi.fn(), getDownloadURL: vi.fn(), getBlob: vi.fn(),
-  onSnapshot: vi.fn(), context: vi.fn(), gatewayPage: vi.fn(),
+  onSnapshot: vi.fn(), context: vi.fn(), gatewayPage: vi.fn(), sendRequest: vi.fn(),
+  manageListing: vi.fn(), reviewIdentity: vi.fn(),
   auth: { currentUser: { uid: 'me', displayName: 'Me' } },
 }));
 vi.mock('./discoveryGateway', async original => ({
   ...await original<typeof import('./discoveryGateway')>(),
-  gatewayPage: fake.gatewayPage, getInteractionContext: fake.context,
+  gatewayPage: fake.gatewayPage, getInteractionContext: fake.context, sendConnectionRequestCallable: fake.sendRequest,
+  manageListingV2: fake.manageListing, reviewPublisherIdentityV2: fake.reviewIdentity,
 }));
 vi.mock('./firebase', () => ({ db: {}, storage: {}, auth: fake.auth }));
 vi.mock('firebase/storage', () => ({
@@ -45,6 +47,8 @@ const page = (docs: unknown[]) => ({ docs, empty: docs.length === 0 });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  fake.manageListing.mockResolvedValue({listingId:"new",version:"revision-1",status:"draft"});
+  fake.reviewIdentity.mockResolvedValue({reviewId:"review-1"});
   fake.context.mockResolvedValue({ active: true, blocked: false, accepted: true, identity: { uid: 'peer', name: 'Peer' } });
   fake.gatewayPage.mockImplementation(async (_action, _cursor, size) => { const result = await fake.getDocs({ constraints: [{ limit: size }] }); return { ...result, scanned: result.docs.length, cursor: result.docs.at(-1)?.id, hasMore: result.docs.length >= size }; });
   fake.batch.mockReturnValue({ set: vi.fn(), commit: vi.fn().mockResolvedValue(undefined) });
@@ -227,30 +231,18 @@ describe('production readiness backend behavior', () => {
     expect(fake.updateDoc).toHaveBeenCalledWith('listings/r', expect.objectContaining({ images: [] }));
   });
 
-  it('commits quota, new history and recipient event in one transaction', async () => {
-    fake.getDocs.mockResolvedValue(page([]));
-    const transaction = { get: vi.fn(async (ref: string) => ref.startsWith('users/') ? { exists: () => true, data: () => ({ connectsUsed: 0, status: 'active' }) } : { exists: () => false }), set: vi.fn(), update: vi.fn() };
-    fake.transaction.mockImplementation(callback => callback(transaction));
-    await expect(sendConnectionRequestBackend('other')).resolves.toBe('new');
-    expect(transaction.update).toHaveBeenCalledWith('users/me', expect.objectContaining({ connectsUsed: 1, lastConnectionId: 'new' }));
-    expect(transaction.set).toHaveBeenCalledWith('notifications/new_pending', expect.objectContaining({ userId: 'other', connectionId: 'new' }));
-    expect(fake.addDoc).not.toHaveBeenCalled();
-    expect(fake.deleteDoc).not.toHaveBeenCalled();
+  it('delegates request creation to the authoritative service without writing counters locally', async () => {
+    fake.sendRequest.mockResolvedValueOnce({ connectionId: 'new', reused: false });
+    await expect(sendConnectionRequestBackend('other', 'room', { note: 'Hello from me' })).resolves.toBe('new');
+    expect(fake.sendRequest).toHaveBeenCalledWith({ toUserId: 'other', listingId: 'room', note: 'Hello from me' });
+    expect(fake.transaction).not.toHaveBeenCalled();
+    expect(fake.updateDoc).not.toHaveBeenCalled();
   });
 
-  it('reconciles a losing request transaction without charging another allowance', async () => {
-    fake.getDocs.mockResolvedValue(page([]));
-    const existing = { id: 'reverse-winner', exists: () => true, data: () => ({ fromUserId: 'other', toUserId: 'me', status: 'pending' }) };
-    const tx = {
-      get: vi.fn(async (ref: string) => ref.startsWith('users/')
-        ? { exists: () => true, data: () => ({ status: 'active', connectsUsed: 0 }) }
-        : ref.startsWith('connectionPairs/') ? { exists: () => true, data: () => ({ connectionId: 'reverse-winner' }) } : existing), set: vi.fn(), update: vi.fn()
-    };
-    fake.transaction.mockRejectedValueOnce(Object.assign(new Error('Competing request committed'), { code: 'permission-denied' }))
-      .mockImplementationOnce(callback => callback(tx));
-    await expect(sendConnectionRequestBackend('other')).resolves.toBe('reverse-winner');
-    expect(fake.transaction).toHaveBeenCalledTimes(2);
-    expect(tx.set).not.toHaveBeenCalled(); expect(tx.update).not.toHaveBeenCalled();
+  it('reuses the server result for competing requests without browser quota writes', async () => {
+    fake.sendRequest.mockResolvedValueOnce({ connectionId: 'reverse-winner', reused: true });
+    await expect(sendConnectionRequestBackend('other', undefined, { note: 'Hello' })).resolves.toBe('reverse-winner');
+    expect(fake.transaction).not.toHaveBeenCalled();
   });
 
   it('commits a message, unread summary and deterministic recipient event together', async () => {
@@ -269,68 +261,22 @@ describe('production readiness backend behavior', () => {
     expect(fake.updateDoc).not.toHaveBeenCalled();
   });
 
-  it('new listings enter review without self-granted trust or fabricated views, batching host intent atomically without contaminating seeker profile', async () => {
-    const batch = { set: vi.fn(), commit: vi.fn().mockResolvedValue(undefined) };
-    fake.batch.mockReturnValue(batch);
-    await createNewListingBackend({ title: 'Room', rent: 10000, loc: 'Central', city: 'Pune', isLiveInRoom: true, qs: ['Preferred move date?'] }, fake.auth.currentUser);
-    expect(batch.set).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
-      status: 'pending_verification', ownerVerified: false, isOwnerVerified: false, views: 0,
-      isLiveInRoom: true, screeningQuestions: ['Preferred move date?'],
-    }));
-    expect(batch.set).toHaveBeenCalledWith('users/me', expect.objectContaining({
-      isLandlord: false,
-      housingPreferences: expect.objectContaining({ activeIntents: ['have_room'], associatedListingId: expect.any(String) }),
-    }), { merge: true });
-    const userCall = batch.set.mock.calls.find(c => c[0] === 'users/me');
-    expect(userCall[1]).not.toHaveProperty('city');
-    expect(userCall[1]).not.toHaveProperty('localities');
-    expect(userCall[1]).not.toHaveProperty('onboardingComplete');
-    expect(batch.commit).toHaveBeenCalled();
-
-    batch.set.mockClear();
-    await createNewListingBackend({
-      title: 'Room',
-      rent: 10000,
-      loc: 'Central',
-      city: 'Pune',
-      lf: ['Vegetarian', 'Non-smoker', 'Early riser'],
-      gd: 'Female',
-    }, fake.auth.currentUser);
-    expect(batch.set).toHaveBeenCalledWith('users/me', expect.objectContaining({
-      isLandlord: true,
-      housingPreferences: expect.objectContaining({ activeIntents: ['have_room'] }),
-      quizAnswers: expect.objectContaining({
-        diet: 'veg',
-        food_pref: 'veg',
-        smoke: 'never',
-        smoking: 'never',
-        sleep: 'before_10',
-        sleep_time: 'before_10',
-        roommate_gender: 'Female',
-      }),
-    }), { merge: true });
+  it('creates a trusted partial draft without inventing facts or writing personal habits', async () => {
+    const result=await createNewListingBackend({draftId:'stable-draft',title:'Room',rent:10000,loc:'Central',city:'Pune',furn:'Furnished',isLiveInRoom:true,lf:['Non-smoker']},fake.auth.currentUser);
+    expect(fake.manageListing).toHaveBeenCalledWith(expect.objectContaining({action:'create',listingId:'stable-draft',authority:true,fields:expect.objectContaining({monthlyRent:10000,isLiveInRoom:true,houseRules:['Non-smoker'],deposit:null,roomType:'',preferredGender:''})}));
+    expect(result.status).toBe('draft');expect(fake.batch).not.toHaveBeenCalled();expect(fake.updateDoc).not.toHaveBeenCalled();
   });
-
-  it('reviews exactly the inspected identity and commits trust, evidence and notification together', async () => {
-    fake.getDocs.mockResolvedValue(page([{ ref: 'listings/r' }]));
-    const tx = { get: vi.fn().mockResolvedValue({ exists: () => true, data: () => ({ status: 'PENDING', documentPath: 'verificationDocs/p/version.jpg' }) }), set: vi.fn(), update: vi.fn() };
-    fake.transaction.mockImplementation(callback => callback(tx));
-    await adminApproveVerificationBackend('p', 'admin@example.invalid', 'Reviewed', 'verificationDocs/p/version.jpg');
-    expect(tx.update).toHaveBeenCalledWith('users/p', expect.objectContaining({ isVerified: true, isAadhaarVerified: false }));
-    expect(tx.update).toHaveBeenCalledWith('listings/r', expect.objectContaining({ ownerVerified: true }));
-    expect(tx.set).toHaveBeenCalledWith('notifications/p_identity_version.jpg_APPROVED', expect.objectContaining({ userId: 'p', type: 'verification' }));
-    expect(tx.update).not.toHaveBeenCalledWith('listings/r', expect.objectContaining({ status: 'active' }));
-    tx.set.mockClear(); tx.update.mockClear();
-    await expect(adminApproveVerificationBackend('p', 'admin@example.invalid', 'Reviewed', 'verificationDocs/p/old.jpg')).rejects.toThrow('changed');
-    expect(tx.set).not.toHaveBeenCalled(); expect(tx.update).not.toHaveBeenCalled();
-    await adminRejectVerificationBackend('p', 'admin@example.invalid', 'Unreadable', 'verificationDocs/p/version.jpg');
-    expect(tx.update).toHaveBeenCalledWith('users/p', expect.objectContaining({ isVerified: false, verificationLevel: 0 }));
+  it('sends the inspected identity to a trusted command; browser cannot grant trust', async () => {
+    await adminApproveVerificationBackend('p','admin@example.invalid','Reviewed','verificationDocs/p/version.jpg');
+    expect(fake.reviewIdentity).toHaveBeenLastCalledWith({userId:'p',approve:true,note:'Reviewed',documentPath:'verificationDocs/p/version.jpg'});
+    await adminRejectVerificationBackend('p','admin@example.invalid','Unreadable','verificationDocs/p/version.jpg');
+    expect(fake.reviewIdentity).toHaveBeenLastCalledWith(expect.objectContaining({approve:false,note:'Unreadable'}));
+    expect(fake.transaction).not.toHaveBeenCalled();expect(fake.updateDoc).not.toHaveBeenCalled();
   });
-  it('large portfolios and uninspected submissions fail before any review writes', async () => {
-    fake.getDocs.mockResolvedValue(page(Array.from({ length: 498 }, () => ({ ref: 'r' }))));
-    await expect(adminApproveVerificationBackend('p', 'admin@example.invalid', 'Review', 'verificationDocs/p/version.jpg')).rejects.toThrow('server-side');
-    expect(fake.transaction).not.toHaveBeenCalled();
-    await expect(adminApproveVerificationBackend('p', 'admin@example.invalid')).rejects.toThrow('Open the current');
+  it('propagates a trusted review rejection without browser fallback writes', async () => {
+    fake.reviewIdentity.mockRejectedValueOnce(new Error('This submission changed.'));
+    await expect(adminApproveVerificationBackend('p','admin@example.invalid','Review','verificationDocs/p/old.jpg')).rejects.toThrow('changed');
+    expect(fake.transaction).not.toHaveBeenCalled();expect(fake.updateDoc).not.toHaveBeenCalled();
   });
 
   it('resubmits rejected identity privately and commits both submission mirrors together', async () => {
@@ -380,25 +326,21 @@ describe('production readiness backend behavior', () => {
     expect(tx.update).not.toHaveBeenCalled();
   });
 
-  it('reserves an owned draft before photos upload under the listing ID, then submits real URLs', async () => {
-    const batch = { set: vi.fn(), commit: vi.fn().mockResolvedValue(undefined) };
-    fake.batch.mockReturnValue(batch);
-    fake.upload.mockImplementation(async reference => ({ ref: reference }));
-    fake.getDownloadURL.mockImplementation(async reference => `https://storage.example/${reference.fullPath}`);
-    const result = await createNewListingBackend({ title: 'Room', rent: 10000, loc: 'Central', city: 'Pune', type: 'Full flat', ph: ['data:image/png;base64,iVBORw0KGgo='] }, fake.auth.currentUser);
-    expect(batch.set).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ status: 'draft', images: [], roomType: 'Full flat' }));
+  it('reserves an owned draft before uploading photos and returns the revision for a separate submit', async () => {
+    fake.getDoc.mockResolvedValue({exists:()=>true,data:()=>({ownerId:'me'})});
+    fake.upload.mockImplementation(async reference=>({ref:reference}));
+    fake.getDownloadURL.mockImplementation(async reference=>`https://storage.example/${reference.fullPath}`);
+    const result=await createNewListingBackend({title:'Room',rent:10000,loc:'Central',city:'Pune',furn:'Furnished',type:'Entire flat',ph:['data:image/png;base64,iVBORw0KGgo=']},fake.auth.currentUser);
+    expect(fake.manageListing).toHaveBeenCalledWith(expect.objectContaining({action:'create',fields:expect.objectContaining({roomType:'Entire flat',images:[]})}));
     expect(fake.upload.mock.calls[0][0].fullPath).toMatch(/^listings\/new\//);
-    expect(fake.updateDoc).toHaveBeenCalledWith({ id: 'new', path: 'listings/new' }, expect.objectContaining({ status: 'pending_verification', images: [expect.stringMatching(/^https:\/\/storage.example\/listings\/new\//)] }));
-    expect(result.status).toBe('pending_verification');
-  });
-
-  it('failed photo upload leaves a recoverable draft and never confirms submission', async () => {
-    const batch = { set: vi.fn(), commit: vi.fn().mockResolvedValue(undefined) };
-    fake.batch.mockReturnValue(batch);
-    fake.upload.mockRejectedValue(new Error('storage unavailable'));
-    await expect(createNewListingBackend({ title: 'Room', rent: 10000, loc: 'Central', city: 'Pune', ph: ['data:image/png;base64,iVBORw0KGgo='] }, fake.auth.currentUser)).rejects.toMatchObject({ draftListingId: 'new' });
-    expect(batch.set).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ status: 'draft' }));
+    expect(result).toMatchObject({status:'draft',revisionVersion:'revision-1',images:[expect.stringMatching(/^https:\/\/storage.example\/listings\/new\//)]});
     expect(fake.updateDoc).not.toHaveBeenCalled();
+  });
+  it('failed photo upload preserves the stable draft and revision for retry', async () => {
+    fake.getDoc.mockResolvedValue({exists:()=>true,data:()=>({ownerId:'me'})});
+    fake.upload.mockRejectedValue(new Error('storage unavailable'));
+    await expect(createNewListingBackend({title:'Room',ph:['data:image/png;base64,iVBORw0KGgo=']},fake.auth.currentUser)).rejects.toMatchObject({draftListingId:'new',revisionVersion:'revision-1'});
+    expect(fake.manageListing).toHaveBeenCalledTimes(1);expect(fake.updateDoc).not.toHaveBeenCalled();
   });
 
   it('editing listing photos uploads data URLs instead of writing them to Firestore', async () => {
@@ -408,7 +350,7 @@ describe('production readiness backend behavior', () => {
     expect(fake.updateDoc).toHaveBeenCalledWith('listings/owned-listing', expect.objectContaining({ images: ['https://storage.example/kept.png', 'https://storage.example/replacement.png'] }));
   });
 
-  it('updating listing house rules auto-syncs host quizAnswers to user profile', async () => {
+  it('updating listing house rules never changes personal quiz answers', async () => {
     fake.getDoc.mockResolvedValueOnce({
       exists: () => true,
       data: () => ({ quizAnswers: { diet: 'veg' } }),
@@ -421,14 +363,7 @@ describe('production readiness backend behavior', () => {
       houseRules: ['Non-smoker', 'Night owl'],
       preferredGender: 'Female',
     }));
-    expect(fake.updateDoc).toHaveBeenCalledWith('users/me', expect.objectContaining({
-      quizAnswers: expect.objectContaining({
-        diet: 'veg',
-        smoke: 'never',
-        sleep: 'after_12',
-        roommate_gender: 'Female',
-      }),
-    }));
+    expect(fake.updateDoc.mock.calls.some(call => call[0] === 'users/me')).toBe(false);
   });
 
   it('surfaces chat-first application thread metadata and special message kinds in subscribeLiveUserChats', async () => {

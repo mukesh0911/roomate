@@ -30,10 +30,15 @@ jobs:
         run: npm --prefix app test -- src --maxWorkers=1
       - name: Install Functions dependencies
         run: npm ci --prefix app/functions --no-audit --no-fund
+      - name: Reject high or critical production dependency advisories
+        run: |
+          npm --prefix app audit --omit=dev --audit-level=high
+          npm --prefix app/functions audit --omit=dev --audit-level=high
       - name: Validate Functions syntax and regressions
         run: |
           npm --prefix app/functions run check
-          node --test app/functions/productionReadiness.functions.node-test.cjs app/functions/privacyCompatibility.node-test.cjs app/functions/accountDeletion.node-test.cjs app/functions/discoveryGateway.node-test.cjs app/functions/accountJobs.node-test.cjs
+          node --test app/functions/*.node-test.cjs
+          node --test scripts/*.node-test.cjs
       - name: Run Firestore rules emulator tests
         run: npm run test:rules
       - name: Run Storage rules emulator tests
@@ -47,5 +52,17 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Run independent-user workflow and browser acceptance
         run: node scripts/run-workflow-emulators.cjs
+      - name: Audit original UI accessibility and eleven viewport widths
+        run: npm run test:accessibility
+      - name: Preserve local acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-readiness-evidence
+          path: |
+            .artifacts/marketplace-v2/acceptance.json
+            .artifacts/production-readiness-v2/accessibility.json
+            .artifacts/production-readiness-v2/mobile-beta-interactions.json
+          if-no-files-found: warn
       - name: Lint current application
         run: npm --prefix app run lint

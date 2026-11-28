@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useStore } from '@/store/useStore';
-import { DEMO_MODE_ENABLED } from '@/lib/runtimeConfig';
 
 // Landing modular components
 import LandingNavbar from '@/components/landing/LandingNavbar';
@@ -17,6 +16,7 @@ import FeaturedListingsSection from '@/components/landing/FeaturedListingsSectio
 import RentalGuideFaqSection from '@/components/landing/RentalGuideFaqSection';
 import FinalCTASection from '@/components/landing/FinalCTASection';
 import LandingFooter from '@/components/landing/LandingFooter';
+import '@/components/landing/readability.css';
 
 export default function LandingPage() {
   const navigate = useNavigate();
@@ -30,22 +30,21 @@ export default function LandingPage() {
 
   const handleListSpace = () => {
     if (user?.uid) {
-      navigate('/explore?post=1');
+      navigate('/listings?new=1');
     } else {
       openAuthModal({
         title: 'Post Your Room Listing',
-        subtitle: DEMO_MODE_ENABLED
-          ? 'Sign in or use the local demo to evaluate the listing workflow.'
-          : 'Sign in to create and manage your room listing.',
-        redirect: '/explore?post=1',
+        subtitle: 'Sign in to create and manage your room listing.',
+        redirect: '/listings?new=1',
       });
     }
   };
 
   return (
-    <div className="min-h-screen text-[#1E2229] font-sans selection:bg-[#FF5A36]/20 selection:text-[#FF5A36] overflow-x-hidden w-full max-w-full bg-[#FBFBFC]">
+    <div className="nm-landing min-h-screen text-[#1E2229] font-sans selection:bg-[#FF5A36]/20 selection:text-[#FF5A36] overflow-x-hidden w-full max-w-full bg-[#FBFBFC]">
       {/* 1. Premium Navigation */}
       <LandingNavbar onListSpace={handleListSpace} />
+      <main id="main-content" tabIndex={-1}>
 
       {/* 2. Hero Section + Hero Search Module + Popular Cities Quicklinks */}
       <HeroSection />
@@ -76,6 +75,7 @@ export default function LandingPage() {
 
       {/* 12. Final CTA Banner: Ready to find your people? */}
       <FinalCTASection />
+      </main>
 
       {/* 13. Comprehensive 5-Column Footer */}
       <LandingFooter onListSpace={handleListSpace} />

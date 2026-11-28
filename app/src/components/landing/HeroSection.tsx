@@ -1,12 +1,8 @@
 import { LANDING_ASSETS } from '@/lib/landingAssets';
+import { Home, Users } from 'lucide-react';
 import HeroSearchModule from './HeroSearchModule';
 
 export default function HeroSection() {
-  const socialAvatars = [
-    LANDING_ASSETS.avatars.riya,
-    LANDING_ASSETS.avatars.arjun,
-    LANDING_ASSETS.avatars.sneha,
-  ];
 
   return (
     <section className="relative min-h-[640px] lg:min-h-[720px] pt-20 sm:pt-28 lg:pt-32 pb-10 sm:pb-16 flex items-center overflow-hidden">
@@ -126,7 +122,7 @@ export default function HeroSection() {
 
           {/* Supporting Copy */}
           <p className="text-[13px] sm:text-sm text-gray-600/90 mb-4 leading-[1.6] max-w-[340px]">
-            Verified roommates, rooms and PGs in cities across India. Live safer, smarter and be part of a like-minded community.
+            Find rooms, roommates and PGs in cities across India. Compare places, share your preferences and connect with people.
           </p>
 
           {/* Hero Visual on Mobile: sitting right above the search card */}
@@ -197,7 +193,7 @@ export default function HeroSection() {
 
             {/* Supporting Copy */}
             <p className="text-base text-gray-600 max-w-lg mb-7 leading-relaxed">
-              Verified roommates, rooms and PGs in cities across India. Live safer, smarter and be part of a like-minded community.
+              Find rooms, roommates and PGs in cities across India. Compare places, share your preferences and connect with people.
             </p>
 
             {/* Hero Search Box */}
@@ -234,23 +230,17 @@ export default function HeroSection() {
 
                 {/* Floating Social Proof Card */}
                 <div className="absolute bottom-6 right-6 bg-white/95 backdrop-blur-md rounded-2xl py-2.5 px-4 shadow-xl border border-white/80 flex items-center gap-3 max-w-[calc(100%-1.5rem)]">
-                  <div className="flex -space-x-2 shrink-0">
-                    {socialAvatars.slice(0, 3).map((src, idx) => (
-                      <img
-                        key={idx}
-                        src={src}
-                        alt="NestMate community member"
-                        className="w-7 h-7 rounded-full border-2 border-white object-cover"
-                      />
-                    ))}
+                  <div aria-hidden="true" className="flex gap-2 shrink-0 text-[#FF5A36]">
+                    <Home className="w-6 h-6"/>
+                    <Users className="w-6 h-6"/>
                   </div>
 
                   <div className="text-left min-w-0">
                     <div className="text-xs font-bold text-[#1E2229] leading-tight">
-                      10K+
+                      Find your fit
                     </div>
                     <div className="text-[10px] text-gray-500 font-medium leading-tight truncate">
-                      people found their home
+                      Explore rooms and roommates
                     </div>
                   </div>
 

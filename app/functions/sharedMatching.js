@@ -1,4 +1,4 @@
-// Generated from src/lib/matching.ts (99dcd53829b3629264763a33fdc5ddfb9799983b3af7aad304a6c99a1d62f5c9).
+// Generated from src/lib/matching.ts (af942bf97557cee1b6c258ddea5bf02e8732d52b661b19f585f3d2b8b7039f10).
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -324,6 +324,7 @@ function canonicalSeekerFingerprint(seeker = {}) {
   const q = actualQuiz(s);
   const sortedQuiz = Object.keys(q).sort().map((k) => `${k}:${q[k]}`);
   return JSON.stringify([
+    s.preferencesV2?.revision || 0,
     isUserMatchingCalibrated(s) ? 1 : 0,
     resolveSeekerBudget(s),
     norm(resolveSeekerCity(s)),

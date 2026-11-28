@@ -1,4 +1,5 @@
-const { calculateCanonicalRoomCompatibility, COMPATIBILITY_ENGINE_VERSION } = require('./sharedMatching');
+const { assertOperation } = require('./releasePolicy');
+const { roomFit, FIT_VERSION: COMPATIBILITY_ENGINE_VERSION } = require('./sharedCompatibilityV3');
 
 const cleanId = (value, label = 'id') => {
   const s = typeof value === 'string' ? value.trim() : '';
@@ -95,14 +96,14 @@ function buildApplicationCardPayload({
 
 function safeMatchSummary(applicantData, place, ownerData) {
   try {
-    const res = calculateCanonicalRoomCompatibility(applicantData || {}, place || {}, ownerData || {});
+    const res = roomFit(applicantData || {}, place || {});
     return {
-      score: Number.isFinite(res?.score) ? Math.max(0, Math.min(100, Math.round(res.score))) : 0,
+      score: res.score,
       reasons: Array.isArray(res?.reasons) ? res.reasons.slice(0, 4).map((r) => cleanText(String(r), 120)).filter(Boolean) : [],
-      scoringVersion: res?.engineVersion || COMPATIBILITY_ENGINE_VERSION,
+      scoringVersion: res?.engineVersion || COMPATIBILITY_ENGINE_VERSION, fit: res,
     };
   } catch {
-    return { score: 0, reasons: [], scoringVersion: COMPATIBILITY_ENGINE_VERSION };
+    return { score: null, reasons: [], scoringVersion: COMPATIBILITY_ENGINE_VERSION, fit: null };
   }
 }
 
@@ -148,6 +149,7 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
     const lockRef = db.doc(`applicationLocks/${listingId}___${uid}`);
 
     return db.runTransaction(async (tx) => {
+      await assertOperation(tx, db, 'applications', HttpsError);
       const [listingSnap, applicantSnap, lockSnap] = await Promise.all([
         tx.get(listingRef),
         tx.get(applicantRef),
@@ -194,6 +196,13 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
         fail('failed-precondition', 'This listing cannot receive your application.');
       }
 
+      const applicant = applicantSnap.data() || {};
+      if (!applicant.name?.trim() || !applicant.city?.trim() || !Array.isArray(applicant.localities) || !applicant.localities.some(l => typeof l === 'string' && l.trim()) || !(cleanNote || applicant.bio || '').trim()) fail('failed-precondition', 'Add your name, city, locality and introduction before applying.');
+      const anchor = place.lastConfirmedAt || place.updatedAt || place.createdAt;
+      const anchorMs = anchor?.toMillis?.() || (anchor?.seconds ? anchor.seconds * 1000 : 0);
+      const expires = place.expiresAt?.toMillis?.() || (place.expiresAt?.seconds ? place.expiresAt.seconds * 1000 : 0);
+      if (place.ownerVerified === false || place.publicationVersion === 2 && (!place.contentApprovedVersion || ownerSnap.data().isVerified !== true) || anchorMs && Date.now() - anchorMs >= 45 * 86400000 || expires && expires <= Date.now()) fail('failed-precondition', 'This listing is no longer available for applications.');
+
       let candidateRoomId =
         pairAB.exists && pairAB.data()?.roomId
           ? pairAB.data().roomId
@@ -233,7 +242,7 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
         const existingRoomId = oldData.roomId || roomId;
         const existingCardRef = db.doc(`chatRooms/${existingRoomId}/messages/app_${oldAppSnap.id}_card`);
         const existingCardSnap = existingRoomId === roomId ? await tx.get(existingCardRef) : null;
-        const oldUnlocked = Boolean(alreadyUnlocked || oldStatus === 'selected');
+        const oldUnlocked = Boolean(alreadyUnlocked);
         const oldBucket = oldUnlocked ? 'chats' : 'requests';
 
         // Backfill chat card seamlessly if the active application predates chat-first threads.
@@ -342,7 +351,10 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
 
       tx.set(applicationRef, {
         listingId,
+        listingTitle: listingSnapshot.title,
         applicantId: uid,
+        applicantName: cleanText(applicantSnap.data()?.name || 'Member', 80),
+        applicantSummary: { name: cleanText(applicantSnap.data()?.name || 'Member', 80), city: cleanText(applicantSnap.data()?.city || '', 64), localities: (applicantSnap.data()?.localities || []).slice(0, 3) },
         ownerId,
         roomId,
         status: 'pending',
@@ -353,6 +365,7 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
         matchScore: match.score,
         matchReasons: match.reasons,
         scoringVersion: match.scoringVersion,
+        fit: match.fit,
         createdAt: now,
         updatedAt: now,
       });
@@ -453,6 +466,7 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
     const appRef = db.doc(`applications/${applicationId}`);
 
     return db.runTransaction(async (tx) => {
+      await assertOperation(tx, db, 'applications', HttpsError);
       const appSnap = await tx.get(appRef);
       if (!appSnap.exists) fail('not-found', 'Application not found.');
       const app = appSnap.data() || {};
@@ -466,8 +480,6 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
           applicationId,
           status: nextStatus,
           roomId: roomFallback,
-          unlocked: nextStatus === 'selected',
-          inboxBox: nextStatus === 'selected' ? 'chats' : ['rejected', 'withdrawn', 'declined_by_applicant'].includes(nextStatus) ? 'closed' : 'requests',
           alreadyInState: true,
         };
       }
@@ -527,25 +539,10 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
       const now = fieldValue.serverTimestamp();
       const hasOtherGrant = hasOtherActiveCommunicationGrant(lpAB, lpBA, apAB, apBA, applicationId);
       const isTerminal = ['rejected', 'withdrawn', 'declined_by_applicant'].includes(nextStatus);
-      const unlocked = nextStatus === 'selected' ? true : isTerminal ? hasOtherGrant : Boolean(roomSnap.exists && roomSnap.data()?.unlocked === true) || hasOtherGrant;
-      const bucket = nextStatus === 'selected' ? 'chats' : isTerminal ? (hasOtherGrant ? 'chats' : 'closed') : (unlocked ? 'chats' : 'requests');
+      const unlocked = hasOtherGrant;
+      const bucket = unlocked ? 'chats' : isTerminal ? 'closed' : 'requests';
 
-      if (nextStatus === 'selected') {
-        tx.set(lpABRef, {
-          user1: app.applicantId,
-          user2: app.ownerId,
-          listingId: app.listingId,
-          applicationId,
-          grantedAt: now,
-        });
-        tx.set(lpBARef, {
-          user1: app.ownerId,
-          user2: app.applicantId,
-          listingId: app.listingId,
-          applicationId,
-          grantedAt: now,
-        });
-      } else if (isTerminal) {
+      if (isTerminal) {
         if (lpAB.exists && lpAB.data()?.applicationId === applicationId) tx.delete(lpABRef);
         if (lpBA.exists && lpBA.data()?.applicationId === applicationId) tx.delete(lpBARef);
       }
@@ -555,7 +552,7 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
 
       const sysMessages = {
         shortlisted: `Host shortlisted ${applicantName}'s application`,
-        selected: `${ownerName} accepted ${applicantName}'s application — messaging is now open`,
+        selected: `${ownerName} selected ${applicantName}'s application. Messaging needs separate consent.`,
         rejected: cleanReason ? `Application declined · ${cleanReason}` : 'Application was declined by the host',
         withdrawn: `${applicantName} withdrew the application`,
         declined_by_applicant: `${applicantName} declined the selection offer`,
@@ -679,14 +676,14 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
 
       const notificationTitles = {
         shortlisted: 'Application shortlisted',
-        selected: 'Application accepted! Start chatting',
+        selected: 'Application selected',
         rejected: 'Application declined',
         withdrawn: 'Application withdrawn',
         declined_by_applicant: 'Selection offer declined',
       };
       const notificationDescriptions = {
         shortlisted: `${ownerName} shortlisted your application for ${listingSnapshot.title}.`,
-        selected: `${ownerName} accepted your application for ${listingSnapshot.title} — open Inbox to chat.`,
+        selected: `${ownerName} selected your application for ${listingSnapshot.title}. Review it in Applications; messaging permission is separate.`,
         rejected: cleanReason
           ? `${ownerName} declined your application (${cleanReason}).`
           : `${ownerName} declined your application for ${listingSnapshot.title}.`,
@@ -741,75 +738,27 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
     }
     if (!appDocs.size) return { updated: 0 };
 
-    const users = new Map();
-    const listings = new Map();
-    const loadUser = async (uid) => {
-      if (!uid) return null;
-      if (!users.has(uid)) users.set(uid, db.doc(`users/${uid}`).get().then((s) => (s.exists ? s.data() : null)));
-      return users.get(uid);
-    };
-    const loadListing = async (id) => {
-      if (!id) return null;
-      if (!listings.has(id)) listings.set(id, db.doc(`listings/${id}`).get().then((s) => (s.exists ? s.data() : null)));
-      return listings.get(id);
-    };
-
     let updated = 0;
-    const now = fieldValue.serverTimestamp();
-    await Promise.all([...appDocs.values()].map(async (appDoc) => {
-      const app = appDoc.data() || {};
-      const [applicantData, ownerData, place] = await Promise.all([
-        loadUser(app.applicantId),
-        loadUser(app.ownerId),
-        loadListing(app.listingId),
-      ]);
-      if (!applicantData || !place) return;
-      const match = safeMatchSummary(applicantData, { ...place, id: app.listingId }, ownerData || {});
-      const budget = Number(applicantData?.budget || applicantData?.housingPreferences?.budgetMax || applicantData?.budgetMax || 0) || 0;
-      const snapshot = sanitizeListingSnapshot(app.listingId, place);
-
-      await appDoc.ref.set(
-        {
-          matchScore: match.score,
-          matchReasons: match.reasons,
-          scoringVersion: match.scoringVersion,
-          matchUpdatedAt: now,
-        },
-        { merge: true }
-      );
-
-      if (app.roomId) {
-        const cardRef = db.doc(`chatRooms/${app.roomId}/messages/app_${appDoc.id}_card`);
-        const cardSnap = await cardRef.get();
-        if (cardSnap.exists) {
-          const prevPayload = cardSnap.data()?.payload || {};
-          await cardRef.set(
-            {
-              payload: {
-                ...prevPayload,
-                listingTitle: snapshot.title,
-                listingRent: snapshot.rent,
-                listingLocality: snapshot.locality,
-                listingImage: snapshot.image,
-                listingSnapshot: snapshot,
-                applicantBudget: budget,
-                matchScore: match.score,
-                matchReasons: match.reasons,
-                scoringVersion: match.scoringVersion,
-              },
-            },
-            { merge: true }
-          );
-        }
-        if (listingId && app.listingId === listingId) {
-          const roomRef = db.doc(`chatRooms/${app.roomId}`);
-          const roomSnap = await roomRef.get();
-          if (roomSnap.exists && roomSnap.data()?.listingId === listingId) {
-            await roomRef.set({ listingSnapshot: snapshot }, { merge: true });
-          }
-        }
-      }
-      updated += 1;
+    // Retry against current sources so late trigger delivery cannot restore an
+    // older score/explanation pair after a newer preference or listing edit.
+    await Promise.all([...appDocs.keys()].map(async id => {
+      const changed = await db.runTransaction(async tx => {
+        const appRef = db.doc(`applications/${id}`), current = await tx.get(appRef);
+        const app = current.data();
+        if (!app || !activeStatuses.includes(app.status)) return false;
+        const [applicantSnap, placeSnap] = await Promise.all([tx.get(db.doc(`users/${app.applicantId}`)), tx.get(db.doc(`listings/${app.listingId}`))]);
+        if (!applicantSnap.exists || !placeSnap.exists) return false;
+        const applicant = applicantSnap.data(), place = placeSnap.data();
+        const roomRef = app.roomId ? db.doc(`chatRooms/${app.roomId}`) : null;
+        const cardRef = app.roomId ? db.doc(`chatRooms/${app.roomId}/messages/app_${id}_card`) : null;
+        const [room, card] = await Promise.all([roomRef ? tx.get(roomRef) : null, cardRef ? tx.get(cardRef) : null]);
+        const match = safeMatchSummary(applicant, { ...place, id: app.listingId }, {}), snapshot = sanitizeListingSnapshot(app.listingId, place);
+        tx.set(appRef, { matchScore: match.score, matchReasons: match.reasons, scoringVersion: match.scoringVersion, fit: match.fit, matchUpdatedAt: fieldValue.serverTimestamp() }, { merge: true });
+        if (card?.exists) tx.set(cardRef, { payload: { ...card.data().payload, listingTitle: snapshot.title, listingRent: snapshot.rent, listingLocality: snapshot.locality, listingImage: snapshot.image, listingSnapshot: snapshot, applicantBudget: Number(applicant.housingPreferences?.budgetMax || applicant.budget || applicant.budgetMax || 0), matchScore: match.score, matchReasons: match.reasons, scoringVersion: match.scoringVersion, fit: match.fit } }, { merge: true });
+        if (listingId && room?.exists && room.data().listingId === listingId) tx.set(roomRef, { listingSnapshot: snapshot }, { merge: true });
+        return true;
+      });
+      if (changed) updated++;
     }));
     return { updated };
   }

@@ -2,11 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createDiscoveryGateway } = require('./discoveryGateway');
 const { createApplicationChatService } = require('./applicationChatService');
-const {
-  calculateCanonicalRoomCompatibility,
-  calculateProfileCompatibility,
-  COMPATIBILITY_ENGINE_VERSION,
-} = require('./sharedMatching');
+const { roomFit: calculateCanonicalRoomCompatibility, teamUpFit: calculateProfileCompatibility, FIT_VERSION: COMPATIBILITY_ENGINE_VERSION } = require('./sharedCompatibilityV3');
 
 class HttpsError extends Error {
   constructor(code, message) {
@@ -131,7 +127,7 @@ function makeUnifiedHarness(initial = {}) {
 function bugReproductionFixture() {
   return {
     'users/seeker_a': {
-      name: 'Seeker A',
+      name: 'Seeker A', bio: 'Looking for a home',
       role: 'seeker',
       status: 'active',
       onboardingComplete: true,
@@ -154,7 +150,7 @@ function bugReproductionFixture() {
       status: 'active',
       onboardingComplete: true,
       roommateDiscoveryEnabled: false,
-      city: 'Mumbai', // Deliberately different personal profile city/quiz so Owner-vs-Seeker differs wildly (~34% bug)
+      localities: ['Bandra'], city: 'Mumbai', // Deliberately different personal profile city/quiz so Owner-vs-Seeker differs wildly (~34% bug)
       budget: 9000,
       gender: 'Female',
       quizAnswers: {
@@ -295,7 +291,7 @@ test('Scenario D & F: Multi-user / multi-listing isolation and lifecycle transit
   const { store, gateway, appChat } = makeUnifiedHarness({
     ...bugReproductionFixture(),
     'users/seeker_low': {
-      name: 'Seeker Low',
+      name: 'Seeker Low', bio: 'Looking for a home', localities: ['Central'],
       role: 'seeker',
       status: 'active',
       onboardingComplete: true,
@@ -373,11 +369,10 @@ test('Scenario E & G: Missing/incomplete data safety and security/privacy isolat
 
   // Incomplete / invalid data never returns NaN, undefined, or out-of-range
   const emptyCompat = calculateCanonicalRoomCompatibility({}, {}, {});
-  assert.equal(emptyCompat.score, 0);
-  assert.equal(emptyCompat.calibrated, false);
+  assert.equal(emptyCompat.score, null);
+  assert.equal(emptyCompat.coverage, 0);
   const nanCompat = calculateCanonicalRoomCompatibility({ budget: NaN, onboardingComplete: true }, { partnerShare: -100 });
-  assert.equal(Number.isFinite(nanCompat.score), true);
-  assert.ok(nanCompat.score >= 0 && nanCompat.score <= 100);
+  assert.equal(nanCompat.score, null);
 
   // Submit application by seeker_a
   await appChat.submitRoomApplication({
@@ -403,7 +398,7 @@ test('Scenario E & G: Missing/incomplete data safety and security/privacy isolat
   assert.equal(Object.hasOwn(ownerBatch.applicants.seeker_a.applicantSummary, 'quizAnswers'), false);
 });
 
-test('Person discovery & single person lookup return canonical room compatibility for BOTH Room Seeking and Room Listing users', async () => {
+test('Nonresident team-up profiles use personal fit independently of owned listings', async () => {
   const fixture = bugReproductionFixture();
   // Remove explicit roles so ownership is inferred purely from listing.ownerId (mirroring real Firestore docs)
   delete fixture['users/seeker_a'].role;
@@ -414,11 +409,7 @@ test('Person discovery & single person lookup return canonical room compatibilit
   fixture['users/owner_b'].housingPreferences = { activeIntents: ['have_room', 'team_up'] };
 
   const { store, gateway } = makeUnifiedHarness(fixture);
-  const canonicalScore = calculateCanonicalRoomCompatibility(
-    store.get('users/seeker_a'),
-    store.get('listings/room_koramangala'),
-    store.get('users/owner_b')
-  ).score;
+  const canonicalScore = calculateProfileCompatibility(store.get('users/seeker_a'), store.get('users/owner_b')).score;
 
   // Room Seeker viewing Room Owner (both 'people' and 'person')
   const seekerPeople = await gateway.read({ auth: { uid: 'seeker_a' }, data: { action: 'people' } });
