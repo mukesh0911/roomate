@@ -46,7 +46,7 @@ module.exports=async function browserChecks(env,sdk){
   const exploreModule=await fetch('http://127.0.0.1:4186/src/pages/ExplorePage.tsx',{signal:AbortSignal.timeout(180000)});
   if(!exploreModule.ok)throw Error('Explore module failed to compile');await exploreModule.text();
   progress('launching browser');
-  browser=await chromium.launch({headless:true});
+  browser=await chromium.launch({headless:true,args:process.platform==='linux'?['--no-sandbox','--disable-dev-shm-usage']:[]});
   const contexts=await Promise.all([browser.newContext({viewport:{width:1440,height:1000}}),browser.newContext({viewport:{width:1440,height:1000}})]);
   for(const context of contexts) await context.route('**/*',route=>{
    const url=new URL(route.request().url());
