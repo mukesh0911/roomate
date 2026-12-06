@@ -9959,9 +9959,13 @@ html.lock {
   color: var(--brandt)
 }
 
-/* Unknown match factors need room for their actual label at every width. */
+/* Match factor labels ('Not specified', percentages) need room at every width and font metric. */
 .nm-explore-root .bars div {
-  grid-template-columns: 90px minmax(0, 1fr) 64px
+  grid-template-columns: 90px minmax(48px, 1fr) auto
+}
+
+.nm-explore-root .bars b {
+  white-space: nowrap
 }
 
 /* Onboarding, match tier badges, 70%+ filter pill, and missing room CTA */
