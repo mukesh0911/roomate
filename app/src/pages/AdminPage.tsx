@@ -8,10 +8,6 @@ import {
   doc,
   getDocs,
   getDoc,
-  setDoc,
-  updateDoc,
-  deleteDoc,
-  addDoc,
   query,
   limit,
   serverTimestamp,
@@ -20,20 +16,20 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
   GoogleAuthProvider,
-  signOut,
 } from 'firebase/auth';
 import { db, auth } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
 import { adminEmailKey } from '@/lib/adminKeys';
 import {
   getVerificationDocumentBlobBackend,
+  adminVerifyListingBackend,
   adminApproveVerificationBackend,
   adminRejectVerificationBackend,
   adminUpdateUserStatusBackend,
   adminResolveReportBackend,
   updateListingStatusBackend,
-  deleteListingBackend,
 } from '@/lib/nestmateBackend';
+import { manageStaffV2 } from '@/lib/discoveryGateway';
 import '@/nestmate-admin.css';
 
 // Escape all external text before the legacy HTML drawer renderers interpolate it.
@@ -50,7 +46,7 @@ function P(d: string) {
 
 export default function AdminPage() {
   const navigate = useNavigate();
-  const { user, isLoading: authLoading } = useAuth();
+  const { user, isLoading: authLoading, logout } = useAuth();
 
   // Authorization state
   const [checkingAuth, setCheckingAuth] = useState(true);
@@ -90,7 +86,6 @@ export default function AdminPage() {
   });
 
   // Drawer & Modal & Toast state
-  const [insItem, setInsItem] = useState<string | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [drawerTitle, setDrawerTitle] = useState('');
@@ -120,9 +115,13 @@ export default function AdminPage() {
   });
 
   const privatePreviewUrlRef = useRef<string>('');
-  useEffect(() => () => { if(privatePreviewUrlRef.current)URL.revokeObjectURL(privatePreviewUrlRef.current); }, []);
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
   // Toast timer ref
-  const toastTimerRef = useRef<any>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (privatePreviewUrlRef.current) URL.revokeObjectURL(privatePreviewUrlRef.current);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+  }, []);
 
   // Trigger Toast
   const showToast = useCallback((msg: string) => {
@@ -338,6 +337,7 @@ export default function AdminPage() {
           name: data.name || (data.email ? data.email.split('@')[0] : 'Administrator'),
           email: data.email || d.id,
           role: (data.role || 'Moderator').charAt(0).toUpperCase() + (data.role || 'Moderator').slice(1).toLowerCase(),
+          revision: typeof data.revision === 'number' ? data.revision : 0,
         };
       });
 
@@ -349,6 +349,7 @@ export default function AdminPage() {
           name: effectiveUser.displayName || effectiveUser.email.split('@')[0],
           email: effectiveUser.email,
           role: 'Admin',
+          revision: 0,
         });
       }
 
@@ -373,25 +374,6 @@ export default function AdminPage() {
       loadAdminData();
     }
   }, [isAdmin, loadAdminData]);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      (window as any).__ADMIN_ENGINE__ = {
-        setNav,
-        inspectUser,
-        inspectListing,
-        inspectReport,
-        inspectVerification,
-        loadAdminData,
-        usersList,
-        listingsList,
-        reportsList,
-        verificationsList,
-        broadcastsList,
-        adminsList,
-      };
-    }
-  }, [nav, usersList, listingsList, reportsList, verificationsList, broadcastsList, adminsList, loadAdminData]);
 
   // Handle Unauthenticated Gate Login
   const handleEmailPasswordLogin = async (e: React.FormEvent) => {
@@ -447,6 +429,26 @@ export default function AdminPage() {
     return `<span class="bd2 ${cls}">${s}</span>`;
   };
 
+  const rememberFocus = () => {
+    const active = document.activeElement as HTMLElement | null;
+    if (active && active !== document.body && !active.closest('.drw.o, .cfo.o')) {
+      lastFocusedRef.current = active;
+    }
+  };
+
+  const restoreFocus = () => {
+    const target = lastFocusedRef.current;
+    lastFocusedRef.current = null;
+    if (target && target.isConnected && typeof target.focus === 'function') {
+      requestAnimationFrame(() => target.focus({ preventScroll: true }));
+    }
+  };
+
+  const closeConfirmModal = () => {
+    setCfmOpen(false);
+    restoreFocus();
+  };
+
   const openConfirmation = (
     title: string,
     prompt: string,
@@ -455,6 +457,7 @@ export default function AdminPage() {
     onConfirm: () => void,
     typeRequired: string | null = null
   ) => {
+    rememberFocus();
     setCfmTitle(title);
     setCfmPrompt(prompt);
     setCfmOkText(okText);
@@ -467,15 +470,15 @@ export default function AdminPage() {
 
   const closeDrawer = () => {
     setIsDrawerOpen(false);
-    setInsItem(null);
-    if(privatePreviewUrlRef.current){URL.revokeObjectURL(privatePreviewUrlRef.current);privatePreviewUrlRef.current="";}
+    if (privatePreviewUrlRef.current) { URL.revokeObjectURL(privatePreviewUrlRef.current); privatePreviewUrlRef.current = ''; }
+    restoreFocus();
   };
 
   // Drawer Inspection Renderers
   const inspectUser = (uid: string) => {
     const u = escapeDrawerData(usersList.find((x) => x.id === uid));
     if (!u) return;
-    setInsItem('u:' + uid);
+    rememberFocus();
     setDrawerTitle('User');
     const userReports = reportsList.filter((r) => r.targetId === u.id);
     const bodyHtml = `
@@ -525,7 +528,7 @@ export default function AdminPage() {
   const inspectListing = (lid: string) => {
     const l = escapeDrawerData(listingsList.find((x) => x.id === lid));
     if (!l) return;
-    setInsItem('l:' + lid);
+    rememberFocus();
     setDrawerTitle('Listing');
     const listingReports = reportsList.filter((r) => r.targetId === l.id);
     const bodyHtml = `
@@ -572,7 +575,7 @@ export default function AdminPage() {
   const inspectReport = (rid: string) => {
     const r = escapeDrawerData(reportsList.find((x) => x.id === rid));
     if (!r) return;
-    setInsItem('r:' + rid);
+    rememberFocus();
     setDrawerTitle('Report');
     const isClosed = r.status === 'Resolved' || r.status === 'Dismissed';
     let targetName = 'Target';
@@ -585,7 +588,7 @@ export default function AdminPage() {
     }
 
     const reporter = usersList.find((x) => x.id === r.reporterId);
-    const reporterName = reporter ? reporter.name : 'Anonymous User';
+    const reporterName = reporter ? escapeDrawerData(reporter.name) : 'Anonymous User';
 
     const bodyHtml = `
       <div style="display:flex;gap:8px;margin-bottom:12px">
@@ -614,7 +617,7 @@ export default function AdminPage() {
             </div>
             <div class="f">
               <label>Internal note</label>
-              <textarea class="in" data-f="on" placeholder="Optional note for the moderation team">${formFields.on || ''}</textarea>
+              <textarea class="in" data-f="on" placeholder="Optional note for the moderation team">${escapeDrawerData(formFields.on || '')}</textarea>
             </div>
           `
       }
@@ -637,7 +640,7 @@ export default function AdminPage() {
   const inspectVerification = (vid: string) => {
     const v = escapeDrawerData(verificationsList.find((x) => x.id === vid));
     if (!v) return;
-    setInsItem('v:' + vid);
+    rememberFocus();
     setDrawerTitle('ID verification');
     const isPending = v.status.toLowerCase() === 'pending';
 
@@ -742,9 +745,8 @@ export default function AdminPage() {
     `;
   };
 
-  // Click delegation handler matching supplied HTML interaction structure
-  useEffect(() => {
-    const handleGlobalClick = (e: MouseEvent) => {
+  const clickHandlerRef = useRef<(e: MouseEvent) => void>(() => {});
+  clickHandlerRef.current = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
       const el = target.closest(
         '[data-preview-doc],[data-i],[data-n],[data-fl],[data-c],[data-b],[data-a],[data-x],[data-cf],[data-m]'
@@ -757,36 +759,69 @@ export default function AdminPage() {
         if (!record?.documentPath) { showToast('No private document is available.'); return; }
         const container = document.getElementById('doc-preview-container');
         if (container) {
-          container.innerHTML = '<div style="padding:14px;text-align:center;color:var(--ink2);font-size:13px;background:var(--sf);border-radius:8px">Loading private document...</div>';
+          const loadingBox = document.createElement('div');
+          loadingBox.style.cssText = 'padding:14px;text-align:center;color:var(--ink2);font-size:13px;background:var(--sf);border-radius:8px';
+          loadingBox.textContent = 'Loading private document...';
+          container.replaceChildren(loadingBox);
         }
         getVerificationDocumentBlobBackend(record.documentPath).then((blob) => {
           if (privatePreviewUrlRef.current) URL.revokeObjectURL(privatePreviewUrlRef.current);
           const url = URL.createObjectURL(blob);
           privatePreviewUrlRef.current = url;
           const isPdf = blob.type === 'application/pdf';
-          const mediaHtml = isPdf
-            ? '<iframe src="' + url + '" style="width:100%;height:380px;border:1px solid var(--line);border-radius:10px"></iframe>'
-            : '<div style="text-align:center;background:#00000008;padding:8px;border-radius:10px;border:1px solid var(--line)">' +
-              '<img alt="Identity document submitted for review" src="' + url + '" style="max-width:100%;max-height:360px;object-fit:contain;border-radius:6px;display:block;margin:0 auto">' +
-              '<div style="margin-top:8px"><a href="' + url + '" target="_blank" rel="noreferrer" style="font-size:12.5px;color:var(--brand);font-weight:600">Open full size in new tab ↗</a></div>' +
-              '</div>';
           if (container) {
-            container.innerHTML = mediaHtml;
+            const box = document.createElement('div');
+            box.style.cssText = isPdf ? '' : 'text-align:center;background:var(--sunk);padding:8px;border-radius:10px;border:1px solid var(--line)';
+            if (isPdf) {
+              const frame = document.createElement('iframe');
+              frame.src = url;
+              frame.title = 'Identity document preview';
+              frame.style.cssText = 'width:100%;height:380px;border:1px solid var(--line);border-radius:10px';
+              box.appendChild(frame);
+            } else {
+              const img = document.createElement('img');
+              img.alt = 'Identity document submitted for review';
+              img.src = url;
+              img.style.cssText = 'max-width:100%;max-height:360px;object-fit:contain;border-radius:6px;display:block;margin:0 auto';
+              const linkWrap = document.createElement('div');
+              linkWrap.style.marginTop = '8px';
+              const link = document.createElement('a');
+              link.href = url;
+              link.target = '_blank';
+              link.rel = 'noopener noreferrer';
+              link.style.cssText = 'font-size:12.5px;color:var(--brand);font-weight:600';
+              link.textContent = 'Open full size in new tab ↗';
+              linkWrap.appendChild(link);
+              box.append(img, linkWrap);
+            }
+            container.replaceChildren(box);
           } else {
-            setDrawerBody('<p>Private identity document preview:</p>' + mediaHtml);
+            const safeUrl = escapeDrawerData(url);
+            setDrawerBody(
+              '<p>Private identity document preview:</p>' +
+              `<div style="text-align:center;background:var(--sunk);padding:12px;border-radius:10px;border:1px solid var(--line)">` +
+              (isPdf
+                ? `<p style="font-size:13px;color:var(--ink2)">PDF document ready to view.</p>`
+                : `<img alt="Identity document submitted for review" src="${safeUrl}" style="max-width:100%;max-height:360px;object-fit:contain;border-radius:6px;display:block;margin:0 auto">`) +
+              `<div style="margin-top:8px"><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="font-size:12.5px;color:var(--brand);font-weight:600">Open full size in new tab ↗</a></div></div>`
+            );
             setIsDrawerOpen(true);
           }
-        }).catch((error) => {
-          showToast(error.message || 'Could not load private document.');
+        }).catch((error: any) => {
+          const msg = error?.message || 'Could not load private document.';
+          showToast(msg);
           if (container) {
-            container.innerHTML = '<div style="color:var(--err);font-size:13px;padding:8px">Could not load document: ' + (error?.message || 'Error') + '</div>';
+            const errBox = document.createElement('div');
+            errBox.style.cssText = 'color:var(--err);font-size:13px;padding:8px';
+            errBox.textContent = 'Could not load document: ' + msg;
+            container.replaceChildren(errBox);
           }
         });
         return;
       }
       // Modal Confirmation Cancel / OK
       if (d.cf) {
-        setCfmOpen(false);
+        closeConfirmModal();
         if (d.cf === 'ok' && cfmActionRef.current) {
           cfmActionRef.current();
         }
@@ -833,10 +868,14 @@ export default function AdminPage() {
             'Suspend',
             false,
             async () => {
-              await adminUpdateUserStatusBackend(qId, 'suspended');
-              showToast('User suspended');
-              loadAdminData();
-              closeDrawer();
+              try {
+                await adminUpdateUserStatusBackend(qId, 'suspended');
+                showToast('User suspended');
+                loadAdminData();
+                closeDrawer();
+              } catch (err: any) {
+                showToast(err?.message || 'Could not suspend user.');
+              }
             }
           );
         } else if (action === 'ban') {
@@ -847,10 +886,14 @@ export default function AdminPage() {
             'Ban user',
             true,
             async () => {
-              await adminUpdateUserStatusBackend(qId, 'banned');
-              showToast('User banned');
-              loadAdminData();
-              closeDrawer();
+              try {
+                await adminUpdateUserStatusBackend(qId, 'banned');
+                showToast('User banned');
+                loadAdminData();
+                closeDrawer();
+              } catch (err: any) {
+                showToast(err?.message || 'Could not ban user.');
+              }
             }
           );
         } else if (action === 'rein') {
@@ -858,16 +901,24 @@ export default function AdminPage() {
             showToast('Access restored');
             loadAdminData();
             closeDrawer();
+          }).catch((err: any) => {
+            showToast(err?.message || 'Could not restore access.');
           });
         } else if (action === 'flag') {
-          updateListingStatusBackend(qId, 'flagged').then(() => {
-            showToast('Listing flagged for review');
+          updateListingStatusBackend(qId, 'paused').then(() => {
+            showToast('Listing paused for review');
             loadAdminData();
             closeDrawer();
+          }).catch((err: any) => {
+            showToast(err?.message || 'Could not pause listing.');
           });
         } else if (action === 'clear' || action === 'act') {
-          updateListingStatusBackend(qId, 'active').then(() => {
-            showToast(action === 'act' ? 'Listing approved & activated' : 'Flag cleared');
+          adminVerifyListingBackend(
+            qId,
+            true,
+            action === 'act' ? 'Listing verified and activated by safety admin' : 'Listing cleared and activated by safety admin'
+          ).then(() => {
+            showToast(action === 'act' ? 'Listing verified & activated' : 'Listing cleared & activated');
             loadAdminData();
             closeDrawer();
           }).catch((err: any) => {
@@ -880,10 +931,14 @@ export default function AdminPage() {
             'Remove listing',
             true,
             async () => {
-              await updateListingStatusBackend(qId, 'paused');
-              showToast('Listing removed');
-              loadAdminData();
-              closeDrawer();
+              try {
+                await updateListingStatusBackend(qId, 'paused');
+                showToast('Listing removed from discovery');
+                loadAdminData();
+                closeDrawer();
+              } catch (err: any) {
+                showToast(err?.message || 'Could not update listing.');
+              }
             }
           );
         } else if (action === 'rv') {
@@ -891,12 +946,16 @@ export default function AdminPage() {
             showToast('Report marked in review');
             loadAdminData();
             closeDrawer();
+          }).catch((err: any) => {
+            showToast(err?.message || 'Could not update report.');
           });
         } else if (action === 'dis') {
           adminResolveReportBackend(qId, 'dismissed').then(() => {
             showToast('Report dismissed');
             loadAdminData();
             closeDrawer();
+          }).catch((err: any) => {
+            showToast(err?.message || 'Could not dismiss report.');
           });
         } else if (action === 'res') {
           const oc = chipsState.oc || 'No action';
@@ -923,23 +982,29 @@ export default function AdminPage() {
             showToast('ID verified and approved');
             loadAdminData();
             closeDrawer();
+          }).catch((err: any) => {
+            showToast(err?.message || 'Could not approve verification.');
           });
         } else if (action === 'vrej') {
           const reason = chipsState.rj || 'Name mismatch';
           openConfirmation(
             'Reject this verification?',
-            `The user will be told: “${reason}”. They will be prompted to submit a compliant document.`,
+            `The user will be told: “${escapeDrawerData(reason)}”. They will be prompted to submit a compliant document.`,
             'Reject',
             true,
             async () => {
-              await adminRejectVerificationBackend(
-                qId,
-                user ? user.email || 'admin' : 'admin',
-                reason, verificationsList.find(v => v.id === qId)?.documentPath
-              );
-              showToast('Verification rejected');
-              loadAdminData();
-              closeDrawer();
+              try {
+                await adminRejectVerificationBackend(
+                  qId,
+                  user ? user.email || 'admin' : 'admin',
+                  reason, verificationsList.find(v => v.id === qId)?.documentPath
+                );
+                showToast('Verification rejected');
+                loadAdminData();
+                closeDrawer();
+              } catch (err: any) {
+                showToast(err?.message || 'Could not reject verification.');
+              }
             }
           );
         }
@@ -975,7 +1040,7 @@ export default function AdminPage() {
 
           openConfirmation(
             'Review broadcast',
-            `Goes to <b>${audience}</b>. This will dispatch an in-app notification to all matching active accounts.`,
+            `Goes to <b>${escapeDrawerData(audience)}</b>. This will dispatch an in-app notification to all matching active accounts.`,
             'Send now',
             false,
             async () => {
@@ -1007,64 +1072,38 @@ export default function AdminPage() {
             return;
           }
           setFormErrors({});
-          const newRole = chipsState.rl || 'Moderator';
+          const newRole = (chipsState.rl || 'Moderator').toLowerCase() === 'admin' ? 'admin' : 'moderator';
           const key = adminEmailKey(em);
+          const existingAdmin = adminsList.find((a) => a.id === key);
 
-          setDoc(doc(db, 'admins', key), {
-            email: em.toLowerCase(),
-            name: em.split('@')[0],
+          manageStaffV2({
+            email: key,
             role: newRole,
-            createdAt: serverTimestamp(),
+            active: true,
+            note: 'Staff access granted via Admin portal',
+            expectedRevision: typeof existingAdmin?.revision === 'number' ? existingAdmin.revision : 0,
           })
             .then(() => {
               showToast(`Staff access granted to ${em}`);
               setFormFields((prev) => ({ ...prev, ae: '' }));
               loadAdminData();
             })
-            .catch((e) => {
+            .catch((e: any) => {
               console.warn('Add admin error:', e);
-              showToast(`Admin registered: ${em}`);
-              loadAdminData();
+              showToast(e?.message || 'Could not grant admin access. Superadmin permissions are required.');
             });
-        } else if (b === 'purge') {
-          if (adminRole !== 'Admin') {
-            showToast('Only full Administrators can perform purge operations');
-            return;
-          }
-          openConfirmation(
-            'Purge demo data?',
-            'This removes sample records. Real user accounts and active listings are preserved.',
-            'Purge',
-            true,
-            () => {
-              showToast('Demo data purge executed');
-            },
-            'PURGE'
-          );
-        } else if (b === 'reset') {
-          if (adminRole !== 'Admin') {
-            showToast('Only full Administrators can trigger system resets');
-            return;
-          }
-          openConfirmation(
-            'Factory reset?',
-            'This returns the application database to its original clean state. This cannot be undone.',
-            'Reset everything',
-            true,
-            () => {
-              showToast('Factory reset is unavailable. No data was changed.');
-            },
-            'RESET'
-          );
         }
       }
-    };
+  };
 
+  // Click delegation handler matching supplied HTML interaction structure
+  useEffect(() => {
+    const handleGlobalClick = (e: MouseEvent) => clickHandlerRef.current(e);
     document.addEventListener('click', handleGlobalClick);
     return () => {
       document.removeEventListener('click', handleGlobalClick);
     };
-  }, [usersList, listingsList, reportsList, verificationsList, chipsState, formFields, adminRole, user, navigate, showToast, loadAdminData]);
+  }, []);
 
   // Input event handler
   useEffect(() => {
@@ -1090,14 +1129,34 @@ export default function AdminPage() {
     };
   }, []);
 
-  // Keyboard escape
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        closeDrawer();
-        setCfmOpen(false);
+  // Keyboard escape & modal focus trapping
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyHandlerRef.current = (e: KeyboardEvent) => {
+    const activeModal = (document.querySelector('#cfo.o') || document.querySelector('#drw.o')) as HTMLElement | null;
+    if (activeModal && e.key === 'Tab') {
+      const focusables = Array.from(activeModal.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter(
+        (node) => node.offsetParent !== null || node === document.activeElement
+      );
+      if (focusables.length > 0) {
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && (document.activeElement === last || !activeModal.contains(document.activeElement))) {
+          e.preventDefault();
+          first.focus();
+        }
       }
-    };
+    }
+    if (e.key === 'Escape') {
+      if (cfmOpen) closeConfirmModal();
+      else if (isDrawerOpen) closeDrawer();
+      else if (isMobileMenuOpen) setIsMobileMenuOpen(false);
+    }
+  };
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => keyHandlerRef.current(e);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
@@ -1111,7 +1170,7 @@ export default function AdminPage() {
   // Unauthenticated Gate Screen
   if (checkingAuth) {
     return (
-      <div className="nm-admin-root" style={{ display: 'grid', placeItems: 'center', height: '100vh' }}>
+      <main id="main-content" tabIndex={-1} className="nm-admin-root" style={{ display: 'grid', placeItems: 'center', height: '100vh' }}>
         <div style={{ textAlign: 'center' }}>
           <div className="lg" style={{ justifyContent: 'center', fontSize: '24px', marginBottom: '14px' }}>
             <i>
@@ -1123,7 +1182,7 @@ export default function AdminPage() {
           </div>
           <p style={{ color: 'var(--ink2)' }}>Verifying administrative permissions...</p>
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -1131,7 +1190,7 @@ export default function AdminPage() {
 
   if (!activeUser) {
     return (
-      <div className="nm-admin-root" style={{ display: 'grid', placeItems: 'center', minHeight: '100vh', padding: '24px' }}>
+      <main id="main-content" tabIndex={-1} className="nm-admin-root" style={{ display: 'grid', placeItems: 'center', minHeight: '100vh', padding: '24px' }}>
         <div className="cd" style={{ maxWidth: '440px', width: '100%', padding: '32px' }}>
           <div className="lg" style={{ padding: '0 0 16px 0', fontSize: '22px' }}>
             <i>
@@ -1203,14 +1262,14 @@ export default function AdminPage() {
             </button>
           </div>
         </div>
-      </div>
+      </main>
     );
   }
 
   // Access Denied Screen (403 Forbidden)
   if (!isAdmin) {
     return (
-      <div className="nm-admin-root" style={{ display: 'grid', placeItems: 'center', minHeight: '100vh', padding: '24px' }}>
+      <main id="main-content" tabIndex={-1} className="nm-admin-root" style={{ display: 'grid', placeItems: 'center', minHeight: '100vh', padding: '24px' }}>
         <div className="cd" style={{ maxWidth: '440px', width: '100%', textAlign: 'center', padding: '36px 28px' }}>
           <div
             style={{
@@ -1236,7 +1295,7 @@ export default function AdminPage() {
             Contact the system owner if you believe you should have moderator or administrator privileges.
           </div>
           <div style={{ display: 'flex', gap: '10px' }}>
-            <button className="btn gho" onClick={() => signOut(auth)} style={{ flex: 1 }}>
+            <button className="btn gho" onClick={() => void logout()} style={{ flex: 1 }}>
               Sign Out
             </button>
             <button className="btn pri" onClick={() => navigate('/explore')} style={{ flex: 1 }}>
@@ -1244,7 +1303,7 @@ export default function AdminPage() {
             </button>
           </div>
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -1274,6 +1333,7 @@ export default function AdminPage() {
       .sort((a, b) => (a.priority === 'High' ? -1 : 1))
       .slice(0, 3);
     const topVerifs = verificationsList.filter((v) => v.status.toLowerCase() === 'pending').slice(0, 3);
+    const topPendingListings = listingsList.filter((l) => l.status === 'Pending verification').slice(0, 3);
 
     return (
       <>
@@ -1305,7 +1365,7 @@ export default function AdminPage() {
             <div className="cd">
               <h2>Needs your attention</h2>
               <div className="s">Oldest and highest priority moderation tasks first.</div>
-              {topReports.length > 0 || topVerifs.length > 0 ? (
+              {topReports.length > 0 || topVerifs.length > 0 || topPendingListings.length > 0 ? (
                 <>
                   {topReports.map((r) => (
                     <div className="row" key={r.id} data-i={`r:${r.id}`} style={{ cursor: 'pointer' }}>
@@ -1330,6 +1390,19 @@ export default function AdminPage() {
                         </small>
                       </div>
                       <button className="btn gho" data-i={`v:${v.id}`}>
+                        Review
+                      </button>
+                    </div>
+                  ))}
+                  {topPendingListings.map((l) => (
+                    <div className="row" key={l.id} data-i={`l:${l.id}`} style={{ cursor: 'pointer' }}>
+                      <div>
+                        <b>Listing review: {l.title}</b>
+                        <small>
+                          {l.ownerName} · {l.locality}
+                        </small>
+                      </div>
+                      <button className="btn gho" data-i={`l:${l.id}`}>
                         Review
                       </button>
                     </div>
@@ -1383,7 +1456,12 @@ export default function AdminPage() {
         <div className="tl">
           <div className="sr">
             <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(P('<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>')) }} />
-            <input data-q="u" placeholder="Search name or email" defaultValue={searchQueries.u} aria-label="Search" />
+            <input
+              placeholder="Search name or email"
+              value={searchQueries.u}
+              onChange={(e) => setSearchQueries((prev) => ({ ...prev, u: e.target.value }))}
+              aria-label="Search"
+            />
           </div>
           <div className="chs">
             {['All', 'Active', 'Suspended', 'Banned'].map((x) => (
@@ -1459,7 +1537,12 @@ export default function AdminPage() {
         <div className="tl">
           <div className="sr">
             <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(P('<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>')) }} />
-            <input data-q="l" placeholder="Search title, locality or owner" defaultValue={searchQueries.l} aria-label="Search" />
+            <input
+              placeholder="Search title, locality or owner"
+              value={searchQueries.l}
+              onChange={(e) => setSearchQueries((prev) => ({ ...prev, l: e.target.value }))}
+              aria-label="Search"
+            />
           </div>
           <div className="chs">
             {['All', 'Active', 'Pending verification', 'Paused', 'Filled', 'Flagged'].map((x) => (
@@ -1524,7 +1607,12 @@ export default function AdminPage() {
         <div className="tl">
           <div className="sr">
             <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(P('<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>')) }} />
-            <input data-q="r" placeholder="Search reports" defaultValue={searchQueries.r} aria-label="Search" />
+            <input
+              placeholder="Search reports"
+              value={searchQueries.r}
+              onChange={(e) => setSearchQueries((prev) => ({ ...prev, r: e.target.value }))}
+              aria-label="Search"
+            />
           </div>
           <div className="chs">
             {['All', 'Open', 'In review', 'Resolved', 'Dismissed'].map((x) => (
@@ -1589,7 +1677,12 @@ export default function AdminPage() {
         <div className="tl">
           <div className="sr">
             <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(P('<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>')) }} />
-            <input data-q="v" placeholder="Search name or email" defaultValue={searchQueries.v} aria-label="Search" />
+            <input
+              placeholder="Search name or email"
+              value={searchQueries.v}
+              onChange={(e) => setSearchQueries((prev) => ({ ...prev, v: e.target.value }))}
+              aria-label="Search"
+            />
           </div>
           <div className="chs">
             {['All', 'Pending', 'Approved', 'Rejected'].map((x) => (
@@ -1753,25 +1846,35 @@ export default function AdminPage() {
           <div className="s">Sends an in-app notification to the active audience you choose.</div>
 
           <div className={`f ${formErrors.bt ? 'e' : ''}`}>
-            <label>Title</label>
+            <label htmlFor="admin-broadcast-title">Title</label>
             <input
+              id="admin-broadcast-title"
               className="in"
-              data-f="bt"
               type="text"
               placeholder="e.g. New feature: Compare applicants side by side"
-              defaultValue={formFields.bt || ''}
+              value={formFields.bt || ''}
+              onChange={(e) => {
+                const value = e.target.value;
+                setFormFields((prev) => ({ ...prev, bt: value }));
+                setFormErrors((prev) => { const next = { ...prev }; delete next.bt; return next; });
+              }}
             />
             <div className="hp">Up to 60 characters.</div>
             <div className="er">{formErrors.bt}</div>
           </div>
 
           <div className={`f ${formErrors.bm ? 'e' : ''}`}>
-            <label>Message</label>
+            <label htmlFor="admin-broadcast-message">Message</label>
             <textarea
+              id="admin-broadcast-message"
               className="in"
-              data-f="bm"
               placeholder="What do you want to inform verified members?"
-              defaultValue={formFields.bm || ''}
+              value={formFields.bm || ''}
+              onChange={(e) => {
+                const value = e.target.value;
+                setFormFields((prev) => ({ ...prev, bm: value }));
+                setFormErrors((prev) => { const next = { ...prev }; delete next.bm; return next; });
+              }}
             ></textarea>
             <div className="hp">10 to 240 characters.</div>
             <div className="er">{formErrors.bm}</div>
@@ -1850,8 +1953,19 @@ export default function AdminPage() {
             <div className="s">Add a team member to manage reports and verifications.</div>
 
             <div className={`f ${formErrors.ae ? 'e' : ''}`}>
-              <label>Email</label>
-              <input className="in" data-f="ae" type="email" placeholder="name@nestmate.app" defaultValue={formFields.ae || ''} />
+              <label htmlFor="admin-invite-email">Email</label>
+              <input
+                id="admin-invite-email"
+                className="in"
+                type="email"
+                placeholder="name@nestmate.app"
+                value={formFields.ae || ''}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setFormFields((prev) => ({ ...prev, ae: value }));
+                  setFormErrors((prev) => { const next = { ...prev }; delete next.ae; return next; });
+                }}
+              />
               <div className="er">{formErrors.ae}</div>
             </div>
 
@@ -1876,29 +1990,6 @@ export default function AdminPage() {
             </button>
           </div>
         </div>
-
-        <div className="cd" style={{ borderColor: '#f5c2bb', marginTop: '16px' }}>
-          <h2 style={{ color: '#b42318' }}>Danger zone</h2>
-          <div className="s">System-wide operational actions with confirmation gates.</div>
-          <div className="row">
-            <div>
-              <b>Purge demo data</b>
-              <small>Removes test accounts and placeholder records without affecting real users.</small>
-            </div>
-            <button className="btn gho" data-b="purge" style={{ color: '#b42318' }}>
-              Purge demo data
-            </button>
-          </div>
-          <div className="row">
-            <div>
-              <b>Factory reset</b>
-              <small>Erases all sandbox test state and returns the application to fresh initialization.</small>
-            </div>
-            <button className="btn dg" data-b="reset">
-              Factory reset
-            </button>
-          </div>
-        </div>
       </>
     );
   };
@@ -1909,7 +2000,6 @@ export default function AdminPage() {
 
   return (
     <div className="nm-admin-root">
-      {dataError && <div role="alert" style={{position:"fixed",top:8,left:"50%",transform:"translateX(-50%)",zIndex:100,background:"white",padding:12,border:"1px solid #d92d20",borderRadius:8}}>{dataError} <button className="ghb" onClick={() => void loadAdminData()}>Retry</button></div>}
       {/* Sidebar Navigation */}
       <aside className={`sd ${isMobileMenuOpen ? 'o' : ''}`} id="sd">
         <div className="lg">
@@ -1975,7 +2065,7 @@ export default function AdminPage() {
       {/* Main Top & Body */}
       <div className="mn">
         <header className="top">
-          <button className="mb" data-m="1" aria-label="Menu">
+          <button className="mb" data-m="1" aria-label="Menu" aria-expanded={isMobileMenuOpen} aria-controls="sd">
             <svg className="i" viewBox="0 0 24 24">
               <path d="M4 7h16M4 12h16M4 17h16" />
             </svg>
@@ -1988,7 +2078,28 @@ export default function AdminPage() {
           </div>
         </header>
 
-        <main className="pg" id="pg">
+        <main className="pg" id="main-content" tabIndex={-1}>
+          {dataError && (
+            <div
+              role="alert"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+                flexWrap: 'wrap',
+                marginBottom: '16px',
+                padding: '12px 16px',
+                background: 'var(--errb)',
+                color: 'var(--errt)',
+                border: '1px solid var(--err)',
+                borderRadius: '12px',
+              }}
+            >
+              <span>{dataError}</span>
+              <button className="btn gho" type="button" onClick={() => void loadAdminData()}>Retry</button>
+            </div>
+          )}
           {nav === 'dash' && renderDashboardView()}
           {nav === 'users' && renderUsersView()}
           {nav === 'listings' && renderListingsView()}
@@ -2016,10 +2127,19 @@ export default function AdminPage() {
       </div>
 
       {/* Confirmation Modal */}
-      <div className={`cfo ${cfmOpen ? 'o' : ''}`} id="cfo">
+      <div
+        className={`cfo ${cfmOpen ? 'o' : ''}`}
+        id="cfo"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cfm-title"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) closeConfirmModal();
+        }}
+      >
         <div className="cfm">
           <div id="cfb">
-            <h3>{cfmTitle}</h3>
+            <h3 id="cfm-title">{cfmTitle}</h3>
             <p dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(cfmPrompt) }}></p>
             {cfmTypeRequired && (
               <div className="f">

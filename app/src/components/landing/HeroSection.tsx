@@ -95,14 +95,14 @@ export default function HeroSection() {
         <div className="lg:hidden flex flex-col text-left">
           {/* Eyebrow */}
           <div className="mb-2">
-            <span className="text-[10px] font-bold tracking-[0.2em] text-[#FF5A36]/80 uppercase">
+            <span className="text-[10px] font-bold tracking-[0.2em] text-[#C94318] uppercase">
               A HOME FOR A BRIGHTER YOU
             </span>
           </div>
 
           {/* Heading + Script side-by-side row */}
           <div className="flex items-start justify-between gap-2.5 mb-2.5">
-            <h1 className="text-[34px] sm:text-4xl font-serif font-medium leading-[1.12] tracking-tight text-[#1E2229]">
+            <h1 className="text-[29px] min-[375px]:text-[34px] sm:text-4xl font-serif font-medium leading-[1.12] tracking-tight text-[#1E2229]">
               <span className="block">Find your</span>
               <span className="block">people.</span>
               <span className="italic font-normal text-[#FF5A36] block mt-0.5">
@@ -166,7 +166,7 @@ export default function HeroSection() {
           <div className="lg:col-span-6 xl:col-span-7 flex flex-col justify-center text-left">
             {/* Eyebrow */}
             <div className="mb-3 sm:mb-4">
-              <span className="text-[10px] sm:text-[11px] font-semibold tracking-[0.2em] text-gray-400 uppercase">
+              <span className="text-[10px] sm:text-[11px] font-semibold tracking-[0.2em] text-slate-600 uppercase">
                 A HOME FOR A BRIGHTER YOU
               </span>
             </div>
@@ -249,7 +249,7 @@ export default function HeroSection() {
                     <div className="text-xs font-bold text-[#1E2229] leading-tight">
                       10K+
                     </div>
-                    <div className="text-[10px] text-gray-500 font-medium leading-tight truncate">
+                    <div className="text-[10px] text-slate-600 font-medium leading-tight truncate">
                       people found their home
                     </div>
                   </div>

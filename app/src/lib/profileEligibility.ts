@@ -1,7 +1,7 @@
 import type { UserProfile } from '@/hooks/useAuth';
 
 type ProfileLike = Partial<Pick<UserProfile,
-  'name' | 'city' | 'localities' | 'quizAnswers' | 'roommateDiscoveryEnabled' | 'role'
+  'name' | 'city' | 'localities' | 'quizAnswers' | 'personalLifestyle' | 'preferencesV2' | 'roommateDiscoveryEnabled' | 'role'
 >>;
 
 /**
@@ -20,7 +20,15 @@ export function hasSharedProfileEssentials(profile: ProfileLike | null | undefin
 
 export function hasCompatibilityAnswers(profile: ProfileLike | null | undefined): boolean {
   const answers = profile?.quizAnswers;
-  return !!answers && typeof answers === 'object' && !Array.isArray(answers) && Object.keys(answers).length >= 5;
+  if (answers && typeof answers === 'object' && !Array.isArray(answers) && Object.keys(answers).length >= 5) return true;
+  const v2 = profile?.personalLifestyle?.version === 1 ? profile.personalLifestyle.answers : null;
+  if (v2 && typeof v2 === 'object' && Object.keys(v2).filter(k => Boolean(v2[k])).length >= 5) return true;
+  const prefAnswers = profile?.preferencesV2?.schemaVersion === 2 ? profile.preferencesV2.answers : null;
+  if (prefAnswers && typeof prefAnswers === 'object') {
+    const personalCount = Object.entries(prefAnswers).filter(([k, v]) => k.startsWith('personal.') && (v as any)?.state === 'answered').length;
+    if (personalCount >= 5) return true;
+  }
+  return false;
 }
 
 /**

@@ -3,10 +3,12 @@ import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-
 import { Toaster } from 'sonner';
 import LandingPage from '@/pages/LandingPage';
 import { RouteErrorBoundary } from '@/lib/RouteErrorBoundary';
-import AuthModal from '@/components/AuthModal';
 import { useStore } from '@/store/useStore';
+import { useAuth } from '@/hooks/useAuth';
+import { firebaseConfigError } from '@/lib/firebase';
 import { getSafeReturnDestination } from '@/lib/roleNavigation';
 
+const AuthModal = lazy(() => import('@/components/AuthModal'));
 const ExplorePage = lazy(() => import('@/pages/ExplorePage'));
 const AdminPage = lazy(() => import('@/pages/AdminPage'));
 const HelpPage = lazy(() => import('@/pages/HelpPage'));
@@ -14,59 +16,89 @@ const HelpPage = lazy(() => import('@/pages/HelpPage'));
 function LoginRoute() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { user, isLoading } = useAuth();
   const openAuthModal = useStore(state => state.openAuthModal);
+  const authModalOpen = useStore(state => state.authModalOpen);
+
+  const params = new URLSearchParams(location.search);
+  const returnTo = getSafeReturnDestination(params.get('returnTo')) || '/explore?tab=rooms';
 
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const returnTo = getSafeReturnDestination(params.get('returnTo')) || '/explore';
+    if (isLoading) return;
+    if (user) {
+      navigate(returnTo, { replace: true });
+      return;
+    }
     openAuthModal({
       title: 'Sign in to NestMate',
       subtitle: 'Sign in or create an account to continue.',
       redirect: returnTo,
     });
-    navigate('/', { replace: true });
-  }, [location.search, navigate, openAuthModal]);
-
-  return <main role="status" aria-live="polite" style={{ padding: '2rem' }}>Opening sign-in…</main>;
-}
-
-export default function App() {
-  const {
-    authModalOpen,
-    authModalTitle,
-    authModalSubtitle,
-    authModalRedirect,
-    closeAuthModal,
-  } = useStore();
+  }, [isLoading, user, returnTo, navigate, openAuthModal]);
 
   return (
     <>
-      <Toaster position="top-center" richColors closeButton />
-      <AuthModal
-        isOpen={authModalOpen}
-        onClose={closeAuthModal}
-        title={authModalTitle}
-        subtitle={authModalSubtitle}
-        redirectAfterLogin={authModalRedirect}
-      />
-      <RouteErrorBoundary>
-      <Suspense fallback={<main role="status" aria-live="polite" style={{ padding: '2rem' }}>Loading NestMate…</main>}>
-      <Routes>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/login" element={<LoginRoute />} />
-        <Route path="/explore" element={<ExplorePage initialNav="explore" />} />
-        <Route path="/saved" element={<ExplorePage initialNav="saved" />} />
-        <Route path="/messages" element={<ExplorePage initialNav="messages" />} />
-        <Route path="/notifications" element={<ExplorePage initialNav="notifications" />} />
-        <Route path="/connections" element={<Navigate to="/messages?box=requests" replace />} />
-        <Route path="/listings" element={<ExplorePage initialNav="listings" />} />
-        <Route path="/profile" element={<ExplorePage initialNav="profile" />} />
-        <Route path="/admin" element={<AdminPage />} />
-        <Route path="/help" element={<HelpPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-      </Suspense>
-      </RouteErrorBoundary>
+      <LandingPage />
+      {!isLoading && !user && !authModalOpen && (
+        <div role="status" className="sr-only">Sign in modal ready</div>
+      )}
     </>
+  );
+}
+
+export default function App() {
+  const location = useLocation();
+  const authModalOpen = useStore(state => state.authModalOpen);
+  const authModalTitle = useStore(state => state.authModalTitle);
+  const authModalSubtitle = useStore(state => state.authModalSubtitle);
+  const authModalRedirect = useStore(state => state.authModalRedirect);
+  const closeAuthModal = useStore(state => state.closeAuthModal);
+
+  if (firebaseConfigError) {
+    return (
+      <main id="main-content" tabIndex={-1} role="alert" style={{ padding: '2rem', maxWidth: '38rem', margin: '3rem auto', fontFamily: 'sans-serif' }}>
+        <h1 style={{ fontSize: '1.5rem', fontWeight: 700, marginBottom: '0.75rem' }}>App configuration incomplete</h1>
+        <p style={{ color: '#475569', lineHeight: 1.5 }}>{firebaseConfigError}</p>
+      </main>
+    );
+  }
+
+  return (
+    <RouteErrorBoundary resetKey={location.pathname + location.search}>
+      <Toaster position="top-center" richColors closeButton />
+      {authModalOpen && (
+        <Suspense fallback={null}>
+          <AuthModal
+            isOpen={authModalOpen}
+            onClose={closeAuthModal}
+            title={authModalTitle}
+            subtitle={authModalSubtitle}
+            redirectAfterLogin={authModalRedirect}
+          />
+        </Suspense>
+      )}
+      <Suspense fallback={<main id="main-content" tabIndex={-1} role="status" aria-live="polite" style={{ padding: '2rem' }}>Loading NestMate…</main>}>
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/login" element={<LoginRoute />} />
+          <Route path="/explore" element={<ExplorePage initialNav="explore" />} />
+          <Route path="/saved" element={<ExplorePage initialNav="saved" />} />
+          <Route path="/messages" element={<ExplorePage initialNav="messages" />} />
+          <Route path="/notifications" element={<ExplorePage initialNav="notifications" />} />
+          <Route path="/connections" element={<Navigate to="/messages?box=requests" replace />} />
+          <Route path="/listings" element={<ExplorePage initialNav="listings" />} />
+          <Route path="/profile" element={<ExplorePage initialNav="profile" />} />
+          <Route path="/admin" element={<AdminPage />} />
+          <Route path="/help" element={<HelpPage />} />
+          <Route path="/about" element={<HelpPage section="about" />} />
+          <Route path="/safety" element={<HelpPage section="safety" />} />
+          <Route path="/trust" element={<HelpPage section="trust" />} />
+          <Route path="/how-it-works" element={<HelpPage section="how-it-works" />} />
+          <Route path="/privacy" element={<HelpPage section="privacy" />} />
+          <Route path="/terms" element={<HelpPage section="terms" />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
+    </RouteErrorBoundary>
   );
 }

@@ -105,6 +105,10 @@ describe('roleNavigation utilities', () => {
       expect(getSafeReturnDestination('/room/room-1?source=cta')).toBe('/room/room-1?source=cta');
       expect(getSafeReturnDestination('https://example.com')).toBeNull();
       expect(getSafeReturnDestination('//example.com')).toBeNull();
+      expect(getSafeReturnDestination('/\\evil.example')).toBeNull();
+      expect(getSafeReturnDestination('/%2f/evil.example')).toBeNull();
+      expect(getSafeReturnDestination('/%5cevil.example')).toBeNull();
+      expect(getSafeReturnDestination('/explore\r\nSet-Cookie:x=1')).toBeNull();
       expect(getSafeReturnDestination('/login')).toBeNull();
       expect(getSafeReturnDestination('/onboarding/seeker')).toBeNull();
     });

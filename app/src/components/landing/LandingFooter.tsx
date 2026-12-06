@@ -99,6 +99,8 @@ export default function LandingFooter({ onListSpace }: LandingFooterProps) {
               <button
                 type="button"
                 onClick={() => toggleSection('product')}
+                aria-expanded={openSection === 'product'}
+                aria-controls="footer-sec-product"
                 className="w-full py-3.5 flex items-center justify-between text-[13px] font-bold text-[#1E2229] cursor-pointer"
               >
                 <span>Product</span>
@@ -107,7 +109,7 @@ export default function LandingFooter({ onListSpace }: LandingFooterProps) {
                 </span>
               </button>
               {openSection === 'product' && (
-                <ul className="space-y-2.5 pb-3 text-xs text-slate-500 pl-1 font-medium">
+                <ul id="footer-sec-product" className="space-y-2.5 pb-3 text-xs text-slate-600 pl-1 font-medium">
                   <li>
                     <Link to="/explore?tab=rooms" className="hover:text-[#FF5A36] py-0.5 inline-block">Find a Room</Link>
                   </li>
@@ -136,6 +138,8 @@ export default function LandingFooter({ onListSpace }: LandingFooterProps) {
               <button
                 type="button"
                 onClick={() => toggleSection('company')}
+                aria-expanded={openSection === 'company'}
+                aria-controls="footer-sec-company"
                 className="w-full py-3.5 flex items-center justify-between text-[13px] font-bold text-[#1E2229] cursor-pointer"
               >
                 <span>Company</span>
@@ -144,7 +148,7 @@ export default function LandingFooter({ onListSpace }: LandingFooterProps) {
                 </span>
               </button>
               {openSection === 'company' && (
-                <ul className="space-y-2.5 pb-3 text-xs text-slate-500 pl-1 font-medium">
+                <ul id="footer-sec-company" className="space-y-2.5 pb-3 text-xs text-slate-600 pl-1 font-medium">
                   <li><Link to="/about" className="hover:text-[#FF5A36] py-0.5 inline-block">About Us</Link></li>
                   <li><Link to="/about" className="hover:text-[#FF5A36] py-0.5 inline-block">Careers</Link></li>
                   <li><Link to="/about" className="hover:text-[#FF5A36] py-0.5 inline-block">Blog</Link></li>
@@ -159,6 +163,8 @@ export default function LandingFooter({ onListSpace }: LandingFooterProps) {
               <button
                 type="button"
                 onClick={() => toggleSection('resources')}
+                aria-expanded={openSection === 'resources'}
+                aria-controls="footer-sec-resources"
                 className="w-full py-3.5 flex items-center justify-between text-[13px] font-bold text-[#1E2229] cursor-pointer"
               >
                 <span>Resources</span>
@@ -167,7 +173,7 @@ export default function LandingFooter({ onListSpace }: LandingFooterProps) {
                 </span>
               </button>
               {openSection === 'resources' && (
-                <ul className="space-y-2.5 pb-3 text-xs text-slate-500 pl-1 font-medium">
+                <ul id="footer-sec-resources" className="space-y-2.5 pb-3 text-xs text-slate-600 pl-1 font-medium">
                   <li><Link to="/help" className="hover:text-[#FF5A36] py-0.5 inline-block">Help Center</Link></li>
                   <li><button type="button" onClick={() => scrollToSection('trust')} className="hover:text-[#FF5A36] cursor-pointer text-left py-0.5 inline-block">Community Guidelines</button></li>
                   <li><button type="button" onClick={() => scrollToSection('trust')} className="hover:text-[#FF5A36] cursor-pointer text-left py-0.5 inline-block">Safety Tips</button></li>
@@ -182,6 +188,8 @@ export default function LandingFooter({ onListSpace }: LandingFooterProps) {
               <button
                 type="button"
                 onClick={() => toggleSection('loop')}
+                aria-expanded={openSection === 'loop'}
+                aria-controls="footer-sec-loop"
                 className="w-full py-3.5 flex items-center justify-between text-[13px] font-bold text-[#1E2229] cursor-pointer"
               >
                 <span>Stay in the loop</span>
@@ -190,7 +198,7 @@ export default function LandingFooter({ onListSpace }: LandingFooterProps) {
                 </span>
               </button>
               {openSection === 'loop' && (
-                <div className="pb-4 pt-1">
+                <div id="footer-sec-loop" className="pb-4 pt-1">
                   <p className="text-xs text-slate-500 mb-2.5 leading-relaxed">
                     Get tips, new listings and community stories.
                   </p>
@@ -200,7 +208,7 @@ export default function LandingFooter({ onListSpace }: LandingFooterProps) {
                       disabled aria-label="Newsletter unavailable"
                       
                       placeholder="Newsletter unavailable"
-                      className="w-full bg-[#F5F2EC] rounded-xl pl-3 pr-10 py-2.5 text-[13px] sm:text-xs text-[#1E2229] placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#FF5A36] min-h-[42px]"
+                      className="w-full bg-[#F5F2EC] rounded-xl pl-3 pr-10 py-2.5 text-base sm:text-xs text-[#1E2229] placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#FF5A36] min-h-[42px]"
                     />
                     <button
                       type="submit"
@@ -420,7 +428,7 @@ export default function LandingFooter({ onListSpace }: LandingFooterProps) {
                 disabled aria-label="Newsletter unavailable"
                 
                 placeholder="Newsletter unavailable"
-                className="w-full bg-[#F5F2EC] rounded-xl pl-3 pr-10 py-2.5 text-xs text-[#1E2229] placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#FF5A36]"
+                className="w-full bg-[#F5F2EC] rounded-xl pl-3 pr-10 py-2.5 text-base sm:text-xs text-[#1E2229] placeholder:text-slate-600 focus:outline-none focus:ring-1 focus:ring-[#FF5A36]"
               />
               <button
                 type="submit"
@@ -434,7 +442,7 @@ export default function LandingFooter({ onListSpace }: LandingFooterProps) {
         </div>
 
         {/* Bottom Bar */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400 font-medium">
+        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-600 font-medium">
           <div className="flex flex-wrap items-center gap-4 sm:gap-6">
             <span>© 2026 NestMate. All rights reserved.</span>
             <Link to="/privacy" className="hover:text-slate-600 transition-colors">

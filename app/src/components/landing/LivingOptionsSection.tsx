@@ -68,8 +68,16 @@ export default function LivingOptionsSection() {
         {options.map((opt, idx) => (
           <div
             key={idx}
+            role="link"
+            tabIndex={0}
             onClick={() => handleCardClick(opt)}
-            className="group bg-white rounded-2xl p-2 shadow-xs border border-gray-100 transition-all duration-300 cursor-pointer flex flex-col text-left"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleCardClick(opt);
+              }
+            }}
+            className="group bg-white rounded-2xl p-2 shadow-xs border border-gray-100 transition-all duration-300 cursor-pointer flex flex-col text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A36]"
           >
             {/* Image container */}
             <div className="rounded-xl overflow-hidden aspect-[4/3] w-full bg-gray-100 mb-2">
@@ -109,8 +117,16 @@ export default function LivingOptionsSection() {
         {options.map((opt, idx) => (
           <div
             key={idx}
+            role="link"
+            tabIndex={0}
             onClick={() => handleCardClick(opt)}
-            className="group bg-white rounded-2xl p-2.5 shadow-sm hover:shadow-md border border-gray-100 transition-all duration-300 cursor-pointer flex flex-col"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleCardClick(opt);
+              }
+            }}
+            className="group bg-white rounded-2xl p-2.5 shadow-sm hover:shadow-md border border-gray-100 transition-all duration-300 cursor-pointer flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A36]"
           >
             {/* Image container */}
             <div className="rounded-xl overflow-hidden aspect-[4/3] w-full bg-gray-100 mb-3">

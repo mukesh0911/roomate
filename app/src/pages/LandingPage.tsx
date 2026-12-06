@@ -48,7 +48,8 @@ export default function LandingPage() {
       <LandingNavbar onListSpace={handleListSpace} />
 
       {/* 2. Hero Section + Hero Search Module + Popular Cities Quicklinks */}
-      <HeroSection />
+      <main id="main-content" tabIndex={-1}>
+        <HeroSection />
 
       {/* 3. Popular Cities 12-Grid (Delhi, Mumbai, Bengaluru, Pune, etc.) */}
       <PopularCitiesSection />
@@ -76,6 +77,7 @@ export default function LandingPage() {
 
       {/* 12. Final CTA Banner: Ready to find your people? */}
       <FinalCTASection />
+      </main>
 
       {/* 13. Comprehensive 5-Column Footer */}
       <LandingFooter onListSpace={handleListSpace} />

@@ -289,5 +289,12 @@ describe('calculateProfileCompatibility & synthesizeQuizFromProfile', () => {
     expect(match.score).toBe(0);
     expect(match.caveats).toContain('No overlapping quiz answers yet');
   });
+
+  it('treats official city aliases (Bengaluru/Bangalore, Gurgaon/Gurugram) as the same city', () => {
+    const answers = { food_pref: 'veg', smoking: 'never' };
+    expect(calculateCompatibility(answers, answers, 'Bengaluru', 'Bangalore')).toBe(100);
+    expect(calculateCompatibility(answers, answers, 'Gurgaon', 'Gurugram')).toBe(100);
+    expect(calculateCompatibility(answers, answers, 'Chennai', 'Hyderabad')).toBe(60);
+  });
 });
 

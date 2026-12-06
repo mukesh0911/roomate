@@ -11,9 +11,29 @@ export type UserRole = 'owner' | 'seeker' | null | undefined;
  * This avoids open redirects and prevents an onboarding loop.
  */
 export function getSafeReturnDestination(value?: string | null): string | null {
-  if (!value || !value.startsWith('/') || value.startsWith('//')) return null;
-  if (value === '/login' || value.startsWith('/login?') || value.startsWith('/onboarding/')) return null;
-  return value;
+  if (!value || typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) return null;
+  for (let i = 0; i < trimmed.length; i++) {
+    const code = trimmed.charCodeAt(i);
+    if (code <= 31 || code === 127) return null;
+  }
+  try {
+    const decoded = decodeURIComponent(trimmed);
+    if (decoded.startsWith('//') || decoded.includes('\\')) return null;
+  } catch {
+    return null;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed, 'https://nestmate.invalid');
+  } catch {
+    return null;
+  }
+  if (parsed.origin !== 'https://nestmate.invalid') return null;
+  const normalized = parsed.pathname + parsed.search + parsed.hash;
+  if (parsed.pathname === '/login' || parsed.pathname.startsWith('/onboarding/')) return null;
+  return normalized;
 }
 
 export function getPostOnboardingDestination(

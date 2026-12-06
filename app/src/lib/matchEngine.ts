@@ -16,6 +16,8 @@
  * - If fewer than 2 factors are known, score is null (level: 'unknown').
  */
 
+import { areSameCityAlias } from './cityNormalization';
+
 export type MatchStatus = 'match' | 'partial' | 'mismatch' | 'unknown';
 export type MatchLevel = 'high' | 'mid' | 'low' | 'unknown';
 
@@ -104,6 +106,7 @@ export function parseMoveInDays(val: any, refDate: number = Date.now()): number 
   if (/\b(45\s*days?|45)\b/.test(s)) return 45;
   if (/\b(30\s*days?|1\s*month|month|30)\b/.test(s)) return 30;
   if (/\b(15\s*days?|2\s*weeks?|15)\b/.test(s)) return 15;
+  if (/\b(7\s*days?|1\s*week|7)\b/.test(s)) return 7;
 
   const parsed = Date.parse(val);
   if (!Number.isNaN(parsed)) {
@@ -323,7 +326,7 @@ export function computeMatch(viewer: any, candidate: any): MatchResult {
   if (!cCity && vCity) cCity = vCity;
 
   if (vCity && cCity) {
-    if (vCity !== cCity) {
+    if (!areSameCityAlias(vCity, cCity)) {
       factors.push({
         key: 'location',
         status: 'mismatch',
@@ -640,6 +643,12 @@ export function computeMatch(viewer: any, candidate: any): MatchResult {
   };
 }
 
+function escapeHtml(value: unknown): string {
+  return String(value ?? '').replace(/[&<>"']/g, (ch) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!)
+  );
+}
+
 /** Render HTML for match breakdown bottom sheet / popover */
 export function renderMatchBreakdownHtml(result: MatchResult, candidateName = 'Candidate'): string {
   if (!result) {
@@ -653,19 +662,21 @@ export function renderMatchBreakdownHtml(result: MatchResult, candidateName = 'C
     `;
   }
 
-  const missingList = Array.isArray(result.missingFactors) && result.missingFactors.length
+  const safeName = escapeHtml(candidateName);
+  const rawMissing = Array.isArray(result.missingFactors) && result.missingFactors.length
     ? result.missingFactors.join(', ')
     : result.factors.filter(f => f.status === 'unknown').map(f => f.label).join(', ');
+  const missingList = rawMissing ? escapeHtml(rawMissing) : '';
 
   const rowsHtml = result.factors.map(f => {
     const icon = f.status === 'match' ? '✓' : f.status === 'partial' ? '〜' : f.status === 'mismatch' ? '✕' : '?';
-    const statusClass = `status-${f.status}`;
+    const statusClass = `status-${escapeHtml(f.status)}`;
     return `
       <div class="nm-mb-row ${statusClass}">
         <div class="nm-mb-icon">${icon}</div>
         <div class="nm-mb-content">
-          <div class="nm-mb-factor-title"><b>${f.label}</b></div>
-          <div class="nm-mb-detail">${f.detail}</div>
+          <div class="nm-mb-factor-title"><b>${escapeHtml(f.label)}</b></div>
+          <div class="nm-mb-detail">${escapeHtml(f.detail)}</div>
         </div>
       </div>
     `;
@@ -682,7 +693,7 @@ export function renderMatchBreakdownHtml(result: MatchResult, candidateName = 'C
             <span class="nm-mb-score-lbl" style="color:#868e96">Not enough info</span>
           </div>
           <div>
-            <h3>Compatibility with ${candidateName}</h3>
+            <h3>Compatibility with ${safeName}</h3>
             <p class="nm-mb-sub">At least 3 factors (such as Budget, Location, Move-in, or Habits) must be shared to calculate a reliable compatibility score. Currently, only ${knownCount} factor${knownCount === 1 ? '' : 's'} can be verified.</p>
           </div>
         </div>
@@ -705,7 +716,7 @@ export function renderMatchBreakdownHtml(result: MatchResult, candidateName = 'C
           <span class="nm-mb-score-lbl">Match</span>
         </div>
         <div>
-          <h3>Match with ${candidateName}</h3>
+          <h3>Match with ${safeName}</h3>
           <p class="nm-mb-sub">${result.hasHardConflict ? '⚠️ Gender preference conflict detected' : result.level === 'high' ? 'Great potential fit based on verified preferences' : 'Moderate fit across verified criteria'}</p>
         </div>
       </div>

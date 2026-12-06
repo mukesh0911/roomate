@@ -47,7 +47,7 @@ export default function CommunityTestimonialSection() {
               “
             </div>
 
-            <p className="text-xs font-semibold text-[#FF5A36] mb-2">Illustrative roommate stories ? not customer testimonials</p>
+            <p className="text-xs font-semibold text-[#C94318] mb-2">Illustrative roommate stories — not customer testimonials</p>
             {/* Main Testimonial Quote */}
             <blockquote className="text-xl sm:text-3xl lg:text-[32px] font-serif font-medium text-[#1E2229] leading-snug tracking-tight mb-5 sm:mb-8">
               {current.quote}
@@ -66,7 +66,7 @@ export default function CommunityTestimonialSection() {
                     <div className="text-xs sm:text-sm font-bold text-[#1E2229] leading-tight">
                       {current.author}
                     </div>
-                    <div className="text-[11px] sm:text-xs text-gray-500 font-medium leading-tight mt-0.5">
+                    <div className="text-[11px] sm:text-xs text-slate-600 font-medium leading-tight mt-0.5">
                       {current.location}
                     </div>
                   </div>
@@ -77,7 +77,7 @@ export default function CommunityTestimonialSection() {
                   <button
                     type="button"
                     onClick={handlePrev}
-                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white border border-gray-200/80 flex items-center justify-center text-gray-600 hover:text-[#FF5A36] hover:border-[#FF5A36] transition-colors cursor-pointer"
+                    className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-9 sm:h-9 rounded-full bg-white border border-gray-200/80 flex items-center justify-center text-gray-600 hover:text-[#FF5A36] hover:border-[#FF5A36] transition-colors cursor-pointer"
                     aria-label="Previous story"
                   >
                     <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -85,7 +85,7 @@ export default function CommunityTestimonialSection() {
                   <button
                     type="button"
                     onClick={handleNext}
-                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white border border-gray-200/80 flex items-center justify-center text-gray-600 hover:text-[#FF5A36] hover:border-[#FF5A36] transition-colors cursor-pointer"
+                    className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-9 sm:h-9 rounded-full bg-white border border-gray-200/80 flex items-center justify-center text-gray-600 hover:text-[#FF5A36] hover:border-[#FF5A36] transition-colors cursor-pointer"
                     aria-label="Next story"
                   >
                     <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -93,7 +93,7 @@ export default function CommunityTestimonialSection() {
                 </div>
               </div>
 
-              <p className="text-xs text-gray-500">Names and scenarios are illustrative.</p>
+              <p className="text-xs text-slate-600">Names and scenarios are illustrative.</p>
             </div>
           </div>
 

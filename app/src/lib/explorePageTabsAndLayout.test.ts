@@ -147,7 +147,8 @@ describe('ExplorePage Unified Portal & Layout Architecture', () => {
       expect(css).toMatch(/\.nm-explore-root \.loc svg\{[^}]*flex:none/);
       expect(css).toMatch(/\.nm-explore-root \.app-dlg-f \.r\{flex-direction:row;/);
       expect(css).toMatch(/\.nm-explore-root \.card:not\(\.rm\) \.ft\{[^}]*flex-wrap:wrap;/);
-      expect(css).toMatch(/\.nm-explore-root \.ov\{[^}]*z-index:50;/);
+      // .ov renders above fullscreen chat (.mg at z-index:60)
+      expect(css).toMatch(/\.nm-explore-root \.ov\{[^}]*z-index:80;/);
       expect(css).toMatch(/\.nm-explore-root \.cfm \.tx\{min-height:72px;/);
       expect(engine).toContain('openHostChat');
       expect(engine).toContain('openChat');
@@ -265,6 +266,25 @@ describe('ExplorePage Unified Portal & Layout Architecture', () => {
       // Responsive 44x44 icon button on mobile
       expect(css).toContain('@media (max-width:639px){');
       expect(css).toContain('.nm-explore-root .pill.edit-prefs-pill{width:44px;height:44px;padding:0;justify-content:center;flex-shrink:0}');
+    });
+
+    it('keeps Post a Room 5-step header, footer alignment, preview sheet, and completion CTAs mobile-consistent', () => {
+      const page = readFileSync(resolve(__dirname, '../pages/ExplorePage.tsx'), 'utf8');
+      const engine = readFileSync(resolve(__dirname, 'exploreEngine.js'), 'utf8');
+      const css = readFileSync(resolve(__dirname, '../nestmate-explore.css'), 'utf8');
+
+      expect(page).toContain('aria-label="Close listing form"');
+      expect(engine).toContain('Step \' + (s + 1) + \' of \' + PS.length');
+      expect(engine).not.toContain('Step " + (s + 1) + " of 4');
+      expect(engine).toContain('<div class="pfbar-actions">');
+      expect(engine).toContain('pfbarEl.classList.toggle("is-hidden", Boolean(PF.pub));');
+      expect(engine).not.toContain('class="pfbar go2"');
+      expect(engine).toContain('class="pf-done-primary"');
+      expect(engine).toContain('class="pf-checkcard"');
+      expect(engine).toContain('class="pselect"');
+      expect(css).toContain('.nm-explore-root .pfbar-actions{');
+      expect(css).toContain('.nm-explore-root .pfbar.is-hidden{display:none!important}');
+      expect(css).toContain('.nm-explore-root .pft{height:calc(54px + env(safe-area-inset-top,0px))');
     });
   });
 });

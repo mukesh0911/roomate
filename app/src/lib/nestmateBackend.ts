@@ -1,6 +1,23 @@
-import { gatewayPage, gatewayDocument, readDiscovery, getInteractionContext, subscribeDiscovery, submitRoomApplicationCallable, decideRoomApplicationCallable } from './discoveryGateway';
-import { listingRent, listingStatusLabel, pairIsBlocked, consentIsCurrent } from './listingTruth';
+import {
+  gatewayPage,
+  gatewayDocument,
+  readDiscovery,
+  getInteractionContext,
+  subscribeDiscovery,
+  submitRoomApplicationCallable,
+  decideRoomApplicationCallable,
+  sendConnectionRequestCallable,
+  decideConnectionRequestCallable,
+  manageListingV2,
+  reviewListingV2,
+  updatePreferencesV2,
+  reviewPublisherIdentityV2,
+} from './discoveryGateway';
+import { preferenceAnswers, isCalendarDay } from './preferenceSchema';
+import { listingRent, listingStatusLabel, pairIsBlocked } from './listingTruth';
 import { assertApplicationTransition, applicationLabels, type ApplicationStatus } from './applicationState';
+import { parseMoveInDays } from './matchEngine';
+import { REPORT_REASONS, type ReportReason } from './reportValidation';
 import {
   collection,
   doc,
@@ -9,7 +26,6 @@ import {
   addDoc,
   setDoc,
   updateDoc,
-  deleteDoc,
   query,
   where,
   orderBy,
@@ -28,7 +44,6 @@ import {
 } from 'firebase/firestore';
 import { ref, uploadBytesResumable, getDownloadURL, getBlob } from 'firebase/storage';
 import { db, auth, storage } from './firebase';
-import { FREE_CONNECT_LIMIT } from './connectionGuards';
 import {
   calculateProfileCompatibility,
   calculateRoomCompatibility,
@@ -45,6 +60,138 @@ import { compressImage, dataURLtoBlob } from './imageCompressor';
 
 const escapeDisplayText = (value: unknown): string => String(value ?? '').replace(/[&<>"']/g,
   character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!);
+
+function toCalendarDay(value: unknown, fallbackDays?: number): string {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  if (raw && isCalendarDay(raw)) return raw;
+  const lower = raw.toLowerCase();
+  let offset: number | undefined;
+  if (!raw) {
+    offset = fallbackDays;
+  } else if (/^(now|immediate|today)$/.test(lower)) {
+    offset = 0;
+  } else if (/15\s*day|2\s*week|two\s*week/.test(lower)) {
+    offset = 15;
+  } else if (/month|30\s*day|flexible|later/.test(lower)) {
+    offset = 30;
+  } else {
+    offset = fallbackDays;
+  }
+  if (offset === undefined) return '';
+  const date = new Date(Date.now() + offset * 86400000);
+  return date.toISOString().slice(0, 10);
+}
+
+function normalizeV2RoomType(rawType: unknown): string {
+  const value = typeof rawType === 'string' ? rawType.trim() : '';
+  if (!value) return '';
+  if (value === 'Full flat' || /^entire\s*flat$/i.test(value)) return 'Entire flat';
+  if (/^private\s*room$/i.test(value)) return 'Private room';
+  if (/^shared\s*room$/i.test(value)) return 'Shared room';
+  if (/pg|coliving|hostel/i.test(value)) {
+    throw new Error('PG / Coliving listings cannot be submitted in this release. Choose Private room or Full flat.');
+  }
+  return value;
+}
+
+function buildManageListingFields(listingData: any, imagesOverride?: string[]): Record<string, unknown> {
+  const fields: Record<string, unknown> = {};
+  if (listingData.title !== undefined) fields.title = String(listingData.title || '').trim();
+  if (listingData.desc !== undefined) fields.description = String(listingData.desc || '').trim();
+  if (listingData.city !== undefined) fields.city = String(listingData.city || '').trim();
+  if (listingData.loc !== undefined) fields.locality = String(listingData.loc || '').trim();
+  if (listingData.type !== undefined) {
+    const roomType = normalizeV2RoomType(listingData.type);
+    if (roomType) {
+      fields.roomType = roomType;
+      fields.priceUnit = roomType === 'Entire flat' ? 'property' : 'room';
+    }
+  }
+  if (listingData.bhk !== undefined) {
+    const bhk = String(listingData.bhk || '').trim();
+    if (/pg|coliving|hostel/i.test(bhk)) {
+      throw new Error('PG / Coliving listings cannot be submitted in this release. Choose Private room or Full flat.');
+    }
+    if (bhk) fields.flatType = bhk;
+  } else if (!fields.flatType && listingData.draftId === undefined) {
+    fields.flatType = 'Room';
+  }
+  if (listingData.furn !== undefined) fields.furnishing = String(listingData.furn || '').trim();
+  if (listingData.rent !== undefined && listingData.rent !== '') {
+    const rentNum = Number(listingData.rent);
+    if (Number.isFinite(rentNum)) fields.monthlyRent = rentNum;
+  }
+  if (listingData.dep !== undefined && listingData.dep !== '') {
+    const depNum = Number(listingData.dep);
+    if (Number.isFinite(depNum)) fields.deposit = depNum;
+  }
+  if (listingData.av !== undefined) {
+    fields.availableFrom = toCalendarDay(listingData.av, listingData.submitForReview ? 0 : undefined);
+  }
+  if (typeof listingData.isLiveInRoom === 'boolean') fields.isLiveInRoom = listingData.isLiveInRoom;
+  if (listingData.gd !== undefined) fields.preferredGender = String(listingData.gd || '').trim();
+  if (Array.isArray(listingData.lf)) fields.houseRules = listingData.lf;
+  if (Array.isArray(listingData.inc)) fields.amenities = listingData.inc;
+  if (Array.isArray(listingData.qs)) {
+    fields.screeningQuestions = listingData.qs
+      .map((q: any) => (typeof q === 'string' ? q : q?.question || q?.label || q?.text || '').trim())
+      .filter(Boolean);
+  }
+  if (listingData.lk !== undefined) {
+    const parsedPartners = Number.parseInt(String(listingData.lk), 10);
+    if (Number.isFinite(parsedPartners) && parsedPartners > 0) {
+      fields.partnersNeeded = parsedPartners;
+    }
+  }
+  if (typeof listingData.occupancy === 'string' && ['single', 'shared'].includes(listingData.occupancy.trim().toLowerCase())) {
+    fields.occupancy = listingData.occupancy.trim().toLowerCase();
+  } else if (fields.roomType) {
+    fields.occupancy = fields.roomType === 'Shared room' ? 'shared' : 'single';
+  }
+  if (listingData.isLiveInRoom === true) {
+    const ruleTags = Array.isArray(listingData.lf) ? listingData.lf.map((r: unknown) => String(r || '').trim().toLowerCase()) : [];
+    const rawAnswers = { ...(listingData.householdLifestyle?.answers || {}) };
+    if (!rawAnswers.diet && ruleTags.includes('vegetarian')) rawAnswers.diet = 'veg';
+    if (!rawAnswers.smoking && ruleTags.includes('non-smoker')) rawAnswers.smoking = 'never';
+    if (!rawAnswers.sleep) {
+      if (ruleTags.includes('early riser')) rawAnswers.sleep = 'early';
+      else if (ruleTags.includes('night owl')) rawAnswers.sleep = 'late';
+    }
+    if (!rawAnswers.guests && ruleTags.includes('no parties')) rawAnswers.guests = 'rarely';
+    if (!rawAnswers.pets && ruleTags.includes('pet friendly')) rawAnswers.pets = 'pet_friendly';
+    fields.householdLifestyle = { answers: rawAnswers };
+  }
+  if (imagesOverride !== undefined) {
+    fields.images = imagesOverride;
+  } else if (Array.isArray(listingData.ph) && listingData.ph.every((item: unknown) => typeof item === 'string' && /^https?:\/\//i.test(item.trim()))) {
+    fields.images = listingData.ph.map((item: string) => item.trim());
+  }
+  return fields;
+}
+
+function generateSafeId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+}
+
+export function normalizeListingFilterType(value: string): string {
+  const s = value.toLowerCase().trim();
+  if (s === 'entire flat' || s === 'full flat') return 'full flat';
+  return s;
+}
+
+export function normalizeReportReason(rawReason: string): ReportReason {
+  const s = String(rawReason || '').trim().toLowerCase();
+  if ((REPORT_REASONS as readonly string[]).includes(s)) return s as ReportReason;
+  if (s.includes('scam') || s.includes('advance payment')) return 'spam_or_scam';
+  if (s.includes('fake')) return 'fake_profile';
+  if (s.includes('harass')) return 'harassment';
+  if (s.includes('inappropriate') || s.includes('offensive') || s.includes('misconduct')) return 'inappropriate_behavior';
+  if (s.includes('spam')) return 'spam';
+  return 'other';
+}
 
 export interface RoomItem {
   id: string;
@@ -161,6 +308,8 @@ export function mapFirestoreListing(d: any, currentUserProfile?: any): RoomItem 
     matchPct = 0;
   }
 
+  const parsedMoveDays = parseMoveInDays(data.availableFrom);
+
   return {
     id,
     flatType,
@@ -169,7 +318,7 @@ export function mapFirestoreListing(d: any, currentUserProfile?: any): RoomItem 
     city: data.city || '',
     rent,
     deposit,
-    moveInDays: data.availableFrom === 'Immediate' || data.availableFrom === 'Now' ? 0 : -1,
+    moveInDays: parsedMoveDays !== null ? parsedMoveDays : -1,
     availableFrom: data.availableFrom || 'Not provided',
     roomType,
     isFurnished,
@@ -200,16 +349,25 @@ export function mapFirestoreUser(d: any, currentUserProfile?: any, userListings?
     .join('')
     .toUpperCase() || 'RM';
   const exp = data.householdExpectations || {};
+  const traits = data.lifestyleTraits || {};
   const quiz = data.quizAnswers || {};
 
   // Truthful data extraction: Never fabricate synthetic lifestyle defaults
-  const diet = exp.dietPref || quiz.diet || quiz.food_pref || (data.lifestyle && data.lifestyle.diet) || '';
-  const smoking = exp.smokingPolicy
-    ? (exp.smokingPolicy === 'no_smoking' ? 'Non-smoker' : 'Smoker')
-    : (quiz.smoke ? (quiz.smoke === 'Non-smoker' ? 'Non-smoker' : 'Smoker') : (quiz.smoking ? (quiz.smoking === 'never' ? 'Non-smoker' : 'Smoker') : ''));
-  const sleep = exp.quietHoursPolicy || quiz.sleep || quiz.sleep_time || (data.lifestyle && data.lifestyle.sleep) || '';
-  const guests = exp.guestPolicy === 'guests_welcome' || quiz.guests === 'sometimes' ? 'Sometimes' : (quiz.guests ? 'Rarely' : '');
-  const cleanliness = exp.cleanlinessPolicy === 'high' || quiz.clean === 'Very tidy' || quiz.cleanliness === 'very' ? 'Very tidy' : (quiz.clean || quiz.cleanliness ? 'Tidy' : '');
+  const diet = traits.diet || exp.dietPref || quiz.diet || quiz.food_pref || (data.lifestyle && data.lifestyle.diet) || '';
+  const smokeRaw = traits.smoking
+    || (exp.smokingPolicy ? (exp.smokingPolicy === 'no_smoking' ? 'Non-smoker' : 'Smoker') : '')
+    || (quiz.smoke ? (/non|never|no/i.test(String(quiz.smoke)) ? 'Non-smoker' : 'Smoker') : '')
+    || (quiz.smoking ? (/never|no|non/i.test(String(quiz.smoking)) ? 'Non-smoker' : 'Smoker') : '');
+  const smoking = smokeRaw;
+  const sleep = traits.sleep || exp.quietHoursPolicy || quiz.sleep || quiz.sleep_time || (data.lifestyle && data.lifestyle.sleep) || '';
+  const guests = traits.guests
+    || (exp.guestPolicy === 'guests_welcome' || /sometimes|welcome|yes|flex/i.test(String(quiz.guests || ''))
+      ? 'Sometimes'
+      : (/rarely|never|no/i.test(String(quiz.guests || '')) ? 'Rarely' : ''));
+  const cleanliness = traits.cleanliness
+    || (exp.cleanlinessPolicy === 'high' || quiz.clean === 'Very tidy' || quiz.cleanliness === 'very'
+      ? 'Very tidy'
+      : (quiz.clean || quiz.cleanliness ? 'Tidy' : ''));
   const budget = Number(data.budget || 0);
   const budgetStr = budget > 0 ? `\u20b9${budget.toLocaleString('en-IN')}` : 'Not provided';
 
@@ -333,7 +491,7 @@ export async function fetchBoundedExploreListings(options: {
   const collectedRooms: RoomItem[] = [];
   const collectedPgs: PGItem[] = [];
   const collectedAll: (RoomItem | PGItem)[] = [];
-  
+
   let currentCursor: any = options.cursorDoc || null;
   let totalDocsRead = 0;
   let hasMore = true;
@@ -342,7 +500,7 @@ export async function fetchBoundedExploreListings(options: {
     while (totalDocsRead < maxReadBudget) {
       const batchLimit = Math.min(targetPageSize, maxReadBudget - totalDocsRead);
       const snap = await gatewayPage('places', currentCursor, batchLimit, options.city);
-      if (snap.empty) {
+      if (snap.empty && (!snap.docs || snap.docs.length === 0)) {
         hasMore = false;
         break;
       }
@@ -363,16 +521,21 @@ export async function fetchBoundedExploreListings(options: {
           const rent = listingRent(data);
           const text = [data.title, data.locality, data.city].filter(Boolean).join(' ').toLowerCase();
           if (filters.q && !text.includes(filters.q.toLowerCase().trim())) continue;
-          if (rent == null || rent < (filters.min || 0) || rent > (filters.max || 100000)) continue;
+          const upperMax = filters.max != null && filters.max > 0 && filters.max < 100000 ? filters.max : Infinity;
+          if (rent == null || rent < (filters.min || 0) || rent > upperMax) continue;
           if (filters.ver && data.ownerVerified !== true && data.isOwnerVerified !== true) continue;
           if (filters.furn && !/full|semi/i.test(data.furnishing || '')) continue;
-          if (filters.types?.length && !filters.types.includes(data.roomType || '')) continue;
+          if (filters.types?.length) {
+            const wantedTypes = filters.types.map(normalizeListingFilterType);
+            const listingRoomType = normalizeListingFilterType(data.roomType || '');
+            if (!wantedTypes.includes(listingRoomType)) continue;
+          }
           if (filters.propertyType && !String(data.flatType || '').toLowerCase().includes(filters.propertyType)) continue;
           const gender = data.preferredGender || data.genderPreference || 'Any';
           if (filters.gender && filters.gender !== 'Any' && gender !== 'Any' && gender !== filters.gender) continue;
           if (filters.move != null && filters.move < 999) {
-            const days = /^(now|immediate|immediately)$/i.test(data.availableFrom || '') ? 0 : Math.ceil((Date.parse(data.availableFrom) - Date.now()) / 86400000);
-            if (!Number.isFinite(days) || days > filters.move) continue;
+            const days = parseMoveInDays(data.availableFrom);
+            if (days === null || days > filters.move) continue;
           }
         }
         const flatType = (data.flatType || '').toLowerCase();
@@ -392,10 +555,10 @@ export async function fetchBoundedExploreListings(options: {
           }
         }
 
-        const currentTargetCount = category === 'pg' 
-          ? collectedPgs.length 
-          : category === 'rooms' 
-            ? collectedRooms.length 
+        const currentTargetCount = category === 'pg'
+          ? collectedPgs.length
+          : category === 'rooms'
+            ? collectedRooms.length
             : collectedAll.length;
 
         if (currentTargetCount >= targetPageSize) {
@@ -410,10 +573,10 @@ export async function fetchBoundedExploreListings(options: {
         break;
       }
 
-      const currentTargetCount = category === 'pg' 
-        ? collectedPgs.length 
-        : category === 'rooms' 
-          ? collectedRooms.length 
+      const currentTargetCount = category === 'pg'
+        ? collectedPgs.length
+        : category === 'rooms'
+          ? collectedRooms.length
           : collectedAll.length;
 
       if (currentTargetCount >= targetPageSize) {
@@ -470,7 +633,7 @@ export async function fetchBoundedExploreRoommates(options: {
       const snap = queryCity
         ? await gatewayPage('people', currentCursor, batchLimit, queryCity)
         : await gatewayPage('people', currentCursor, batchLimit);
-      if (snap.empty) {
+      if (snap.empty && (!snap.docs || snap.docs.length === 0)) {
         hasMore = false;
         break;
       }
@@ -483,7 +646,9 @@ export async function fetchBoundedExploreRoommates(options: {
       for (const docSnap of snap.docs) {
         consumed++;
         const data = docSnap.data() as any;
-        currentCursor = docSnap;
+        if (data.discoverySource !== 'host_listing') {
+          currentCursor = docSnap;
+        }
         const uid = docSnap.id;
 
         if (seenUids.has(uid)) continue;
@@ -493,7 +658,7 @@ export async function fetchBoundedExploreRoommates(options: {
         if (data.status !== 'active') continue;
 
         const userListings = listingsByOwner[uid] || [];
-        const mapped = mapFirestoreUser(docSnap, currentUserProfile, userListings, { allowFindRoomSeekers: true });
+        const mapped = mapFirestoreUser(docSnap, currentUserProfile, userListings);
 
         if (mapped.resolvedIntent?.isDiscoveryEligible === true) {
           seenUids.add(uid);
@@ -530,7 +695,7 @@ export function subscribeBoundedListingsHead(onUpdate: (latest: RoomItem | PGIte
   return subscribeDiscovery(() => gatewayPage('places', null, 1), page => {
     const record = page.docs[0];
     onUpdate(!record ? null : /pg|coliving|hostel/i.test(record.data().flatType || '') ? mapFirestorePG(record) : mapFirestoreListing(record));
-  }, () => onUpdate(null));
+  }, () => onUpdate(null), ['rooms_all']);
 }
 
 export function subscribeLiveListings(profileOrCb: any, maybeCb?: (rooms: RoomItem[], pgs: PGItem[], error?: unknown) => void): () => void {
@@ -542,17 +707,17 @@ export function subscribeLiveListings(profileOrCb: any, maybeCb?: (rooms: RoomIt
     page.docs.forEach((record: any) => { if (/pg|coliving|hostel/i.test(record.data().flatType || '')) pgs.push(mapFirestorePG(record, profile)); else rooms.push(mapFirestoreListing(record, profile)); });
     lastRooms = rooms; lastPgs = pgs;
     onUpdate(rooms, pgs);
-  }, error => onUpdate(lastRooms, lastPgs, error));
+  }, error => onUpdate(lastRooms, lastPgs, error), ['rooms_all']);
 }
 export function subscribeLiveRoommates(currentUid: string | undefined, profileOrCb: any, maybeCb?: (people: RoommateItem[]) => void): () => void {
   const onUpdate = typeof maybeCb === 'function' ? maybeCb : profileOrCb;
   let lastPeople: RoommateItem[] = [];
-  return subscribeDiscovery(() => fetchBoundedExploreRoommates({ currentUid, currentUserProfile: typeof maybeCb === 'function' ? profileOrCb : undefined }), result => { lastPeople = result.roommates; onUpdate(lastPeople); }, () => onUpdate(lastPeople));
+  return subscribeDiscovery(() => fetchBoundedExploreRoommates({ currentUid, currentUserProfile: typeof maybeCb === 'function' ? profileOrCb : undefined }), result => { lastPeople = result.roommates; onUpdate(lastPeople); }, () => onUpdate(lastPeople), ['people_all']);
 }
 
 async function mapConcurrent<T, U>(items: readonly T[], concurrency: number, project: (item: T) => Promise<U>): Promise<U[]> {
   const result = new Array<U>(items.length); let next = 0;
-  await Promise.all(Array.from({length: Math.min(concurrency, items.length)}, async () => {
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, async () => {
     while (next < items.length) { const index = next++; result[index] = await project(items[index]); }
   }));
   return result;
@@ -610,7 +775,7 @@ export function subscribeActiveChatMessages(
   roomId: string,
   userId: string,
   onUpdate: (result: { messages: any[]; historyCursor: any; hasOlder: boolean }) => void,
-  onError: (error: unknown) => void = () => {}
+  onError: (error: unknown) => void = () => { }
 ): () => void {
   let disposed = false;
   let generation = 0;
@@ -652,19 +817,22 @@ export function subscribeActiveChatMessages(
     };
   } catch (err) {
     onError(err);
-    return () => {};
+    return () => { };
   }
 }
 
 export function subscribeLiveUserChats(
   userId: string,
   onUpdate: (chats: any[]) => void,
-  onError: (error: unknown) => void = () => {}
+  onError: (error: unknown) => void = () => { }
 ): () => void {
   let disposed = false;
   let generation = 0;
   const objectUrls = new Set<string>();
   const imageCache = new Map<string, string>();
+  const roomCache = new Map<string, { fingerprint: string; room: any }>();
+  const contextCache = new Map<string, any>();
+  const compatCache = new Map<string, { score: number | null; reasons: string[]; breakdown: any; applicantBudget: number }>();
   try {
     const q = query(
       collection(db, 'chatRooms'),
@@ -679,6 +847,24 @@ export function subscribeLiveUserChats(
           if (disposed || snapshotGeneration !== generation) return null;
           const data = docSnap.data();
           const otherUserId = (data.participants || []).find((p: string) => p !== userId) || '';
+          const contextListingId = data.listingSnapshot?.id || data.listingId || data.contextListingId || (Array.isArray(data.listingContexts) ? data.listingContexts[0] : '') || '';
+          const fingerprint = JSON.stringify([
+            docSnap.id,
+            otherUserId,
+            contextListingId,
+            data.lastMessageId || '',
+            data.lastMessageAt?.toMillis?.() || 0,
+            data.updatedAt?.toMillis?.() || 0,
+            data.latestApplicationStatus || '',
+            data.unlocked === true,
+            data.unreadBy?.[userId] || 0,
+            data.inboxBucketByUser || null,
+            data.listingContexts || null,
+          ]);
+          const cached = roomCache.get(docSnap.id);
+          if (cached && cached.fingerprint === fingerprint) {
+            return cached.room;
+          }
 
           // Fetch other user profile for name and avatar
           let otherName = 'Roommate';
@@ -687,8 +873,10 @@ export function subscribeLiveUserChats(
           let context: any = null;
 
           if (otherUserId) {
+            const ctxKey = `${otherUserId}::${docSnap.id}::${data.unlocked === true ? '1' : '0'}`;
             try {
-              context = await getInteractionContext(otherUserId, undefined, docSnap.id);
+              context = contextCache.get(ctxKey) || await getInteractionContext(otherUserId, undefined, docSnap.id);
+              if (context) contextCache.set(ctxKey, context);
               const uSnap = gatewayDocument(context.identity);
               if (uSnap.exists()) {
                 const ud = uSnap.data();
@@ -707,38 +895,52 @@ export function subscribeLiveUserChats(
           let liveMatchReasons: string[] = [];
           let liveMatchBreakdown: any = null;
           let liveApplicantBudget = 0;
-          const contextListingId = data.listingSnapshot?.id || data.listingId || data.contextListingId || (Array.isArray(data.listingContexts) ? data.listingContexts[0] : '') || '';
           const contextApplicantId = data.applicantId || (data.ownerId && data.ownerId !== userId ? userId : (data.ownerId === userId ? otherUserId : ''));
           if (contextListingId && (contextApplicantId || otherUserId)) {
-            try {
-              const compatRes = await readDiscovery({
-                action: 'listingCompatibility',
-                listingId: contextListingId,
-                ...(contextApplicantId ? { applicantId: contextApplicantId } : { peerId: otherUserId }),
-              });
-              const c = compatRes?.compatibility;
-              if (c && typeof c.score === 'number' && Number.isFinite(c.score)) {
-                liveMatchScore = Math.max(0, Math.min(100, Math.round(c.score)));
-                liveMatchReasons = Array.isArray(c.reasons) ? c.reasons : [];
-                liveMatchBreakdown = c;
+            const compatKey = `${contextListingId}::${contextApplicantId || otherUserId}`;
+            const cachedCompat = compatCache.get(compatKey);
+            if (cachedCompat) {
+              liveMatchScore = cachedCompat.score;
+              liveMatchReasons = cachedCompat.reasons;
+              liveMatchBreakdown = cachedCompat.breakdown;
+              liveApplicantBudget = cachedCompat.applicantBudget;
+            } else {
+              try {
+                const compatRes = await readDiscovery({
+                  action: 'listingCompatibility',
+                  listingId: contextListingId,
+                  ...(contextApplicantId ? { applicantId: contextApplicantId } : { peerId: otherUserId }),
+                });
+                const c = compatRes?.compatibility;
+                if (c && typeof c.score === 'number' && Number.isFinite(c.score)) {
+                  liveMatchScore = Math.max(0, Math.min(100, Math.round(c.score)));
+                  liveMatchReasons = Array.isArray(c.reasons) ? c.reasons : [];
+                  liveMatchBreakdown = c;
+                }
+                if (typeof compatRes?.applicantSummary?.budget === 'number' && compatRes.applicantSummary.budget > 0) {
+                  liveApplicantBudget = compatRes.applicantSummary.budget;
+                }
+                compatCache.set(compatKey, {
+                  score: liveMatchScore,
+                  reasons: liveMatchReasons,
+                  breakdown: liveMatchBreakdown,
+                  applicantBudget: liveApplicantBudget,
+                });
+              } catch {
+                // Fall back cleanly if discovery endpoint isn't available yet
               }
-              if (typeof compatRes?.applicantSummary?.budget === 'number' && compatRes.applicantSummary.budget > 0) {
-                liveApplicantBudget = compatRes.applicantSummary.budget;
-              }
-            } catch {
-              // Fall back cleanly if discovery endpoint isn't available yet
             }
           }
 
           if (disposed || snapshotGeneration !== generation) return null;
-          // Fetch messages subcollection
+          // Fetch messages subcollection only if thread changed / wasn't cached
           let msgs: any[] = [], historyCursor: any = null, hasOlder = false, historyError = false;
           try {
             const msgSnap = await getDocs(
               query(collection(db, 'chatRooms', docSnap.id, 'messages'), orderBy('createdAt', 'desc'), limit(50))
             );
             if (disposed || snapshotGeneration !== generation) return null;
-            historyCursor = msgSnap.docs[msgSnap.docs.length-1] || null; hasOlder = msgSnap.docs.length === 50;
+            historyCursor = msgSnap.docs[msgSnap.docs.length - 1] || null; hasOlder = msgSnap.docs.length === 50;
             msgs = await mapConcurrent([...msgSnap.docs].reverse(), 3, m =>
               mapLiveChatMessage(m, userId, imageCache, objectUrls)
             );
@@ -762,10 +964,8 @@ export function subscribeLiveUserChats(
             historyError = true;
           }
 
-          // The same fresh context supplies identity and permission. Do not
-          // repeat its network/Firestore reads for every room snapshot.
           const authorized = context?.active === true && context.blocked !== true && context.accepted === true;
-          return {
+          const roomObj = {
             authorized, historyCursor, hasOlder, historyError,
             id: docSnap.id,
             p: otherUserId,
@@ -791,6 +991,10 @@ export function subscribeLiveUserChats(
             lastMessageAtMs: data.lastMessageAt?.toMillis?.() || 0,
             raw: data,
           };
+          if (!historyError) {
+            roomCache.set(docSnap.id, { fingerprint, room: roomObj });
+          }
+          return roomObj;
         });
         if (!disposed && snapshotGeneration === generation) onUpdate(rooms.filter(Boolean));
       },
@@ -803,7 +1007,7 @@ export function subscribeLiveUserChats(
     return () => { disposed = true; generation++; unsubscribe(); objectUrls.forEach(url => URL.revokeObjectURL(url)); };
   } catch (err) {
     onError(err);
-    return () => {};
+    return () => { };
   }
 }
 
@@ -851,7 +1055,7 @@ export function subscribeLiveNotifications(
     );
   } catch (err) {
     onUpdate([]);
-    return () => {};
+    return () => { };
   }
 }
 
@@ -870,10 +1074,10 @@ export function subscribeOwnerListings(ownerId: string, onUpdate: (items: any[])
         const listingId = String(d.id || '').trim();
         const isSingleOwnerListing = places.length === 1;
 
-        // Safely match applications to this listing (or sole listing if single-listing owner)
+        // Safely match applications to this listing (only unattributed legacy records on single-listing hosts)
         const related = applications.filter(a => {
           const aListingId = String(a.listingId || a.placeId || a.roomId || '').trim();
-          return aListingId === listingId || isSingleOwnerListing;
+          return aListingId === listingId || (!aListingId && isSingleOwnerListing);
         }).map(a => ({
           ...a,
           fromUserId: a.applicantId || a.fromUserId || a.userId,
@@ -883,14 +1087,14 @@ export function subscribeOwnerListings(ownerId: string, onUpdate: (items: any[])
         // Safely match legacy connections to this listing
         const old = legacy.filter(c => {
           const cListingId = String(c.listingId || c.placeId || c.contextListingId || c.roomId || '').trim();
-          return (cListingId === listingId || isSingleOwnerListing)
+          return (cListingId === listingId || (!cListingId && isSingleOwnerListing))
             && !related.some(a => a.fromUserId === (c.fromUserId || c.userId || c.applicantId));
         }).map(c => ({
           ...c,
           fromUserId: c.fromUserId || c.userId || c.applicantId,
         }));
 
-        const all = [...related, ...old].sort((a,b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
+        const all = [...related, ...old].sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
         const latest = new Map(all.filter(a => a && a.fromUserId).map(a => [a.fromUserId, a]));
         let compatByApplicant: Record<string, any> = {};
         if (latest.size > 0) {
@@ -1135,7 +1339,7 @@ export function subscribeLiveConnections(
     };
   } catch {
     onUpdate({ accepted: [], received: [], sent: [], restricted: [] });
-    return () => {};
+    return () => { };
   }
 }
 
@@ -1144,9 +1348,11 @@ export function subscribeLiveConnections(
  */
 export async function fetchListingApplicantsBackend(listingId: string): Promise<any[]> {
   try {
+    const uid = auth.currentUser?.uid || '';
+    if (!uid) return [];
     const [appSnap, connSnap, placeSnap] = await Promise.all([
-      getDocs(query(collection(db, 'applications'), where('listingId', '==', listingId))),
-      getDocs(query(collection(db, 'connections'), where('listingId', '==', listingId))),
+      getDocs(query(collection(db, 'applications'), where('listingId', '==', listingId), where('ownerId', '==', uid))),
+      getDocs(query(collection(db, 'connections'), where('listingId', '==', listingId), where('toUserId', '==', uid))),
       readDiscovery({ action: 'place', id: listingId }).then(r => gatewayDocument(r.record)).catch(() => null),
     ]);
 
@@ -1172,7 +1378,7 @@ export async function fetchListingApplicantsBackend(listingId: string): Promise<
     const listingData = placeSnap?.exists() ? placeSnap.data() : null;
     const applicants: any[] = [];
     for (const item of latest.values()) {
-      const userSnap = gatewayDocument((await readDiscovery({action:'person',id:item.fromUserId})).record);
+      const userSnap = gatewayDocument((await readDiscovery({ action: 'person', id: item.fromUserId })).record);
       const entry = compatByApplicant[item.fromUserId];
       const canonicalCompat = entry?.compatibility;
       const summary = entry?.applicantSummary;
@@ -1233,6 +1439,14 @@ export async function fetchListingApplicantsBackend(listingId: string): Promise<
 /**
  * Backend Mutations
  */
+/** Stage owned listing assets without publishing an edit. */
+export async function stageListingPhotosBackend(listingId: string, photos: unknown[]): Promise<string[]> {
+  if (!auth.currentUser || photos.length > 10) throw new Error('Sign in and choose up to 10 photos.');
+  const listing = await getDoc(doc(db, 'listings', listingId));
+  if (!listing.exists() || listing.data().ownerId !== auth.currentUser.uid) throw new Error('You cannot edit these photos.');
+  return uploadListingPhotos(listingId, photos);
+}
+
 async function uploadListingPhotos(listingId: string, photos: unknown[]): Promise<string[]> {
   if (photos.length > 10) throw new Error('Choose up to 10 listing photos.');
   const urls: string[] = [];
@@ -1280,9 +1494,7 @@ async function uploadListingPhotos(listingId: string, photos: unknown[]): Promis
       contentType = 'image/jpeg';
     }
 
-    const uniqueId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID()
-      : Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const uniqueId = generateSafeId();
     const storageRef = ref(storage, `listings/${listingId}/${Date.now()}_${index}_${uniqueId}.jpg`);
     const metadata = {
       contentType,
@@ -1298,140 +1510,62 @@ async function uploadListingPhotos(listingId: string, photos: unknown[]): Promis
 
 export async function createNewListingBackend(listingData: any, currentUser: any): Promise<any> {
   const user = currentUser || auth.currentUser;
-  if (!user || user.uid !== auth.currentUser?.uid) throw new Error('Sign in required to post a listing');
+  if (!user || user.uid !== auth.currentUser?.uid) throw new Error('Sign in to create a draft.');
   const photos: unknown[] = Array.isArray(listingData.ph) ? listingData.ph : [];
   if (photos.length > 10) throw new Error('Choose up to 10 listing photos.');
-  const uploadedUrls: string[] = [];
-
   const rentNum = Number(listingData.rent || 0);
-  if (rentNum <= 0) {
+  if (listingData.status !== 'draft' && rentNum <= 0) {
     throw new Error('Please enter a monthly rent greater than ₹0 before posting.');
   }
 
-  const userRef = doc(db, 'users', user.uid);
-  let existingUserData: any = {};
-  try {
-    const userSnap = await getDoc(userRef);
-    if (userSnap && typeof userSnap.data === 'function') {
-      existingUserData = userSnap.data() || {};
-    }
-  } catch (readErr) {
-    console.warn('Could not read existing user document before listing create:', readErr);
-  }
-
-  const existingHousingPrefs = existingUserData?.housingPreferences || {};
-  const currentIntents: string[] = Array.isArray(existingHousingPrefs.activeIntents)
-    ? [...existingHousingPrefs.activeIntents]
-    : (existingUserData?.housingIntent ? [existingUserData.housingIntent] : []);
-  const nextIntents = Array.from(new Set([...currentIntents, 'have_room']));
-
-  const localityVal = String(listingData.loc || 'Bengaluru').trim() || 'Bengaluru';
-  const cityVal = String(listingData.city || 'Bengaluru').trim() || 'Bengaluru';
-  const flatTypeVal = String(listingData.bhk || listingData.type || 'Room').trim() || 'Room';
-  const titleVal = String(listingData.title || (listingData.loc ? `${flatTypeVal} in ${localityVal}` : `${flatTypeVal} in ${cityVal}`)).trim().slice(0, 160);
-  const cleanTitle = titleVal.length >= 3 ? titleVal : `${flatTypeVal} in ${localityVal}`;
-
-  const listingRef = doc(collection(db, 'listings'));
-  const initialStatus = (photos.length > 0 || listingData.status === 'draft') ? 'draft' : 'pending_verification';
-
-  const newDoc = {
-    id: listingRef.id,
-    ownerId: user.uid,
-    ownerName: user.displayName || user.name || (existingUserData?.name || 'Host'),
-    ownerAvatar: user.photoURL || user.avatar || (existingUserData?.avatar || ''),
-    title: cleanTitle,
-    description: String(listingData.desc || '').trim(),
-    flatType: flatTypeVal,
-    ...(listingData.type ? { roomType: listingData.type } : { roomType: flatTypeVal }),
-    furnishing: listingData.furn || 'Furnished',
-    city: cityVal,
-    locality: localityVal,
-    address: `${localityVal}, ${cityVal}`,
-    totalRent: rentNum,
-    monthlyRent: rentNum,
-    partnerShare: rentNum,
-    partnersNeeded: 1,
+  const listingId = listingData.draftId || doc(collection(db, 'listings')).id;
+  const createFields = buildManageListingFields({
+    ...listingData,
+    city: listingData.city || 'Bengaluru',
+    loc: listingData.loc || 'Bengaluru',
     isLiveInRoom: listingData.isLiveInRoom === true,
-    deposit: Number(listingData.dep || 0),
-    amenities: Array.isArray(listingData.inc) ? listingData.inc : [],
-    houseRules: Array.isArray(listingData.lf) ? listingData.lf : [],
-    screeningQuestions: Array.isArray(listingData.qs) ? listingData.qs : [],
-    images: uploadedUrls,
-    availableFrom: listingData.av || 'Now',
-    status: initialStatus,
-    applicants: 0,
-    views: 0,
-    isOwnerVerified: false,
-    ownerVerified: false,
-    preferredGender: listingData.gd || 'Any',
-    genderPreference: listingData.gd || 'Any',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  };
-
-  // Atomically commit listing document and host intent on user profile
-  const isLandlordVal = listingData.isLiveInRoom !== true;
-  const userPayload: any = {
-    isLandlord: isLandlordVal,
-    housingPreferences: {
-      ...existingHousingPrefs,
-      activeIntents: nextIntents,
-    },
-    updatedAt: serverTimestamp(),
-  };
-  if (listingData.isLiveInRoom === true) {
-    userPayload.housingPreferences.associatedListingId = listingRef.id;
-  }
-
-  // Auto-sync host house rules, gender preference & city into quizAnswers & user profile baseline
-  const existingQuiz = existingUserData?.quizAnswers || {};
-  const syncedQuiz: Record<string, string> = { ...existingQuiz };
-  const rules = Array.isArray(listingData.lf) ? listingData.lf : [];
-  if (rules.includes('Vegetarian') && !syncedQuiz.diet) {
-    syncedQuiz.diet = 'veg';
-    syncedQuiz.food_pref = 'veg';
-  }
-  if (rules.includes('Non-smoker') && !syncedQuiz.smoke) {
-    syncedQuiz.smoke = 'never';
-    syncedQuiz.smoking = 'never';
-  }
-  if (rules.includes('Early riser') && !syncedQuiz.sleep) {
-    syncedQuiz.sleep = 'before_10';
-    syncedQuiz.sleep_time = 'before_10';
-  } else if (rules.includes('Night owl') && !syncedQuiz.sleep) {
-    syncedQuiz.sleep = 'after_12';
-    syncedQuiz.sleep_time = 'after_12';
-  }
-  if (listingData.gd && listingData.gd !== 'Any' && !syncedQuiz.roommate_gender) {
-    syncedQuiz.roommate_gender = listingData.gd;
-  }
-  if (Object.keys(syncedQuiz).length > Object.keys(existingQuiz).length) {
-    userPayload.quizAnswers = syncedQuiz;
-  }
-
-  const batch = writeBatch(db);
-  batch.set(listingRef, { ...newDoc });
-  batch.set(userRef, userPayload, { merge: true });
-
-  await batch.commit();
-
-  if (photos.length) {
-    try {
-      newDoc.images = await uploadListingPhotos(listingRef.id, photos);
-      const finalStatus = listingData.status === 'draft' ? 'draft' : 'pending_verification';
-      await updateDoc(listingRef, { images: newDoc.images, status: finalStatus, updatedAt: serverTimestamp() });
-      newDoc.status = finalStatus;
-    } catch (cause) {
-      const failure = new Error('Photo upload or submission failed. Your draft is in My listings; no publication was confirmed.', { cause });
-      Object.assign(failure, { draftListingId: listingRef.id });
-      throw failure;
+  }, []);
+  const result = await manageListingV2({ listingId, action: 'create', authority: true, fields: createFields });
+  try {
+    const images = photos.length ? await stageListingPhotosBackend(listingId, photos) : [];
+    const wantSubmit = listingData.status !== 'draft';
+    if (wantSubmit || images.length) {
+      const nextFields = buildManageListingFields({
+        ...listingData,
+        city: listingData.city || 'Bengaluru',
+        loc: listingData.loc || 'Bengaluru',
+        av: listingData.av || 'Now',
+        furn: listingData.furn || 'Furnished',
+        gd: listingData.gd || 'Any',
+        dep: listingData.dep === '' || listingData.dep == null ? 0 : listingData.dep,
+        isLiveInRoom: listingData.isLiveInRoom === true,
+        submitForReview: wantSubmit,
+      }, images);
+      const next = await manageListingV2({
+        listingId,
+        action: wantSubmit ? 'submit' : 'save',
+        expectedVersion: result.version,
+        authority: true,
+        fields: nextFields,
+      });
+      return {
+        id: listingId,
+        images,
+        revisionVersion: next?.version || result.version,
+        status: wantSubmit ? 'pending_verification' : 'draft',
+      };
     }
+    return { id: listingId, images: [], revisionVersion: result.version, status: 'draft' };
+  } catch (cause) {
+    throw Object.assign(
+      new Error('Photo upload or submission failed. Your draft is in My listings. Retry the photos.', { cause }),
+      { draftListingId: listingId, revisionVersion: result.version }
+    );
   }
-  return { ...newDoc, id: listingRef.id };
 }
 
 export async function reconcileHostProfileState(uid: string): Promise<void> {
-  if (!uid) return;
+  if (!uid || uid !== auth.currentUser?.uid) return;
   try {
     const userRef = doc(db, 'users', uid);
     const userSnap = await getDoc(userRef);
@@ -1442,7 +1576,7 @@ export async function reconcileHostProfileState(uid: string): Promise<void> {
     const listingsQuery = query(
       collection(db, 'listings'),
       where('ownerId', '==', uid),
-      where('status', 'in', ['active', 'pending_verification'])
+      where('status', 'in', ['active', 'pending_verification', 'paused'])
     );
     const listingsSnap = await getDocs(listingsQuery);
     const activeCount = listingsSnap ? listingsSnap.size : 0;
@@ -1451,16 +1585,17 @@ export async function reconcileHostProfileState(uid: string): Promise<void> {
       const currentIntents: string[] = Array.isArray(existingHousingPrefs.activeIntents)
         ? [...existingHousingPrefs.activeIntents]
         : (userData.housingIntent ? [userData.housingIntent] : []);
+      if (!currentIntents.includes('have_room')) return;
       const nextIntents = currentIntents.filter(i => i !== 'have_room');
       const budgetVal = Number(existingHousingPrefs.budgetMax || existingHousingPrefs.budget || userData.budget || userData.budgetMax || 0);
       if (nextIntents.length === 0 && budgetVal > 0) {
         nextIntents.push('find_room');
       }
-      await updateDoc(userRef, {
-        isLandlord: false,
-        'housingPreferences.activeIntents': nextIntents,
-        'housingPreferences.associatedListingId': deleteField(),
-        updatedAt: serverTimestamp(),
+      await updatePreferencesV2({
+        schemaVersion: 2,
+        expectedRevision: userData.preferencesV2?.revision || 0,
+        intents: nextIntents,
+        patch: {},
       });
     }
   } catch (err) {
@@ -1470,113 +1605,63 @@ export async function reconcileHostProfileState(uid: string): Promise<void> {
 
 export async function updateListingStatusBackend(listingId: string, newStatus: string): Promise<void> {
   const ref = doc(db, 'listings', listingId);
+  const normalized = newStatus.toLowerCase();
   let ownerId = '';
+  let exists = false;
   try {
     const snap = await getDoc(ref);
     if (snap && snap.exists()) {
+      exists = true;
       ownerId = snap.data()?.ownerId || '';
     }
-  } catch (_) {}
-  if (!ownerId) ownerId = auth.currentUser?.uid || '';
-
-  await updateDoc(ref, { status: newStatus.toLowerCase(), updatedAt: serverTimestamp() });
-
+  } catch (_) { }
+  if (exists && ownerId && ownerId !== auth.currentUser?.uid) {
+    await updateDoc(ref, { status: normalized, updatedAt: serverTimestamp() });
+    return;
+  }
+  await manageListingV2({ listingId, action: 'status', status: normalized });
   if (ownerId) {
     await reconcileHostProfileState(ownerId);
   }
 }
 
 export async function updateListingBackend(listingId: string, updatedData: any): Promise<void> {
-  const ref = doc(db, 'listings', listingId);
-  const updatePayload: any = {
-    updatedAt: serverTimestamp(),
-  };
-  if (updatedData.submitForReview === true) updatePayload.status = 'pending_verification';
-
-  if (updatedData.title !== undefined) updatePayload.title = String(updatedData.title).trim();
-  if (updatedData.loc !== undefined) updatePayload.locality = updatedData.loc;
-  if (updatedData.rent !== undefined) {
-    const rentNum = Number(updatedData.rent);
-    updatePayload.monthlyRent = rentNum;
-    updatePayload.totalRent = rentNum;
-    updatePayload.partnerShare = rentNum;
-  }
-  if (updatedData.dep !== undefined) updatePayload.deposit = Number(updatedData.dep);
-  if (updatedData.desc !== undefined) updatePayload.description = updatedData.desc;
-  if (typeof updatedData.isLiveInRoom === 'boolean') updatePayload.isLiveInRoom = updatedData.isLiveInRoom;
-  if (updatedData.type !== undefined) updatePayload.roomType = updatedData.type;
-  if (updatedData.bhk !== undefined) updatePayload.flatType = updatedData.bhk;
-  if (updatedData.av !== undefined) updatePayload.availableFrom = updatedData.av;
-  if (updatedData.furn !== undefined) updatePayload.furnishing = updatedData.furn;
-  if (Array.isArray(updatedData.inc)) updatePayload.amenities = updatedData.inc;
-  if (updatedData.gd !== undefined) {
-    updatePayload.preferredGender = updatedData.gd;
-    updatePayload.genderPreference = updatedData.gd;
-  }
-  if (Array.isArray(updatedData.lf)) updatePayload.houseRules = updatedData.lf;
-  if (Array.isArray(updatedData.qs)) updatePayload.screeningQuestions = updatedData.qs;
-  if (Array.isArray(updatedData.ph)) {
-    updatePayload.images = await uploadListingPhotos(listingId, updatedData.ph);
-  }
-
-  await updateDoc(ref, updatePayload);
-
-  // Auto-sync host house rules & gender preference into user profile baseline if updated
-  if (auth.currentUser && (Array.isArray(updatedData.lf) || updatedData.gd)) {
+  const stagedImages = Array.isArray(updatedData.ph)
+    ? await stageListingPhotosBackend(listingId, updatedData.ph)
+    : undefined;
+  let expectedVersion = typeof updatedData.revisionVersion === 'string' ? updatedData.revisionVersion : '';
+  if (!expectedVersion) {
     try {
-      const userRef = doc(db, 'users', auth.currentUser.uid);
-      const userSnap = await getDoc(userRef);
-      if (userSnap && typeof userSnap.data === 'function') {
-        const uData = userSnap.data() || {};
-        const qAnswers: Record<string, string> = { ...(uData.quizAnswers || {}) };
-        let dirty = false;
-        const uRules = Array.isArray(updatedData.lf) ? updatedData.lf : [];
-        if (uRules.includes('Vegetarian') && !qAnswers.diet) {
-          qAnswers.diet = 'veg';
-          qAnswers.food_pref = 'veg';
-          dirty = true;
-        }
-        if (uRules.includes('Non-smoker') && !qAnswers.smoke) {
-          qAnswers.smoke = 'never';
-          qAnswers.smoking = 'never';
-          dirty = true;
-        }
-        if (uRules.includes('Early riser') && !qAnswers.sleep) {
-          qAnswers.sleep = 'before_10';
-          qAnswers.sleep_time = 'before_10';
-          dirty = true;
-        } else if (uRules.includes('Night owl') && !qAnswers.sleep) {
-          qAnswers.sleep = 'after_12';
-          qAnswers.sleep_time = 'after_12';
-          dirty = true;
-        }
-        if (updatedData.gd && updatedData.gd !== 'Any' && !qAnswers.roommate_gender) {
-          qAnswers.roommate_gender = updatedData.gd;
-          dirty = true;
-        }
-        if (dirty) {
-          await updateDoc(userRef, { quizAnswers: qAnswers, updatedAt: serverTimestamp() });
-        }
-      }
-    } catch (uErr) {
-      console.warn('Could not auto-sync host rules on listing update:', uErr);
-    }
+      const revSnap = await getDoc(doc(db, 'listingRevisions', listingId));
+      if (revSnap.exists()) expectedVersion = String(revSnap.data()?.version || '');
+    } catch (_) { }
   }
+  const fields = buildManageListingFields(updatedData, stagedImages);
+  await manageListingV2({
+    listingId,
+    action: updatedData.submitForReview === true ? 'submit' : 'save',
+    expectedVersion,
+    authority: true,
+    fields,
+  });
 }
 
 export async function deleteListingBackend(listingId: string): Promise<void> {
   const ref = doc(db, 'listings', listingId);
   let ownerId = '';
+  let exists = false;
   try {
     const snap = await getDoc(ref);
     if (snap && snap.exists()) {
+      exists = true;
       ownerId = snap.data()?.ownerId || '';
     }
-  } catch (_) {}
-  if (!ownerId) ownerId = auth.currentUser?.uid || '';
-
-  await deleteDoc(ref);
-
+  } catch (_) { }
+  if (exists && ownerId && ownerId !== auth.currentUser?.uid) {
+    await updateDoc(ref, { status: 'closed', updatedAt: serverTimestamp() });
+    return;
+  }
+  await manageListingV2({ listingId, action: 'remove' });
   if (ownerId) {
     await reconcileHostProfileState(ownerId);
   }
@@ -1584,9 +1669,12 @@ export async function deleteListingBackend(listingId: string): Promise<void> {
 
 
 function interactionPeer(context: any, ownUid: string): any {
-  return { status: context.active ? 'active' : 'restricted', blockedUserIds: context.blocked ? [ownUid] : [],
+  return {
+    status: context.active ? 'active' : 'restricted',
+    blockedUserIds: context.blocked ? [ownUid] : [],
     communicationRevokedAt: { [ownUid]: Timestamp.fromMillis(context.peerRevokedAtMs || 0) },
-    personCommunicationRevokedAt: { [ownUid]: Timestamp.fromMillis(context.peerPersonRevokedAtMs || 0) } };
+    personCommunicationRevokedAt: { [ownUid]: Timestamp.fromMillis(context.peerPersonRevokedAtMs || 0) },
+  };
 }
 
 const inFlightConnectionRequests = new Set<string>();
@@ -1601,9 +1689,7 @@ export interface SendConnectionRequestOptions {
 }
 
 /**
- * Send a connection request from authenticated user to target user.
- * Prevents self-connection, duplicate forward/reverse pending, duplicate accepted,
- * and rapid double-clicks/concurrent attempts via deterministic document key transaction.
+ * Send a connection request through the server-enforced V2 callable (`sendConnectionRequestV2`).
  */
 export async function sendConnectionRequestBackend(
   toUserId: string,
@@ -1636,110 +1722,27 @@ export async function sendConnectionRequestBackend(
     const cleanReasons = Array.isArray(rawReasons)
       ? rawReasons.slice(0, 4).map(r => String(r || '').trim().slice(0, 120)).filter(Boolean)
       : undefined;
+    const resolvedNote = cleanNote.length >= 2
+      ? cleanNote
+      : (cleanMoveIn ? `Move-in: ${cleanMoveIn}` : 'Interested in connecting on NestMate.');
 
-    const [forward, reverse] = await Promise.all([
-      getDocs(query(collection(db, 'connections'), where('fromUserId', '==', user.uid), where('toUserId', '==', toUserId))),
-      getDocs(query(collection(db, 'connections'), where('fromUserId', '==', toUserId), where('toUserId', '==', user.uid))),
-    ]);
-    const history = [...forward.docs, ...reverse.docs];
-    // Retain legacy active records; terminal history is never rewritten.
-    const active = history.find(d => ['pending', 'accepted'].includes(d.data().status) && (d.data().listingId || null) === (listingId || null));
-    const requestRef = doc(collection(db, 'connections'));
-    const ownLock = doc(db, 'connectionPairs', user.uid + '___' + toUserId);
-    const reverseLock = doc(db, 'connectionPairs', toUserId + '___' + user.uid);
-    const context = await getInteractionContext(toUserId, listingId);
-    const publicListing = listingId ? gatewayDocument((await readDiscovery({action:"place",id:listingId})).record) : null;
-    const attempt = () => runTransaction(db, async tx => {
-      const [me, lock] = await Promise.all([tx.get(doc(db, 'users', user.uid)), tx.get(ownLock)]);
-      const previous = lock.exists() ? await tx.get(doc(db, 'connections', lock.data().connectionId)) : null;
-      const existing = previous?.exists() && ['pending', 'accepted'].includes(previous.data().status) ? previous : active;
-      const a = me.data(), b = interactionPeer(context, user.uid);
-      if (!a || !b || (a.status || 'active') !== 'active' || (b.status || 'active') !== 'active' || pairIsBlocked(a, b, user.uid, toUserId)) throw new Error('Communication is unavailable.');
-      const fresh = (record: any) => consentIsCurrent(record.fromUserId === user.uid ? a : b, record.fromUserId === user.uid ? b : a, record);
-      if (context.accepted) {
-        const accepted = history.find(d => d.data().status === 'accepted' && fresh(d.data()));
-        if (accepted) return accepted.id;
-      }
-      let scoreToSave = cleanScore;
-      let reasonsToSave = cleanReasons;
-      if (scoreToSave === undefined) {
-        if (listingId && publicListing?.exists()) {
-          const compat = calculateCanonicalRoomCompatibility(a, { ...publicListing.data(), id: listingId }, b);
-          if (typeof compat?.score === 'number' && Number.isFinite(compat.score) && compat.score > 0) {
-            scoreToSave = Math.max(0, Math.min(100, Math.round(compat.score)));
-            reasonsToSave = Array.isArray(compat.reasons) ? compat.reasons.slice(0, 4) : [];
-          }
-        } else {
-          const compat = calculateProfileCompatibility(a, b);
-          if (typeof compat?.score === 'number' && Number.isFinite(compat.score) && compat.score > 0) {
-            scoreToSave = Math.max(0, Math.min(100, Math.round(compat.score)));
-            reasonsToSave = Array.isArray(compat.reasons) ? compat.reasons.slice(0, 4) : [];
-          }
-        }
-      }
-      if (existing && fresh(existing.data()) && (existing.data().listingId || null) === (listingId || null)) {
-        if (scoreToSave !== undefined && (existing.data().matchScore === undefined || existing.data().matchScore === 34)) {
-          tx.update(doc(db, 'connections', existing.id), { matchScore: scoreToSave, ...(reasonsToSave ? { matchReasons: reasonsToSave } : {}) });
-        }
-        return existing.id;
-      }
-      // One outstanding request per pair, even when another entry point is used.
-      if (previous?.exists() && previous.data().status === 'pending' && fresh(previous.data())) return previous.id;
-      if (listingId) {
-        const listing = publicListing!;
-        if (!listing.exists() || listing.data().ownerId !== toUserId || listing.data().status !== 'active') throw new Error('This listing is unavailable.');
-      }
-      if (a.isPremium !== true && (a.connectsUsed || 0) >= FREE_CONNECT_LIMIT) throw new Error('Connection request allowance reached.');
-      if (a.isPremium !== true) tx.update(doc(db, 'users', user.uid), { connectsUsed: (a.connectsUsed || 0) + 1, lastConnectionId: requestRef.id, updatedAt: serverTimestamp() });
-      tx.set(requestRef, {
-        fromUserId: user.uid,
-        toUserId,
-        status: 'pending',
-        ...(listingId ? { listingId } : {}),
-        ...(cleanNote ? { note: cleanNote } : {}),
-        ...(cleanMoveIn ? { moveIn: cleanMoveIn } : {}),
-        ...(Object.keys(cleanAnswers).length > 0 ? { screeningAnswers: cleanAnswers } : {}),
-        ...(scoreToSave !== undefined ? { matchScore: scoreToSave } : {}),
-        ...(reasonsToSave && reasonsToSave.length > 0 ? { matchReasons: reasonsToSave } : {}),
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-      const lockValue = { participants: [user.uid, toUserId], connectionId: requestRef.id };
-      tx.set(ownLock, lockValue); tx.set(reverseLock, lockValue);
-      const notifDesc = [
-        cleanMoveIn ? 'Move-in: ' + cleanMoveIn : '',
-        cleanNote ? (cleanNote.length > 120 ? cleanNote.slice(0, 117) + '...' : cleanNote) : '',
-      ].filter(Boolean).join(' · ') || ((user.displayName || 'A member') + ' requested permission to communicate.');
-      tx.set(doc(db, 'notifications', requestRef.id + '_pending'), {
-        userId: toUserId,
-        actorId: user.uid,
-        type: 'connect',
-        title: 'New Connection Request',
-        description: notifDesc,
-        connectionId: requestRef.id,
-        ...(listingId ? { listingId } : {}),
-        ...(scoreToSave !== undefined ? { matchScore: scoreToSave } : {}),
-        read: false,
-        createdAt: serverTimestamp(),
-      });
-      return requestRef.id;
+    const res = await sendConnectionRequestCallable({
+      toUserId,
+      note: resolvedNote,
+      ...(listingId ? { listingId } : {}),
+      ...(cleanMoveIn ? { moveIn: cleanMoveIn } : {}),
+      ...(Object.keys(cleanAnswers).length > 0 ? { screeningAnswers: cleanAnswers } : {}),
+      ...(cleanScore !== undefined ? { matchScore: cleanScore } : {}),
+      ...(cleanReasons && cleanReasons.length > 0 ? { matchReasons: cleanReasons } : {}),
     });
-    try { return await attempt(); }
-    catch (error) {
-      // A competing opposite-direction request can commit while rules evaluate
-      // this transaction. Re-read the pair lock instead of reporting a false
-      // failure or charging another allowance. Genuine denials still fail.
-      if (!['permission-denied', 'aborted', 'firestore/permission-denied', 'firestore/aborted'].includes((error as any)?.code)) throw error;
-      return await attempt();
-    }
-  } finally { inFlightConnectionRequests.delete(key); }
+    return res.connectionId;
+  } finally {
+    inFlightConnectionRequests.delete(key);
+  }
 }
 
 /**
- * Update connection status (accepted, rejected, blocked).
- * When accepting: atomically updates connections/{id} AND creates acceptedPairs in both directions.
- * When rejecting: updates connections/{id} and removes any stale acceptedPairs.
- * When blocking: updates connections/{id} and removes any stale acceptedPairs.
+ * Decide an incoming connection request (`accepted`, `rejected`, or `blocked`).
  */
 export async function updateConnectionStatusBackend(connectionId: string, newStatus: string): Promise<{ status: string; roomId: string }> {
   const user = auth.currentUser;
@@ -1752,51 +1755,7 @@ export async function updateConnectionStatusBackend(connectionId: string, newSta
     return { status: 'blocked', roomId: '' };
   }
   if (!['accepted', 'rejected'].includes(status)) throw new Error('Unsupported decision.');
-  const initial = await getDoc(doc(db, 'connections', connectionId));
-  if (!initial.exists()) throw new Error('Request not found.');
-  if (initial.data().toUserId !== user.uid) throw new Error('Only the recipient can decide this request.');
-  let context: any = null;
-  try {
-    context = await getInteractionContext(initial.data().fromUserId, initial.data().listingId);
-  } catch (err) {
-    console.warn('getInteractionContext non-fatal fallback in updateConnectionStatusBackend:', err);
-  }
-  const acceptRoomId = deterministicChatRoomId(initial.data().fromUserId, initial.data().toUserId);
-  await runTransaction(db, async tx => {
-    const connRef = doc(db, 'connections', connectionId), snap = await tx.get(connRef);
-    if (!snap.exists()) throw new Error('Request not found.');
-    const c = snap.data();
-    if (c.toUserId !== user.uid) throw new Error('Only the recipient can decide this request.');
-    const recipient = await tx.get(doc(db, 'users', user.uid));
-    const senderData = context ? interactionPeer(context, user.uid) : { status: 'active', uid: c.fromUserId };
-    const sender = { exists: () => true, data: () => senderData };
-    if (!sender.exists() || !recipient.exists() || pairIsBlocked(sender.data(), recipient.data(), c.fromUserId, c.toUserId) || (sender.data().status || 'active') !== 'active' || (recipient.data().status || 'active') !== 'active') throw new Error('Communication unavailable.');
-    if (status === 'accepted' && !consentIsCurrent(sender.data(), recipient.data(), c)) throw new Error('Fresh consent is required after a block.');
-    if (c.status === status) return;
-    if (c.status !== 'pending') throw new Error('This request is no longer pending.');
-    tx.update(connRef, { status, updatedAt: serverTimestamp() });
-    if (status === 'accepted') {
-      const collectionName = c.listingId ? 'listingPairs' : 'acceptedPairs';
-      tx.set(doc(db, collectionName, c.fromUserId + '_' + c.toUserId), { user1: c.fromUserId, user2: c.toUserId, connectionId, ...(c.listingId ? { listingId: c.listingId } : {}), createdAt: serverTimestamp() });
-      tx.set(doc(db, collectionName, c.toUserId + '_' + c.fromUserId), { user1: c.toUserId, user2: c.fromUserId, connectionId, ...(c.listingId ? { listingId: c.listingId } : {}), createdAt: serverTimestamp() });
-      if (c.listingId) {
-        tx.set(doc(db, 'acceptedPairs', c.fromUserId + '_' + c.toUserId), { user1: c.fromUserId, user2: c.toUserId, connectionId, createdAt: serverTimestamp() });
-        tx.set(doc(db, 'acceptedPairs', c.toUserId + '_' + c.fromUserId), { user1: c.toUserId, user2: c.fromUserId, connectionId, createdAt: serverTimestamp() });
-      }
-      const roomRef = doc(db, 'chatRooms', acceptRoomId);
-      tx.set(roomRef, {
-        participants: [c.fromUserId, c.toUserId],
-        unlocked: true,
-        inboxBucketByUser: {
-          [c.fromUserId]: 'chats',
-          [c.toUserId]: 'chats',
-        },
-        updatedAt: serverTimestamp(),
-      }, { merge: true });
-    }
-    tx.set(doc(db, 'notifications', connectionId + '_' + status), { userId: c.fromUserId, actorId: user.uid, type: 'connect', title: status === 'accepted' ? 'Communication accepted' : 'Request declined', description: status === 'accepted' ? 'You can now message each other.' : 'Your request was declined.', connectionId, ...(status === 'accepted' ? { roomId: acceptRoomId, inboxBox: 'chats', actionUrl: '/messages?box=chats&chat=' + encodeURIComponent(acceptRoomId) } : {}), read: false, createdAt: serverTimestamp() });
-  });
-  return { status, roomId: acceptRoomId };
+  return decideConnectionRequestCallable({ connectionId, status });
 }
 
 /**
@@ -1843,7 +1802,7 @@ export async function getOrCreateChatRoomBackend(targetUserId: string, listingId
   await assertCommunicationBackend(targetUserId, listingId);
   const user = auth.currentUser!;
   if (listingId) {
-    const listing = gatewayDocument((await readDiscovery({action:'place',id:listingId})).record);
+    const listing = gatewayDocument((await readDiscovery({ action: 'place', id: listingId })).record);
     if (!listing.exists() || listing.data().ownerId !== targetUserId) throw new Error('Listing poster does not match.');
   }
   const indexRef = doc(db, 'conversationPairs', user.uid + '___' + targetUserId);
@@ -1855,25 +1814,25 @@ export async function getOrCreateChatRoomBackend(targetUserId: string, listingId
     return room.id;
   }
   const existing = await getDocs(query(collection(db, 'chatRooms'), where('participants', 'array-contains', user.uid)));
-  const matching = existing.docs.filter(d => d.data().participants?.length === 2 && d.data().participants.includes(targetUserId)).sort((a,b) => a.id.localeCompare(b.id));
+  const matching = existing.docs.filter(d => d.data().participants?.length === 2 && d.data().participants.includes(targetUserId)).sort((a, b) => a.id.localeCompare(b.id));
   const id = matching[0]?.id || [user.uid, targetUserId].sort().join('___'), roomRef = doc(db, 'chatRooms', id);
-  let chosenId=id;
+  let chosenId = id;
   await runTransaction(db, async tx => {
     const [snap, index] = await Promise.all([tx.get(roomRef), tx.get(indexRef)]);
-    if(index.exists()){chosenId=index.data().roomId;return;}
+    if (index.exists()) { chosenId = index.data().roomId; return; }
     if (snap.exists()) {
       if (snap.data().participants?.length !== 2 || !snap.data().participants.includes(user.uid) || !snap.data().participants.includes(targetUserId)) throw new Error('Conversation participants do not match.');
-      if(listingId)tx.update(roomRef,{listingContexts:arrayUnion(listingId),contextListingId:listingId});
+      if (listingId) tx.update(roomRef, { listingContexts: arrayUnion(listingId), contextListingId: listingId });
     } else tx.set(roomRef, { participants: [user.uid, targetUserId], listingId: listingId || null, listingContexts: listingId ? [listingId] : [], lastMessage: '', unreadBy: {}, lastMessageAt: serverTimestamp(), createdAt: serverTimestamp() });
-    const indexValue={participants:[user.uid,targetUserId],roomId:id};
-    tx.set(indexRef,indexValue);tx.set(doc(db,'conversationPairs',targetUserId+'___'+user.uid),indexValue);
+    const indexValue = { participants: [user.uid, targetUserId], roomId: id };
+    tx.set(indexRef, indexValue); tx.set(doc(db, 'conversationPairs', targetUserId + '___' + user.uid), indexValue);
   });
   return chosenId;
 }
 
 export async function uploadChatImageBackend(roomId: string, file: File): Promise<string> {
   if (!auth.currentUser || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size >= 10 * 1024 * 1024) throw new Error('Choose a JPEG, PNG or WebP image under 10 MiB.');
-  const object = ref(storage, 'chats/' + roomId + '/' + auth.currentUser.uid + '/' + crypto.randomUUID());
+  const object = ref(storage, 'chats/' + roomId + '/' + auth.currentUser.uid + '/' + generateSafeId().replace(/[^a-zA-Z0-9-]/g, '-'));
   await uploadBytesResumable(object, file, { contentType: file.type });
   // Private object path; render with authenticated getBlob, not a bearer token.
   return object.fullPath;
@@ -1883,7 +1842,7 @@ export async function sendMessageBackend(
   chatRoomId: string,
   content: string,
   imagePath = '',
-  clientMessageId = crypto.randomUUID(),
+  clientMessageId = generateSafeId().replace(/[^a-zA-Z0-9_-]/g, '-'),
   kind = 'text',
   payload: any = null
 ): Promise<void> {
@@ -1910,12 +1869,14 @@ export async function sendMessageBackend(
       lastMessageAt: serverTimestamp(),
       unreadBy: { ...room.data().unreadBy, [recipient]: (room.data().unreadBy?.[recipient] || 0) + 1 }
     });
+    const rawDescription = content || 'You received a message.';
+    const safeDescription = rawDescription.length > 1000 ? rawDescription.slice(0, 997) + '...' : rawDescription;
     tx.set(doc(db, 'notifications', chatRoomId + '_' + clientMessageId), {
       userId: recipient,
       actorId: user.uid,
       type: 'message',
       title: kind === 'tour_proposal' ? 'Room Visit Proposed' : 'New message',
-      description: content || 'You received a message.',
+      description: safeDescription,
       roomId: chatRoomId,
       messageId: clientMessageId,
       read: false,
@@ -1974,31 +1935,10 @@ export async function saveUserBookmarkBackend(id: string, isRoom: boolean, isSav
   });
 }
 
-const PROTECTED_USER_DOC_KEYS = new Set([
-  'uid',
-  'phone',
-  'email',
-  'workEmail',
-  'whatsappNumber',
-  'isVerified',
-  'isPremium',
-  'workEmailVerified',
-  'verificationLevel',
-  'verificationDetails',
-  'premiumSince',
-  'isAadhaarVerified',
-  'isWorkIdVerified',
-  'isStudentIdVerified',
-  'connectsUsed',
-  'connectsLimit',
-  'status',
-  'createdAt',
-]);
-
 /**
  * Persist owner/seeker profile & matching preference updates to `users/{uid}`.
  * Recovers via `setDoc` when an authenticated account is missing its initial user doc,
- * and fills a safe display name before flipping `onboardingComplete` to `true`.
+ * and routes governed preference/profile fields through `updatePreferencesV2`.
  */
 export async function updateUserProfileBackend(profileData: Record<string, any>): Promise<void> {
   const user = auth.currentUser;
@@ -2015,9 +1955,6 @@ export async function updateUserProfileBackend(profileData: Record<string, any>)
     docExists = snap.exists();
 
     if (!docExists) {
-      const safeProfileData = Object.fromEntries(
-        Object.entries(profileData || {}).filter(([key]) => !PROTECTED_USER_DOC_KEYS.has(key))
-      );
       await setDoc(userRef, {
         uid: user.uid,
         phone: '',
@@ -2047,11 +1984,92 @@ export async function updateUserProfileBackend(profileData: Record<string, any>)
         skippedUserIds: [],
         blockedUserIds: [],
         status: 'active',
-        ...safeProfileData,
         name: fallbackName,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      await updateUserProfileBackend(profileData);
+      return;
+    }
+
+    const governed = ['name', 'city', 'localities', 'bio', 'profession', 'gender', 'avatar', 'roommateDiscoveryEnabled', 'housingPreferences', 'housingIntent', 'budget', 'budgetMin', 'moveInDate', 'preferredRoomTypes', 'occupancyPreference', 'roommateGenderPreference', 'personalLifestyle', 'desiredRoommatePreferences'];
+    if (governed.some(k => Object.hasOwn(profileData, k))) {
+      const current = snap.data() || {};
+      const normalizedRoomTypes = Array.isArray(profileData.preferredRoomTypes)
+        ? profileData.preferredRoomTypes
+          .map((t: string) => (t === 'Full flat' ? 'Entire flat' : t))
+          .filter((t: string) => ['Private room', 'Shared room', 'Entire flat', 'PG / Coliving'].includes(t))
+        : profileData.preferredRoomTypes;
+      const normalizedMoveIn = Object.hasOwn(profileData, 'moveInDate')
+        ? toCalendarDay(profileData.moveInDate)
+        : profileData.moveInDate;
+      const moveInTimeline = Object.hasOwn(profileData, 'moveInDate') && typeof profileData.moveInDate === 'string' && profileData.moveInDate.trim() && !isCalendarDay(profileData.moveInDate.trim())
+        ? profileData.moveInDate.trim()
+        : undefined;
+      const candidate: Record<string, any> = {
+        ...current,
+        ...profileData,
+        ...(normalizedRoomTypes !== undefined ? { preferredRoomTypes: normalizedRoomTypes } : {}),
+        ...(normalizedMoveIn !== undefined ? { moveInDate: normalizedMoveIn } : {}),
+        housingPreferences: {
+          ...current.housingPreferences,
+          ...profileData.housingPreferences,
+          ...(profileData.housingPreferences?.moveInDate !== undefined
+            ? { moveInDate: toCalendarDay(profileData.housingPreferences.moveInDate) }
+            : {}),
+        },
+      };
+      delete candidate.preferencesV2;
+      const patch: Record<string, unknown> = {};
+      const adapted = preferenceAnswers(candidate);
+      const ALL_PERSONAL_KEYS = ['diet', 'smoking', 'drinking', 'sleep', 'cleanliness', 'privacy', 'guests', 'workFromHome', 'petsOwnership', 'noise'];
+      const ALL_DESIRED_KEYS = ['diet', 'smoking', 'drinking', 'sleep', 'cleanliness', 'privacy', 'guests', 'workFromHome', 'pets', 'noise', 'gender'];
+      const mapped: Record<string, string[]> = {
+        budget: ['search.budgetMax'],
+        budgetMin: ['search.budgetMin'],
+        moveInDate: ['search.moveIn'],
+        preferredRoomTypes: ['search.roomTypes'],
+        occupancyPreference: ['search.occupancy'],
+        roommateGenderPreference: ['desired.gender'],
+        personalLifestyle: ALL_PERSONAL_KEYS.map(k => 'personal.' + k),
+        desiredRoommatePreferences: ALL_DESIRED_KEYS.map(k => 'desired.' + k),
+        housingPreferences: ['search.cities', 'search.localities', 'search.budgetMin', 'search.budgetMax', 'search.moveIn'],
+      };
+      for (const key of Object.keys(profileData)) {
+        for (const field of mapped[key] || []) {
+          patch[field] = adapted[field] || { state: 'unanswered' };
+        }
+      }
+      const profilePatch = Object.fromEntries(
+        ['name', 'city', 'localities', 'bio', 'profession', 'gender', 'avatar', 'roommateDiscoveryEnabled']
+          .filter(k => Object.hasOwn(profileData, k))
+          .filter(k => !(k === 'avatar' && typeof profileData[k] === 'string' && profileData[k].length > 4096))
+          .map(k => [k, profileData[k]])
+      );
+      await updatePreferencesV2({
+        schemaVersion: 2,
+        expectedRevision: current.preferencesV2?.revision || 0,
+        profilePatch,
+        patch,
+        ...(profileData.housingPreferences?.activeIntents ? { intents: profileData.housingPreferences.activeIntents } : {}),
+      });
+      const remaining = Object.fromEntries(
+        Object.entries(profileData).filter(([k]) => !governed.includes(k) && !['preferencesComplete', 'onboardingComplete', 'budgetMax'].includes(k))
+      );
+      if (moveInTimeline) {
+        remaining.moveInTimeline = moveInTimeline;
+      }
+      if (profileData.onboardingComplete === true && current.onboardingComplete !== true) {
+        const effCity = String(profilePatch.city ?? current.city ?? '').trim();
+        const effLocs = Array.isArray(profilePatch.localities) ? profilePatch.localities : current.localities;
+        const effName = String(profilePatch.name ?? current.name ?? '').trim();
+        if (effName && effCity && Array.isArray(effLocs) && effLocs.length > 0 && effLocs.length <= 3) {
+          remaining.onboardingComplete = true;
+        }
+      }
+      if (Object.keys(remaining).length) {
+        await updateDoc(userRef, { ...remaining, updatedAt: serverTimestamp() });
+      }
       return;
     }
 
@@ -2060,13 +2078,6 @@ export async function updateUserProfileBackend(profileData: Record<string, any>)
       ...profileData,
       updatedAt: serverTimestamp(),
     };
-    if (
-      payload.housingPreferences &&
-      (payload.housingPreferences.budgetMax || payload.housingPreferences.preferredCities?.length || payload.housingPreferences.activeIntents?.length) &&
-      payload.roommateDiscoveryEnabled === undefined
-    ) {
-      payload.roommateDiscoveryEnabled = true;
-    }
     if (payload.onboardingComplete === true && !incomingName && !existingName) {
       payload.name = fallbackName;
     }
@@ -2171,17 +2182,17 @@ export async function submitManualKycBackend(
   const batch = writeBatch(db);
   batch.set(verificationRef, submissionData, { merge: true });
   batch.set(doc(db, 'ownerVerifications', user.uid), {
-      userId: user.uid,
-      status: 'SUBMITTED',
-      documentType: documentType.toLowerCase().replace(/\s+/g, '_'),
-      documentPath,
-      documentUrl: deleteField(),
-      declaredName: declaredName.trim(),
-      submittedAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-      reviewedBy: deleteField(), reviewedAt: deleteField(), reviewNote: deleteField(),
-      resubmissionCount: submissionData.resubmissionCount,
-    }, { merge: true });
+    userId: user.uid,
+    status: 'SUBMITTED',
+    documentType: documentType.toLowerCase().replace(/\s+/g, '_'),
+    documentPath,
+    documentUrl: deleteField(),
+    declaredName: declaredName.trim(),
+    submittedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    reviewedBy: deleteField(), reviewedAt: deleteField(), reviewNote: deleteField(),
+    resubmissionCount: submissionData.resubmissionCount,
+  }, { merge: true });
   await batch.commit();
 
   return { success: true, url: '' };
@@ -2252,29 +2263,13 @@ export function subscribeUserKycStatus(
       () => onUpdate(null)
     );
   } catch {
-    return () => {};
+    return () => { };
   }
 }
 
-async function reviewVerificationBackend(userId: string, adminEmail: string, approved: boolean, note: string, expectedDocumentPath?: string): Promise<void> {
-  const actor = auth.currentUser;
-  if (!actor) throw new Error('Sign in required to review verification.');
+async function reviewVerificationBackend(userId: string, _adminEmail: string, approved: boolean, note: string, expectedDocumentPath?: string): Promise<void> {
   if (!expectedDocumentPath) throw new Error('Open the current private submission before deciding it.');
-  const listings = await getDocs(query(collection(db, 'listings'), where('ownerId', '==', userId), limit(498)));
-  if (listings.docs.length > 497) throw new Error('This account requires server-side verification review. No changes were saved.');
-  await runTransaction(db, async tx => {
-    const verificationRef = doc(db, 'verifications', userId), current = await tx.get(verificationRef);
-    if (!current.exists() || current.data().documentPath !== expectedDocumentPath || String(current.data().status).toLowerCase() !== 'pending') throw new Error('This submission changed or was already reviewed. Reopen and inspect the current version.');
-    const status = approved ? 'APPROVED' : 'REJECTED';
-    const review = { status, reviewedBy: actor.email || adminEmail, reviewedAt: serverTimestamp(), reviewNote: note, updatedAt: serverTimestamp() };
-    tx.set(verificationRef, { ...review, auditTrail: arrayUnion({ status, timestamp: new Date().toISOString(), actorId: actor.uid, note, documentPath: expectedDocumentPath }) }, { merge: true });
-    tx.set(doc(db, 'ownerVerifications', userId), review, { merge: true });
-    tx.update(doc(db, 'users', userId), { isVerified: approved, verificationLevel: approved ? 2 : 0, isAadhaarVerified: false, verifiedAt: approved ? serverTimestamp() : deleteField(), updatedAt: serverTimestamp() });
-    for (const listing of listings.docs) {
-      tx.update(listing.ref, { ownerVerified: approved, isOwnerVerified: approved, updatedAt: serverTimestamp() });
-    }
-    tx.set(doc(db, 'notifications', userId + '_identity_' + expectedDocumentPath.split('/').pop() + '_' + status), { userId, actorId: actor.uid, type: 'verification', title: approved ? 'Identity review approved' : 'Identity review rejected', description: note, read: false, createdAt: serverTimestamp() });
-  });
+  await reviewPublisherIdentityV2({ userId, approve: approved, note, documentPath: expectedDocumentPath });
 }
 export async function adminApproveVerificationBackend(userId: string, adminEmail: string, note?: string, expectedDocumentPath?: string): Promise<void> {
   await reviewVerificationBackend(userId, adminEmail, true, note || 'Approved by safety admin', expectedDocumentPath);
@@ -2291,12 +2286,19 @@ export async function verifyUserGovernmentIdBackend(): Promise<void> {
 
 export async function submitReportBackend(targetType: string, targetId: string, reason: string, details: string): Promise<string> {
   const user = auth.currentUser;
+  if (!user) throw new Error('Sign in required to submit a report.');
+  const cleanTargetId = String(targetId || '').trim();
+  if (!cleanTargetId || cleanTargetId === user.uid) {
+    throw new Error('Choose another member or listing to report.');
+  }
+  const cleanReason = normalizeReportReason(reason);
+  const cleanDescription = String(details || '').trim().slice(0, 2000);
   const reportData = {
-    targetType,
-    targetId,
-    reportedBy: user ? user.uid : 'anonymous',
-    reason,
-    details: details || '',
+    reporterId: user.uid,
+    targetType: String(targetType || 'user').trim().slice(0, 32),
+    targetId: cleanTargetId,
+    reason: cleanReason,
+    ...(cleanDescription ? { description: cleanDescription } : {}),
     status: 'pending',
     createdAt: serverTimestamp(),
   };
@@ -2340,15 +2342,26 @@ export async function unblockUserBackend(targetUserId: string): Promise<void> {
   });
 }
 
+/** Acknowledge receipt separately from an explicit read action. */
+export async function markNotificationsDeliveredBackend(ids: string[]): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in required.');
+  for (let i = 0; i < ids.length; i += 400) {
+    const batch = writeBatch(db);
+    ids.slice(i, i + 400).forEach(id => batch.update(doc(db, 'notifications', id), { deliveredAt: serverTimestamp() }));
+    await batch.commit();
+  }
+}
+
 export async function markNotificationReadBackend(notificationId: string): Promise<void> {
   const ref = doc(db, 'notifications', notificationId);
-  await updateDoc(ref, { read: true });
+  await updateDoc(ref, { read: true, readAt: serverTimestamp() });
 }
 
 export async function markAllNotificationsReadBackend(userId: string): Promise<void> {
   const q = query(collection(db, 'notifications'), where('userId', '==', userId), where('read', '==', false));
   const snap = await getDocs(q);
-  const promises = snap.docs.map((d) => updateDoc(d.ref, { read: true }));
+  const promises = snap.docs.map((d) => updateDoc(d.ref, { read: true, readAt: serverTimestamp() }));
   await Promise.all(promises);
 }
 
@@ -2376,9 +2389,22 @@ export async function fetchAdminDataBackend(): Promise<{ users: any[]; listings:
   }
 }
 
-export async function adminVerifyListingBackend(listingId: string, isVerified: boolean): Promise<void> {
-  const ref = doc(db, 'listings', listingId);
-  await updateDoc(ref, { ownerVerified: isVerified, isOwnerVerified: isVerified, updatedAt: serverTimestamp() });
+export async function adminVerifyListingBackend(listingId: string, isVerified: boolean, note?: string): Promise<void> {
+  const revSnap = await getDoc(doc(db, 'listingRevisions', listingId));
+  if (!revSnap.exists()) {
+    throw new Error('No pending listing submission found. Ask the host to save and re-submit the listing for V2 content review.');
+  }
+  const rev = revSnap.data() || {};
+  if (rev.status === 'approved' && isVerified) return;
+  if (!rev.version || rev.status !== 'pending') {
+    throw new Error('This listing revision is not awaiting content review.');
+  }
+  await reviewListingV2({
+    listingId,
+    version: rev.version,
+    approve: isVerified,
+    note: note || (isVerified ? 'Listing content approved by admin' : 'Changes requested by admin'),
+  });
 }
 
 export async function adminUpdateUserStatusBackend(userId: string, status: string): Promise<void> {
@@ -2454,7 +2480,7 @@ export async function submitApplicationBackend(listingId: string, answers: Recor
   const user = auth.currentUser;
   if (!user) throw new Error('Sign in to apply.');
   if (!listingId) throw new Error('Listing unavailable.');
-  const placeSnapshot = gatewayDocument((await readDiscovery({action:'place',id:listingId})).record);
+  const placeSnapshot = gatewayDocument((await readDiscovery({ action: 'place', id: listingId })).record);
   if (!placeSnapshot.exists() || !placeSnapshot.data()?.ownerId) throw new Error('Listing unavailable.');
   const context = await getInteractionContext(placeSnapshot.data().ownerId, listingId);
   const application = doc(collection(db, 'applications'));
@@ -2579,7 +2605,7 @@ export function subscribeUserApplications(applicantId: string, onUpdate: (items:
     } catch {
       // keep existing state on transient error
     }
-  }, () => {});
+  }, () => { });
   return () => {
     disposed = true;
     unsub();
@@ -2665,7 +2691,7 @@ export async function disconnectConnectionBackend(connectionId: string): Promise
 
 export async function fetchPersonByIdBackend(uid: string): Promise<RoommateItem> {
   if (!auth.currentUser) throw new Error('Sign in to view this profile.');
-  const snap = uid === auth.currentUser.uid ? await getDoc(doc(db, 'users', uid)) : gatewayDocument((await readDiscovery({action:'person',id:uid})).record);
+  const snap = uid === auth.currentUser.uid ? await getDoc(doc(db, 'users', uid)) : gatewayDocument((await readDiscovery({ action: 'person', id: uid })).record);
   if (!snap.exists()) throw new Error('Profile unavailable.');
   return mapFirestoreUser(snap);
 }
@@ -2681,7 +2707,7 @@ export async function fetchOwnApplicationBackend(listingId: string): Promise<any
 
 export async function fetchPlaceByIdBackend(id: string, profile?: any): Promise<RoomItem | PGItem> {
   let snap;
-  try { snap = gatewayDocument((await readDiscovery({action:'place',id})).record); }
+  try { snap = gatewayDocument((await readDiscovery({ action: 'place', id })).record); }
   catch (error) {
     if (!auth.currentUser) throw error;
     snap = await getDoc(doc(db, 'listings', id));
@@ -2690,11 +2716,11 @@ export async function fetchPlaceByIdBackend(id: string, profile?: any): Promise<
   return /pg|coliving|hostel/i.test(snap.data().flatType || '') ? mapFirestorePG(snap, profile) : mapFirestoreListing(snap, profile);
 }
 
-export async function loadOlderMessagesBackend(roomId: string, cursor: QueryDocumentSnapshot): Promise<{messages:any[];cursor:any;hasOlder:boolean;objectUrls:string[]}> {
-  const user=auth.currentUser;
-  if(!user)throw new Error('Sign in required.');
-  const page=await getDocs(query(collection(db,'chatRooms',roomId,'messages'),orderBy('createdAt','desc'),startAfter(cursor),limit(50)));
+export async function loadOlderMessagesBackend(roomId: string, cursor: QueryDocumentSnapshot): Promise<{ messages: any[]; cursor: any; hasOlder: boolean; objectUrls: string[] }> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in required.');
+  const page = await getDocs(query(collection(db, 'chatRooms', roomId, 'messages'), orderBy('createdAt', 'desc'), startAfter(cursor), limit(50)));
   const objectUrls = new Set<string>(), imageCache = new Map<string, string>();
   const messages = await mapConcurrent([...page.docs].reverse(), 3, snap => mapLiveChatMessage(snap, user.uid, imageCache, objectUrls));
-  return {messages,cursor:page.docs[page.docs.length-1]||null,hasOlder:page.docs.length===50,objectUrls:[...objectUrls]};
+  return { messages, cursor: page.docs[page.docs.length - 1] || null, hasOlder: page.docs.length === 50, objectUrls: [...objectUrls] };
 }

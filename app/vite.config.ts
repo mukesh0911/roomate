@@ -26,7 +26,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           // Shared runtime libraries; route components remain lazy-loaded.
-          'vendor-firebase': ['firebase/app', 'firebase/auth', 'firebase/firestore', 'firebase/storage'],
+          'vendor-firebase': ['firebase/app', 'firebase/auth', 'firebase/firestore', 'firebase/storage', 'firebase/functions'],
           'vendor-react': ['react', 'react-dom', 'react-router-dom'],
         },
       },

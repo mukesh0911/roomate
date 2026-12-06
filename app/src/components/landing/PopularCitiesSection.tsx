@@ -50,7 +50,7 @@ const POPULAR_CITIES: CityItem[] = [
     name: 'Hyderabad',
     count: 'Explore listings',
     state: 'Telangana',
-    image: 'https://images.unsplash.com/photo-1605649487212-47bdab064df8?auto=format&fit=crop&w=600&q=80',
+    image: 'https://images.unsplash.com/photo-1595658658481-d53d3f999875?auto=format&fit=crop&w=600&q=80',
   },
   {
     name: 'Kolkata',
@@ -122,8 +122,14 @@ export default function PopularCitiesSection() {
         {POPULAR_CITIES.map((city) => (
           <div
             key={city.name}
-            role="link" tabIndex={0}
-            onKeyDown={(event) => { if(event.key === "Enter")handleCitySelect(city.name); }}
+            role="link"
+            tabIndex={0}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                handleCitySelect(city.name);
+              }
+            }}
             onClick={() => handleCitySelect(city.name)}
             className="group relative rounded-2xl overflow-hidden aspect-[4/5] bg-gray-100 cursor-pointer shadow-xs hover:shadow-lg transition-all duration-300 border border-black/5"
           >
@@ -132,7 +138,7 @@ export default function PopularCitiesSection() {
               src={city.image}
               alt={`${city.name} city view`}
               loading="lazy"
-              decoding="async"
+              decoding="async" onError={(e) => { if (!e.currentTarget.dataset.fallback) { e.currentTarget.dataset.fallback = '1'; e.currentTarget.src = '/assets/nestmate/photos/05-coliving-space.webp'; } }}
               className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-500"
             />
 

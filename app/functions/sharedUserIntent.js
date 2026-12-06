@@ -1,4 +1,4 @@
-// Generated from src/lib/userIntent.ts (273dd6948a1c2171839a83ac41c912d70f8c26f3807a7ba054823415947d3ddf).
+// Generated from src/lib/userIntent.ts (a84aa21a06e6499a717b7fbede518a53c961e73baa0b8e481e9a38b347d8a54f).
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -284,9 +284,9 @@ function resolveUserHousingIntent(user, userListings, options) {
   const hasValidAvailableRoom = Boolean(validLiveInListing);
   const claimsHaveRoom = intents.includes("have_room") || ownerType === "owner_flatmate";
   const isLiveInHost = claimsHaveRoom && hasValidAvailableRoom && ownerType !== "landlord";
-  const isPropertyHost = role === "owner" && (ownerType === "landlord" || !isLiveInHost && !claimsHaveRoom);
   const isLookingForRoom = intents.includes("find_room");
   const isTeamUpSeeker = intents.includes("team_up");
+  const isPropertyHost = role === "owner" && (ownerType === "landlord" || !isLiveInHost && !claimsHaveRoom && !isLookingForRoom && !isTeamUpSeeker);
   const needsIntentCompletion = !isPropertyHost && intents.length === 0;
   const isActivelySearching = user.housingPreferences?.isActivelySearching !== false && user.isActivelySearching !== false && (user.roommateDiscoveryEnabled !== false || options?.allowFindRoomSeekers === true || Boolean(validLiveInListing));
   let isDiscoveryEligible = false;

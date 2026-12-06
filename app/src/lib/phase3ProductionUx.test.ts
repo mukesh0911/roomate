@@ -81,10 +81,10 @@ describe('Phase 3 Production UX Suite', () => {
     expect(engine).toContain('renderDeclineConfirmModal()');
   });
 
-  it('7. verifies notification dot clears immediately on open and is controlled by unread count', () => {
+  it('7. verifies notification dot is hidden initially and controlled strictly by unread count', () => {
     expect(page).toContain('<span className="dot" style={{ display: \'none\' }}></span>');
-    expect(engine).toContain('document.querySelectorAll(".dot").forEach(function (e) { e.style.display = "none"; });');
     expect(engine).toContain('document.querySelectorAll(".dot").forEach(function (e) { e.style.display = n ? "block" : "none"; });');
+    expect(engine).not.toContain('document.querySelectorAll(".dot").forEach(function (e) { e.style.display = "none"; });');
   });
 
   it('8. verifies icon-only buttons include both aria-label and title for accessibility tooltips', () => {
@@ -113,8 +113,8 @@ describe('Phase 3 Production UX Suite', () => {
   });
 
   it('10. verifies immediate decline backend write without deferred loss, and instant undo revert', () => {
-    // Immediate write on decision
-    expect(engine).toContain('const backendNext = nextStage === "Declined" ? "rejected" : nextStage === "Selected" ? "selected" : nextStage === "Shortlisted" ? "shortlisted" : "new";');
+    // Immediate write on decision (never reverts reviewed applicants back to "new")
+    expect(engine).toContain('const backendNext = nextStage === "Declined" ? "rejected" : nextStage === "Selected" ? "selected" : "shortlisted";');
     expect(engine).toContain('updateApplicationStatusBackend(appId, backendNext)');
     // No deferred timeout write
     const applyBlock = engine.match(/function applyApplicantDecision\(idx, nextStage\) \{([\s\S]*?)\}/);
@@ -149,5 +149,53 @@ describe('Phase 3 Production UX Suite', () => {
   it('13. verifies Edit preferences toolbar button is available for all authenticated users on Roommates tab or when calibrated', () => {
     expect(engine).toContain('const isRoommatesTab = N === "explore" && S.cat === 2;');
     expect(engine).toContain('const showEditBtn = Boolean(authUser) && (isRoommatesTab || (N === "explore" && isCalibrated));');
+  });
+
+  it('14. verifies loadRoommatesPage guards people discovery behind authenticated onboardingComplete', () => {
+    expect(engine).toContain('if (!authUser || !currentProfile || currentProfile.onboardingComplete !== true)');
+  });
+
+  it('15. verifies My Listings requires contentApprovedVersion before offering self-publish for V2 pending listings', () => {
+    expect(engine).toContain('x.f.publicationVersion !== 2 || Boolean(x.f.contentApprovedVersion)');
+  });
+
+  it('16. verifies canonical scoring and guided preference banners/pills in exploreEngine', () => {
+    expect(engine).not.toContain('computeMatch(');
+    expect(engine).toContain('Get match %');
+    expect(engine).toContain('data-snooze-prefs="24"');
+    expect(engine).toContain('data-dismiss-guest-prefs="1"');
+    expect(engine).toContain('id="pr-bio"');
+  });
+
+  it('17. verifies differentiated intent flows, Team-Up setup, Inbox withdraw, and Roommate tab reload flags', () => {
+    expect(engine).toContain('data-go-teamup="1"');
+    expect(engine).toContain('Quick Team-Up Setup (~30 sec)');
+    expect(engine).toContain('Step 1 of 2');
+    expect(engine).toContain('withdrawConnectionRequestBackend(connId)');
+    expect(engine).toContain('PAGINATION_STATE.roommatesPublicLoaded');
+    expect(engine).toContain('if (d.la === "profile")');
+  });
+
+  it('18. verifies duplicate content headings are removed when top bar #mtt already displays the page title', () => {
+    expect(engine).toContain('$("h1").style.display = "none";');
+    expect(engine).not.toContain('<h1 class="ml-title" style="margin:0">My listings</h1>');
+    expect(engine).not.toContain('<h1>Notifications</h1>');
+    expect(engine).not.toContain('<h1>Compare</h1>');
+  });
+
+  it('19. verifies Roommates role sub-filters, honest data-conn CTA, and Step 4 live-in residence chooser', () => {
+    expect(engine).toContain('data-rm-role="\' + item[0] + \'"');
+    expect(engine).toContain("['team_up', 'Looking to Team Up']");
+    expect(engine).toContain("['hosts', 'Hosts with a Room']");
+    expect(engine).toContain('data-conn="\' + i + \'"');
+    expect(engine).toContain('data-set-livein="1"');
+    expect(engine).toContain('Yes, I live here (Resident Host)');
+  });
+
+  it('20. verifies My Listings exposes direct Edit button, opens overflow dropdown downward, and shows Residence in Review', () => {
+    expect(engine).toContain('class="ml-btn-compact-edit" data-la="edit"');
+    expect(engine).toContain('["Residence", esc(p.isLiveInRoom === true ? "Resident Host (you live here)" : "Non-resident Landlord / Owner"), 3]');
+    expect(css).toContain('.nm-explore-root .ml-btn-compact-edit');
+    expect(css).toContain('top: calc(100% + 8px);');
   });
 });

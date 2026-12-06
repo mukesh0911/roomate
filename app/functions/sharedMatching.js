@@ -1,4 +1,4 @@
-// Generated from src/lib/matching.ts (99dcd53829b3629264763a33fdc5ddfb9799983b3af7aad304a6c99a1d62f5c9).
+// Generated from src/lib/matching.ts (170a0b7dcca24ad043d4a1f9a876015d1a5351dc53110280c80f7d7d420b799d).
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -37,6 +37,30 @@ __export(stdin_exports, {
   synthesizeQuizFromProfile: () => synthesizeQuizFromProfile
 });
 module.exports = __toCommonJS(stdin_exports);
+const MATCHING_CITY_ALIASES = /* @__PURE__ */ new Map([
+  ["bengaluru", "bangalore"],
+  ["bangalore", "bengaluru"],
+  ["mumbai", "bombay"],
+  ["bombay", "mumbai"],
+  ["chennai", "madras"],
+  ["madras", "chennai"],
+  ["kolkata", "calcutta"],
+  ["calcutta", "kolkata"],
+  ["pune", "poona"],
+  ["poona", "pune"],
+  ["kochi", "cochin"],
+  ["cochin", "kochi"],
+  ["thiruvananthapuram", "trivandrum"],
+  ["trivandrum", "thiruvananthapuram"],
+  ["gurgaon", "gurugram"],
+  ["gurugram", "gurgaon"]
+]);
+function sameCityName(a, b) {
+  const na = a.toLowerCase().trim();
+  const nb = b.toLowerCase().trim();
+  if (!na || !nb) return false;
+  return na === nb || MATCHING_CITY_ALIASES.get(na) === nb;
+}
 function calculateCompatibility(answersA = {}, answersB = {}, cityA, cityB) {
   const keysA = Object.keys(answersA || {});
   const keysB = Object.keys(answersB || {});
@@ -49,7 +73,7 @@ function calculateCompatibility(answersA = {}, answersB = {}, cityA, cityB) {
   if (cityA && cityB) {
     const normA = cityA.toLowerCase().trim();
     const normB = cityB.toLowerCase().trim();
-    if (normA && normB && normA !== normB) {
+    if (normA && normB && !sameCityName(normA, normB)) {
       score = Math.min(60, Math.round(score * 0.6));
     }
   }
@@ -65,7 +89,7 @@ function getMatchReasons(myAnswers = {}, theirAnswers = {}, opts = {}) {
   const reasons = [];
   const caveats = [];
   if (opts.myCity && opts.theirCity) {
-    if (opts.myCity.toLowerCase().trim() === opts.theirCity.toLowerCase().trim()) {
+    if (sameCityName(opts.myCity, opts.theirCity)) {
       reasons.push(`Same city (${opts.myCity})`);
     } else {
       caveats.push("Different cities");
@@ -190,11 +214,31 @@ function actualQuiz(p) {
   const values = {
     vegetarian: "veg",
     "non-vegetarian": "non_veg",
+    eggetarian: "egg",
     "non-smoker": "never",
+    "outside only": "outside",
+    smoker: "regular",
     "very tidy": "very",
+    "neat & regular": "regular",
     "night owl": "after_12",
-    "early riser": "before_10"
+    "early riser": "before_10",
+    "pet-friendly": "yes",
+    "has pets": "has_pets",
+    "no pets / allergic": "no"
   };
+  const v2Personal = p.personalLifestyle?.version === 1 ? p.personalLifestyle.answers : null;
+  if (v2Personal && typeof v2Personal === "object") {
+    for (const [k, v] of Object.entries(v2Personal)) {
+      const nv = norm(v);
+      if (!nv) continue;
+      if (k === "diet") result.food_pref = nv;
+      else if (k === "smoking") result.smoking = nv;
+      else if (k === "sleep") result.sleep_time = nv === "early" ? "before_10" : nv === "late" ? "after_12" : nv;
+      else if (k === "cleanliness") result.cleanliness = nv === "high" ? "very" : nv;
+      else if (k === "guests") result.guests = nv;
+      else if (k === "petsOwnership") result.pets = nv === "none" ? "no" : nv;
+    }
+  }
   for (const [key, value] of Object.entries(q).sort(
     ([a], [b]) => Number(a in aliases) - Number(b in aliases)
   )) {
@@ -215,7 +259,7 @@ function getRoomMatchReasons(seeker = {}, listing = {}, owner = {}) {
   } else caveats.push("Budget not fully specified");
   const ac = norm(resolveSeekerCity(a)), bc = norm(b.city || o.city), loc = norm(b.locality);
   if (ac && bc) {
-    if (ac === bc) {
+    if (sameCityName(ac, bc)) {
       locationScore = 14;
       reasons.push("Same city");
       if (loc && areas(a).includes(loc)) {
@@ -264,7 +308,8 @@ function getRoomMatchReasons(seeker = {}, listing = {}, owner = {}) {
     } else caveats.push("Pet preference conflicts with no-pets rule");
   }
   const host = actualQuiz({
-    quizAnswers: b.ownerQuizAnswers || o.quizAnswers || {}
+    quizAnswers: b.ownerQuizAnswers || o.quizAnswers || {},
+    personalLifestyle: b.householdLifestyle?.answers ? { version: 1, answers: b.householdLifestyle.answers } : o.personalLifestyle
   }), keys = Object.keys(q).filter((k) => host[k]);
   if (keys.length) {
     const same = keys.filter((k) => host[k] === q[k]).length;
@@ -274,9 +319,10 @@ function getRoomMatchReasons(seeker = {}, listing = {}, owner = {}) {
   const hasLifestyleContext = Boolean(
     rules.length || Object.keys(host).length || exp.dietPref || exp.smokingPolicy || exp.petPolicy
   );
-  if (!rules.length && !Object.keys(host).length)
+  if (!rules.length && !Object.keys(host).length && b.isLiveInRoom !== false)
     caveats.push("Household preferences not provided");
-  const types = roomTypes(a), type = norm(b.roomType);
+  const normRt = (t) => t === "full flat" ? "entire flat" : t;
+  const types = roomTypes(a).map(normRt), type = normRt(norm(b.roomType));
   if (types.length && type) {
     if (types.includes(type)) {
       preferenceScore += 8;
@@ -287,9 +333,9 @@ function getRoomMatchReasons(seeker = {}, listing = {}, owner = {}) {
     if (occupancy(a) === occupancy(b)) preferenceScore += 7;
     else caveats.push("Occupancy preference differs");
   } else caveats.push("Occupancy preference not fully specified");
-  let score = budgetScore + locationScore + genderScore + rulesScore + preferenceScore;
+  let score = b.isLiveInRoom === false && !hasLifestyleContext ? (budgetScore + locationScore + genderScore + preferenceScore) / 80 * 100 : budgetScore + locationScore + genderScore + rulesScore + preferenceScore;
   if (genderMismatch) score = Math.min(40, score);
-  if (ac && bc && ac !== bc) score = Math.min(60, score * 0.6);
+  if (ac && bc && !sameCityName(ac, bc)) score = Math.min(60, score * 0.6);
   const hasSeekerSignals = Boolean(
     budget || ac || mine || Object.keys(q).length || types.length || occupancy(a)
   );
@@ -323,7 +369,7 @@ function canonicalSeekerFingerprint(seeker = {}) {
   const s = seeker || {};
   const q = actualQuiz(s);
   const sortedQuiz = Object.keys(q).sort().map((k) => `${k}:${q[k]}`);
-  return JSON.stringify([
+  const parts = [
     isUserMatchingCalibrated(s) ? 1 : 0,
     resolveSeekerBudget(s),
     norm(resolveSeekerCity(s)),
@@ -332,31 +378,62 @@ function canonicalSeekerFingerprint(seeker = {}) {
     roomTypes(s).sort(),
     occupancy(s),
     sortedQuiz
-  ]);
+  ];
+  if (s.preferencesV2?.schemaVersion === 2 || s.personalLifestyle?.version === 1 || s.desiredRoommatePreferences) {
+    parts.push(s.preferencesV2?.revision ?? null, s.desiredRoommatePreferences || null);
+  }
+  return JSON.stringify(parts);
 }
 function calculateCanonicalRoomCompatibility(seeker = {}, listing = {}, owner = {}) {
   return getRoomMatchReasons(seeker, listing, owner);
 }
 function resolveCanonicalRoomCompatibility(seeker = {}, listing = {}, owner = {}) {
   const precomputed = listing?.viewerCompatibility;
-  if (precomputed && typeof precomputed === "object" && precomputed.engineVersion === COMPATIBILITY_ENGINE_VERSION && typeof precomputed.score === "number" && Number.isFinite(precomputed.score) && (!precomputed.seekerFingerprint || precomputed.seekerFingerprint === canonicalSeekerFingerprint(seeker))) {
-    return {
-      score: Math.max(0, Math.min(100, Math.round(precomputed.score))),
-      budgetScore: Number(precomputed.budgetScore) || 0,
-      locationScore: Number(precomputed.locationScore) || 0,
-      genderScore: Number(precomputed.genderScore) || 0,
-      rulesScore: Number(precomputed.rulesScore) || 0,
-      preferenceScore: Number(precomputed.preferenceScore) || 0,
-      trustScore: 0,
-      budgetPct: typeof precomputed.budgetPct === "number" ? precomputed.budgetPct : null,
-      locationPct: typeof precomputed.locationPct === "number" ? precomputed.locationPct : null,
-      lifestylePct: typeof precomputed.lifestylePct === "number" ? precomputed.lifestylePct : null,
-      calibrated: precomputed.calibrated !== false,
-      hasProfilePreferences: Boolean(precomputed.hasProfilePreferences),
-      engineVersion: COMPATIBILITY_ENGINE_VERSION,
-      reasons: Array.isArray(precomputed.reasons) ? precomputed.reasons : [],
-      caveats: Array.isArray(precomputed.caveats) ? precomputed.caveats : []
-    };
+  const isV2Match = precomputed?.engineVersion === COMPATIBILITY_ENGINE_VERSION;
+  const isV3Match = typeof precomputed?.engineVersion === "string" && precomputed.engineVersion.startsWith("canonical-v3");
+  if (precomputed && typeof precomputed === "object" && (isV2Match || isV3Match) && (!precomputed.seekerFingerprint || precomputed.seekerFingerprint === canonicalSeekerFingerprint(seeker))) {
+    if (isV3Match && Array.isArray(precomputed.factors)) {
+      const calibrated = isUserMatchingCalibrated(seeker);
+      if (calibrated && typeof precomputed.score === "number" && Number.isFinite(precomputed.score)) {
+        const byKey = new Map(precomputed.factors.map((f) => [f.key, f]));
+        const bF = byKey.get("budget"), lF = byKey.get("location"), eF = byKey.get("eligibility"), hF = byKey.get("household"), pF = byKey.get("preferences");
+        return {
+          score: Math.max(0, Math.min(100, Math.round(precomputed.score))),
+          budgetScore: Number(bF?.points) || 0,
+          locationScore: Number(lF?.points) || 0,
+          genderScore: Number(eF?.points) || 0,
+          rulesScore: Number(hF?.points) || 0,
+          preferenceScore: Number(pF?.points) || 0,
+          trustScore: 0,
+          budgetPct: bF?.known ? Math.round((Number(bF.points) || 0) / 25 * 100) : null,
+          locationPct: lF?.known ? Math.round((Number(lF.points) || 0) / 20 * 100) : null,
+          lifestylePct: hF?.known ? Math.round((Number(hF.points) || 0) / 20 * 100) : null,
+          calibrated: true,
+          hasProfilePreferences: true,
+          engineVersion: String(precomputed.engineVersion),
+          reasons: Array.isArray(precomputed.reasons) ? precomputed.reasons : [],
+          caveats: Array.isArray(precomputed.caveats) ? precomputed.caveats : []
+        };
+      }
+    } else if (isV2Match && typeof precomputed.score === "number" && Number.isFinite(precomputed.score)) {
+      return {
+        score: Math.max(0, Math.min(100, Math.round(precomputed.score))),
+        budgetScore: Number(precomputed.budgetScore) || 0,
+        locationScore: Number(precomputed.locationScore) || 0,
+        genderScore: Number(precomputed.genderScore) || 0,
+        rulesScore: Number(precomputed.rulesScore) || 0,
+        preferenceScore: Number(precomputed.preferenceScore) || 0,
+        trustScore: 0,
+        budgetPct: typeof precomputed.budgetPct === "number" ? precomputed.budgetPct : null,
+        locationPct: typeof precomputed.locationPct === "number" ? precomputed.locationPct : null,
+        lifestylePct: typeof precomputed.lifestylePct === "number" ? precomputed.lifestylePct : null,
+        calibrated: precomputed.calibrated !== false,
+        hasProfilePreferences: Boolean(precomputed.hasProfilePreferences),
+        engineVersion: COMPATIBILITY_ENGINE_VERSION,
+        reasons: Array.isArray(precomputed.reasons) ? precomputed.reasons : [],
+        caveats: Array.isArray(precomputed.caveats) ? precomputed.caveats : []
+      };
+    }
   }
   return getRoomMatchReasons(seeker, listing, owner);
 }
@@ -466,18 +543,18 @@ function calculateProfileCompatibility(userA, userB, listing) {
       caveats: ["Complete profile information needed"]
     };
   let score = 0;
-  const ac = norm(userA.city), bc = norm(userB.city), aa = areas(userA), ba = areas(userB);
+  const ac = norm(resolveSeekerCity(userA)), bc = norm(resolveSeekerCity(userB)), aa = areas(userA), ba = areas(userB);
   if (ac && bc) {
-    if (ac === bc) {
+    if (sameCityName(ac, bc)) {
       score += 15;
-      reasons.push("Same city (" + userA.city + ")");
+      reasons.push("Same city (" + (resolveSeekerCity(userA) || userA.city) + ")");
       if (aa.length && ba.length && aa.some((l) => ba.includes(l))) {
         score += 10;
         reasons.push("Preferred localities overlap");
       }
     } else caveats.push("Different cities");
   } else caveats.push("Location not fully specified");
-  const ab = positive(userA.budget || userA.housingPreferences?.budgetMax), bb = positive(userB.budget || userB.housingPreferences?.budgetMax);
+  const ab = resolveSeekerBudget(userA), bb = resolveSeekerBudget(userB);
   if (ab && bb) {
     const ratio = Math.min(ab, bb) / Math.max(ab, bb);
     score += 25 * ratio;
@@ -502,7 +579,7 @@ function calculateProfileCompatibility(userA, userB, listing) {
     if (occupancy(userA) === occupancy(userB)) score += 10;
     else caveats.push("Occupancy preferences differ");
   } else caveats.push("Occupancy preferences not fully specified");
-  if (ac && bc && ac !== bc) score = Math.min(60, score * 0.6);
+  if (ac && bc && !sameCityName(ac, bc)) score = Math.min(60, score * 0.6);
   return {
     score: Math.max(0, Math.min(100, Math.round(score))),
     reasons,

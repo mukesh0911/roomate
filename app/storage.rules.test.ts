@@ -143,6 +143,10 @@ d('Firebase Storage security rules (emulator)', () => {
     });
 
     // G. Oversized file restriction (>10MB cap)
+    it('forged owner metadata cannot upload into someone else listing',async()=>{
+        await assertFails(uploadBytes(ref(malloryStorage(),'listings/listing-1/forged.png'),PNG_BYTES,{contentType:'image/png',customMetadata:{ownerId: 'mallory'}}));
+    });
+
     it('oversized listing image is REJECTED', async () => {
         const big = new Uint8Array(10 * 1024 * 1024 + 1);
         await assertFails(

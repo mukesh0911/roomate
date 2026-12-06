@@ -156,7 +156,7 @@ export default function HeroSearchModule() {
               : 'bg-white/90 text-gray-600 hover:text-gray-900 border border-gray-200/80'
           }`}
         >
-          <Home className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'rooms' ? 'text-[#FF5A36]' : 'text-gray-400'}`} />
+          <Home className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'rooms' ? 'text-[#FF5A36]' : 'text-slate-600'}`} />
           <span className="truncate">Rooms &amp; PGs</span>
         </button>
 
@@ -169,7 +169,7 @@ export default function HeroSearchModule() {
               : 'bg-white/90 text-gray-600 hover:text-gray-900 border border-gray-200/80'
           }`}
         >
-          <Users className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'flatmates' ? 'text-[#FF5A36]' : 'text-gray-400'}`} />
+          <Users className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'flatmates' ? 'text-[#FF5A36]' : 'text-slate-600'}`} />
           <span className="truncate">Roommates</span>
         </button>
       </div>
@@ -179,14 +179,14 @@ export default function HeroSearchModule() {
         <form onSubmit={handleSearch} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-0">
           {/* City / Area / Landmark */}
           <div className="flex-1 flex items-center gap-2.5 px-3.5 py-2.5 sm:py-1 bg-gray-50/80 sm:bg-transparent rounded-xl sm:rounded-none min-h-[40px]">
-            <Search className="w-4 h-4 text-gray-400 shrink-0" />
+            <Search className="w-4 h-4 text-slate-600 shrink-0" />
             <input
               id={searchInputId}
               type="text"
               value={cityAreaQuery}
               onChange={(e) => setCityAreaQuery(e.target.value)}
               placeholder="Enter city, area or landmark"
-              className="w-full bg-transparent text-xs sm:text-sm font-medium text-[#1E2229] placeholder:text-gray-400 focus:outline-none truncate"
+              className="w-full bg-transparent text-base sm:text-sm font-medium text-[#1E2229] placeholder:text-gray-500 focus:outline-none truncate"
             />
           </div>
 
@@ -196,6 +196,8 @@ export default function HeroSearchModule() {
           <div className="hero-date-dropdown relative sm:w-36 px-3.5 py-2.5 sm:py-1 bg-gray-50/80 sm:bg-transparent rounded-xl sm:rounded-none min-h-[40px] flex items-center">
             <button
               type="button"
+              aria-expanded={isDateOpen}
+              aria-haspopup="listbox"
               onClick={() => {
                 setIsDateOpen(!isDateOpen);
                 setIsBudgetOpen(false);
@@ -203,12 +205,12 @@ export default function HeroSearchModule() {
               className="w-full flex items-center justify-between gap-1.5 text-left cursor-pointer"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <Calendar className="w-4 h-4 text-gray-400 shrink-0" />
+                <Calendar className="w-4 h-4 text-slate-600 shrink-0" />
                 <span className="text-xs sm:text-sm font-medium text-[#1E2229] truncate">
                   {moveInDate === 'Any date' ? 'Move-in date' : moveInDate}
                 </span>
               </div>
-              <ChevronDown className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+              <ChevronDown className="w-3.5 h-3.5 text-slate-600 shrink-0" />
             </button>
 
             {isDateOpen && (
@@ -238,6 +240,8 @@ export default function HeroSearchModule() {
           <div className="hero-budget-dropdown relative sm:w-36 px-3.5 py-2.5 sm:py-1 bg-gray-50/80 sm:bg-transparent rounded-xl sm:rounded-none min-h-[40px] flex items-center">
             <button
               type="button"
+              aria-expanded={isBudgetOpen}
+              aria-haspopup="listbox"
               onClick={() => {
                 setIsBudgetOpen(!isBudgetOpen);
                 setIsDateOpen(false);
@@ -245,12 +249,12 @@ export default function HeroSearchModule() {
               className="w-full flex items-center justify-between gap-1.5 text-left cursor-pointer"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <IndianRupee className="w-4 h-4 text-gray-400 shrink-0" />
+                <IndianRupee className="w-4 h-4 text-slate-600 shrink-0" />
                 <span className="text-xs sm:text-sm font-medium text-[#1E2229] truncate">
                   {budgetRange === 'Any budget' ? 'Budget range' : budgetRange}
                 </span>
               </div>
-              <ChevronDown className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+              <ChevronDown className="w-3.5 h-3.5 text-slate-600 shrink-0" />
             </button>
 
             {isBudgetOpen && (
@@ -353,7 +357,7 @@ export default function HeroSearchModule() {
 
       {/* Top Cities Quick Links (Matching FlatMate Reference Screenshot 1 & 2) */}
       <div className="mt-3.5 pt-3 border-t border-gray-100/80 flex items-center gap-1.5 flex-wrap">
-        <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mr-1">
+        <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider mr-1">
           Top Cities:
         </span>
         {['Delhi', 'Mumbai', 'Bengaluru', 'Pune', 'Noida', 'Gurgaon', 'Hyderabad'].map((c) => (

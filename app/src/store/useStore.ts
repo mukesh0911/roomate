@@ -1,15 +1,7 @@
 import { create } from 'zustand';
 
-// ─── UI-only global state (no mock data, no persist) ──────────────────────────
-// All real data (user profile, listings, matches, messages) comes from Firebase hooks.
-
-export type UserRole = 'seeker' | 'owner' | null;
-
+// UI-only global state (no mock data, no persistence)
 interface AppState {
-  // UI state
-  currentRole: UserRole;
-  activeChat: string | null;
-  selectedCity: string;
   filters: {
     city: string;
     budgetMin: number;
@@ -22,16 +14,11 @@ interface AppState {
     amenities: string[];
   };
 
-  // Auth Modal State
   authModalOpen: boolean;
   authModalTitle?: string;
   authModalSubtitle?: string;
   authModalRedirect?: string;
 
-  // Actions
-  setCurrentRole: (role: UserRole) => void;
-  setActiveChat: (chatId: string | null) => void;
-  setSelectedCity: (city: string) => void;
   updateFilters: (filters: Partial<AppState['filters']>) => void;
   resetFilters: () => void;
   resetAll: () => void;
@@ -52,21 +39,20 @@ const initialFilters = {
 };
 
 export const useStore = create<AppState>()((set, get) => ({
-  currentRole: null,
-  activeChat: null,
-  selectedCity: '',
   filters: initialFilters,
   authModalOpen: false,
-
-  setCurrentRole: (role) => set({ currentRole: role }),
-  setActiveChat: (chatId) => set({ activeChat: chatId }),
-  setSelectedCity: (city) => set({ selectedCity: city }),
 
   updateFilters: (filters) =>
     set({ filters: { ...get().filters, ...filters } }),
 
   resetFilters: () => set({ filters: initialFilters }),
-  resetAll: () => set({ currentRole: null, activeChat: null, selectedCity: '', filters: initialFilters, authModalOpen: false }),
+  resetAll: () => set({
+    filters: initialFilters,
+    authModalOpen: false,
+    authModalTitle: undefined,
+    authModalSubtitle: undefined,
+    authModalRedirect: undefined,
+  }),
 
   openAuthModal: (options) =>
     set({
@@ -84,4 +70,3 @@ export const useStore = create<AppState>()((set, get) => ({
       authModalRedirect: undefined,
     }),
 }));
-

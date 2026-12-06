@@ -43,15 +43,27 @@ export default function LandingNavbar({ onListSpace }: LandingNavbarProps) {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Lock body scroll when mobile menu is open to prevent background scrolling
+  // Lock body scroll and close on Escape when mobile menu is open
   useEffect(() => {
-    if (mobileMenuOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
+    if (!mobileMenuOpen) {
       document.body.style.overflow = '';
+      return;
     }
+    const previousFocus = document.activeElement as HTMLElement | null;
+    document.body.style.overflow = 'hidden';
+    const menuEl = document.getElementById('landing-mobile-menu');
+    const firstFocusable = menuEl?.querySelector<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])');
+    firstFocusable?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false);
+        previousFocus?.focus?.();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.body.style.overflow = '';
+      document.removeEventListener('keydown', handleKeyDown);
     };
   }, [mobileMenuOpen]);
 
@@ -175,6 +187,8 @@ export default function LandingNavbar({ onListSpace }: LandingNavbarProps) {
           <div className="nav-city-dropdown relative">
             <button
               type="button"
+              aria-expanded={langDropdownOpen}
+              aria-haspopup="menu"
               onClick={() => setLangDropdownOpen(!langDropdownOpen)}
               className="flex items-center gap-1.5 text-xs font-medium text-[#1E2229] bg-white border border-gray-200/80 px-3.5 py-1.5 rounded-full hover:border-gray-300 hover:bg-gray-50/50 shadow-xs transition-colors cursor-pointer"
             >
@@ -261,6 +275,8 @@ export default function LandingNavbar({ onListSpace }: LandingNavbarProps) {
           <div className="nav-city-dropdown relative shrink-0">
             <button
               type="button"
+              aria-expanded={langDropdownOpen}
+              aria-haspopup="menu"
               onClick={() => setLangDropdownOpen(!langDropdownOpen)}
               className="flex items-center gap-1 text-[11px] font-medium text-[#1E2229] bg-white border border-gray-200 px-2.5 py-1 rounded-full shadow-xs cursor-pointer max-w-[120px]"
             >
@@ -307,6 +323,8 @@ export default function LandingNavbar({ onListSpace }: LandingNavbarProps) {
 
           <button
             type="button"
+            aria-expanded={mobileMenuOpen}
+            aria-controls="landing-mobile-menu"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="p-1.5 rounded-xl text-[#1E2229] hover:bg-black/5 transition-colors cursor-pointer"
             aria-label="Toggle navigation menu"
@@ -323,6 +341,8 @@ export default function LandingNavbar({ onListSpace }: LandingNavbarProps) {
         <div className="hidden sm:flex lg:hidden items-center gap-2">
           <button
             type="button"
+            aria-expanded={mobileMenuOpen}
+            aria-controls="landing-mobile-menu"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="p-2 rounded-xl text-[#1E2229] hover:bg-black/5 transition-colors cursor-pointer"
             aria-label="Toggle navigation menu"
@@ -338,6 +358,11 @@ export default function LandingNavbar({ onListSpace }: LandingNavbarProps) {
 
       {/* Immersive Full-Height Mobile Navigation Drawer — Zero Gap, Premium UI/UX */}
       <div
+        id="landing-mobile-menu"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Mobile navigation"
+        aria-hidden={!mobileMenuOpen || undefined}
         className={`fixed inset-x-0 bottom-0 top-14 sm:top-16 bg-[#FBFBFC] z-40 lg:hidden flex flex-col justify-between transition-all duration-300 ease-out overflow-y-auto overscroll-contain ${
           mobileMenuOpen
             ? 'opacity-100 pointer-events-auto translate-y-0 visible'

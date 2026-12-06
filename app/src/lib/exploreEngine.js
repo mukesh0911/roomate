@@ -3,7 +3,8 @@ import { readExploreLocation, buildExploreLocation } from './exploreNavigation';
 import { getSafeReturnDestination } from './roleNavigation';
 // Existing imperative renderer, isolated from the typed React lifecycle.
 import { getRoomMatchReasons, calculateRoomCompatibility, calculateProfileCompatibility, resolveCanonicalRoomCompatibility, calculateCanonicalRoomCompatibility, isUserMatchingCalibrated, hasActiveSeekerIntent, isHostOnlyWithoutSeekerPrefs, getActiveStatus, resolveSeekerCity, resolveSeekerBudget, resolveSeekerLocalities } from '@/lib/matching';
-import { computeMatch, renderMatchBreakdownHtml } from '@/lib/matchEngine';
+import { parseNumber, parseMoveInDays } from '@/lib/matchEngine';
+import { roomFit, teamUpFit } from '@/lib/compatibilityV3';
 import { applicationLabels } from '@/lib/applicationState';
 import { relationshipState } from '@/lib/relationshipState';
 import { sanitizeRenderedHtml } from '@/lib/sanitizeRenderedHtml';
@@ -15,8 +16,8 @@ import { compressImage } from '@/lib/imageCompressor';
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword, verifyBeforeUpdateEmail } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { readDiscovery } from '@/lib/discoveryGateway';
-import { loadOlderMessagesBackend, fetchOwnApplicationBackend, fetchPersonByIdBackend, fetchPlaceByIdBackend, submitApplicationBackend, updateApplicationStatusBackend, disconnectConnectionBackend, blockUserBackend, unblockUserBackend, uploadChatImageBackend, markConversationReadBackend, uploadProfileAvatarBackend, getOrCreateChatRoomBackend, getVerificationDocumentBlobBackend, submitReportBackend, markNotificationReadBackend, markAllNotificationsReadBackend, fetchBoundedExploreListings, fetchBoundedExploreRoommates, subscribeBoundedListingsHead, subscribeLiveUserChats, subscribeLiveNotifications, subscribeOwnerListings, subscribeUserApplications, subscribeLiveConnections, createNewListingBackend, updateListingStatusBackend, updateListingBackend, deleteListingBackend, updateConnectionStatusBackend, withdrawConnectionRequestBackend, sendConnectionRequestBackend, sendMessageBackend, updateTourProposalStatusBackend, saveUserBookmarkBackend, updateUserProfileBackend, submitManualKycBackend, subscribeUserKycStatus, adminApproveVerificationBackend, adminRejectVerificationBackend, fetchAdminDataBackend, adminVerifyListingBackend, adminUpdateUserStatusBackend, adminResolveReportBackend, getSubmittedApplicationRoom, subscribeActiveChatMessages, deterministicChatRoomId, } from '@/lib/nestmateBackend';
-export function mountExploreEngine({ initialNav, location, searchParams, user, profile, openAuthModal, refreshProfile, logout, navigate }) {
+import { loadOlderMessagesBackend, fetchOwnApplicationBackend, fetchPersonByIdBackend, fetchPlaceByIdBackend, submitApplicationBackend, updateApplicationStatusBackend, disconnectConnectionBackend, blockUserBackend, unblockUserBackend, uploadChatImageBackend, markConversationReadBackend, uploadProfileAvatarBackend, getOrCreateChatRoomBackend, getVerificationDocumentBlobBackend, submitReportBackend, markNotificationReadBackend, markAllNotificationsReadBackend, fetchBoundedExploreListings, fetchBoundedExploreRoommates, subscribeBoundedListingsHead, subscribeLiveUserChats, subscribeLiveNotifications, subscribeOwnerListings, subscribeUserApplications, subscribeLiveConnections, createNewListingBackend, updateListingStatusBackend, updateListingBackend, deleteListingBackend, updateConnectionStatusBackend, withdrawConnectionRequestBackend, sendConnectionRequestBackend, sendMessageBackend, updateTourProposalStatusBackend, saveUserBookmarkBackend, updateUserProfileBackend, submitManualKycBackend, subscribeUserKycStatus, getSubmittedApplicationRoom, subscribeActiveChatMessages, deterministicChatRoomId, } from '@/lib/nestmateBackend';
+export function mountExploreEngine({ initialNav, location, searchParams, user, profile, openAuthModal, refreshProfile, logout, navigate, onReady }) {
     // Determine initial navigation state from route or search params
     let initialCat = 0;
     const tabParam = searchParams.get('tab');
@@ -43,6 +44,19 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
     let privatePreviewUrl = "";
     let exportInFlight = false;
     let settingsInFlight = false;
+    let showEngineToast = null;
+    let syncAuthBridge = null;
+    let syncRouteBridge = null;
+    let toastTimer = null;
+    const activeTimers = new Set();
+    function scheduleTimer(fn, ms) {
+        const id = setTimeout(function () {
+            activeTimers.delete(id);
+            if (!disposed && typeof fn === 'function') fn();
+        }, ms);
+        activeTimers.add(id);
+        return id;
+    }
     // Cleanup registry
     const cleanupFns = [];
     function addDocListener(type, listener, options) {
@@ -50,10 +64,12 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         cleanupFns.push(() => document.removeEventListener(type, listener, options));
     }
     addDocListener('error', function (e) {
-        if (e.target && e.target.tagName === 'IMG' && e.target.closest('.av2, .ph, .av, .usr-av')) {
+        if (e.target && e.target.tagName === 'IMG' && e.target.closest('.av2, .ph, .av, .usr-av, .app-card-thumb, .ml-compact-thumb, .ap-hdr-thumb, .req-pane-listing-img')) {
             e.target.style.display = 'none';
             const fallback = e.target.nextElementSibling;
-            if (fallback) fallback.style.display = 'flex';
+            if (fallback && !fallback.classList.contains('tag') && !fallback.classList.contains('vb') && !fallback.classList.contains('ml-status-dot')) {
+                fallback.style.display = 'flex';
+            }
         }
     }, true);
     function addWinListener(type, listener, options) {
@@ -74,7 +90,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
     function handleOnline() {
         const pill = document.getElementById("nm-offline-pill");
         if (pill) pill.remove();
-        toast("Back online! Syncing latest updates...");
+        if (showEngineToast) showEngineToast("Back online! Syncing latest updates...");
     }
     addWinListener("offline", handleOffline);
     addWinListener("online", handleOnline);
@@ -85,7 +101,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
     const authUser = user || null;
     let currentProfile = profile || null;
     const onboardingRequested = searchParams.get('openPrefs') === '1' || searchParams.get('onboarding') === '1';
-    if (!authUser && (['saved', 'messages', 'connections', 'listings', 'profile'].includes(targetNav) || onboardingRequested)) {
+    if (!authUser && (['saved', 'messages', 'connections', 'listings', 'profile', 'notifications'].includes(targetNav) || onboardingRequested)) {
         const destination = getSafeReturnDestination(window.location.pathname + window.location.search + window.location.hash) || '/explore';
         openAuthModal({
             title: onboardingRequested ? 'Sign in to personalize your matches' : 'Sign in to continue',
@@ -100,14 +116,14 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
     const passwordSignIn = !!authUser?.providerData?.some(provider => provider.providerId === 'password');
     // --- Embedded Realtime Engine ---
     (function initEngine() {
-        let RM = [], RX = [], LIVE_CONNS = { accepted: [], received: [], sent: [], restricted: [] }, MY = [], CH = [], G = [], AF = [], AS = [], APS = [], ADM = {}, SEEKER_APPS = [];
+        let RM = [], RX = [], LIVE_CONNS = { accepted: [], received: [], sent: [], restricted: [] }, MY = [], CH = [], G = [], AF = [], AS = [], APS = [], SEEKER_APPS = [];
         let USER_KYC = { status: 'not_submitted', doc: null, loading: false };
         const CHAT_DRAFTS = new Map(), CHAT_SENDS = new Set(), CHAT_READS = new Set();
         let chatLoading = Boolean(authUser), chatError = false;
         let activeThreadUnsub = null, activeThreadRoomId = "", declinePickerAppId = "", userPickedInboxBox = false, pendingChatId = searchParams.get('chat') || '';
         cleanupFns.push(function () { if (activeThreadUnsub) { activeThreadUnsub(); activeThreadUnsub = null; } });
         let D = [];
-        const S = { q: "", max: 100000, move: 999, gender: "Any", types: [], furn: 0, ver: 0, hiMatch: 0, sort: "m", view: "grid", nav: "explore", cat: 0, inboxBox: "", appId: "", myLoaded: false, pageLimit: { 0: 12, 1: 12, 2: 12, 3: 12 } }, SV = {};
+        const S = { q: "", max: 100000, move: 999, gender: "Any", types: [], furn: 0, ver: 0, hiMatch: 0, sort: "m", view: "grid", nav: "explore", cat: 0, rmRole: "all", inboxBox: "", appId: "", myLoaded: false, pageLimit: { 0: 12, 1: 12, 2: 12, 3: 12 } }, SV = {};
         function isRoomSaved(x, idx) {
             if (!x) return false;
             const id = x[12];
@@ -177,8 +193,16 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         IC.cal = P('<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>');
         IC.edit = P('<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>');
         const SB = '<i class="nb sc"></i>';
-        const isCurrentAdmin = Boolean(authUser && (['mukvr46@gmail.com', 'mrmukeshram111@gmail.com'].includes((authUser.email || '').toLowerCase()) || (currentProfile && (currentProfile.role === 'admin' || currentProfile.isAdmin === true))));
-        $("rail").innerHTML = sanitizeRenderedHtml('<div class="lg"><svg viewBox="0 0 24 24"><path d="M12 2.500 2.500 11H5v9h5.500v-6h3v6H19v-9h2.500z"/></svg></div>' + nv("explore", "Explore", IC.exp) + nv("saved", "Saved", IC.heart, SB) + nv("messages", "Inbox", IC.chat, '<i class="nb mu"></i>') + nv("listings", "My listings", IC.home) + (isCurrentAdmin ? nv("admin", "Admin", '<svg viewBox="0 0 24 24" style="width:20px;height:20px" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5z"/></svg>') : '') + '<div class="sp"></div>' + nv("profile", "Profile", IC.me));
+        function isAdminAccount(profileObj) {
+            if (!authUser || !profileObj) return false;
+            const role = String(profileObj.role || '').toLowerCase();
+            return role === 'admin' || role === 'superadmin' || profileObj.isAdmin === true;
+        }
+        function syncRailNav() {
+            const isCurrentAdmin = isAdminAccount(currentProfile);
+            $("rail").innerHTML = sanitizeRenderedHtml('<div class="lg"><svg viewBox="0 0 24 24"><path d="M12 2.500 2.500 11H5v9h5.500v-6h3v6H19v-9h2.500z"/></svg></div>' + nv("explore", "Explore", IC.exp) + nv("saved", "Saved", IC.heart, SB) + nv("messages", "Inbox", IC.chat, '<i class="nb mu"></i>') + nv("listings", "My listings", IC.home) + (isCurrentAdmin ? nv("admin", "Admin", '<svg viewBox="0 0 24 24" style="width:20px;height:20px" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5z"/></svg>') : '') + '<div class="sp"></div>' + nv("profile", "Profile", IC.me));
+        }
+        syncRailNav();
         function syncMobileNav() {
             const isHost = Boolean(authUser && ((currentProfile && currentProfile.role === 'owner') || (Array.isArray(MY) && MY.length > 0)));
             const isListings = (S.nav === "listings" || S.nav === "applicants" || S.nav === "compare");
@@ -202,7 +226,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         function getActiveUserSignal() {
             const b = (currentProfile && typeof currentProfile.budget === 'number' && currentProfile.budget > 0)
                 ? currentProfile.budget
-                : ((Array.isArray(MY) && MY[0] && MY[0].rent) ? MY[0].rent : (S.bud && S.bud < 100000 ? S.bud : (S.max && S.max < 100000 ? S.max : undefined)));
+                : ((Array.isArray(MY) && MY[0] && MY[0].rent) ? MY[0].rent : (S.max && S.max < 100000 ? S.max : undefined));
             const bMin = b ? Math.max(5, Math.round((b * 0.7) / 1000)) : undefined;
             const bMax = b ? Math.round((b * 1.25) / 1000) : undefined;
             const areas = (currentProfile && currentProfile.localities && currentProfile.localities.length)
@@ -245,20 +269,18 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         }
         function calcRoomMatch(r) {
             if (!currentProfile || !r || !r[21])
-                return { total: 0, budgetPct: null, locationPct: null, lifestylePct: null, hasProfilePreferences: false, breakdown: null, matchResult: null, caveats: [] };
+                return { total: null, budgetPct: null, locationPct: null, lifestylePct: null, hasProfilePreferences: false, breakdown: null, caveats: [] };
             const listing = { ...r[21], monthlyRent: r[3], partnerShare: r[3] };
-            const matchRes = computeMatch(currentProfile, listing);
             const fit = resolveCanonicalRoomCompatibility(currentProfile, listing);
-            const totalScore = (matchRes && matchRes.score !== null) ? matchRes.score : fit.score;
+            const totalScore = fit.calibrated ? fit.score : null;
             return {
                 total: totalScore,
                 budgetPct: fit.budgetPct ?? null,
                 locationPct: fit.locationPct ?? null,
                 lifestylePct: fit.lifestylePct ?? null,
-                hasProfilePreferences: Boolean(fit.hasProfilePreferences || fit.calibrated || (matchRes && matchRes.score !== null)),
+                hasProfilePreferences: Boolean(fit.hasProfilePreferences || fit.calibrated),
                 reasons: Array.isArray(fit.reasons) ? fit.reasons : [],
                 breakdown: fit,
-                matchResult: matchRes,
                 caveats: Array.isArray(fit.caveats) ? fit.caveats : []
             };
         }
@@ -310,27 +332,26 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 : null;
             const activeListing = targetListing
                 ? (targetListing.f
-                    ? Object.assign({}, targetListing.f, { id: targetListing.id, monthlyRent: targetListing.rent, partnerShare: targetListing.rent, locality: targetListing.loc, city: (currentProfile && currentProfile.city) || 'Bengaluru', roomType: targetListing.type })
-                    : Object.assign({}, targetListing, { monthlyRent: targetListing.rent, partnerShare: targetListing.rent, locality: targetListing.loc, city: (currentProfile && currentProfile.city) || 'Bengaluru', roomType: targetListing.type }))
+                    ? Object.assign({}, targetListing.f, { id: targetListing.id, monthlyRent: targetListing.rent, partnerShare: targetListing.rent, locality: targetListing.loc, city: targetListing.city || (targetListing.f && targetListing.f.city) || (currentProfile && currentProfile.city) || '', roomType: targetListing.type })
+                    : Object.assign({}, targetListing, { monthlyRent: targetListing.rent, partnerShare: targetListing.rent, locality: targetListing.loc, city: targetListing.city || (currentProfile && currentProfile.city) || '', roomType: targetListing.type }))
                 : undefined;
-            const viewerObj = activeListing || currentProfile;
-            const candidateObj = x[17] || {};
-            const res = computeMatch(viewerObj, candidateObj);
-            if (res && res.score !== null) {
-                return res.score;
-            }
-            const fallbackScore = Number.isFinite(x[17].compatibilityScore) && x[17].compatibilityScore !== 34
-                ? x[17].compatibilityScore
-                : calculateProfileCompatibility(currentProfile, x[17], activeListing).score;
+            const v3Fit = activeListing && activeListing.isLiveInRoom === true
+                ? roomFit(x[17], activeListing)
+                : teamUpFit(currentProfile, x[17]);
+            const v3Score = v3Fit && typeof v3Fit.score === 'number' && Number.isFinite(v3Fit.score) ? v3Fit.score : null;
+            const fallbackScore = v3Score !== null
+                ? v3Score
+                : (Number.isFinite(x[17].compatibilityScore) && x[17].compatibilityScore !== 34
+                    ? x[17].compatibilityScore
+                    : calculateProfileCompatibility(currentProfile, x[17], activeListing).score);
             return resolvePersonContextMatchScore(x[9], fallbackScore, x[13] || (activeListing && activeListing.id));
         }
         function calcPGMatch(g) {
             if (!currentProfile || !g || !g[18])
-                return 0;
+                return null;
             const listing = { ...g[18], monthlyRent: g[2], partnerShare: g[2] };
-            const res = computeMatch(currentProfile, listing);
-            if (res && res.score !== null) return res.score;
-            return resolveCanonicalRoomCompatibility(currentProfile, listing).score;
+            const fit = resolveCanonicalRoomCompatibility(currentProfile, listing);
+            return fit.calibrated ? fit.score : null;
         }
         function isProfileCalibrated() {
             return isUserMatchingCalibrated(currentProfile, MY);
@@ -358,13 +379,13 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             } catch (_) { }
         }
         function matchTierClass(score) {
-            if (score >= 70) return 'mp-hi';
-            if (score >= 45) return 'mp-mid';
+            if (score >= 75) return 'mp-hi';
+            if (score >= 50) return 'mp-mid';
             return 'mp-lo';
         }
         function getListingTimeMs(x) {
             if (!x) return 0;
-            const raw = x.raw || x[21] || (x.pg ? x[11] : null);
+            const raw = x.raw || x[21] || (x.pg ? x[18] : null);
             const ts = raw && (raw.updatedAt || raw.createdAt);
             if (!ts) return 0;
             if (typeof ts.toMillis === 'function') return ts.toMillis();
@@ -373,14 +394,19 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (typeof ts.seconds === 'number') return ts.seconds * 1000;
             return 0;
         }
-        function goToMatchingPrefs() {
-            const currentDest = window.location.pathname + window.location.search;
+        function goToMatchingPrefs(overrideReturnTo, overrideIntent) {
+            const inRoommatesCtx = S.nav === 'explore' && S.cat === 2;
+            const resolvedOverrideIntent = overrideIntent || (inRoommatesCtx && !isHostOnlyWithoutSeekerPrefs(currentProfile, MY) ? 'team_up' : '');
+            const currentDest = overrideReturnTo || (inRoommatesCtx ? '/explore?tab=roommates' : (window.location.pathname + window.location.search));
             const safeCurrent = getSafeReturnDestination(currentDest) || '/explore';
-            const targetUrl = '/profile?section=prefs&returnTo=' + encodeURIComponent(safeCurrent);
+            const intentPart = resolvedOverrideIntent ? ('&intent=' + encodeURIComponent(resolvedOverrideIntent)) : '';
+            const targetUrl = '/profile?section=prefs' + intentPart + '&returnTo=' + encodeURIComponent(safeCurrent);
             if (!authUser) {
                 openAuthModal({
-                    title: 'Unlock Personalized Matching',
-                    subtitle: 'Sign in and set your Matching Preferences to see live match % across rooms.',
+                    title: overrideIntent === 'team_up' ? 'Set Up Team-Up Profile' : 'Unlock Personalized Matching',
+                    subtitle: overrideIntent === 'team_up'
+                        ? 'Sign in and set your preferences to appear in Roommates and match with flatmates.'
+                        : 'Sign in and set your Matching Preferences to see live match % across rooms.',
                     redirect: targetUrl,
                 });
                 return;
@@ -392,57 +418,80 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             return getSafeReturnDestination(path) || '/explore';
         }
         function matchPillHtml(score, roomIndex) {
-            if (!isProfileCalibrated()) {
+            const declaredSeekerGoal = Boolean(currentProfile && currentProfile.housingPreferences && Array.isArray(currentProfile.housingPreferences.activeIntents) && (currentProfile.housingPreferences.activeIntents.indexOf('find_room') > -1 || currentProfile.housingPreferences.activeIntents.indexOf('team_up') > -1));
+            if (authUser && !declaredSeekerGoal && isHostOnlyWithoutSeekerPrefs(currentProfile, MY) && !isProfileCalibrated()) {
                 return '';
             }
-            if (typeof score === 'number' && Number.isFinite(score) && score > 0) {
+            if (!authUser || !isProfileCalibrated()) {
+                return '<button type="button" class="mp mp-neutral" data-go-prefs="1" title="Set your matching preferences to calculate match %" style="border:0;cursor:pointer"><i style="background:#868e96"></i>Get match %</button>';
+            }
+            if (typeof score === 'number' && Number.isFinite(score)) {
                 const s = Math.max(0, Math.min(100, Math.round(score)));
                 return '<button type="button" class="mp ' + matchTierClass(s) + '" data-why-match="' + (roomIndex !== undefined ? esc(roomIndex) : '') + '" title="View compatibility breakdown" style="border:0;cursor:pointer"><i style="--m:' + esc(s) + '"></i>' + esc(s) + '% match</button>';
             }
             return '<button type="button" class="mp mp-neutral" data-why-match="' + (roomIndex !== undefined ? esc(roomIndex) : '') + '" title="View compatibility breakdown" style="border:0;cursor:pointer"><i style="background:#868e96"></i>Not enough info</button>';
         }
-        function mapExistingTrait(key, qa) {
-            if (!qa) return "";
+        function mapExistingTrait(key, qa, v2Ans) {
+            const v2 = v2Ans || {};
             if (key === "diet") {
-                const v = qa.diet || qa.food_pref || "";
+                const v = (qa && (qa.diet || qa.food_pref)) || v2.diet || "";
                 if (v === "veg" || v === "Vegetarian") return "Vegetarian";
                 if (v === "non_veg" || v === "Non-vegetarian") return "Non-vegetarian";
                 if (v === "egg" || v === "Eggetarian") return "Eggetarian";
                 if (v === "flexible" || v === "Flexible") return "Flexible";
             }
             if (key === "smoke") {
-                const v = qa.smoke || qa.smoking || "";
+                const v = (qa && (qa.smoke || qa.smoking)) || v2.smoking || "";
                 if (v === "never" || v === "Non-smoker") return "Non-smoker";
                 if (v === "outside" || v === "Outside only") return "Outside only";
                 if (v === "regular" || v === "Smoker") return "Smoker";
             }
             if (key === "pets") {
-                const v = qa.pets || "";
+                const v = (qa && qa.pets) || (v2.petsOwnership === "has_pets" ? "has_pets" : v2.petsOwnership === "none" ? "no" : "");
                 if (v === "no" || v === "allergic" || v === "No pets / allergic") return "No pets / allergic";
                 if (v === "yes" || v === "Pet-friendly") return "Pet-friendly";
                 if (v === "has_pets" || v === "Has pets") return "Has pets";
             }
             if (key === "sleep") {
-                const v = qa.sleep || qa.sleep_time || "";
-                if (v === "before_10" || v === "Early riser") return "Early riser";
-                if (v === "after_12" || v === "Night owl") return "Night owl";
+                const v = (qa && (qa.sleep || qa.sleep_time)) || v2.sleep || "";
+                if (v === "before_10" || v === "early" || v === "Early riser") return "Early riser";
+                if (v === "after_12" || v === "late" || v === "Night owl") return "Night owl";
                 if (v === "flexible" || v === "Flexible") return "Flexible";
+            }
+            if (key === "guests") {
+                const v = (qa && qa.guests) || v2.guests || "";
+                if (v === "often" || v === "Often") return "Often";
+                if (v === "sometimes" || v === "Sometimes") return "Sometimes";
+                if (v === "rarely" || v === "Rarely") return "Rarely";
+            }
+            if (key === "clean") {
+                const v = (qa && (qa.clean || qa.cleanliness)) || v2.cleanliness || "";
+                if (v === "very" || v === "high" || v === "Very tidy") return "Very tidy";
+                if (v === "regular" || v === "Neat & regular") return "Neat & regular";
+                if (v === "relaxed" || v === "Relaxed") return "Relaxed";
             }
             return "";
         }
+        function normalizeRoomTypeLabel(value) {
+            const norm = String(value || '').trim().toLowerCase();
+            if (norm === 'entire flat' || norm === 'entire home/apt' || norm === 'full flat') return 'full flat';
+            return norm;
+        }
         function list() {
+            const effectiveMax = S.max >= 100000 ? Infinity : S.max;
+            const targetTypes = S.types.map(normalizeRoomTypeLabel);
             let r = D.filter(function (x) {
-                if (x[3] < (S.min || 0) || x[3] > S.max) return false;
-                if (x[5] > S.move) return false;
-                if (S.types.length && S.types.indexOf(x[7]) < 0) return false;
+                if (x[3] < (S.min || 0) || x[3] > effectiveMax) return false;
+                if (S.move < 999 && (x[5] < 0 || x[5] > S.move)) return false;
+                if (targetTypes.length && targetTypes.indexOf(normalizeRoomTypeLabel(x[7])) < 0) return false;
                 if (S.furn && !x[8]) return false;
                 if (S.ver && !x[9]) return false;
                 if (S.gender !== "Any" && x[10] !== "Any" && x[10] !== S.gender) return false;
                 if (S.city) {
                     const roomCity = (x[21] && x[21].city) || (x[2] && localitiesByCity && Object.keys(localitiesByCity).find(function (c) {
                         return (localitiesByCity[c] || []).some(function (loc) { return loc.toLowerCase() === x[2].toLowerCase(); });
-                    })) || "Bengaluru";
-                    if (!areSameCityAlias(roomCity.toLowerCase(), S.city.toLowerCase())) return false;
+                    })) || "";
+                    if (!roomCity || !areSameCityAlias(roomCity.toLowerCase(), S.city.toLowerCase())) return false;
                 }
                 if (S.q && [x[1], x[2], x[21] && x[21].city].filter(Boolean).join(" ").toLowerCase().indexOf(S.q.toLowerCase().trim()) < 0) return false;
                 return true;
@@ -469,6 +518,14 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     continue;
                 if (S.nav === 'explore' && x[16] && x[16].isDiscoveryEligible === false)
                     continue;
+                if (S.nav === 'explore' && S.rmRole && S.rmRole !== 'all') {
+                    const rResolved = x[16];
+                    const rIntents = (x[15] && Array.isArray(x[15])) ? x[15] : [];
+                    const isHostCandidate = Boolean((rResolved && rResolved.isLiveInHost) || x[14] === 'live_in_host' || (x[13] && x[13].length > 0) || rIntents.includes('have_room'));
+                    const isTeamUpCandidate = Boolean((rResolved && rResolved.isTeamUpSeeker) || rIntents.includes('team_up') || x[14] === 'team_up');
+                    if (S.rmRole === 'hosts' && !isHostCandidate) continue;
+                    if (S.rmRole === 'team_up' && !isTeamUpCandidate) continue;
+                }
                 if (S.city && S.city !== "All Cities" && S.city !== "All") {
                     const mateCity = (x[17] && x[17].city) ||
                         (x[17] && x[17].housingPreferences && x[17].housingPreferences.preferredCities && x[17].housingPreferences.preferredCities[0]) ||
@@ -499,8 +556,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     }
                 }
                 if (S.move < 999) {
-                    const mDays = parseMoveIn(x[5]);
-                    if (mDays > S.move)
+                    const mDays = parseMoveInDays(x[5]);
+                    if (mDays === null || mDays > S.move)
                         continue;
                 }
                 indices.push(i);
@@ -559,7 +616,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             let mt = '';
             if (typeof rScore === 'number' && Number.isFinite(rScore) && rScore > 0) {
                 mt = '<button type="button" class="mc ' + matchTierClass(rScore) + '" data-why-match="rm_' + i + '" title="View compatibility breakdown" style="border:none;background:none;cursor:pointer;padding:0"><i style="--m:' + rScore + '"></i>' + rScore + '% match</button>';
-            } else if (isProfileCalibrated()) {
+            } else if (isProfileCalibrated() || (Array.isArray(MY) && MY.length > 0)) {
                 mt = '<button type="button" class="mc match-neutral" data-why-match="rm_' + i + '" title="View compatibility breakdown" style="border:none;background:none;cursor:pointer;padding:0;color:var(--ink2)"><i style="background:#868e96"></i>Not enough info</button>';
             } else {
                 mt = '<button type="button" class="mc" data-go-prefs="1" style="background:none;border:none;padding:0;cursor:pointer;color:var(--ink2);font-weight:500;font-size:12px" title="Set matching preferences">Set preferences to see match</button>';
@@ -577,13 +634,20 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const rawData = x[17] || {};
             const isLiveInHost = Boolean(resolved ? resolved.isLiveInHost : (x[14] === 'live_in_host' || rawIntent.indexOf('Live-in Host') > -1 || rawIntent.indexOf('Room Available') > -1 || rawIntent === 'have_room' || rawIntent === 'Room available'));
             const hasRoom = Boolean(isLiveInHost || (x[13] && x[13].length > 0) || rawData.listingId || rawData.associatedListingId || activeIntents.includes('have_room') || (rawData.activeListingCount && rawData.activeListingCount > 0) || rawData.role === 'owner' || rawData.role === 'both');
-            const isSeeker = Boolean(activeIntents.includes('find_room') || activeIntents.includes('team_up') || (resolved && (resolved.isLookingForRoom || resolved.isTeamUpSeeker)) || rawIntent.indexOf('Looking') > -1 || rawIntent.indexOf('team_up') > -1 || rawData.housingIntent === 'team_up' || rawData.housingIntent === 'find_room' || rawData.role === 'seeker' || rawData.role === 'both');
+            const isTeamUp = Boolean(activeIntents.includes('team_up') || (resolved && resolved.isTeamUpSeeker) || rawIntent.indexOf('Team Up') > -1 || rawIntent.indexOf('Teaming Up') > -1 || rawIntent === 'team_up' || rawData.housingIntent === 'team_up');
+            const isFindRoom = Boolean(activeIntents.includes('find_room') || (resolved && resolved.isLookingForRoom) || rawIntent.indexOf('Looking for a room') > -1 || rawData.housingIntent === 'find_room' || rawData.role === 'seeker' || rawData.role === 'both');
 
             let roleChipsHtml = '';
-            if (hasRoom && isSeeker) {
+            if (hasRoom && isTeamUp) {
+                roleChipsHtml = '<span class="rm-intent-badge" style="background:#fff3e0;color:#e65100;border:1px solid #ffe0b2">Has a room</span><span class="rm-intent-badge" style="background:#ede9fe;color:#6d28d9;border:1px solid #ddd6fe">Open to Team-Up</span>';
+            } else if (hasRoom && isFindRoom) {
                 roleChipsHtml = '<span class="rm-intent-badge" style="background:#fff3e0;color:#e65100;border:1px solid #ffe0b2">Has a room</span><span class="rm-intent-badge" style="background:#e3f2fd;color:#1565c0;border:1px solid #bbdefb">Looking for a room</span>';
             } else if (hasRoom) {
                 roleChipsHtml = '<span class="rm-intent-badge" style="background:#fff3e0;color:#e65100;border:1px solid #ffe0b2">Has a room</span>';
+            } else if (isTeamUp && isFindRoom) {
+                roleChipsHtml = '<span class="rm-intent-badge" style="background:#ede9fe;color:#6d28d9;border:1px solid #ddd6fe">Team Up · Room Seeker</span>';
+            } else if (isTeamUp) {
+                roleChipsHtml = '<span class="rm-intent-badge" style="background:#ede9fe;color:#6d28d9;border:1px solid #ddd6fe">Team Up</span>';
             } else {
                 roleChipsHtml = '<span class="rm-intent-badge" style="background:#e3f2fd;color:#1565c0;border:1px solid #bbdefb">Looking for a room</span>';
             }
@@ -613,10 +677,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
 
             const displayMoveIn = (x[5] == "Now") ? "Move in now" : (x[5] && x[5] !== 'Not provided') ? ("From " + esc(x[5])) : "Flexible move-in";
-            const viewerObj = (Array.isArray(MY) && MY[0]) ? (MY[0].f ? Object.assign({}, MY[0].f, { rent: MY[0].rent, loc: MY[0].loc }) : MY[0]) : currentProfile;
-            const matchData = (viewerObj && x[17]) ? computeMatch(viewerObj, x[17]) : null;
-            const matchChips = (matchData && matchData.chips) ? matchData.chips : [];
-            const allTags = Array.from(new Set(matchChips.concat(x[8] || []))).slice(0, 4);
+            const matchReasonsList = (x[17] && Array.isArray(x[17].compatibilityReasons)) ? x[17].compatibilityReasons.slice(0, 2) : [];
+            const allTags = Array.from(new Set(matchReasonsList.concat(x[8] || []))).slice(0, 4);
             return '<article class="card rm" data-r="' + i + '"><div class="av2">' + avContent + (x[6] ? '<span class="vb" title="Verified">' + IC.chk + '</span>' : '') + '</div><div class="bd"><div class="tr"><div class="t">' + esc(x[1]) + '</div><button class="ib sv" data-id="r' + i + '" aria-pressed="' + (isProfileSaved(x, i) ? "true" : "false") + '" aria-label="Save" title="Save">' + IC.heart + '</button></div><div class="rm-chips-row" style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 6px">' + roleChipsHtml + '</div><div class="loc">' + IC.pin + '<span>' + esc(locText) + occSub + '</span></div><div class="fx"><div>' + IC.wal + displayBudget + '</div><div>' + IC.cal + displayMoveIn + '</div></div><div class="tg">' + allTags.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join("") + '</div><div class="ft">' + ft + '</div></div></article>';
         }
         S.room = 0;
@@ -774,18 +836,18 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         const APPLICATION_MATCH = {};
         function getApplicantListingMatchScore(k, i) {
             const entry = APPLICATION_MATCH[k + ':' + i];
+            if (entry && typeof entry.score === 'number' && Number.isFinite(entry.score) && entry.score > 0) return entry.score;
             const listingId = MY[k] && MY[k].id;
             const uid = RM[i] && RM[i][9];
-            if (MY[k] && RM[i]) {
-                const listing = MY[k].f ? { ...MY[k].f, rent: MY[k].rent, loc: MY[k].loc, id: MY[k].id } : MY[k];
-                const applicant = RM[i][17] || {};
-                const res = computeMatch(listing, applicant);
-                if (res) return res.score; // If fewer than 3 factors known, returns null
-            }
-            if (entry && typeof entry.score === 'number' && Number.isFinite(entry.score) && entry.score > 0) return entry.score;
             if (listingId && uid) {
                 const byId = APPLICATION_MATCH[listingId + ':' + uid];
                 if (byId && typeof byId.score === 'number' && Number.isFinite(byId.score) && byId.score > 0) return byId.score;
+            }
+            if (MY[k] && RM[i]) {
+                const listing = MY[k].f ? { ...MY[k].f, rent: MY[k].rent, loc: MY[k].loc, id: MY[k].id } : MY[k];
+                const applicant = RM[i][17] || {};
+                const canonical = calculateCanonicalRoomCompatibility(applicant, listing, currentProfile || {});
+                if (canonical && typeof canonical.score === 'number' && Number.isFinite(canonical.score)) return canonical.score;
             }
             return null;
         }
@@ -1014,15 +1076,15 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 return;
             }
             if (!authUser) {
-                const listingId = b.dataset.applyPlace || (D[S.room] && D[S.room][12]) || '';
-                const roomIndex = S.nav === 'room' ? S.room : D.findIndex(function (d) { return d && (d[12] === listingId || String(D.indexOf(d)) === String(listingId)); });
-                const roomObj = D[roomIndex] || D[S.room];
-                const realId = (roomObj && roomObj[12]) || listingId || '';
+                const requestedId = listingId || ((S.nav === 'room' && D[S.room] && D[S.room][12]) ? D[S.room][12] : '');
+                const roomIndex = S.nav === 'room' ? S.room : D.findIndex(function (d) { return d && (d[12] === requestedId || String(D.indexOf(d)) === String(requestedId)); });
+                const roomObj = roomIndex >= 0 ? D[roomIndex] : (S.nav === 'room' ? D[S.room] : null);
+                const realId = (roomObj && roomObj[12]) || requestedId || '';
                 const roomTitle = (roomObj && roomObj[1]) || 'this room';
                 openAuthModal({
                     title: 'Sign in to Connect & Message Host',
-                    subtitle: 'Sign in to apply and chat with the host of ' + roomTitle + '.',
-                    redirect: '/explore?room=' + encodeURIComponent(realId) + '&autoApply=1'
+                    subtitle: realId ? ('Sign in to apply and chat with the host of ' + roomTitle + '.') : 'Sign in or create an account to continue.',
+                    redirect: realId ? ('/explore?room=' + encodeURIComponent(realId) + '&autoApply=1') : currentReturnDestination()
                 });
                 return;
             }
@@ -1110,7 +1172,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const label = { unavailable: 'Profile unavailable', blocked: 'Connection blocked', restricted: 'Connection unavailable' }[relationship.state];
             if (label)
                 return '<button class="' + cls + '" disabled>' + label + '</button>';
-            return '<button class="' + cls + '" data-msg="m:' + i + '">' + IC.chat + '<em>Message</em></button>';
+            const targetPersonRow = RM[i];
+            const isHostCard = Boolean(targetPersonRow && ((targetPersonRow[16] && targetPersonRow[16].isLiveInHost) || targetPersonRow[14] === 'live_in_host' || (targetPersonRow[13] && targetPersonRow[13].length > 0)));
+            return '<button class="' + cls + '" data-conn="' + i + '">' + (isHostCard ? IC.home + '<em>Connect</em>' : IC.usr + '<em>Team up</em>') + '</button>';
         }
         function listingCommunicationButtons(kind, i, mode = false) {
             const isOutline = mode === 'outline' || mode === 'secondary';
@@ -1243,16 +1307,25 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '</div>' +
                         '</div>' +
                         '</section>';
+                } else {
+                    resolvePlace(assocListId).then(function (resolved) {
+                        if (!disposed && resolved && resolved.room >= 0 && S.nav === 'roommate' && S.rmi === i) render();
+                    }).catch(function () {});
                 }
             }
             const rmMatchScore = typeof x[7] === 'number' ? x[7] : (typeof x[7] === 'string' && !isNaN(parseInt(x[7])) ? parseInt(x[7]) : null);
             const matchDisplayStr = rmMatchScore !== null ? rmMatchScore + '%' : '—';
             const matchRingVal = rmMatchScore !== null ? rmMatchScore : 0;
-            const matchSubText = rmMatchScore !== null ? 'Weighted fit from available preferences' : 'Preferences overview';
+            const matchSubText = rmMatchScore !== null ? 'Canonical fit · Tap for breakdown' : (isProfileCalibrated() ? 'More preferences needed' : 'Set preferences to see match %');
+            const ringBlock = rmMatchScore !== null
+                ? '<div class="cr" data-why-match="rm_' + i + '" role="button" tabindex="0" style="cursor:pointer" title="View compatibility breakdown"><div class="ring" style="--m:' + matchRingVal + '"><b>' + matchDisplayStr + '</b></div><div><b>Compatibility</b><small>' + matchSubText + '</small></div></div>'
+                : (!isProfileCalibrated() && !isHostOnlyWithoutSeekerPrefs(currentProfile, MY)
+                    ? '<div class="cr" data-go-prefs="1" role="button" tabindex="0" style="cursor:pointer"><div class="ring" style="--m:0"><b>—</b></div><div><b>Unlock match %</b><small>Set your preferences →</small></div></div>'
+                    : '<div class="cr"><div class="ring" style="--m:0"><b>—</b></div><div><b>Compatibility</b><small>' + matchSubText + '</small></div></div>');
             return '<div class="rd"><button class="ghb back" data-n="' + (S.back || "explore") + '">← Back</button><div class="rl"><div class="mn">' +
                 '<section><div class="rh"><div class="av2">' + rmAv + (x[6] ? '<span class="vb" title="Verified">' + IC.chk + '</span>' : '') + '</div><div class="rh-info"><div class="tgs">' + rdrBadge + (x[6] ? '<span class="ok">✓ ID verified</span>' : '<span style="background:var(--sunk);color:var(--ink2)">Not verified yet</span>') + '</div><h2>' + esc(x[1]) + '</h2><div class="loc" style="margin:0">' + IC.pin + esc(x[3]) + ' · ' + esc(x[2]) + '</div></div></div><p style="margin-top:16px;color:var(--ink2);max-width:60ch;line-height:1.6">' + esc(y[5]) + '</p><div class="tg" style="margin-top:12px">' + x[8].map(function (t) { return '<span>' + esc(t) + '</span>'; }).join("") + '</div></section>' +
                 hostListingSection +
-                '<section class="cmp-sec"><h3>You and ' + esc(f) + '</h3><div style="color:var(--ink2);font-size:14px;margin:-8px 0 12px">' + esc((x[17] && x[17].compatibilityReasons || []).join(' ? ') || 'Only provided preferences count towards this score.') + '</div><div class="cmp"><div class="h"></div><div class="h">' + esc(f) + '</div><div class="h">You</div><div class="h"></div>' + rows.map(function (r) { return '<div style="color:var(--ink2)">' + esc(r[0]) + '</div><div><b style="font-weight:600">' + esc(r[1]) + '</b></div><div>' + esc(r[2]) + '</div><div class="' + (r[3] ? "okc" : "df") + '" title="' + (r[3] ? "Matches" : "Different") + '">' + (r[3] ? "✓" : "≠") + '</div>'; }).join("") + '</div></section>' +
+                '<section class="cmp-sec"><h3>You and ' + esc(f) + '</h3><div style="color:var(--ink2);font-size:14px;margin:-8px 0 12px">' + esc((x[17] && x[17].compatibilityReasons || []).join(' · ') || 'Only provided preferences count towards this score.') + '</div><div class="cmp"><div class="h"></div><div class="h">' + esc(f) + '</div><div class="h">You</div><div class="h"></div>' + rows.map(function (r) { return '<div style="color:var(--ink2)">' + esc(r[0]) + '</div><div><b style="font-weight:600">' + esc(r[1]) + '</b></div><div>' + esc(r[2]) + '</div><div class="' + (r[3] ? "okc" : "df") + '" title="' + (r[3] ? "Matches" : "Different") + '">' + (r[3] ? "✓" : "≠") + '</div>'; }).join("") + '</div></section>' +
                 '<section class="lf-sec"><h3>Lifestyle</h3><div class="lf"><div><small>Diet</small><b>' + formatPrefLabel(y[0]) + '</b></div><div><small>Smoking</small><b>' + formatPrefLabel(y[1]) + '</b></div><div><small>Sleep</small><b>' + formatPrefLabel(y[2]) + '</b></div><div><small>Guests</small><b>' + formatPrefLabel(y[3]) + '</b></div><div><small>Cleanliness</small><b>' + formatPrefLabel(y[4]) + '</b></div><div><small>Budget</small><b>' + esc(x[4]) + '</b></div></div></section>' +
                 (fit.length ? '<section class="fit-sec"><h3>Rooms that fit you both</h3><div class="sim-rooms">' + fit.map(function (d) {
                     const k = D.indexOf(d);
@@ -1263,7 +1336,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 }).join("") + '</div></section>' : '') +
                 '<section class="tru-sec"><h3>Trust</h3><div class="tru"><div><i class="' + (x[6] ? "" : "no") + '">' + (x[6] ? "✓" : "–") + '</i>Government ID ' + (x[6] ? "verified" : "not verified yet") + '</div><div><i class="no">–</i>Phone verification not established</div></div>' +
                 (x[6] ? '' : '<div class="safe" style="margin-top:12px">' + IC.sh + '<div>This profile has not completed ID verification. Meet in a public place first and never pay in advance.</div></div>') + '<div style="margin-top:14px"><button class="ghb" data-rpt="p">Report this profile</button></div></section></div>' +
-                '<aside class="ra"><div class="rc2"><div class="cr"><div class="ring" style="--m:' + matchRingVal + '"><b>' + matchDisplayStr + '</b></div><div><b>Compatibility</b><small>' + matchSubText + '</small></div></div>' + cb + '<button class="ghb" data-save="r' + i + '">' + (isProfileSaved(x, i) ? "Saved ✓" : "Save profile") + '</button></div></aside></div>' +
+                '<aside class="ra"><div class="rc2">' + ringBlock + cb + '<button class="ghb" data-save="r' + i + '">' + (isProfileSaved(x, i) ? "Saved ✓" : "Save profile") + '</button></div></aside></div>' +
                 '<div class="rbar"><div><b>' + matchDisplayStr + '</b><span>' + (rmMatchScore !== null ? ' match' : ' overview') + '</span></div>' + connectionActionButtons(i) + '</div></div>';
         }
         const PAGINATION_STATE = {
@@ -1273,6 +1346,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             roommatesCursor: null,
             roommatesHasMore: false,
             roommatesLoading: false,
+            roommatesPublicLoaded: false,
         };
         function mapRoomToTuple(r) {
             return [
@@ -1492,7 +1566,11 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const app = (SEEKER_APPS || []).find(function (a) { return a && a.id === appId; });
                 if (app) {
                     if (!String(appId).startsWith("demo_") && !authUser) {
-                        openAuthModal();
+                        openAuthModal({
+                            title: 'Sign in to continue',
+                            subtitle: 'Sign in or create an account to respond to this offer.',
+                            redirect: currentReturnDestination(),
+                        });
                         return;
                     }
                     const prevStatus = app.status;
@@ -1520,7 +1598,11 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const app = (SEEKER_APPS || []).find(function (a) { return a && a.id === appId; });
                 if (app) {
                     if (!String(appId).startsWith("demo_") && !authUser) {
-                        openAuthModal();
+                        openAuthModal({
+                            title: 'Sign in to continue',
+                            subtitle: 'Sign in or create an account to manage this application.',
+                            redirect: currentReturnDestination(),
+                        });
                         return;
                     }
                     const prevStatus = app.status;
@@ -1543,15 +1625,15 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
 
             if (!authUser) {
-                const listingId = b.dataset.applyPlace || (D[S.room] && D[S.room][12]) || '';
-                const roomIndex = S.nav === 'room' ? S.room : D.findIndex(function (d) { return d && (d[12] === listingId || String(D.indexOf(d)) === String(listingId)); });
-                const roomObj = D[roomIndex] || D[S.room];
-                const realId = (roomObj && roomObj[12]) || listingId || '';
+                const requestedId = b.dataset.applyPlace || b.dataset.submitAppPlace || b.dataset.appSubmit || ((S.nav === 'room' && D[S.room] && D[S.room][12]) ? D[S.room][12] : '');
+                const roomIndex = S.nav === 'room' ? S.room : D.findIndex(function (d) { return d && (d[12] === requestedId || String(D.indexOf(d)) === String(requestedId)); });
+                const roomObj = roomIndex >= 0 ? D[roomIndex] : (S.nav === 'room' ? D[S.room] : null);
+                const realId = (roomObj && roomObj[12]) || requestedId || '';
                 const roomTitle = (roomObj && roomObj[1]) || 'this room';
                 openAuthModal({
                     title: 'Sign in to Connect & Message Host',
-                    subtitle: 'Sign in to apply and chat with the host of ' + roomTitle + '.',
-                    redirect: '/explore?room=' + encodeURIComponent(realId) + '&autoApply=1'
+                    subtitle: realId ? ('Sign in to apply and chat with the host of ' + roomTitle + '.') : 'Sign in or create an account to continue.',
+                    redirect: realId ? ('/explore?room=' + encodeURIComponent(realId) + '&autoApply=1') : currentReturnDestination()
                 });
                 return;
             }
@@ -1566,7 +1648,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                             "Matching Preferences",
                             0,
                             function () {
-                                window.location.href = "/profile?section=prefs&returnTo=" + encodeURIComponent(window.location.pathname + window.location.search);
+                                navigate("/profile?section=prefs&returnTo=" + encodeURIComponent(window.location.pathname + window.location.search));
                             }
                         );
                         return;
@@ -1612,7 +1694,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     const listingId = b.dataset.submitAppPlace;
                     let roomObj = D.find(function (d) { return d && (d[12] === listingId || String(D.indexOf(d)) === String(listingId)); });
                     const rTitle = roomObj ? roomObj[1] : "Room Listing";
-                    const rLoc = roomObj ? roomObj[2] : "Bengaluru";
+                    const rLoc = roomObj ? roomObj[2] : (S.city || "");
                     const rRent = roomObj ? roomObj[3] : 0;
                     const rDeposit = (roomObj && roomObj[21] && roomObj[21].deposit != null) ? roomObj[21].deposit : (rRent * 2);
                     const rPhoto = (roomObj && roomObj[13] && roomObj[13][0]) ? roomObj[13][0] : '';
@@ -1701,18 +1783,6 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     if (isRealListing) {
                         try {
                             realAppId = await submitApplicationBackend(roomObj[12], answers, { note: note, moveIn: moveIn });
-                            try {
-                                await sendConnectionRequestBackend(hId, roomObj[12], {
-                                    note: note,
-                                    moveIn: moveIn,
-                                    answers: answers,
-                                    screeningAnswers: answers,
-                                    matchScore: roomFit.total,
-                                    matchReasons: roomFit.reasons || [],
-                                });
-                            } catch (connErr) {
-                                // If connection already exists or in flight, continue gracefully
-                            }
                         } catch (submitErr) {
                             const errMessage = (submitErr && submitErr.message) || "Could not submit application. Please try again.";
                             toast(errMessage);
@@ -2015,7 +2085,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         cardMsg: cardMsg,
                         titleHint: matchedListing ? matchedListing[1] : ('Connection with ' + personName),
                         rentHint: matchedListing ? matchedListing[3] : 0,
-                        localityHint: matchedListing ? matchedListing[2] : (targetPerson[3] || 'Bengaluru'),
+                        localityHint: matchedListing ? matchedListing[2] : (targetPerson[3] || S.city || ''),
                         photoHint: (matchedListing && matchedListing[13] && matchedListing[13][0]) || '',
                     });
                     return;
@@ -2108,29 +2178,35 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         }
                     }
                 });
-                const requestedRoom = searchParams.get("room");
+                const requestedRoom = searchParams.get("room") || searchParams.get("pg") || searchParams.get("place");
                 if (requestedRoom) {
-                    const resolved = await resolvePlace(requestedRoom);
-                    if (disposed)
-                        return;
-                    if (resolved.room >= 0) {
-                        S.room = resolved.room;
-                        S.nav = "room";
-                    }
-                    else if (resolved.pg >= 0) {
-                        S.pg = resolved.pg;
-                        S.nav = "pg";
-                    }
-                    if (searchParams.get("autoApply") === "1" && authUser) {
-                        setTimeout(function () {
-                            if (disposed) return;
-                            const applyBtn = document.querySelector('[data-apply-place="' + esc(requestedRoom) + '"]') || document.querySelector('[data-apply-place]');
-                            if (applyBtn) applyBtn.click();
-                        }, 120);
-                        const cleanParams = new URLSearchParams(window.location.search);
-                        cleanParams.delete('autoApply');
-                        const nextUrl = window.location.pathname + (cleanParams.toString() ? '?' + cleanParams.toString() : '');
-                        window.history.replaceState(window.history.state, '', nextUrl);
+                    try {
+                        const resolved = await resolvePlace(requestedRoom);
+                        if (disposed)
+                            return;
+                        if (resolved.room >= 0) {
+                            S.room = resolved.room;
+                            S.nav = "room";
+                        }
+                        else if (resolved.pg >= 0) {
+                            S.pg = resolved.pg;
+                            S.nav = "pg";
+                        }
+                        else {
+                            toast("This listing is unavailable.");
+                        }
+                        if (searchParams.get("autoApply") === "1" && authUser) {
+                            scheduleTimer(function () {
+                                const applyBtn = document.querySelector('[data-apply-place="' + esc(requestedRoom) + '"]') || document.querySelector('[data-apply-place]');
+                                if (applyBtn) applyBtn.click();
+                            }, 120);
+                            const cleanParams = new URLSearchParams(window.location.search);
+                            cleanParams.delete('autoApply');
+                            const nextUrl = window.location.pathname + (cleanParams.toString() ? '?' + cleanParams.toString() : '');
+                            window.history.replaceState(window.history.state, '', nextUrl);
+                        }
+                    } catch (_) {
+                        if (!disposed) toast("This listing is unavailable.");
                     }
                 }
                 PAGINATION_STATE.placesCursor = res.cursorDoc;
@@ -2161,7 +2237,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             PAGINATION_STATE.roommatesLoading = true;
             if (!isInitial)
                 render();
-            if (authUser && (!currentProfile || currentProfile.onboardingComplete !== true)) {
+            if (!authUser || !currentProfile || currentProfile.onboardingComplete !== true) {
                 PAGINATION_STATE.roommatesLoading = false;
                 PAGINATION_STATE.roommatesError = false;
                 PAGINATION_STATE.roommatesHasMore = false;
@@ -2174,6 +2250,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const res = await fetchBoundedExploreRoommates({
                     pageSize: 12,
                     cursorDoc: cursor,
+                    city: S.city || undefined,
                     currentUid: authUser ? authUser.uid : undefined,
                     currentUserProfile: currentProfile,
                     maxReadBudget: 48
@@ -2188,13 +2265,14 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         existingUids.add(m.uid);
                         newRm.push(mapRoommateToTuple(m));
                         const rawPref = (m.raw && m.raw.householdExpectations) || {};
+                        const ls = (m.raw && m.raw.lifestyleSummary) || {};
                         newRx.push([
-                            rawPref.dietPref || '',
-                            rawPref.smokingPolicy === 'no_smoking' ? 'Non-smoker' : rawPref.smokingPolicy === 'smoking_allowed' ? 'Smoker' : '',
-                            rawPref.quietHoursPolicy || '',
-                            rawPref.guestPolicy || '',
-                            rawPref.cleanlinessPolicy || '',
-                            m.raw?.bio || 'Looking for compatible flatmates.'
+                            ls.diet || rawPref.dietPref || '',
+                            ls.smoke || (rawPref.smokingPolicy === 'no_smoking' ? 'Non-smoker' : rawPref.smokingPolicy === 'smoking_allowed' ? 'Smoker' : ''),
+                            ls.sleep || rawPref.quietHoursPolicy || '',
+                            ls.guests || rawPref.guestPolicy || '',
+                            ls.clean || rawPref.cleanlinessPolicy || '',
+                            (m.raw && m.raw.bio) || 'Looking for compatible flatmates.'
                         ]);
                     }
                 });
@@ -2220,26 +2298,32 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 });
                 const personId = searchParams.get('person');
                 if (personId) {
-                    const personIndex = await ensurePerson(personId);
-                    if (disposed) return;
-                    if (personIndex >= 0) {
-                        S.rmi = personIndex;
-                        S.nav = 'roommate';
-                        if (searchParams.get("autoConnect") === "1" && authUser) {
-                            setTimeout(function () {
-                                if (disposed) return;
-                                const connBtn = document.querySelector('[data-conn="' + personIndex + '"],[data-cn="' + personIndex + '"]');
-                                if (connBtn) connBtn.click();
-                            }, 150);
-                            const cleanParams = new URLSearchParams(window.location.search);
-                            cleanParams.delete('autoConnect');
-                            const nextUrl = window.location.pathname + (cleanParams.toString() ? '?' + cleanParams.toString() : '');
-                            window.history.replaceState(window.history.state, '', nextUrl);
+                    try {
+                        const personIndex = await ensurePerson(personId);
+                        if (disposed) return;
+                        if (personIndex >= 0) {
+                            S.rmi = personIndex;
+                            S.nav = 'roommate';
+                            if (searchParams.get("autoConnect") === "1" && authUser) {
+                                scheduleTimer(function () {
+                                    const connBtn = document.querySelector('[data-conn="' + personIndex + '"],[data-cn="' + personIndex + '"]');
+                                    if (connBtn) connBtn.click();
+                                }, 150);
+                                const cleanParams = new URLSearchParams(window.location.search);
+                                cleanParams.delete('autoConnect');
+                                const nextUrl = window.location.pathname + (cleanParams.toString() ? '?' + cleanParams.toString() : '');
+                                window.history.replaceState(window.history.state, '', nextUrl);
+                            }
+                        } else {
+                            toast("This profile is unavailable.");
                         }
+                    } catch (_) {
+                        if (!disposed) toast("This profile is unavailable.");
                     }
                 }
                 PAGINATION_STATE.roommatesCursor = res.cursorDoc;
                 PAGINATION_STATE.roommatesHasMore = res.hasMore;
+                PAGINATION_STATE.roommatesPublicLoaded = true;
             }
             catch (err) {
                 if (disposed || requestVersion !== roommatesRequestVersion)
@@ -2332,13 +2416,17 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const moveInHtml = app.moveIn ? '<div style="margin-bottom:8px;display:flex;gap:8px;flex-wrap:wrap"><span style="font-size:12px;padding:3px 10px;border-radius:999px;background:var(--bs);color:var(--ink2);font-weight:600">Move-in: ' + esc(app.moveIn) + '</span></div>' : '';
                 const noteHtml = app.note ? '<div style="margin:0 0 10px;font-size:12.5px;color:var(--ink2);border-left:3px solid var(--brand);padding:6px 10px;background:rgba(240,84,30,.04);border-radius:0 8px 8px 0"><b>Your note:</b> ' + esc(app.note) + '</div>' : '';
 
+                const matchBadgeHtml = (typeof app.matchScore === 'number' && Number.isFinite(app.matchScore) && app.matchScore > 0)
+                    ? '<span class="mp ' + matchTierClass(Math.round(app.matchScore)) + '" style="pointer-events:none;font-size:11.5px">' + Math.round(app.matchScore) + '% match</span>'
+                    : '';
+
                 cardsHtml += '<div class="app-card" style="border:1px solid var(--line);border-radius:18px;background:var(--sf);padding:18px;box-shadow:0 2px 8px rgba(0,0,0,0.02)">' +
                     '<div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">' +
                     coverImg +
                     '<div style="flex:1;min-width:220px">' +
                     '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:6px">' +
                     '<h3 style="margin:0;font-size:17px;color:var(--ink)">' + esc(app.listingTitle) + '</h3>' +
-                    statusPill +
+                    '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' + matchBadgeHtml + statusPill + '</div>' +
                     '</div>' +
                     '<div style="font-size:13.5px;color:var(--ink2);margin-bottom:8px">' +
                     IC.pin + esc(app.listingLocality || app.listingLoc || 'Location listed') + ' · <b>' + fmt(app.listingRent) + '</b>/month' +
@@ -2443,40 +2531,114 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 return;
             }
             let RMODE = (N == "explore" && S.cat == 2) || (N == "saved" && S.sub == 1) || N == "connections", sub = "";
-            if (N === "explore" && authUser) {
-                const isPureHost = isHostOnlyWithoutSeekerPrefs(currentProfile, MY) && !isProfileCalibrated();
-                if (!isPureHost && !isProfileCalibrated()) {
+            if (N === "explore" && !authUser) {
+                let guestHidden = false;
+                try { guestHidden = sessionStorage.getItem('nm_guest_prefs_hide') === '1'; } catch (_) { }
+                if (!guestHidden && S.cat !== 2) {
+                    sub = '<div class="nm-complete-prefs-banner" role="region" aria-label="Unlock match percentage">' +
+                        '<span class="nm-complete-prefs-text">Sign in and set your preferences in 30s to see your match % on every room</span>' +
+                        '<div style="display:flex;align-items:center;gap:8px">' +
+                        '<button type="button" class="nm-complete-prefs-btn" data-go-prefs="1">Unlock Match %</button>' +
+                        '<button type="button" class="ghb" data-dismiss-guest-prefs="1" aria-label="Dismiss" style="height:34px;padding:0 10px;font-size:12.5px">Dismiss</button>' +
+                        '</div></div>';
+                }
+            } else if (N === "explore" && authUser) {
+                const hpIntents = (currentProfile && currentProfile.housingPreferences && Array.isArray(currentProfile.housingPreferences.activeIntents)) ? currentProfile.housingPreferences.activeIntents : [];
+                const declaredSeekerGoal = hpIntents.indexOf('find_room') > -1 || hpIntents.indexOf('team_up') > -1;
+                const isPureHost = !declaredSeekerGoal && isHostOnlyWithoutSeekerPrefs(currentProfile, MY) && !isProfileCalibrated();
+                const isExploreGoalPending = Boolean(currentProfile && !currentProfile.role && hpIntents.length === 0 && !currentProfile.housingIntent && currentProfile.onboardingComplete !== true);
+                const isDualReadyToHost = declaredSeekerGoal && hpIntents.indexOf('have_room') > -1 && isProfileCalibrated() && (!Array.isArray(MY) || MY.length === 0);
+                const habitCount = [ME.diet, ME.smoke, ME.sleep, ME.guests, ME.clean].filter(Boolean).length;
+                if (!isPureHost && !isProfileCalibrated() && !isPrefsSnoozed()) {
+                    const goalButtons = isExploreGoalPending
+                        ? '<button type="button" class="ghb" data-go-teamup="1" style="height:34px;padding:0 12px;font-size:12.5px">Team up</button><button type="button" class="ghb" data-open-post="1" style="height:34px;padding:0 12px;font-size:12.5px">List a room</button>'
+                        : '';
                     sub = '<div class="nm-complete-prefs-banner" role="region" aria-label="Complete preferences">' +
                         '<span class="nm-complete-prefs-text">Complete your preferences to see better matches</span>' +
+                        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
                         '<button type="button" class="nm-complete-prefs-btn" data-go-prefs="1">Complete preferences</button>' +
-                        '</div>';
+                        goalButtons +
+                        '<button type="button" class="ghb" data-snooze-prefs="24" style="height:34px;padding:0 12px;font-size:12.5px">Later</button>' +
+                        '</div></div>';
+                } else if (!isPureHost && isProfileCalibrated() && habitCount < 3 && !isPrefsSnoozed() && S.cat !== 2) {
+                    sub = '<div class="nm-complete-prefs-banner" role="region" aria-label="Refine lifestyle habits">' +
+                        '<span class="nm-complete-prefs-text">Match % is live · Add your living habits to sharpen lifestyle scores</span>' +
+                        '<div style="display:flex;align-items:center;gap:8px">' +
+                        '<button type="button" class="nm-complete-prefs-btn" data-go-prefs="1">Add habits</button>' +
+                        '<button type="button" class="ghb" data-snooze-prefs="24" style="height:34px;padding:0 12px;font-size:12.5px">Later</button>' +
+                        '</div></div>';
+                } else if (isDualReadyToHost && !isPrefsSnoozed() && S.cat !== 2) {
+                    sub = '<div class="nm-complete-prefs-banner" role="region" aria-label="List your spare room">' +
+                        '<span class="nm-complete-prefs-text">Room search is live · Ready to list your spare room or flat too?</span>' +
+                        '<div style="display:flex;align-items:center;gap:8px">' +
+                        '<button type="button" class="nm-complete-prefs-btn" data-open-post="1">+ Post a room</button>' +
+                        '<button type="button" class="ghb" data-snooze-prefs="24" style="height:34px;padding:0 12px;font-size:12.5px">Later</button>' +
+                        '</div></div>';
                 }
             }
             if (N === "explore" && S.cat === 2) {
                 const isDiscoverable = Boolean(authUser && currentProfile && currentProfile.roommateDiscoveryEnabled);
                 const hasMyListings = Array.isArray(MY) && MY.length > 0;
-                const isHostOnly = isHostOnlyWithoutSeekerPrefs(currentProfile, MY);
-                if (isHostOnly && !hasMyListings) {
-                    sub = '<div class="nm-roommate-promo-bar" role="region" aria-label="List a room for roommates">' +
+                const hasLiveInOwned = Array.isArray(MY) && MY.some(function (l) { return l && l.st === "Active" && l.f && l.f.isLiveInRoom === true; });
+                const hasNonLiveInRoomOwned = Array.isArray(MY) && MY.some(function (l) { return l && l.st === "Active" && (!l.f || l.f.isLiveInRoom !== true); });
+                const hpIntentsRm = (currentProfile && currentProfile.housingPreferences && Array.isArray(currentProfile.housingPreferences.activeIntents)) ? currentProfile.housingPreferences.activeIntents : [];
+                const declaredSeekerRm = hpIntentsRm.indexOf('find_room') > -1 || hpIntentsRm.indexOf('team_up') > -1;
+                const isTeamUpActive = isDiscoverable && hpIntentsRm.indexOf('team_up') > -1;
+                const isHostOnly = !declaredSeekerRm && isHostOnlyWithoutSeekerPrefs(currentProfile, MY);
+                const roleTabsHtml = RM.length > 0
+                    ? '<div class="subt nm-rm-role-tabs" style="grid-column:1/-1;margin:4px 0 4px">' +
+                    [['all', 'All Roommates'], ['team_up', 'Looking to Team Up'], ['hosts', 'Hosts with a Room']].map(function (item) {
+                        return '<button type="button" class="chip" data-rm-role="' + item[0] + '" aria-pressed="' + (S.rmRole === item[0]) + '">' + esc(item[1]) + '</button>';
+                    }).join('') +
+                    '</div>'
+                    : '';
+                let promoHtml = '';
+                if (!authUser) {
+                    promoHtml = '';
+                } else if (isHostOnly && !hasMyListings) {
+                    promoHtml = '<div class="nm-roommate-promo-bar" role="region" aria-label="List a room for roommates">' +
                         '<div class="nm-roommate-promo-text">' +
                         '<b>Looking for someone to join your place?</b>' +
-                        '<span>Post your room to reach seekers. You can also browse roommate profiles from here.</span>' +
+                        '<span>Post your room and mark "Yes, I live here" so both your room and host profile reach seekers.</span>' +
                         '</div>' +
                         '<button type="button" class="nm-roommate-promo-btn" data-open-post="1">' +
                         '<span>List a room</span>' +
                         '</button>' +
                         '</div>';
-                } else if (!isDiscoverable && !isProfileCalibrated() && !hasMyListings && !isHostOnly) {
-                    sub = '<div class="nm-roommate-promo-bar" role="region" aria-label="Roommate Discovery">' +
+                } else if (hasNonLiveInRoomOwned && !hasLiveInOwned && !isTeamUpActive) {
+                    promoHtml = '<div class="nm-roommate-promo-bar" role="region" aria-label="Show host profile in Roommates">' +
                         '<div class="nm-roommate-promo-text">' +
-                        '<b>Looking to team up or find flatmates?</b>' +
-                        '<span>Create your roommate profile to appear in this tab and let other seekers connect with you.</span>' +
+                        '<b>Your listing is in Rooms &amp; flats — live there too?</b>' +
+                        '<span>Roommates displays Team-Up seekers and live-in residents. Edit your listing and select "Yes, I live here" to appear here as a host, or turn on Team-Up if you are searching.</span>' +
                         '</div>' +
-                        '<button type="button" class="nm-roommate-promo-btn" data-go-prefs="1">' +
-                        '<span>Create Roommate Profile</span>' +
+                        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+                        '<button type="button" class="ghb" data-n="listings" style="height:36px;padding:0 14px;font-size:13px">My listings</button>' +
+                        '<button type="button" class="nm-roommate-promo-btn" data-go-teamup="1"><span>Join Team-Up</span></button>' +
+                        '</div>' +
+                        '</div>';
+                } else if (!isTeamUpActive && !hasLiveInOwned && !isHostOnly) {
+                    promoHtml = '<div class="nm-roommate-promo-bar" role="region" aria-label="Roommate Discovery">' +
+                        '<div class="nm-roommate-promo-text">' +
+                        '<b>Team up to co-rent a flat or connect with hosts</b>' +
+                        '<span>Your profile is currently hidden (Room Seeker mode). Turn on Team-Up in Preferences to appear here so compatible flatmates can connect with you.</span>' +
+                        '</div>' +
+                        '<button type="button" class="nm-roommate-promo-btn" data-go-teamup="1">' +
+                        '<span>Join Team-Up</span>' +
                         '</button>' +
                         '</div>';
+                } else if (RM.length > 0) {
+                    promoHtml = '<div class="nm-roommate-promo-bar" style="background:var(--sf);border-color:var(--line);margin-top:12px" role="region" aria-label="How Roommates and Team Up work">' +
+                        '<div class="nm-roommate-promo-text">' +
+                        '<b>' + (hasLiveInOwned ? 'Your Live-in Host profile is active' : 'Your Team-Up profile is live') + '</b>' +
+                        '<span>Browse Team-Up partners to rent a flat together or verified hosts offering a spare room. Send a request to unlock Inbox chat.</span>' +
+                        '</div>' +
+                        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+                        '<button type="button" class="ghb" data-pvw="1" style="height:36px;padding:0 14px;font-size:13px">Preview my card</button>' +
+                        '<button type="button" class="ghb" data-go-teamup="1" style="height:36px;padding:0 14px;font-size:13px">Edit visibility</button>' +
+                        '</div>' +
+                        '</div>';
                 }
+                sub = promoHtml + roleTabsHtml;
             }
             if (N == "saved")
                 sub = chips(["Saved rooms", "Saved roommates"]);
@@ -2684,7 +2846,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         matchHintHtml = '<div class="nm-match-hint-banner" id="nm-match-hint" role="region" aria-label="Match percentage guide">' +
                             '<div class="nm-match-hint-icon">🎯</div>' +
                             '<div class="nm-match-hint-content">' +
-                            '<b>How Match % Works:</b> We compare 5 factors: Budget, Location, Gender, Habits, and Room type. At least 3 factors must match to show a score. Tap any match badge for the full breakdown!' +
+                            '<b>How Match % Works:</b> We score 5 factors — Budget (25), Location (20), Gender (20), House Rules &amp; Habits (20), and Room &amp; Occupancy (15). Tap any match badge to see the full breakdown!' +
                             '</div>' +
                             '<button type="button" class="nm-match-hint-dismiss" data-dismiss-match-hint="1" aria-label="Dismiss match explanation" title="Dismiss">✕</button>' +
                             '</div>';
@@ -2706,7 +2868,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             $("g").innerHTML = sanitizeRenderedHtml(matchHintHtml + sub + h + remHtml);
             $("h1").textContent = t;
-            $("h1").style.display = (N == "explore" || N == "saved" || N == "listings") ? "none" : "block";
+            $("h1").style.display = "none";
             $("hero").style.display = N == "explore" ? "block" : "none";
             const activeCity = S.city || resolveSeekerCity(currentProfile) || "All Cities";
             const heroCity = S.city || resolveSeekerCity(currentProfile) || "India";
@@ -2716,10 +2878,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     esc(activeCity) + ' <svg class="i" style="width:16px;height:16px" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>'
                 );
             }
-            const heroSub = document.querySelector('#hero p');
-            if (heroSub) {
-                heroSub.textContent = 'Verified places in ' + heroCity + ', matched to you.';
-            }
+
             if (N == "connections" && S.sub == 3) {
                 const appCount = (SEEKER_APPS || []).filter(function (a) { return a && a.status !== 'withdrawn' && a.status !== 'declined_by_applicant'; }).length;
                 $("n").textContent = appCount + (appCount === 1 ? " application" : " applications");
@@ -2734,6 +2893,21 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             $("ctl").style.display = N == "explore" ? "flex" : "none";
             if ($("hm")) {
                 $("hm").setAttribute("aria-pressed", S.hiMatch ? "true" : "false");
+            }
+            const heroTitleEl = $("nm-hero-title");
+            const heroSubEl = $("nm-hero-sub");
+            if (heroTitleEl && heroSubEl) {
+                const heroCity = (S.city || (currentProfile && currentProfile.city) || "India");
+                if (S.cat === 2) {
+                    heroTitleEl.textContent = "Team up & find compatible flatmates";
+                    heroSubEl.textContent = "Browse opted-in Team-Up seekers & live-in hosts in " + heroCity + " (pure property landlords and private browsers stay separate).";
+                } else if (S.cat === 3) {
+                    heroTitleEl.textContent = "PG & coliving stays that fit you";
+                    heroSubEl.textContent = "Managed shared stays in " + heroCity + " with verified details and match scores.";
+                } else {
+                    heroTitleEl.textContent = "Find a room that fits your life";
+                    heroSubEl.textContent = "Verified places in " + heroCity + ", matched to you.";
+                }
             }
             const editPrefsBtn = $("btn-edit-prefs");
             if (editPrefsBtn) {
@@ -2787,6 +2961,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         }
         $("fb").onclick = function () {
             pop("");
+            rememberModalFocus();
             $("ov").classList.add("o");
             try {
                 if (!window.history.state || window.history.state.modalOverlay !== 'filters') {
@@ -2794,10 +2969,12 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 }
             } catch (_) { }
         };
-        $("x").onclick = $("ap").onclick = function () { $("ov").classList.remove("o"); };
+        $("x").onclick = $("ap").onclick = function () { $("ov").classList.remove("o"); restoreModalFocus(); };
         $("ov").onclick = function (e) {
-            if (e.target == this)
+            if (e.target == this) {
                 this.classList.remove("o");
+                restoreModalFocus();
+            }
         };
         $("rs").onclick = reset;
         $("bud").oninput = function () { S.max = +this.value; render(); };
@@ -2812,12 +2989,12 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     openAuthModal({
                         title: 'Unlock 70%+ Best Matches',
                         subtitle: 'Sign in and complete your Matching Preferences to unlock top compatibility matches.',
-                        redirect: '/profile?section=prefs&returnTo=' + encodeURIComponent('/explore'),
+                        redirect: '/profile?section=prefs&returnTo=' + encodeURIComponent('/explore?hiMatch=1'),
                     });
                     return;
                 }
                 if (!isProfileCalibrated()) {
-                    goToMatchingPrefs();
+                    goToMatchingPrefs('/explore?hiMatch=1');
                     return;
                 }
                 S.hiMatch ^= 1;
@@ -2842,7 +3019,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
 
             const docContent = $("nm-ag-doc-content");
             if (!docContent) return;
-            docContent.innerHTML = '<div class="nm-ag-paper">' +
+            docContent.innerHTML = sanitizeRenderedHtml('<div class="nm-ag-paper">' +
                 '<div class="nm-ag-paper-header">' +
                 '<h2>RESIDENTIAL CO-LIVING &amp; SHARED ACCOMMODATION AGREEMENT</h2>' +
                 '<p class="nm-ag-subtitle">Standard Fair Model Agreement · Indian Contract Act, 1872 · Zero-Brokerage Verified</p>' +
@@ -2867,17 +3044,24 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '<div class="nm-ag-sig-block"><div class="nm-ag-sig-line"></div><p><strong>Host / Primary Resident</strong></p><p>' + esc(hostName) + '</p></div>' +
                 '<div class="nm-ag-sig-block"><div class="nm-ag-sig-line"></div><p><strong>Incoming Flatmate</strong></p><p>' + esc(tenantName) + '</p></div>' +
                 '</div>' +
-                '</div></div>';
+                '</div></div>');
         }
         ["nm-breakdown-ov", "nm-tour-scheduler-ov", "nm-agreement-modal-ov"].forEach(function (ovId) {
             const ovEl = $(ovId);
             if (ovEl) {
                 ovEl.onclick = function (e) {
-                    if (e.target === this) this.classList.remove("o");
+                    if (e.target === this) {
+                        this.classList.remove("o");
+                        if (typeof restoreModalFocus === "function") restoreModalFocus();
+                    }
                 };
             }
         });
         function applyApplicantDecision(idx, nextStage) {
+            if (nextStage === "New") {
+                toast("Applicants cannot be moved back to New once reviewed.");
+                return;
+            }
             const k = S.ck;
             const prevStage = stg(k, idx);
             const appId = window.APC_MAP[k + ":" + idx];
@@ -2889,17 +3073,18 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const stageLabels = {
                 Shortlisted: "shortlisted",
                 Selected: "selected",
-                Declined: "declined",
-                New: "moved to New"
+                Declined: "declined"
             };
 
             const actionText = stageLabels[nextStage] || nextStage;
-            const undoHtml = ' <button type="button" class="nm-toast-undo" data-ap-undo="' + idx + '" data-prev="' + prevStage + '" style="color:#fff;font-weight:700;text-decoration:underline;margin-left:8px;background:none;border:none;cursor:pointer">Undo</button>';
+            const undoHtml = prevStage !== "New"
+                ? ' <button type="button" class="nm-toast-undo" data-ap-undo="' + idx + '" data-prev="' + esc(prevStage) + '" style="color:#fff;font-weight:700;text-decoration:underline;margin-left:8px;background:none;border:none;cursor:pointer">Undo</button>'
+                : '';
 
-            toast(applicantName + " " + actionText + undoHtml);
+            toast(esc(applicantName) + " " + esc(actionText) + undoHtml);
 
             if (appId) {
-                const backendNext = nextStage === "Declined" ? "rejected" : nextStage === "Selected" ? "selected" : nextStage === "Shortlisted" ? "shortlisted" : "new";
+                const backendNext = nextStage === "Declined" ? "rejected" : nextStage === "Selected" ? "selected" : "shortlisted";
                 updateApplicationStatusBackend(appId, backendNext).catch(function (error) {
                     APS[k + ":" + idx] = prevStage;
                     render();
@@ -3128,6 +3313,17 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 openMatchBreakdown(bWhyMatch.getAttribute("data-why-match"));
                 return;
             }
+            const bRmRole = e.target.closest("[data-rm-role]");
+            if (bRmRole) {
+                S.rmRole = bRmRole.getAttribute("data-rm-role") || "all";
+                render();
+                return;
+            }
+            const bTeamUp = e.target.closest("[data-go-teamup]");
+            if (bTeamUp) {
+                goToMatchingPrefs('/explore?tab=roommates', 'team_up');
+                return;
+            }
             const bPrefs = e.target.closest("[data-go-prefs], [data-action='fast-prefs']");
             if (bPrefs) {
                 goToMatchingPrefs();
@@ -3137,6 +3333,12 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (bSnooze) {
                 const hours = Number(bSnooze.getAttribute('data-snooze-prefs')) || 24;
                 snoozePrefs(hours);
+                render();
+                return;
+            }
+            const bDismissGuestPrefs = e.target.closest("[data-dismiss-guest-prefs]");
+            if (bDismissGuestPrefs) {
+                try { sessionStorage.setItem('nm_guest_prefs_hide', '1'); } catch (_) { }
                 render();
                 return;
             }
@@ -3326,82 +3528,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             else if (b.dataset.n == "post" || b.dataset.openPost) {
                 openPost();
             }
-            else if (d.ada == "refresh") {
-                loadAdminData();
-                render();
-            }
-            else if (d.adtab !== undefined) {
-                ADM.tab = +d.adtab;
-                render();
-            }
-            else if (d.adact == "ver-list") {
-                adminVerifyListingBackend(d.id, d.val == "true").then(function () { toast("Listing verification updated"); loadAdminData(); render(); }).catch(function (e) { console.warn(e); toast("Could not update verification"); loadAdminData(); render(); });
-            }
-            else if (d.adact == "status-list") {
-                updateListingStatusBackend(d.id, d.val).then(function () { toast("Listing status updated to " + d.val); loadAdminData(); render(); }).catch(function (e) { console.warn(e); toast("Could not update status"); loadAdminData(); render(); });
-            }
-            else if (d.adact == "del-list") {
-                cfm("Delete listing permanently?", "This will remove the listing record from Firestore.", "Delete", 1, function () { deleteListingBackend(d.id).then(function () { toast("Listing deleted"); loadAdminData(); render(); }).catch(function (e) { console.warn(e); toast("Could not delete listing"); loadAdminData(); render(); }); });
-            }
-            else if (d.adact == "ver-user") {
-                adminUpdateUserStatusBackend(d.uid, d.val == "true" ? "verified" : "active").then(function () { toast("User KYC updated"); loadAdminData(); render(); }).catch(function (e) { console.warn(e); toast("Could not update verification"); loadAdminData(); render(); });
-            }
-            else if (d.adact == "status-user") {
-                adminUpdateUserStatusBackend(d.uid, d.val).then(function () { toast("User status updated to " + d.val); loadAdminData(); render(); }).catch(function (e) { console.warn(e); toast("Could not update status"); loadAdminData(); render(); });
-            }
-            else if (d.adact == "res-rep") {
-                adminResolveReportBackend(d.id, d.val).then(function () { toast("Report marked as " + d.val); loadAdminData(); render(); }).catch(function (e) { console.warn(e); toast("Could not resolve report"); loadAdminData(); render(); });
-            }
-            else if (d.adkyc == "view") {
-                const nm = d.name;
-                getVerificationDocumentBlobBackend(d.url).then(function (blob) {
-                    if (disposed)
-                        return;
-                    if (privatePreviewUrl)
-                        URL.revokeObjectURL(privatePreviewUrl);
-                    privatePreviewUrl = URL.createObjectURL(blob);
-                    const u = privatePreviewUrl;
-                    dlg('<h3>Verification Document</h3><p>Uploaded by: <b>' + esc(nm) + '</b></p><div style="max-height:60vh;overflow:auto;margin:12px 0;display:flex;justify-content:center"><img src="' + esc(u) + '" alt="" style="max-width:100%;max-height:55vh;object-fit:contain;border-radius:12px"></div><div class="r"><a class="ghb" href="' + esc(u) + '" target="_blank" rel="noopener">Open full size</a><button class="ghb" data-cf="no">Close</button></div>', 1);
-                }).catch(function (error) { toast(error.message || "Could not load private document."); });
-            }
-            else if (d.adkyc == "approve") {
-                (uid = d.uid);
-                cfm("Approve Government ID?", "This will mark the user profile as ID Verified and add the verified checkmark to their profile and listings.", "Approve KYC", 0, function () {
-                    adminApproveVerificationBackend(uid, authUser ? (authUser.email || 'admin') : 'admin', "Manual approval by admin").then(function () {
-                        toast("User ID verified successfully!");
-                        loadAdminData();
-                        render();
-                    }).catch(function (e) {
-                        console.warn(e);
-                        toast("Approval note: " + (e?.message || "Updated"));
-                        loadAdminData();
-                        render();
-                    });
-                });
-            }
-            else if (d.adkyc == "reject") {
-                (uid = d.uid);
-                dlg('<h3>Reject KYC Submission</h3><p>Please enter the specific reason so the user knows what to correct (e.g. blurry document, name mismatch).</p><div class="pff"><label>Rejection reason</label><textarea class="tx" id="kyc-rej-reason" placeholder="e.g. Document image is not clear or edges are cropped"></textarea></div><div class="r"><button class="ghb" data-cf="no">Cancel</button><button class="msgb dg" data-adkyc-confirm-rej="' + esc(uid) + '"><em>Confirm rejection</em></button></div>');
-            }
-            else if (d.adkycConfirmRej) {
-                (uid = d.adkycConfirmRej);
-                const reason = ($("kyc-rej-reason") ? $("kyc-rej-reason").value.trim() : "") || "Document does not meet verification requirements";
-                adminRejectVerificationBackend(uid, authUser ? (authUser.email || 'admin') : 'admin', reason).then(function () {
-                    $("cfo").classList.remove("o");
-                    toast("Verification rejected with note");
-                    loadAdminData();
-                    render();
-                }).catch(function (e) {
-                    console.warn(e);
-                    $("cfo").classList.remove("o");
-                    toast("Action note: " + (e?.message || "Updated"));
-                    loadAdminData();
-                    render();
-                });
-            }
             else if (b.dataset.n) {
                 pop("");
-                if (!authUser && ['saved', 'messages', 'connections', 'listings', 'profile'].includes(b.dataset.n)) {
+                if (!authUser && ['saved', 'messages', 'connections', 'listings', 'profile', 'notifications'].includes(b.dataset.n)) {
                     openAuthModal({
                         title: 'Sign in to continue',
                         subtitle: 'Sign in or create an account to access this section.',
@@ -3518,7 +3647,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 document.querySelectorAll(".chip[data-c]").forEach(function (t) { t.setAttribute("aria-pressed", t === b); });
                 render();
                 if (S.cat === 2) {
-                    if (!RM.length)
+                    if (!PAGINATION_STATE.roommatesPublicLoaded && !PAGINATION_STATE.roommatesLoading)
                         loadRoommatesPage(true);
                 }
                 else {
@@ -3534,9 +3663,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         const LOC = ["Koramangala", "Indiranagar", "HSR Layout", "BTM Layout", "Whitefield", "Bellandur", "Marathahalli", "JP Nagar", "Jayanagar"], SQ = ["What is your work or study schedule?", "Do you smoke or drink?", "When can you move in?", "How long do you plan to stay?", "Do you have pets or plan to?"], INC = ["Wi-Fi", "Water", "Electricity", "Maintenance", "Housekeeping", "Cook"], LFS = ["Non-smoker", "Vegetarian", "Early riser", "Night owl", "Pet friendly", "No parties"], PS = ["Photos", "Place", "Rent", "People", "Review"];
         function pf0() { return { s: 0, ph: [], city: (currentProfile && currentProfile.city) || S.city || "Bengaluru", type: "", bhk: "", loc: "", title: "", desc: "", rent: "", dep: "", av: "", furn: "", inc: [], lk: "1 roommate", gd: "Any", lf: [], qs: [], er: {}, pub: 0, edit: null, isLiveInRoom: false, savedStatus: "" }; }
         let PF = pf0();
-        function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+        function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
         function pk(k, v, m) { return 'data-pk="' + k + '" data-pv="' + esc(v) + '"' + (m ? ' data-m="1"' : '') + ' aria-pressed="' + (m ? PF[k].indexOf(v) > -1 : PF[k] === v) + '"'; }
-        function chs(k, a, m) { return '<div class="pfc">' + a.map(function (v) { return '<button ' + pk(k, v, m) + '>' + esc(v) + '</button>'; }).join("") + '</div>'; }
+        function chs(k, a, m) { return '<div class="pfc">' + a.map(function (v) { return '<button type="button" ' + pk(k, v, m) + '>' + esc(v) + '</button>'; }).join("") + '</div>'; }
         function fl(id, lab, ctl, help) { return '<div class="pff' + (PF.er[id] ? ' e' : '') + '">' + (lab ? '<label>' + lab + '</label>' : '') + ctl + (help ? '<div class="hp">' + help + '</div>' : '') + '<div class="er">' + (PF.er[id] || "") + '</div></div>'; }
         function pst() { let p = PF, n = 0; p.ph = p.ph || []; p.inc = p.inc || []; p.lf = p.lf || []; p.qs = p.qs || []; n += (p.ph.length || p.edit != null) ? 15 : 0; n += p.ph.length >= 4 ? 5 : 0; n += p.type ? 10 : 0; n += p.loc ? 10 : 0; n += (p.title || "").trim().length >= 10 ? 10 : 0; n += (p.desc || "").trim().length >= 30 ? 10 : 0; n += +p.rent ? 15 : 0; n += p.dep !== "" ? 10 : 0; n += p.av ? 5 : 0; n += p.furn ? 5 : 0; n += (p.lf.length || p.qs.length) ? 5 : 0; return n; }
         function pval(s) {
@@ -3579,17 +3708,37 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     a.push([s, Object.keys(PF.er).map(function (k) { return PF.er[k]; })[0]]);
             } PF.er = {}; return a;
         }
-        function pvc() { const p = PF, t = (p.title || "").trim(); p.ph = p.ph || []; return '<article class="card pvc"><div class="ph">' + (p.ph[0] ? '<img src="' + esc(p.ph[0]) + '" alt="" style="width:100%;height:100%;object-fit:cover">' : '') + '<span class="tag">' + (p.bhk || (p.type == "PG / Coliving" ? "PG" : "BHK")) + '</span></div><div class="bd"><div class="tr"><div class="t" style="' + (t ? '' : 'color:var(--ink2)') + '">' + esc(t || "Your title appears here") + '</div></div><div class="loc">' + IC.pin + (p.loc || "Locality") + (p.furn == "Fully furnished" ? " · Furnished" : "") + '</div><div class="fx"><div>' + IC.bed + (p.type || "Room type") + '</div><div>' + IC.usr + (p.lk || "1 roommate") + '</div><div>' + IC.wal + (p.dep !== "" ? cf(+p.dep) + " deposit" : "Deposit") + '</div><div>' + IC.cal + (p.av ? (p.av == "Now" ? "Available now" : esc(p.av)) : "Available") + '</div></div><div class="ft"><div class="pr"><b>' + (+p.rent ? fmt(+p.rent) : "₹ rent") + '</b><span>/mo</span></div></div></div></article>'; }
+        function pvc() {
+            const p = PF, t = (p.title || "").trim();
+            p.ph = p.ph || [];
+            const emptyPhoto = '<div class="pvc-empty"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="10" width="36" height="28" rx="6"/><circle cx="24" cy="24" r="7"/><path d="M17 10l2-3h10l2 3"/></svg><span>Add photos to preview</span></div>';
+            return '<article class="card pvc"><div class="ph">' + (p.ph[0] ? '<img src="' + esc(p.ph[0]) + '" alt="" style="width:100%;height:100%;object-fit:cover">' : emptyPhoto) + '<span class="tag">' + (p.bhk || (p.type == "PG / Coliving" ? "PG" : "BHK")) + '</span></div><div class="bd"><div class="tr"><div class="t" style="' + (t ? '' : 'color:var(--ink2)') + '">' + esc(t || "Your title appears here") + '</div></div><div class="loc">' + IC.pin + (p.loc || "Locality") + (p.furn == "Fully furnished" ? " · Furnished" : "") + '</div><div class="fx"><div>' + IC.bed + (p.type || "Room type") + '</div><div>' + IC.usr + (p.lk || "1 roommate") + '</div><div>' + IC.wal + (p.dep !== "" ? cf(+p.dep) + " deposit" : "Deposit") + '</div><div>' + IC.cal + (p.av ? (p.av == "Now" ? "Available now" : esc(p.av)) : "Available") + '</div></div><div class="ft"><div class="pr"><b>' + (+p.rent ? fmt(+p.rent) : "₹ rent") + '</b><span>/mo</span></div></div></div></article>';
+        }
         function pnext() { const p = PF; p.ph = p.ph || []; return !p.ph.length && p.edit == null ? "Add a cover photo" : !p.type || !p.loc ? "Choose the place type and locality" : (p.title || "").trim().length < 10 ? "Write a clear title" : (p.desc || "").trim().length < 30 ? "Add a short description" : !+p.rent ? "Set the monthly rent" : p.dep === "" ? "Set the deposit" : !p.av ? "Say when it is available" : !p.furn ? "Choose furnishing" : p.ph.length < 4 ? "Add a few more photos" : "Looking good. Review and publish"; }
         function pfu() {
             if (disposed)
                 return;
             const m = pst();
             $("pstr").innerHTML = sanitizeRenderedHtml('<span>Listing strength</span><div class="pring" style="--m:' + m + '"><b>' + m + '%</b></div>');
-            $("pfp").innerHTML = sanitizeRenderedHtml('<div class="sk"><div class="pvh"><b>How seekers will see it</b><span>Live preview</span><button type="button" class="ghb" data-p="pv" style="height:30px;padding:0 10px;font-size:12px">Close ✕</button></div>' + pvc() + '<div class="hint"><div class="pring" style="--m:' + m + '"><b>' + m + '%</b></div><div><b>Next:</b> ' + pnext() + '</div></div></div>');
+            $("pfp").innerHTML = sanitizeRenderedHtml('<div class="sk"><div class="pvh"><div><b>How seekers will see it</b><span>Live preview</span></div><button type="button" class="ghb" data-p="pv">Close</button></div>' + pvc() + '<div class="hint"><div class="pring" style="--m:' + m + '"><b>' + m + '%</b></div><div><b>Next:</b> ' + pnext() + '</div></div></div>');
             const s = PF.s, is = s == 4 ? pis() : [];
             const disabledReason = is.length ? (' disabled title="Please complete: ' + esc(is.map(function (x) { return x[1]; }).join('; ')) + '" aria-label="Publish listing disabled until remaining fields are filled"') : '';
-            $("pfbar").innerHTML = sanitizeRenderedHtml(PF.pub ? '<span></span><span></span>' : (s ? '<button class="gb" data-p="bk">Back</button>' : '<span></span>') + '<button class="pvb" data-p="pv">Preview</button>' + (s == 4 ? '<button class="go2" data-p="pub"' + disabledReason + '>' + (PF.edit != null ? 'Save changes' : 'Publish listing') + '</button>' : '<button class="go2" data-p="nx">Next</button>'));
+            const pfbarEl = $("pfbar");
+            if (pfbarEl) {
+                const isPreviewOpen = $("pfp") && $("pfp").classList.contains("show");
+                pfbarEl.classList.toggle("is-hidden", Boolean(PF.pub));
+                pfbarEl.innerHTML = sanitizeRenderedHtml(
+                    PF.pub
+                        ? ''
+                        : (s ? '<button type="button" class="gb" data-p="bk"><span aria-hidden="true">←</span> Back</button>' : '')
+                            + '<div class="pfbar-actions">'
+                            + '<button type="button" class="pvb" data-p="pv" aria-expanded="' + (isPreviewOpen ? 'true' : 'false') + '">' + (isPreviewOpen ? 'Hide preview' : 'Preview') + '</button>'
+                            + (s == 4
+                                ? '<button type="button" class="go2" data-p="pub"' + disabledReason + '>' + (PF.edit != null ? 'Save changes' : 'Publish listing') + '</button>'
+                                : '<button type="button" class="go2" data-p="nx">Next</button>')
+                            + '</div>'
+                );
+            }
         }
         const PI = ["M3 11 12 3l9 8v9H3z", "M3 18V7M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5", "M4 3h16v18H4zM8 7h2M14 7h2M8 11h2M14 11h2M10 21v-4h4v4"];
         function pf() {
@@ -3600,7 +3749,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             p.inc = p.inc || [];
             p.lf = p.lf || [];
             p.qs = p.qs || [];
-            $("pseg").innerHTML = sanitizeRenderedHtml(PS.map(function (t, i) { return '<button type="button" data-p="go" data-q="' + i + '" title="' + esc(t) + '" style="all:unset;cursor:pointer;flex:1;height:12px;padding:4px 0;display:flex;align-items:center"><i style="width:100%;height:5px;border-radius:3px;background:' + (i <= s ? "var(--g)" : "var(--sunk)") + ';display:block"></i></button>'; }).join(""));
+            $("pseg").innerHTML = sanitizeRenderedHtml(PS.map(function (t, i) { return '<button type="button" class="pseg-btn" data-p="go" data-q="' + i + '" title="' + esc(t) + '" aria-label="Step ' + (i + 1) + ' of ' + PS.length + ': ' + esc(t) + '"' + (i === s ? ' aria-current="step"' : '') + '><i' + (i <= s ? ' class="on"' : '') + '></i></button>'; }).join(""));
             if (p.pub) {
                 const isUserVerified = (ME && (ME.ver || (USER_KYC && USER_KYC.status === 'approved')));
                 const isKycPending = (USER_KYC && USER_KYC.status === 'pending');
@@ -3615,8 +3764,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '<h2 style="font-size:24px;margin-bottom:6px">Changes Saved Successfully</h2>' +
                         '<p class="sub" style="margin:0 auto 20px;max-width:440px">Your updates for <b>' + placeLabel + '</b> are now active.</p>' +
                         '<div class="row2" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">' +
-                        '<button class="pfbar go2" style="position:static;padding:0 26px;border:0;height:46px;border-radius:12px;font-weight:600" data-p="view">View My Listings</button>' +
-                        '<button class="pvb" style="display:inline-flex;height:46px;padding:0 20px;border-radius:12px;font-weight:600" data-p="matches">Find Roommates in ' + cityTarget + '</button>' +
+                        '<button type="button" class="pf-done-primary" data-p="view">View My Listings</button>' +
+                        '<button type="button" class="pf-done-sec" data-p="matches">Find Roommates in ' + cityTarget + '</button>' +
                         '</div></div>';
                 } else if (!isUserVerified && !isKycPending) {
                     h = '<div class="dn" style="text-align:center;padding:24px 16px">' +
@@ -3629,11 +3778,11 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '<div style="display:flex;gap:12px;align-items:flex-start">' +
                         '<svg style="width:22px;height:22px;flex-shrink:0;stroke:var(--brand);margin-top:2px" viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>' +
                         '<div><b style="color:var(--ink);display:block;margin-bottom:4px;font-size:14px">Zero-Brokerage Safe Marketplace</b>' +
-                        '<p style="margin:0;font-size:13px;color:var(--ink2);line-height:1.45">To protect seekers and hosts from scams, listings go live once owner identity is verified. Verification takes under 60 seconds.</p>' +
+                        '<p style="margin:0;font-size:13px;color:var(--ink2);line-height:1.45">To protect seekers and hosts from scams, listings go live once your identity and listing details pass a quick safety review.</p>' +
                         '</div></div></div>' +
                         '<div class="row2" style="margin-top:20px;gap:10px;justify-content:center;display:flex;flex-wrap:wrap">' +
-                        '<button class="go2" style="position:static;padding:0 28px;border:0;background:var(--brand);color:#fff;font-weight:700;height:46px;border-radius:12px" data-p="verify">Verify Identity Now</button>' +
-                        '<button class="pvb" style="display:inline-flex;height:46px;border-radius:12px" data-p="view">View in My Listings</button>' +
+                        '<button type="button" class="pf-done-primary" data-p="verify">Verify Identity Now</button>' +
+                        '<button type="button" class="pf-done-sec" data-p="view">View in My Listings</button>' +
                         '</div></div>';
                 } else if (isKycPending) {
                     h = '<div class="dn" style="text-align:center;padding:24px 16px">' +
@@ -3644,8 +3793,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '<h2 style="font-size:24px;margin-bottom:8px">Listing Submitted for Review</h2>' +
                         '<p class="sub" style="margin:0 auto 20px;max-width:460px">Your document is being reviewed by our moderation team. Your listing will automatically appear in discovery upon approval.</p>' +
                         '<div class="row2" style="margin-top:20px;gap:10px;justify-content:center;display:flex;flex-wrap:wrap">' +
-                        '<button class="pfbar go2" style="position:static;padding:0 26px;border:0;height:46px;border-radius:12px;font-weight:600" data-p="view">Track in My Listings</button>' +
-                        '<button class="pvb" style="display:inline-flex;height:46px;border-radius:12px" data-p="matches">Browse Roommates in ' + cityTarget + '</button>' +
+                        '<button type="button" class="pf-done-primary" data-p="view">Track in My Listings</button>' +
+                        '<button type="button" class="pf-done-sec" data-p="matches">Browse Roommates in ' + cityTarget + '</button>' +
                         '</div></div>';
                 } else if (p.savedStatus !== "active") {
                     const isDraft = p.savedStatus === "draft";
@@ -3657,8 +3806,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '<h2 style="font-size:24px;margin-bottom:8px">' + (isDraft ? 'Your listing is saved as a draft' : 'Your listing is under review') + '</h2>' +
                         '<p class="sub" style="margin:0 auto 20px;max-width:460px">' + (isDraft ? 'You can continue editing it from My listings whenever you are ready.' : 'Your place will appear in discovery after the required review is complete.') + '</p>' +
                         '<div class="row2" style="margin-top:20px;gap:10px;justify-content:center;display:flex;flex-wrap:wrap">' +
-                        '<button class="pfbar go2" style="position:static;padding:0 26px;border:0;height:46px;border-radius:12px;font-weight:600" data-p="view">View My Listings</button>' +
-                        '<button class="pvb" style="display:inline-flex;height:46px;border-radius:12px" data-p="matches">Browse Roommates in ' + cityTarget + '</button>' +
+                        '<button type="button" class="pf-done-primary" data-p="view">View My Listings</button>' +
+                        '<button type="button" class="pf-done-sec" data-p="matches">Browse Roommates in ' + cityTarget + '</button>' +
                         '</div></div>';
                 } else {
                     h = '<div class="dn" style="text-align:center;padding:24px 16px">' +
@@ -3674,11 +3823,11 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '<button type="button" class="pill" data-p="push-alerts" style="background:var(--brand);color:#fff;border-color:var(--brand);font-size:12px;font-weight:700;height:32px;padding:0 12px;flex-shrink:0">Enable Alerts</button>' +
                         '</div>' +
                         '<div class="row2" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">' +
-                        '<button class="go2" style="position:static;padding:0 26px;border:0;height:46px;border-radius:12px;background:var(--brand);color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:8px" data-p="matches">' +
+                        '<button type="button" class="pf-done-primary" data-p="matches">' +
                         '<svg style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="8" r="2.5"/><path d="M17 14c2.5 0 4.5 1.5 5 4.5"/></svg>' +
                         'Browse Matched Flatmates</button>' +
-                        '<button class="pvb" style="display:inline-flex;height:46px;padding:0 20px;border-radius:12px;font-weight:600" data-p="view">View in My Listings</button>' +
-                        '<button class="pvb" style="display:inline-flex;height:46px;padding:0 18px;border-radius:12px;font-weight:600" data-p="again">+ Post Another</button>' +
+                        '<button type="button" class="pf-done-sec" data-p="view">View in My Listings</button>' +
+                        '<button type="button" class="pf-done-sec" data-p="again">+ Post Another</button>' +
                         '</div></div>';
                 }
             }
@@ -3686,42 +3835,48 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const dropContent = PF.compressing
                     ? '<div class="drop-loading" style="display:flex;flex-direction:column;align-items:center;gap:12px"><div class="drop-spinner"></div><b style="font-size:16px">Optimizing & adding photos...</b><span style="color:var(--ink2);font-size:13.5px">Please wait a moment</span></div>'
                     : '<svg viewBox="0 0 84 84"><rect x="8" y="18" width="68" height="52" rx="12" fill="var(--bs)"/><rect x="8" y="18" width="68" height="52" rx="12" fill="none" stroke="#f0541e" stroke-width="2"/><circle cx="42" cy="44" r="13" fill="#f0541e"/><circle cx="42" cy="44" r="6" fill="#fff"/><rect x="28" y="12" width="20" height="9" rx="4" fill="#f0541e"/></svg><b>Tap to upload or drag photos here</b><span>JPG or PNG · up to 10 photos</span>';
-                h = '<h2>Show your place</h2><p class="sub">Good light and a tidy room make the first impression. Your first photo is the cover.</p>' + fl("ph", "", '<label for="pfile" class="drop' + (PF.compressing ? ' is-loading' : '') + '" id="drop" role="button" tabindex="0"><input type="file" id="pfile" name="photos" accept="image/*" multiple style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0,0,0,0);pointer-events:none">' + dropContent + '</label>' + (p.ph.length ? '<div class="thumbs">' + p.ph.map(function (u, i) { return '<div class="th"><img src="' + u + '" alt=""><button class="rmv" data-p="rm" data-q="' + i + '" aria-label="Remove photo">×</button>' + (i ? '<button class="mk" data-p="cv" data-q="' + i + '">Make cover</button>' : '<span class="cv">Cover</span>') + '</div>'; }).join("") + '</div>' : ''), p.ph.length ? p.ph.length + " of 10 added" + (p.ph.length < 4 ? " · four or more works best" : "") : "");
+                h = '<h2>Show your place</h2><p class="sub">Good light and a tidy room make the first impression. Your first photo is the cover.</p>' + fl("ph", "", '<label for="pfile" class="drop' + (PF.compressing ? ' is-loading' : '') + '" id="drop" role="button" tabindex="0"><input type="file" id="pfile" name="photos" accept="image/*" multiple style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0,0,0,0);pointer-events:none">' + dropContent + '</label>' + (p.ph.length ? '<div class="thumbs">' + p.ph.map(function (u, i) { return '<div class="th"><img src="' + u + '" alt=""><button type="button" class="rmv" data-p="rm" data-q="' + i + '" aria-label="Remove photo">×</button>' + (i ? '<button type="button" class="mk" data-p="cv" data-q="' + i + '">Make cover</button>' : '<span class="cv">Cover</span>') + '</div>'; }).join("") + '</div>' : ''), p.ph.length ? p.ph.length + " of 10 added" + (p.ph.length < 4 ? " · four or more works best" : "") : "");
             }
             else if (s == 1) {
                 const curCity = p.city || (currentProfile && currentProfile.city) || S.city || "Bengaluru";
                 const cityLocs = (localitiesByCity && (localitiesByCity[curCity] || localitiesByCity[Object.keys(localitiesByCity).find(function (k) { return k.toLowerCase() === curCity.toLowerCase(); })])) || LOC || [];
-                const citySelectHtml = '<select id="pcity" class="pill" style="width:100%;height:44px">' + cities.map(function (c) {
+                const citySelectHtml = '<select id="pcity" class="pselect">' + cities.map(function (c) {
                     return '<option value="' + esc(c) + '"' + (c.toLowerCase() === curCity.toLowerCase() ? ' selected' : '') + '>' + esc(c) + '</option>';
                 }).join("") + '</select>';
-                h = '<h2>Tell us about the place</h2><p class="sub">The basics seekers filter by.</p>' + fl("type", "What are you listing?", '<div class="pot">' + [["Private room", "A room in a shared flat"], ["Full flat", "The whole flat"], ["PG / Coliving", "A managed shared stay"]].map(function (x, i) { return '<button ' + pk("type", x[0]) + '><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="' + PI[i == 2 ? 2 : i == 1 ? 0 : 1] + '"/></svg></span><div><b>' + esc(x[0]) + '</b><span class="d">' + esc(x[1]) + '</span></div></button>'; }).join("") + '</div>') + (p.type && p.type != "PG / Coliving" ? fl("bhk", "How big is the flat?", chs("bhk", ["1 BHK", "2 BHK", "3 BHK", "4+ BHK"])) : "") + fl("city", "City", citySelectHtml) + fl("loc", "Locality", chs("loc", cityLocs)) + fl("title", "Title", '<div class="pin"><input id="ptitle" maxlength="60" placeholder="e.g. Sunny private room in ' + esc(curCity) + '" value="' + esc(p.title) + '"><em id="tc">' + esc(p.title.length) + '/60</em></div>', '<button class="lk2" data-p="sg" style="color:var(--brand);font-weight:600">Suggest a title</button>') + fl("desc", "Description", '<textarea class="tx" id="pdesc" placeholder="The flat, the neighbourhood, the people already living there">' + esc(p.desc) + '</textarea>', 'Minimum 30 characters.');
+                h = '<h2>Tell us about the place</h2><p class="sub">The basics seekers filter by.</p>' + fl("type", "What are you listing?", '<div class="pot">' + [["Private room", "A room in a shared flat"], ["Full flat", "The whole flat"], ["PG / Coliving", "A managed shared stay"]].map(function (x, i) { return '<button type="button" ' + pk("type", x[0]) + '><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="' + PI[i == 2 ? 2 : i == 1 ? 0 : 1] + '"/></svg></span><div><b>' + esc(x[0]) + '</b><span class="d">' + esc(x[1]) + '</span></div></button>'; }).join("") + '</div>') + (p.type && p.type != "PG / Coliving" ? fl("bhk", "How big is the flat?", chs("bhk", ["1 BHK", "2 BHK", "3 BHK", "4+ BHK"])) : "") + fl("city", "City", citySelectHtml) + fl("loc", "Locality", chs("loc", cityLocs)) + fl("title", "Title", '<div class="pin"><input id="ptitle" maxlength="60" placeholder="e.g. Sunny private room in ' + esc(curCity) + '" value="' + esc(p.title) + '"><em id="tc">' + esc(p.title.length) + '/60</em></div>', '<button type="button" class="pf-suggest-btn" data-p="sg"><span aria-hidden="true">✨</span> Suggest a title</button>') + fl("desc", "Description", '<textarea class="tx" id="pdesc" placeholder="The flat, the neighbourhood, the people already living there">' + esc(p.desc) + '</textarea>', 'Minimum 30 characters.');
             }
-            else if (s == 2)
-                h = '<h2>Rent and move-in</h2><p class="sub">Clear numbers earn replies from serious people.</p>' + fl("rent", "Monthly rent", '<div class="pin"><span>₹</span><input id="prent" inputmode="numeric" placeholder="14000" value="' + esc(p.rent) + '"><em>/ month</em></div>') + fl("dep", "Security deposit", '<div class="pin"><span>₹</span><input id="pdep" inputmode="numeric" placeholder="28000" value="' + esc(p.dep) + '"></div><div class="pfc" style="margin-top:10px">' + [1, 2, 3].map(function (n) { return '<button data-p="dp" data-q="' + n + '">' + n + (n > 1 ? " months" : " month") + ' rent</button>'; }).join("") + '<button data-p="dp" data-q="0">No deposit</button></div>') + fl("av", "Available from", chs("av", ["Now", "In 15 days", "In a month"])) + fl("furn", "Furnishing", chs("furn", ["Fully furnished", "Semi-furnished", "Unfurnished"])) + fl("inc", "Included in rent", chs("inc", INC, 1), "Pick everything the rent already covers.");
+            else if (s == 2) {
+                const depMatch = function (mult) { return p.dep !== "" && (mult === 0 ? String(p.dep) === "0" : (+p.rent > 0 && +p.dep === (+p.rent * mult))); };
+                h = '<h2>Rent and move-in</h2><p class="sub">Clear numbers earn replies from serious people.</p>' + fl("rent", "Monthly rent", '<div class="pin"><span>₹</span><input id="prent" inputmode="numeric" placeholder="14000" value="' + esc(p.rent) + '"><em>/ month</em></div>') + fl("dep", "Security deposit", '<div class="pin"><span>₹</span><input id="pdep" inputmode="numeric" placeholder="28000" value="' + esc(p.dep) + '"></div><div class="pfc" style="margin-top:10px">' + [1, 2, 3].map(function (n) { return '<button type="button" data-p="dp" data-q="' + n + '" aria-pressed="' + depMatch(n) + '">' + n + (n > 1 ? " months" : " month") + ' rent</button>'; }).join("") + '<button type="button" data-p="dp" data-q="0" aria-pressed="' + depMatch(0) + '">No deposit</button></div>') + fl("av", "Available from", chs("av", ["Now", "In 15 days", "In a month"])) + fl("furn", "Furnishing", chs("furn", ["Fully furnished", "Semi-furnished", "Unfurnished"])) + fl("inc", "Included in rent", chs("inc", INC, 1), "Pick everything the rent already covers.");
+            }
             else if (s == 3) {
                 const cq = p.qs.filter(function (q) { return SQ.indexOf(q) < 0; });
-                h = '<h2>Who are you looking for?</h2><p class="sub">This powers the match score seekers see. Everything here is optional.</p>' + fl("lk", "Roommates wanted", chs("lk", ["1 roommate", "2 roommates", "3 roommates"])) + fl("gd", "Gender preference", chs("gd", ["Any", "Female", "Male"])) + fl("lf", "Lifestyle you would like", chs("lf", LFS, 1)) + fl("qs", "Screening questions", chs("qs", SQ.concat(cq), 1) + '<div class="pin" style="margin-top:12px"><input id="pcq" placeholder="Write your own question"><button data-p="aq">Add</button></div>', 'Applicants answer these when they apply. Choose up to 5.');
+                h = '<h2>Who are you looking for?</h2><p class="sub">This powers the match score seekers see. Everything here is optional.</p>' + fl("lk", "Roommates wanted", chs("lk", ["1 roommate", "2 roommates", "3 roommates"])) + fl("gd", "Gender preference", chs("gd", ["Any", "Female", "Male"])) + fl("lf", "Lifestyle you would like", chs("lf", LFS, 1)) + fl("qs", "Screening questions", chs("qs", SQ.concat(cq), 1) + '<div class="pin" style="margin-top:12px"><input id="pcq" placeholder="Write your own question"><button type="button" class="pf-add-q" data-p="aq">Add</button></div>', 'Applicants answer these when they apply. Choose up to 5.');
             }
             else {
                 const is = pis();
                 const placeMain = (p.type || "–") + (p.bhk ? " · " + p.bhk : "") + " · " + (p.loc || "–") + (p.city ? " · " + p.city : "");
                 const placeTitle = p.title.trim() ? '<br><span style="font-weight:400;color:var(--ink2);display:inline-block;margin-top:2px">' + esc(p.title.trim()) + '</span>' : '';
                 h = '<h2>Review your listing</h2><p class="sub">One last look. You can edit anything after publishing.</p>' +
-                    (is.length ? '<div class="bad"><b>A few things need attention</b><br>' + is.map(function (x) { return '<button data-p="go" data-q="' + esc(x[0]) + '">' + PS[x[0]] + ': ' + esc(x[1]) + '</button>'; }).join("<br>") + '</div>' : '') +
+                    (is.length ? '<div class="bad"><b>A few things need attention</b><div class="bad-list">' + is.map(function (x) { return '<button type="button" data-p="go" data-q="' + esc(x[0]) + '">' + PS[x[0]] + ': ' + esc(x[1]) + '</button>'; }).join("") + '</div></div>' : '') +
                     [
                         ["Photos", esc(p.ph.length ? p.ph.length + " photo" + (p.ph.length > 1 ? "s" : "") : (p.edit != null ? "Existing photos kept" : "None yet")), 0],
                         ["Place", esc(placeMain) + placeTitle, 1],
                         ["Rent", esc((+p.rent ? fmt(+p.rent) + " / month" : "–") + " · deposit " + (p.dep !== "" ? fmt(+p.dep) : "–") + " · " + (p.av || "–") + " · " + (p.furn || "–")), 2],
                         ["People", esc(p.lk + " · gender: " + p.gd + (p.lf.length ? " · " + p.lf.length + " lifestyle tags" : "")), 3],
+                        ["Residence", esc(p.isLiveInRoom === true ? "Resident Host (you live here)" : "Non-resident Landlord / Owner"), 3],
                         ["Screening", esc(p.qs.length ? p.qs.length + " question" + (p.qs.length > 1 ? "s" : "") : "None"), 3]
                     ].map(function (r) {
-                        return '<div class="rv"><div><small>' + esc(r[0]) + '</small><b>' + r[1] + '</b></div><button data-p="go" data-q="' + esc(r[2]) + '">Edit</button></div>';
+                        return '<div class="rv"><div><small>' + esc(r[0]) + '</small><b>' + r[1] + '</b></div><button type="button" data-p="go" data-q="' + esc(r[2]) + '">Edit</button></div>';
                     }).join("") +
                     '<p class="hp" style="margin-top:18px">By publishing you agree to the Terms and confirm you are allowed to list this place.</p>';
             }
             if (s == 3 && !p.pub)
-                h += '<div class="pff"><label style="display:flex;align-items:flex-start;gap:10px"><input type="checkbox" id="resident-confirm" ' + (p.isLiveInRoom === true ? 'checked' : '') + '>I live in this property and am offering a spare room</label><div class="hp">Select this only if you are a current resident. Property owners who do not live here should leave it unchecked.</div></div>';
-            $("pfm").innerHTML = sanitizeRenderedHtml('<div class="pfi2">' + (p.pub ? "" : '<div class="eb">' + (s < 4 ? "Step " + (s + 1) + " of 4 · " + PS[s] : "Final check") + '</div>') + h + '</div>');
+                h += '<div class="pff" style="margin-top:18px"><label>Do you live at this property too?</label><div class="pot" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">' +
+                    '<button type="button" data-set-livein="1" aria-pressed="' + (p.isLiveInRoom === true) + '"><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="' + PI[1] + '"/></svg></span><div><b>Yes, I live here (Resident Host)</b><span class="d">I am looking for a flatmate to share with. Shows your listing in Rooms &amp; flats and your host profile in Roommates.</span></div></button>' +
+                    '<button type="button" data-set-livein="0" aria-pressed="' + (p.isLiveInRoom !== true) + '"><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="' + PI[0] + '"/></svg></span><div><b>No, Non-resident Landlord / Owner</b><span class="d">I do not live with tenants. Published in Rooms &amp; flats only (kept out of Roommates).</span></div></button>' +
+                    '</div><label class="pf-checkcard" for="resident-confirm" style="display:none"><input type="checkbox" id="resident-confirm" ' + (p.isLiveInRoom === true ? 'checked' : '') + '></label></div>';
+            $("pfm").innerHTML = sanitizeRenderedHtml('<div class="pfi2">' + (p.pub ? "" : '<div class="eb">Step ' + (s + 1) + ' of ' + PS.length + ' · ' + PS[s] + '</div>') + h + '</div>');
             pfu();
             const f = $("pfile");
             const dropEl = $("drop");
@@ -3749,6 +3904,13 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 };
             }
         }
+        addDocListener("click", function (event) {
+            const liveBtn = event.target.closest("[data-set-livein]");
+            if (liveBtn && $("pf") && $("pf").classList.contains("o")) {
+                PF.isLiveInRoom = liveBtn.getAttribute("data-set-livein") === "1";
+                pf();
+            }
+        });
         addDocListener("change", function (event) {
             if (event.target.id == "resident-confirm")
                 PF.isLiveInRoom = event.target.checked;
@@ -3806,7 +3968,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
 
         function openMatchBreakdown(roomIndex) {
             let breakdown = null;
-            let matchRes = null;
+            let teamFit = null;
             let score = 0;
             let title = "Room Compatibility";
             let locality = "";
@@ -3819,9 +3981,15 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     locality = person[3] || '';
                     const isHostWithListing = Array.isArray(MY) && MY.length > 0;
                     const targetListing = isHostWithListing ? (person[13] ? (MY.find(function(l) { return l && l.id === person[13]; }) || MY[0]) : MY[0]) : null;
-                    const viewerEntity = targetListing ? (targetListing.f ? Object.assign({}, targetListing.f, { rent: targetListing.rent, loc: targetListing.loc, id: targetListing.id }) : targetListing) : currentProfile;
-                    matchRes = computeMatch(viewerEntity, person[17] || {});
-                    score = (matchRes && matchRes.score !== null) ? matchRes.score : (person[7] || 0);
+                    const viewerEntity = targetListing ? (targetListing.f ? Object.assign({}, targetListing.f, { rent: targetListing.rent, loc: targetListing.loc, id: targetListing.id }) : targetListing) : null;
+                    if (viewerEntity && viewerEntity.isLiveInRoom === true) {
+                        breakdown = calculateCanonicalRoomCompatibility(person[17] || {}, viewerEntity, currentProfile);
+                        score = breakdown.score;
+                    } else {
+                        teamFit = teamUpFit(currentProfile, person[17] || {});
+                        const profCompat = calculateProfileCompatibility(currentProfile, person[17] || {});
+                        score = (teamFit && typeof teamFit.score === 'number') ? teamFit.score : (typeof person[7] === 'number' ? person[7] : profCompat.score);
+                    }
                 }
             } else if (typeof roomIndex === 'string' && roomIndex.startsWith('ap_')) {
                 const parts = roomIndex.replace('ap_', '').split('_');
@@ -3833,17 +4001,16 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     title = applicant[1] || 'Applicant Compatibility';
                     locality = applicant[3] || '';
                     const lObj = listing.f ? Object.assign({}, listing.f, { rent: listing.rent, loc: listing.loc, id: listing.id }) : listing;
-                    matchRes = computeMatch(lObj, applicant[17] || {});
-                    score = (matchRes && matchRes.score !== null) ? matchRes.score : null;
+                    breakdown = calculateCanonicalRoomCompatibility(applicant[17] || {}, lObj, currentProfile || {});
+                    score = (APPLICATION_MATCH[k + ':' + i] && typeof APPLICATION_MATCH[k + ':' + i].score === 'number') ? APPLICATION_MATCH[k + ':' + i].score : breakdown.score;
                 }
             } else if (typeof roomIndex === 'string' && roomIndex.startsWith('pg_')) {
                 const idx = Number(roomIndex.replace('pg_', ''));
                 const pg = G[idx];
                 if (pg && pg[18] && currentProfile) {
                     const listing = { ...pg[18], monthlyRent: pg[2], partnerShare: pg[2] };
-                    matchRes = computeMatch(currentProfile, listing);
                     breakdown = resolveCanonicalRoomCompatibility(currentProfile, listing);
-                    score = (matchRes && matchRes.score !== null) ? matchRes.score : breakdown.score;
+                    score = breakdown.calibrated ? breakdown.score : null;
                     title = pg[0] || "PG / Coliving";
                     locality = pg[1] || "";
                 }
@@ -3852,15 +4019,14 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const room = D[cleanIdx];
                 if (room && room[21] && currentProfile) {
                     const listing = { ...room[21], monthlyRent: room[3], partnerShare: room[3] };
-                    matchRes = computeMatch(currentProfile, listing);
                     breakdown = resolveCanonicalRoomCompatibility(currentProfile, listing);
-                    score = (matchRes && matchRes.score !== null) ? matchRes.score : breakdown.score;
+                    score = breakdown.calibrated ? breakdown.score : null;
                     title = room[1] || "Room Compatibility";
                     locality = room[2] || "";
                 }
             }
 
-            if (!matchRes && !breakdown) {
+            if (!teamFit && !breakdown) {
                 goToMatchingPrefs();
                 return;
             }
@@ -3879,102 +4045,93 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (score !== null && Number.isFinite(score)) {
                     modalSub.textContent = (locality ? locality + " · " : "") + "5-Factor Compatibility Analysis";
                 } else {
-                    const missing = matchRes && matchRes.missingFactors && matchRes.missingFactors.length ? matchRes.missingFactors.join(", ") : "Preferences missing";
+                    const missing = (teamFit && teamFit.missingFactors && teamFit.missingFactors.length)
+                        ? teamFit.missingFactors.join(", ")
+                        : ((breakdown && breakdown.caveats && breakdown.caveats[0]) || "Preferences missing");
                     modalSub.textContent = "Not enough info (" + missing + ")";
                 }
             }
 
-            if (matchRes && matchRes.factors && matchRes.factors.length) {
-                const bFactor = matchRes.factors.find(function(f) { return f.key === 'budget'; });
-                const bScore = bFactor ? Math.max(0, Math.round((bFactor.score || 0) * 25)) : 0;
-                const bText = $("nm-score-budget-text");
-                if (bText) bText.textContent = (bFactor && bFactor.status !== 'unknown') ? bScore + " / 25 pts" : "Not specified";
-                const bBar = $("nm-bar-budget");
-                if (bBar) bBar.style.width = (bFactor && bFactor.status !== 'unknown') ? Math.min(100, Math.round((bScore / 25) * 100)) + "%" : "0%";
+            if (teamFit && Array.isArray(teamFit.factors)) {
+                const byK = Object.fromEntries(teamFit.factors.map(function (f) { return [f.key, f]; }));
+                const bF = byK.budget, lF = byK.location, rF = byK.room, lsF = byK.lifestyle, oF = byK.occupancy;
+                const bPts = Math.round(bF ? bF.points : 0);
+                if ($("nm-score-budget-text")) $("nm-score-budget-text").textContent = (bF && bF.known) ? bPts + " / 25 pts" : "Not specified";
+                if ($("nm-bar-budget")) $("nm-bar-budget").style.width = (bF && bF.known) ? Math.min(100, Math.round((bPts / 25) * 100)) + "%" : "0%";
 
-                const lFactor = matchRes.factors.find(function(f) { return f.key === 'location'; });
-                const lScore = lFactor ? Math.max(0, Math.round((lFactor.score || 0) * 20)) : 0;
-                const lText = $("nm-score-location-text");
-                if (lText) lText.textContent = (lFactor && lFactor.status !== 'unknown') ? lScore + " / 20 pts" : "Not specified";
-                const lBar = $("nm-bar-location");
-                if (lBar) lBar.style.width = (lFactor && lFactor.status !== 'unknown') ? Math.min(100, Math.round((lScore / 20) * 100)) + "%" : "0%";
+                const lPts = Math.round(lF ? lF.points : 0);
+                if ($("nm-score-location-text")) $("nm-score-location-text").textContent = (lF && lF.known) ? lPts + " / 25 pts" : "Not specified";
+                if ($("nm-bar-location")) $("nm-bar-location").style.width = (lF && lF.known) ? Math.min(100, Math.round((lPts / 25) * 100)) + "%" : "0%";
 
-                const gFactor = matchRes.factors.find(function(f) { return f.key === 'gender'; });
-                const gScore = gFactor ? Math.max(0, Math.round((gFactor.score || 0) * 15)) : 0;
-                const gText = $("nm-score-gender-text");
-                if (gText) gText.textContent = (gFactor && gFactor.status !== 'unknown') ? gScore + " / 15 pts" : "Open / Any";
-                const gBar = $("nm-bar-gender");
-                if (gBar) gBar.style.width = (gFactor && gFactor.status !== 'unknown') ? Math.min(100, Math.round((gScore / 15) * 100)) + "%" : "0%";
+                const rPts = Math.round(rF ? rF.points : 0);
+                if ($("nm-label-gender")) $("nm-label-gender").textContent = "Room Type Alignment";
+                if ($("nm-score-gender-text")) $("nm-score-gender-text").textContent = (rF && rF.known) ? rPts + " / 10 pts" : "Not specified";
+                if ($("nm-bar-gender")) $("nm-bar-gender").style.width = (rF && rF.known) ? Math.min(100, Math.round((rPts / 10) * 100)) + "%" : "0%";
 
-                const rFactor = matchRes.factors.find(function(f) { return f.key === 'lifestyle'; });
-                const rScore = rFactor ? Math.max(0, Math.round((rFactor.score || 0) * 25)) : 0;
-                const rText = $("nm-score-rules-text");
-                if (rText) rText.textContent = (rFactor && rFactor.status !== 'unknown') ? rScore + " / 25 pts" : "Not specified";
-                const rBar = $("nm-bar-rules");
-                if (rBar) rBar.style.width = (rFactor && rFactor.status !== 'unknown') ? Math.min(100, Math.round((rScore / 25) * 100)) + "%" : "0%";
+                const lsPts = Math.round(lsF ? lsF.points : 0);
+                if ($("nm-label-rules")) $("nm-label-rules").textContent = "Lifestyle & Habits";
+                if ($("nm-score-rules-text")) $("nm-score-rules-text").textContent = (lsF && lsF.known) ? lsPts + " / 30 pts" : "Not specified";
+                if ($("nm-bar-rules")) $("nm-bar-rules").style.width = (lsF && lsF.known) ? Math.min(100, Math.round((lsPts / 30) * 100)) + "%" : "0%";
 
-                const tFactor = matchRes.factors.find(function(f) { return f.key === 'timeline'; });
-                const tScore = tFactor ? Math.max(0, Math.round((tFactor.score || 0) * 15)) : 0;
-                const pText = $("nm-score-pref-text");
-                if (pText) pText.textContent = (tFactor && tFactor.status !== 'unknown') ? tScore + " / 15 pts" : "Flexible timeline";
-                const pBar = $("nm-bar-pref");
-                if (pBar) pBar.style.width = (tFactor && tFactor.status !== 'unknown') ? Math.min(100, Math.round((tScore / 15) * 100)) + "%" : "0%";
+                const oPts = Math.round(oF ? oF.points : 0);
+                if ($("nm-label-pref")) $("nm-label-pref").textContent = "Occupancy Preferences";
+                if ($("nm-score-pref-text")) $("nm-score-pref-text").textContent = (oF && oF.known) ? oPts + " / 10 pts" : "Not specified";
+                if ($("nm-bar-pref")) $("nm-bar-pref").style.width = (oF && oF.known) ? Math.min(100, Math.round((oPts / 10) * 100)) + "%" : "0%";
 
-                const reasonsBox = $("nm-reasons-box");
-                const reasonsList = $("nm-reasons-list");
-                const matches = matchRes.factors.filter(function(f) { return f.status === 'match' || f.status === 'partial'; });
+                const reasonsBox = $("nm-reasons-box"), reasonsList = $("nm-reasons-list");
+                const reasons = Array.isArray(teamFit.reasons) ? teamFit.reasons : [];
                 if (reasonsBox && reasonsList) {
-                    if (matches.length > 0) {
+                    if (reasons.length > 0) {
                         reasonsBox.style.display = "block";
-                        reasonsList.innerHTML = matches.map(function(f) { return '<li>' + (f.status === 'match' ? '✓ ' : '〜 ') + esc(f.label) + ': ' + esc(f.detail) + '</li>'; }).join("");
+                        reasonsList.innerHTML = sanitizeRenderedHtml(reasons.map(function (r) { return '<li>✓ ' + esc(r) + '</li>'; }).join(""));
                     } else {
                         reasonsBox.style.display = "none";
                         reasonsList.innerHTML = "";
                     }
                 }
-
-                const caveatsBox = $("nm-caveats-box");
-                const caveatsList = $("nm-caveats-list");
-                const mismatches = matchRes.factors.filter(function(f) { return f.status === 'mismatch'; });
+                const caveatsBox = $("nm-caveats-box"), caveatsList = $("nm-caveats-list");
+                const caveats = Array.isArray(teamFit.caveats) ? teamFit.caveats : [];
                 if (caveatsBox && caveatsList) {
-                    if (mismatches.length > 0 || matchRes.hasHardConflict) {
+                    if (caveats.length > 0) {
                         caveatsBox.style.display = "block";
-                        const items = mismatches.map(function(f) { return '<li>✕ ' + esc(f.label) + ': ' + esc(f.detail) + '</li>'; });
-                        if (matchRes.hasHardConflict && !mismatches.some(function(f) { return f.key === 'gender'; })) {
-                            items.unshift('<li>⚠️ Gender preference conflict detected</li>');
-                        }
-                        caveatsList.innerHTML = items.join("");
+                        caveatsList.innerHTML = sanitizeRenderedHtml(caveats.map(function (c) { return '<li>✕ ' + esc(c) + '</li>'; }).join(""));
                     } else {
                         caveatsBox.style.display = "none";
                         caveatsList.innerHTML = "";
                     }
                 }
             } else if (breakdown) {
-                const bScore = breakdown.budgetScore ?? 0;
+                const bScore = Math.round(breakdown.budgetScore ?? 0);
                 const bText = $("nm-score-budget-text");
                 if (bText) bText.textContent = bScore + " / 25 pts";
                 const bBar = $("nm-bar-budget");
                 if (bBar) bBar.style.width = Math.min(100, Math.round((bScore / 25) * 100)) + "%";
 
-                const lScore = breakdown.locationScore ?? 0;
+                const lScore = Math.round(breakdown.locationScore ?? 0);
                 const lText = $("nm-score-location-text");
                 if (lText) lText.textContent = lScore + " / 20 pts";
                 const lBar = $("nm-bar-location");
                 if (lBar) lBar.style.width = Math.min(100, Math.round((lScore / 20) * 100)) + "%";
 
-                const gScore = breakdown.genderScore ?? 0;
+                const gScore = Math.round(breakdown.genderScore ?? 0);
+                const gLabel = $("nm-label-gender");
+                if (gLabel) gLabel.textContent = "Gender Requirement";
                 const gText = $("nm-score-gender-text");
                 if (gText) gText.textContent = gScore + " / 20 pts";
                 const gBar = $("nm-bar-gender");
                 if (gBar) gBar.style.width = Math.min(100, Math.round((gScore / 20) * 100)) + "%";
 
-                const rScore = breakdown.rulesScore ?? 0;
+                const rScore = Math.round(breakdown.rulesScore ?? 0);
+                const rLabel = $("nm-label-rules");
+                if (rLabel) rLabel.textContent = "House Rules & Lifestyle Habits";
                 const rText = $("nm-score-rules-text");
                 if (rText) rText.textContent = rScore + " / 20 pts";
                 const rBar = $("nm-bar-rules");
                 if (rBar) rBar.style.width = Math.min(100, Math.round((rScore / 20) * 100)) + "%";
 
-                const pScore = breakdown.preferenceScore ?? 0;
+                const pScore = Math.round(breakdown.preferenceScore ?? 0);
+                const pLabel = $("nm-label-pref");
+                if (pLabel) pLabel.textContent = "Room & Occupancy Preferences";
                 const pText = $("nm-score-pref-text");
                 if (pText) pText.textContent = pScore + " / 15 pts";
                 const pBar = $("nm-bar-pref");
@@ -3986,7 +4143,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (reasonsBox && reasonsList) {
                     if (reasons.length > 0) {
                         reasonsBox.style.display = "block";
-                        reasonsList.innerHTML = reasons.map(function(r) { return '<li>' + esc(r) + '</li>'; }).join("");
+                        reasonsList.innerHTML = sanitizeRenderedHtml(reasons.map(function(r) { return '<li>' + esc(r) + '</li>'; }).join(""));
                     } else {
                         reasonsBox.style.display = "none";
                         reasonsList.innerHTML = "";
@@ -3999,7 +4156,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (caveatsBox && caveatsList) {
                     if (caveats.length > 0) {
                         caveatsBox.style.display = "block";
-                        caveatsList.innerHTML = caveats.map(function(c) { return '<li>' + esc(c) + '</li>'; }).join("");
+                        caveatsList.innerHTML = sanitizeRenderedHtml(caveats.map(function(c) { return '<li>' + esc(c) + '</li>'; }).join(""));
                     } else {
                         caveatsBox.style.display = "none";
                         caveatsList.innerHTML = "";
@@ -4007,9 +4164,10 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 }
             }
 
+            if (typeof rememberModalFocus === "function") rememberModalFocus();
             ov.classList.add("o");
             const closeBtn = ov.querySelector("[data-close-breakdown]");
-            if (closeBtn && typeof closeBtn.focus === "function") { setTimeout(function () { closeBtn.focus(); }, 40); }
+            if (closeBtn && typeof closeBtn.focus === "function") { scheduleTimer(function () { closeBtn.focus(); }, 40); }
             try {
                 if (!window.history.state || window.history.state.modalOverlay !== 'breakdown') {
                     window.history.pushState({ ...window.history.state, modalOverlay: 'breakdown' }, '', window.location.href);
@@ -4020,6 +4178,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         function closeMatchBreakdown() {
             const ov = $("nm-breakdown-ov");
             if (ov) ov.classList.remove("o");
+            if (typeof restoreModalFocus === "function") restoreModalFocus();
         }
 
         function clearPostUrlParams() {
@@ -4030,7 +4189,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     if (url.searchParams.get('action') === 'post') {
                         url.searchParams.delete('action');
                     }
-                    window.history.replaceState({}, '', url.pathname + (url.search ? url.search : ''));
+                    window.history.replaceState(window.history.state, '', url.pathname + (url.search ? url.search : ''));
                     if (searchParams) {
                         searchParams.delete('post');
                         if (searchParams.get('action') === 'post') {
@@ -4049,9 +4208,11 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 document.body.classList.add("pf-open");
                 try { if ($("nm-explore-root")) $("nm-explore-root").classList.add("pf-open"); } catch (_) {}
             } else {
+                const wasOpen = pf.classList.contains("o");
                 pf.classList.remove("o");
                 document.body.classList.remove("pf-open");
                 try { if ($("nm-explore-root")) $("nm-explore-root").classList.remove("pf-open"); } catch (_) {}
+                if (wasOpen && typeof restoreModalFocus === "function") restoreModalFocus();
             }
         }
 
@@ -4067,6 +4228,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 });
                 return;
             }
+            rememberModalFocus();
             setPfOpenState(true);
             try {
                 if (!window.history.state || window.history.state.modalOverlay !== 'pf') {
@@ -4190,11 +4352,15 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 PF.s--;
                 PF.er = {};
                 pf();
+                $("pfm").scrollTop = 0;
+                $("pfb").scrollTop = 0;
             }
             else if (a == "go") {
                 PF.s = +d.q;
                 PF.er = {};
                 pf();
+                $("pfm").scrollTop = 0;
+                $("pfb").scrollTop = 0;
             }
             else if (a == "rm") {
                 PF.ph.splice(+d.q, 1);
@@ -4207,6 +4373,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             else if (a == "sg") {
                 PF.title = ((PF.bhk ? PF.bhk + " " : "") + (PF.type || "Room") + " in " + (PF.loc || PF.city || "Bengaluru")).slice(0, 60);
+                delete PF.er.title;
                 pf();
             }
             else if (a == "dp") {
@@ -4220,10 +4387,14 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (q && PF.qs.indexOf(q) < 0 && PF.qs.length < 5) {
                     PF.qs.push(q);
                     pf();
+                } else if (q && PF.qs.length >= 5) {
+                    toast("Choose up to 5 screening questions.");
                 }
             }
-            else if (a == "pv")
+            else if (a == "pv") {
                 $("pfp").classList.toggle("show");
+                pfu();
+            }
             else if (a == "pub") {
                 const issues = pis();
                 if (!issues.length) {
@@ -4275,6 +4446,17 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
         });
         addDocListener("keydown", function (e) {
+            if (e.target && e.target.id === "pcq" && e.key === "Enter") {
+                e.preventDefault();
+                const q = e.target.value.trim();
+                if (q && PF.qs.indexOf(q) < 0 && PF.qs.length < 5) {
+                    PF.qs.push(q);
+                    pf();
+                } else if (q && PF.qs.length >= 5) {
+                    toast("Choose up to 5 screening questions.");
+                }
+                return;
+            }
             if (e.target && e.target.id === "cin" && e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 const v = e.target.value.trim();
@@ -4406,10 +4588,12 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             t.classList.add("o");
             const ms = durationMs || (t.querySelector("[data-ap-undo], .nm-toast-undo") ? 5000 : 2600);
             toast.t = setTimeout(function () { t.classList.remove("o"); }, ms);
+            toastTimer = toast.t;
         }
+        showEngineToast = toast;
         function cfm(t, p, ok, dg, fn) {
             if (disposed)
-                return; $("cfb").parentNode.className = "cfm"; $("cfb").innerHTML = sanitizeRenderedHtml('<h3>' + esc(t) + '</h3><p>' + p + '</p><div class="r"><button class="ghb" data-cf="no" style="height:46px">Cancel</button><button class="msgb' + (dg ? ' dg' : '') + '" data-cf="ok" style="height:46px;padding:0 22px;width:auto">' + ok + '</button></div>'); cfm.fn = fn; $("cfo").classList.add("o"); setTimeout(function () {
+                return; if (typeof rememberModalFocus === "function") rememberModalFocus(); $("cfb").parentNode.className = "cfm"; $("cfb").innerHTML = sanitizeRenderedHtml('<h3>' + esc(t) + '</h3><p>' + p + '</p><div class="r"><button class="ghb" data-cf="no" style="height:46px">Cancel</button><button class="msgb' + (dg ? ' dg' : '') + '" data-cf="ok" style="height:46px;padding:0 22px;width:auto">' + ok + '</button></div>'); cfm.fn = fn; $("cfo").classList.add("o"); scheduleTimer(function () {
                     const f = $("cfb").querySelector("button"); if (f)
                         try { f.focus({ preventScroll: true }); } catch { f.focus(); }
                 }, 60);
@@ -4432,8 +4616,10 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 button.disabled = true;
             try {
                 let savedStatus = "pending_verification";
+                let usedUpdateBranch = false;
                 if (p.draftListingId) {
                     await updateListingBackend(p.draftListingId, Object.assign({}, p, { submitForReview: true }));
+                    usedUpdateBranch = true;
                     toast("Listing submitted for review");
                 }
                 else if (p.edit != null && MY[p.edit]) {
@@ -4445,8 +4631,10 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         savedStatus = created && created.status || savedStatus;
                         toast("Listing submitted. Publication depends on review and availability.");
                     } else {
-                        const needsReview = existing.st === "Draft" || existing.st === "Rejected";
+                        const residenceChanged = Boolean(p.isLiveInRoom) !== Boolean(existing.f && existing.f.isLiveInRoom);
+                        const needsReview = existing.st === "Draft" || existing.st === "Rejected" || existing.st === "Pending verification" || residenceChanged;
                         await updateListingBackend(existing.id, Object.assign({}, p, { submitForReview: needsReview }));
+                        usedUpdateBranch = true;
                         savedStatus = needsReview ? "pending_verification" : ((existing.f && existing.f.status) || (existing.st === "Active" ? "active" : "pending_verification"));
                         toast(needsReview ? "Listing submitted for review" : "Listing updated");
                     }
@@ -4457,21 +4645,32 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     savedStatus = created && created.status || savedStatus;
                     toast("Listing submitted. Publication depends on review and availability.");
                 }
-                const syncedQuiz = Object.assign({}, (currentProfile && currentProfile.quizAnswers) || {});
-                let quizDirty = false;
-                if (p.lf && Array.isArray(p.lf)) {
-                    if (p.lf.includes("Vegetarian") && !syncedQuiz.diet) { syncedQuiz.diet = "veg"; syncedQuiz.food_pref = "veg"; quizDirty = true; }
-                    if (p.lf.includes("Non-smoker") && !syncedQuiz.smoke) { syncedQuiz.smoke = "never"; syncedQuiz.smoking = "never"; quizDirty = true; }
-                    if (p.lf.includes("Early riser") && !syncedQuiz.sleep) { syncedQuiz.sleep = "before_10"; syncedQuiz.sleep_time = "before_10"; quizDirty = true; }
-                    if (p.lf.includes("Night owl") && !syncedQuiz.sleep) { syncedQuiz.sleep = "after_12"; syncedQuiz.sleep_time = "after_12"; quizDirty = true; }
-                }
-                if (p.gd && p.gd !== "Any" && !syncedQuiz.roommate_gender) {
-                    syncedQuiz.roommate_gender = p.gd;
-                    quizDirty = true;
-                }
-                if (quizDirty && authUser) {
-                    updateUserProfileBackend({ quizAnswers: syncedQuiz }).catch(function () { });
-                    if (currentProfile) currentProfile.quizAnswers = syncedQuiz;
+                if (p.isLiveInRoom === true && authUser) {
+                    const syncedQuiz = Object.assign({}, (currentProfile && currentProfile.quizAnswers) || {});
+                    const syncedPersonal = Object.assign({}, (currentProfile && currentProfile.personalLifestyle && currentProfile.personalLifestyle.answers) || {});
+                    let quizDirty = false;
+                    if (p.lf && Array.isArray(p.lf)) {
+                        if (p.lf.includes("Vegetarian") && !syncedQuiz.diet) { syncedQuiz.diet = "Vegetarian"; syncedQuiz.food_pref = "veg"; syncedPersonal.diet = "veg"; quizDirty = true; }
+                        if (p.lf.includes("Non-smoker") && !syncedQuiz.smoke) { syncedQuiz.smoke = "Non-smoker"; syncedQuiz.smoking = "never"; syncedPersonal.smoking = "never"; quizDirty = true; }
+                        if (p.lf.includes("Early riser") && !syncedQuiz.sleep) { syncedQuiz.sleep = "Early riser"; syncedQuiz.sleep_time = "before_10"; syncedPersonal.sleep = "early"; quizDirty = true; }
+                        if (p.lf.includes("Night owl") && !syncedQuiz.sleep) { syncedQuiz.sleep = "Night owl"; syncedQuiz.sleep_time = "after_12"; syncedPersonal.sleep = "late"; quizDirty = true; }
+                        if (p.lf.includes("No parties") && !syncedQuiz.guests) { syncedQuiz.guests = "Rarely"; syncedPersonal.guests = "rarely"; quizDirty = true; }
+                        if (p.lf.includes("Pet friendly") && !syncedQuiz.pets) { syncedQuiz.pets = "yes"; syncedPersonal.petsOwnership = syncedPersonal.petsOwnership || "none"; quizDirty = true; }
+                    }
+                    if (p.gd && p.gd !== "Any" && !syncedQuiz.roommate_gender) {
+                        syncedQuiz.roommate_gender = p.gd.toLowerCase();
+                        quizDirty = true;
+                    }
+                    if (quizDirty) {
+                        updateUserProfileBackend({
+                            quizAnswers: syncedQuiz,
+                            personalLifestyle: { version: 1, answers: syncedPersonal },
+                        }).catch(function () { });
+                        if (currentProfile) {
+                            currentProfile.quizAnswers = syncedQuiz;
+                            currentProfile.personalLifestyle = { version: 1, answers: syncedPersonal };
+                        }
+                    }
                 }
                 p.savedStatus = savedStatus;
                 p.pub = 1;
@@ -4496,17 +4695,15 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const itemIndex = MY.indexOf(item);
             const raw = item.f || {};
             const f = pf0();
-            if (typeof raw.isLiveInRoom === "boolean")
-                f.isLiveInRoom = raw.isLiveInRoom;
-            else
-                delete f.isLiveInRoom;
+            f.isLiveInRoom = Boolean(raw.isLiveInRoom);
             f.title = raw.title || item.t || "";
             f.loc = raw.locality || item.loc || "";
             f.city = raw.city || item.city || (currentProfile && currentProfile.city) || S.city || "Bengaluru";
             f.rent = String(raw.partnerShare || raw.monthlyRent || raw.totalRent || item.rent || "");
             f.dep = String(raw.deposit !== undefined && raw.deposit !== null ? raw.deposit : "");
             f.ph = (Array.isArray(raw.images) && raw.images.length > 0) ? raw.images.slice() : (Array.isArray(raw.ph) ? raw.ph.slice() : (item.photo ? [item.photo] : []));
-            f.type = raw.roomType || raw.type || (raw.flatType && String(raw.flatType).toLowerCase().includes("pg") ? "PG / Coliving" : "Private room");
+            const rawRoomType = raw.roomType || raw.type || (raw.flatType && String(raw.flatType).toLowerCase().includes("pg") ? "PG / Coliving" : (raw.partnersNeeded === 0 ? "Full flat" : "Private room"));
+            f.type = rawRoomType === "Entire flat" ? "Full flat" : rawRoomType;
             f.bhk = raw.flatType || raw.bhk || "";
             f.desc = raw.description || raw.desc || "";
             f.av = raw.availableFrom || raw.av || "";
@@ -4521,6 +4718,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             f.er = {};
             f.s = 4;
             PF = f;
+            rememberModalFocus();
             setPfOpenState(true);
             pf();
         }
@@ -4554,6 +4752,11 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 render();
             }
             else if (d.la) {
+                if (d.la === "profile") {
+                    S.nav = "profile";
+                    go("edit");
+                    return;
+                }
                 const k = +d.q, x = (MY[k] || MY.find(function (m) { return m && m.id === d.q; }));
                 if (d.la == "edit")
                     oed(d.q !== undefined ? d.q : k);
@@ -4667,7 +4870,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     }
                 }
                 else if (d.la == "shr") {
-                    const shareUrl = window.location.origin + '/explore?place=' + encodeURIComponent(x.id || x.t);
+                    const shareUrl = window.location.origin + '/explore?room=' + encodeURIComponent(x.id || x.t);
                     if (navigator.clipboard && navigator.clipboard.writeText) {
                         navigator.clipboard.writeText(shareUrl).then(function () {
                             toast("Listing link copied to clipboard!");
@@ -4691,6 +4894,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             else if (d.cf) {
                 $("cfo").classList.remove("o");
+                restoreModalFocus();
                 if (d.cf == "ok" && cfm.fn)
                     cfm.fn();
             }
@@ -4847,7 +5051,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 canonicalScore = APPLICATION_MATCH[targetListingId + ":" + uid].score;
             }
             if (canonicalScore === null) canonicalScore = resolvePersonContextMatchScore(uid, null, targetListingId);
-            const scoreNum = (typeof canonicalScore === "number" && canonicalScore > 0) ? canonicalScore : 82;
+            const scoreNum = (typeof canonicalScore === "number" && canonicalScore > 0) ? canonicalScore : null;
 
             const timeStr = "Today";
             const subText = listingTitle ? (listingTitle + " · " + sub) : sub;
@@ -4861,7 +5065,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '</div>' +
                 '<div class="req-compact-sub">' + esc(subText) + '</div>' +
                 '</div>' +
-                '<span class="req-compact-score">' + scoreNum + '%</span>' +
+                (scoreNum !== null ? '<span class="req-compact-score">' + scoreNum + '%</span>' : '') +
                 '</button>';
         }
         function renderRequestDetailPane(conn) {
@@ -4886,9 +5090,12 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (canonicalScore === null && !targetListingId && typeof conn.matchScore === "number" && Number.isFinite(conn.matchScore) && conn.matchScore > 0) {
                 canonicalScore = conn.matchScore;
             }
-            const scoreNum = (typeof canonicalScore === "number" && canonicalScore > 0) ? canonicalScore : 82;
+            const scoreNum = (typeof canonicalScore === "number" && canonicalScore > 0) ? canonicalScore : null;
+            const compatReasons = (Array.isArray(conn.matchReasons) && conn.matchReasons.length > 0)
+                ? conn.matchReasons
+                : ((targetListingId && uid && APPLICATION_MATCH[targetListingId + ":" + uid] && Array.isArray(APPLICATION_MATCH[targetListingId + ":" + uid].reasons)) ? APPLICATION_MATCH[targetListingId + ":" + uid].reasons : []);
             const verified = Boolean(person && person[6]);
-            const moveInDate = conn.moveIn || (person && person[5] && person[5] !== "Not provided" && person[5] !== "Flexible" ? person[5] : "Immediately");
+            const moveInDate = conn.moveIn || (person && person[5] && person[5] !== "Not provided" && person[5] !== "Flexible" ? person[5] : "Flexible");
             const noteText = conn.note || (conn.intro || "");
             const answersObj = conn.screeningAnswers || {};
             const answerEntries = Object.entries(answersObj).filter(function (kv) { return String(kv[1] || '').trim().length > 0; });
@@ -4920,7 +5127,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 (verified ? '<span class="cx-badge st-selected">Verified</span>' : '<span class="cx-badge st-pending">ID Pending</span>') +
                 '</div>' +
                 '<p class="req-pane-meta">' + esc(sub) + '</p>' +
-                '<div class="req-pane-score"><span class="badge-sparkle">✨</span> <strong>' + scoreNum + '% Match</strong> · High compatibility</div>' +
+                '<div class="req-pane-score">' + (scoreNum !== null
+                    ? ('<strong>' + scoreNum + '% Match</strong> · ' + (scoreNum >= 75 ? 'Great compatibility' : scoreNum >= 50 ? 'Good compatibility' : 'Moderate compatibility'))
+                    : '<span>Match score pending profile details</span>') + '</div>' +
                 '</div>' +
                 '</div>';
 
@@ -4948,16 +5157,15 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     '</div>';
             }
 
-            pane += '<div class="req-pane-card">' +
-                '<div class="req-pane-card-title">Match Compatibility Factors</div>' +
-                '<div class="req-pane-factors">' +
-                '<div class="req-factor"><span>Budget</span><strong>Aligned</strong></div>' +
-                '<div class="req-factor"><span>Cleanliness</span><strong>High Standard</strong></div>' +
-                '<div class="req-factor"><span>Quiet Hours</span><strong>Compatible</strong></div>' +
-                '<div class="req-factor"><span>Lifestyle</span><strong>Great Fit</strong></div>' +
-                '</div>' +
-                '</div>' +
-                '</div>';
+            if (compatReasons.length > 0) {
+                pane += '<div class="req-pane-card">' +
+                    '<div class="req-pane-card-title">Match Compatibility Highlights</div>' +
+                    '<ul class="req-pane-reasons" style="margin:8px 0 0;padding-left:18px">' +
+                    compatReasons.slice(0, 4).map(function (rs) { return '<li>' + esc(rs) + '</li>'; }).join('') +
+                    '</ul>' +
+                    '</div>';
+            }
+            pane += '</div>';
 
             if (kind === "received") {
                 pane += '<div class="req-detail-dock">' +
@@ -5082,7 +5290,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const x = RM.find(function (m) { return m && m[9] === c.p; }) || [c.otherName ? c.otherName.slice(0, 2) : "RM", c.otherName || "Member", "", "", "", "", c.otherVerified ? 1 : 0, null, [], c.p, c.otherAvatar || "", "Any"];
             const verified = Boolean(x[6] || c.otherVerified);
             const info = resolveThreadListing(c);
-            const resolvedMatch = (typeof c.liveMatchScore === "number" && Number.isFinite(c.liveMatchScore) && c.liveMatchScore > 0) ? c.liveMatchScore : 84;
+            const resolvedMatch = (typeof c.liveMatchScore === "number" && Number.isFinite(c.liveMatchScore) && c.liveMatchScore > 0) ? c.liveMatchScore : null;
             return '<aside class="nm-contact-col">' +
                 '<div class="nm-contact-hd"><span>Profile Details</span><button class="icon-tool-btn" data-toggle-profile-panel="1" title="Close" aria-label="Close panel">✕</button></div>' +
                 '<div class="nm-contact-content">' +
@@ -5094,7 +5302,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '</div>' +
                 '<div style="background:var(--sunk);padding:12px 14px;border-radius:14px;display:flex;justify-content:space-between;align-items:center">' +
                 '<span style="font-size:13px;font-weight:600">Compatibility</span>' +
-                '<span style="font-size:14px;font-weight:700;color:#12B76A">' + resolvedMatch + '% Match</span>' +
+                '<span style="font-size:14px;font-weight:700;color:' + (resolvedMatch !== null ? 'var(--ok)' : 'var(--ink2)') + '">' + (resolvedMatch !== null ? resolvedMatch + '% Match' : 'Score pending') + '</span>' +
                 '</div>' +
                 (info ? '<div style="border:1px solid var(--line);padding:12px 14px;border-radius:14px;display:flex;flex-direction:column;gap:4px">' +
                     '<span style="font-size:11.5px;font-weight:700;text-transform:uppercase;color:var(--ink2)">Listing Context</span>' +
@@ -5147,11 +5355,11 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 });
                 if (S.req85Only) {
                     recv = recv.filter(function (c) {
-                        const score = (typeof c.matchScore === "number" && c.matchScore > 0) ? c.matchScore : 82;
+                        const score = (typeof c.matchScore === "number" && c.matchScore > 0) ? c.matchScore : 0;
                         return score >= 85;
                     });
                     sent = sent.filter(function (c) {
-                        const score = (typeof c.matchScore === "number" && c.matchScore > 0) ? c.matchScore : 82;
+                        const score = (typeof c.matchScore === "number" && c.matchScore > 0) ? c.matchScore : 0;
                         return score >= 85;
                     });
                 }
@@ -5522,7 +5730,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         }
         // Notification x is trusted formatter output: static markup with escaped title/body.
         function nw() {
-            let un = NT.filter(function (x) { return !x.r; }).length, L = NT.filter(function (x) { return !S.nf || !x.r; }), ic = { req: IC.usr, msg: IC.chat, match: IS.spk, app: IC.home, ver: IS.ver, safe: IC.sh }, h = '<div class="nw"><div class="nh"><h1>Notifications</h1>' + '<div style="display:flex;gap:8px;flex-wrap:wrap">' + (un ? '<button class="ghb" data-mar="1">Mark all as read</button>' : '') + '<button class="ghb" data-ns="1">Settings</button></div></div>';
+            let un = NT.filter(function (x) { return !x.r; }).length, L = NT.filter(function (x) { return !S.nf || !x.r; }), ic = { req: IC.usr, msg: IC.chat, match: IS.spk, app: IC.home, ver: IS.ver, safe: IC.sh }, h = '<div class="nw"><div class="nh"><div class="nw-sub" style="color:var(--ink2);font-size:14.5px">Requests, applications, and activity updates</div>' + '<div style="display:flex;gap:8px;flex-wrap:wrap">' + (un ? '<button class="ghb" data-mar="1">Mark all as read</button>' : '') + '<button class="ghb" data-ns="1">Settings</button></div></div>';
             if (S.eb)
                 h += '<div class="ebn"><span class="ni">' + IC.chat + '</span><div><b>Get important updates by email</b><span>Connection requests and new messages, even when you are away.</span></div><button class="msgb" data-eb="on" style="height:40px;width:auto;padding:0 18px"><em>Turn on</em></button><button class="x2" data-eb="x" aria-label="Dismiss">×</button></div>';
             h += '<div class="cf" style="padding:0 0 8px"><button class="chip" data-nfl="0" aria-pressed="' + (S.nf == 0) + '">All</button><button class="chip" data-nfl="1" aria-pressed="' + (S.nf == 1) + '">Unread' + (un ? ' · ' + un : '') + '</button></div>';
@@ -5783,7 +5991,10 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     return;
                 }
                 b.disabled = true;
-                updateConnectionStatusBackend(connId, act).then(function (res) {
+                const connReqPromise = act === "withdrawn"
+                    ? withdrawConnectionRequestBackend(connId)
+                    : updateConnectionStatusBackend(connId, act);
+                connReqPromise.then(function (res) {
                     LIVE_CONNS.received = (LIVE_CONNS.received || []).filter(function (c) { return c.id !== connId; });
                     if (act === "accepted") {
                         LIVE_CONNS.accepted = (LIVE_CONNS.accepted || []).filter(function (c) { return c.id !== connId; }).concat([{ id: connId, fromUserId: peerUid, toUserId: authUser ? authUser.uid : "", status: "accepted" }]);
@@ -5899,7 +6110,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     return;
                 }
                 b.disabled = true;
-                updateConnectionStatusBackend(connectionId, d.na == "Accepted" ? "accepted" : "rejected").then(function () { toast(d.na == "Accepted" ? "Connection accepted" : "Request declined"); }).catch(function (error) { toast(error.message || "Could not update request."); }).finally(function () { b.disabled = false; });
+                updateConnectionStatusBackend(connectionId, d.na == "Accepted" ? "accepted" : "rejected").then(function () { if (n2) n2.done = d.na; render(); toast(d.na == "Accepted" ? "Connection accepted" : "Request declined"); }).catch(function (error) { toast(error.message || "Could not update request."); }).finally(function () { b.disabled = false; });
             }
         });
         addDocListener("input", function (e) {
@@ -5915,18 +6126,14 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     l.innerHTML = sanitizeRenderedHtml(cl());
             }
         });
-        addDocListener("keydown", function (e) {
-            if (e.target.id == "cin" && e.key == "Enter" && e.target.value.trim()) {
-                e.preventDefault();
-                snd(e.target.value.trim());
-            }
-        });
         addDocListener("change", function (e) {
             if (e.target.id == "cfile" && e.target.files[0]) {
+                const file = e.target.files[0];
+                e.target.value = "";
                 const c = CH[S.cid];
                 if (!c)
                     return;
-                uploadChatImageBackend(c.id, e.target.files[0]).then(function (path) { return snd("", path); }).catch(function (error) { toast(error.message || "Upload failed"); });
+                uploadChatImageBackend(c.id, file).then(function (path) { return snd("", path); }).catch(function (error) { toast(error.message || "Upload failed"); });
             }
         });
         function cl2(o) { return JSON.parse(JSON.stringify(o)); }
@@ -5951,22 +6158,32 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             em: (currentProfile && currentProfile.email) || (authUser && authUser.email) || "",
             phn: (currentProfile && currentProfile.phone) || (authUser && authUser.phoneNumber) || ""
         };
-        const defaultMinBudget = (currentProfile && currentProfile.budgetMin) ? Number(currentProfile.budgetMin) : 10000;
-        const defaultMaxBudget = (currentProfile && currentProfile.budget) ? Number(currentProfile.budget) : (defaultMinBudget > 25000 ? defaultMinBudget + 15000 : 35000);
+        const normalizePrefRoomType = function (rt) { return rt === "Entire flat" ? "Full flat" : rt; };
+        const initHp = (currentProfile && currentProfile.housingPreferences) || {};
+        const initMinRaw = (initHp.budgetMin !== undefined && initHp.budgetMin !== null) ? initHp.budgetMin : (currentProfile && currentProfile.budgetMin);
+        const initMaxRaw = (initHp.budgetMax !== undefined && initHp.budgetMax !== null) ? initHp.budgetMax : (currentProfile && currentProfile.budget);
+        const defaultMinBudget = initMinRaw ? Number(initMinRaw) : 10000;
+        const defaultMaxBudget = initMaxRaw ? Number(initMaxRaw) : (defaultMinBudget > 25000 ? defaultMinBudget + 15000 : 35000);
+        const initV2Ans = (currentProfile && currentProfile.personalLifestyle && currentProfile.personalLifestyle.answers) || (currentProfile && currentProfile.preferencesV2 && currentProfile.preferencesV2.answers) || null;
+        const initLocalities = Array.isArray(initHp.preferredLocalities) && initHp.preferredLocalities.length ? initHp.preferredLocalities : ((currentProfile && currentProfile.localities) || []);
+        const initRoomTypes = Array.isArray(initHp.preferredRoomTypes) && initHp.preferredRoomTypes.length ? initHp.preferredRoomTypes : ((currentProfile && currentProfile.preferredRoomTypes) || []);
         let PR = {
             city: (currentProfile && currentProfile.city) || "",
             name: (currentProfile && currentProfile.name) || (authUser && (authUser.displayName || authUser.email?.split('@')[0])) || "",
+            bio: (currentProfile && currentProfile.bio) || "",
             b: [defaultMinBudget, defaultMaxBudget],
-            areas: (currentProfile && currentProfile.localities) ? currentProfile.localities.slice() : [],
-            mv: (currentProfile && currentProfile.moveInDate) || "",
-            types: (currentProfile && currentProfile.preferredRoomTypes) ? currentProfile.preferredRoomTypes.slice() : [],
-            gd: (currentProfile && currentProfile.roommateGenderPreference) || "Any",
+            areas: initLocalities.slice(),
+            mv: (initHp.moveInTimeline || (currentProfile && (currentProfile.moveInTimeline || currentProfile.moveInDate))) || "",
+            types: initRoomTypes.map(normalizePrefRoomType),
+            gd: (currentProfile && (currentProfile.roommateGenderPreference || (currentProfile.desiredRoommatePreferences && currentProfile.desiredRoommatePreferences.gender))) || "Any",
             ug: (currentProfile && currentProfile.gender) || "",
-            diet: mapExistingTrait("diet", currentProfile && currentProfile.quizAnswers),
-            smoke: mapExistingTrait("smoke", currentProfile && currentProfile.quizAnswers),
-            pets: mapExistingTrait("pets", currentProfile && currentProfile.quizAnswers),
-            sleep: mapExistingTrait("sleep", currentProfile && currentProfile.quizAnswers),
-            teamUpVisibility: (currentProfile && currentProfile.roommateDiscoveryEnabled === true && resolveUserHousingIntent(currentProfile).activeIntents.indexOf("team_up") > -1) ? "Show me in Roommates" : ((currentProfile && currentProfile.roommateDiscoveryEnabled === false) ? "Rooms only (keep hidden)" : ""),
+            diet: mapExistingTrait("diet", currentProfile && currentProfile.quizAnswers, initV2Ans),
+            smoke: mapExistingTrait("smoke", currentProfile && currentProfile.quizAnswers, initV2Ans),
+            pets: mapExistingTrait("pets", currentProfile && currentProfile.quizAnswers, initV2Ans),
+            sleep: mapExistingTrait("sleep", currentProfile && currentProfile.quizAnswers, initV2Ans),
+            guests: mapExistingTrait("guests", currentProfile && currentProfile.quizAnswers, initV2Ans) || (currentProfile && currentProfile.householdExpectations && currentProfile.householdExpectations.guestPolicy) || "",
+            clean: mapExistingTrait("clean", currentProfile && currentProfile.quizAnswers, initV2Ans) || (currentProfile && currentProfile.householdExpectations && currentProfile.householdExpectations.cleanlinessPolicy) || "",
+            teamUpVisibility: (searchParams.get('intent') === 'team_up' || (currentProfile && currentProfile.roommateDiscoveryEnabled !== false && resolveUserHousingIntent(currentProfile).activeIntents.indexOf("team_up") > -1)) ? "Show me in Roommates" : ((currentProfile && currentProfile.roommateDiscoveryEnabled === false) ? "Rooms only (keep hidden)" : ""),
             w: { smoke: 0, diet: 0, sleep: 0, guests: 0, clean: 0, pets: 0 }
         };
         const TG = { vis: currentProfile?.roommateDiscoveryEnabled === true ? "discoverable" : "hidden", bud: 1, broadcasts: currentProfile?.notificationPreferences?.broadcasts !== false };
@@ -6003,10 +6220,11 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const b = DR ? DR : PR;
             return D.filter(function (d) {
                 const roomCity = d[21] && d[21].city ? d[21].city : "";
-                const cityOk = !b.city || !roomCity || roomCity.toLowerCase() === b.city.toLowerCase();
+                const cityOk = !b.city || !roomCity || areSameCityAlias(roomCity.toLowerCase(), b.city.toLowerCase());
                 const budgetOk = d[3] >= ((b.b && b.b[0]) || 0) && d[3] <= ((b.b && b.b[1]) || 999999);
                 const areaOk = !b.areas || !b.areas.length || b.areas.indexOf(d[2]) > -1;
-                const typeOk = !b.types || !b.types.length || b.types.indexOf(d[7]) > -1;
+                const normTypes = (b.types || []).map(normalizeRoomTypeLabel);
+                const typeOk = !normTypes.length || normTypes.indexOf(normalizeRoomTypeLabel(d[7])) > -1;
                 return cityOk && budgetOk && areaOk && typeOk;
             }).length;
         }
@@ -6112,6 +6330,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             return '<h1>Edit profile</h1><div class="sub3">This is what people see when they open your profile.</div><div class="cd"><div class="phd">' + avm(d) + '<div><label for="efile" class="ghb" style="cursor:pointer" role="button"><input type="file" id="efile" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none">Change photo</label>' + (d.ph ? ' <button class="ghb" data-rph="1">Remove</button>' : '') + '<div class="hp" style="margin-top:8px">A clear face photo builds trust.</div></div></div></div>' +
                 '<div class="cd">' + ff("n", "Full name", '<div class="pin"><input id="ed-n" aria-label="Full name" value="' + esc(d.n || '') + '" placeholder="Your name"></div>') + ff("job", "What do you do?", '<div class="pin"><input id="ed-job" value="' + esc(d.job || '') + '" placeholder="e.g. Product manager"></div>') + ff("city", "City", '<div class="pin"><input id="ed-city" aria-label="City" value="' + esc(d.city || '') + '" placeholder="Your city" maxlength="64"></div>') + ff("area", "Locality", '<div class="pin"><input id="ed-area" aria-label="Locality" value="' + esc(d.area || '') + '" placeholder="Your locality" maxlength="128"></div>') + ff("bio", "About you", '<textarea class="tx" id="ed-bio" placeholder="A few lines about how you live">' + esc(d.bio || '') + '</textarea><div class="hp"><span id="bc">' + esc((d.bio || '').length) + '</span>/280</div>') + '</div>' +
                 intentCardsHtml +
+                (!isLandlord ? discoverySectionHtml : '') +
                 '<div class="cd"><h3>Lifestyle</h3><div class="s2">Used to calculate your match with rooms and roommates.</div>' + [["diet", "Diet", HABIT_OPTIONS.diet], ["smoke", "Smoking", HABIT_OPTIONS.smoke], ["sleep", "Sleep", HABIT_OPTIONS.sleep], ["pets", "Pets", HABIT_OPTIONS.pets], ["guests", "Guests", HABIT_OPTIONS.guests], ["clean", "Cleanliness", HABIT_OPTIONS.clean]].map(function (q) { return ff(q[0], q[1], chp(q[0], q[2])); }).join("") + '</div>' + sv();
         }
         function acV() {
@@ -6122,9 +6341,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const isHost = Boolean(MY && MY.length > 0);
             let statusBanner = '';
             if (isApproved) {
-                statusBanner = '<div class="cd" style="background:#e4f5ee;border-color:transparent">' +
-                    '<div class="rw" style="border:0;padding:0"><i class="ni g" style="background:#fff">' + IS.ver + '</i>' +
-                    '<div><b>Identity document reviewed</b><small style="color:var(--ink)">' +
+                statusBanner = '<div class="cd nm-status-banner is-approved">' +
+                    '<div class="rw" style="border:0;padding:0"><i class="ni g">' + IS.ver + '</i>' +
+                    '<div><b>Identity document reviewed</b><small>' +
                     (isHost
                         ? 'Your submitted identity document passed manual review. Your room listings are now active and published to discovery.'
                         : 'Your submitted identity document passed manual review. Your profile now features the Verified badge across roommate discovery.') +
@@ -6137,9 +6356,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     '</div>';
             }
             else if (isPending) {
-                statusBanner = '<div class="cd" style="background:#fff4e5;border-color:transparent">' +
-                    '<div class="rw" style="border:0;padding:0"><i class="ni" style="background:#fff">' + IC.sh + '</i>' +
-                    '<div><b>Verification Under Review</b><small style="color:var(--ink)">' +
+                statusBanner = '<div class="cd nm-status-banner is-pending">' +
+                    '<div class="rw" style="border:0;padding:0"><i class="ni">' + IC.sh + '</i>' +
+                    '<div><b>Verification Under Review</b><small>' +
                     (isHost
                         ? 'Your document has been submitted and is currently being reviewed by our moderation team. Your listings will automatically be activated once verified.'
                         : 'Your document has been submitted and is currently being reviewed by our moderation team. Your profile will receive the Verified trust badge once reviewed.') +
@@ -6152,20 +6371,20 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     '</div>';
             }
             else if (isRejected) {
-                statusBanner = '<div class="cd" style="background:#fde8e8;border-color:transparent">' +
-                    '<div class="rw" style="border:0;padding:0"><i class="ni" style="background:#fff;color:var(--err)">✕</i>' +
-                    '<div><b style="color:var(--err)">Verification Rejected</b><small style="color:var(--ink)">' + (rejReason ? 'Reason: ' + esc(rejReason) : 'The submitted document could not be verified.') + ' You may re-submit a clear document below to complete verification.</small></div></div>' +
+                statusBanner = '<div class="cd nm-status-banner is-rejected">' +
+                    '<div class="rw" style="border:0;padding:0"><i class="ni is-err">✕</i>' +
+                    '<div><b class="is-err-title">Verification Rejected</b><small>' + (rejReason ? 'Reason: ' + esc(rejReason) : 'The submitted document could not be verified.') + ' You may re-submit a clear document below to complete verification.</small></div></div>' +
                     '</div>';
             }
             let formHtml = '';
             if (!isApproved && !isPending) {
                 formHtml = '<div class="cd">' +
-                    '<div style="background:#fff4e5;border:1px solid #ffd8a8;border-radius:12px;padding:14px 16px;margin-bottom:18px;display:flex;gap:12px;align-items:center">' +
-                    '<svg style="width:22px;height:22px;fill:#f0541e;flex-shrink:0" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>' +
-                    '<div style="font-size:13.5px;color:#495057;line-height:1.45">' +
+                    '<div class="nm-verify-callout">' +
+                    '<svg style="width:22px;height:22px;fill:var(--brand);flex-shrink:0" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>' +
+                    '<div class="nm-verify-callout-copy">' +
                     (isHost
-                        ? '<b style="color:#d9480f">Required to publish room listings:</b> Complete verification below so your room listing can be reviewed and published to discovery.'
-                        : '<b style="color:#d9480f">Trust badge for roommates:</b> Complete verification below to display a verified badge on your profile and boost trust with hosts and flatmates.') +
+                        ? '<b>Required to publish room listings:</b> Complete verification below so your room listing can be reviewed and published to discovery.'
+                        : '<b>Trust badge for roommates:</b> Complete verification below to display a verified badge on your profile and boost trust with hosts and flatmates.') +
                     '</div>' +
                     '</div>' +
                     '<h3>Submit Government ID for Verification</h3>' +
@@ -6226,23 +6445,27 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '<button type="button" class="ghb" data-add-area="1">Add area</button>' +
                 '</div>';
             const returnTarget = getSafeReturnDestination(searchParams.get('returnTo'));
+            const intentMode = searchParams.get('intent');
+            const isTeamUpFlow = intentMode === 'team_up' || (returnTarget && returnTarget.indexOf('tab=roommates') > -1);
+            const isDualFlow = intentMode === 'both';
+            const backLabel = isTeamUpFlow ? '← Back to roommates' : '← Back to rooms';
             const calibrated = isProfileCalibrated();
             const topBanner = returnTarget
                 ? '<div class="ob-banner" style="margin-bottom:16px">' +
-                '<div class="ob-banner-t"><b>' + (calibrated ? 'Refine your match criteria' : 'Quick Matching Setup (~30 sec)') + '</b><span>Save your city, areas, budget &amp; habits below and we will take you straight back to ranked room matches.</span></div>' +
-                '<button type="button" class="ghb" data-prefs-back="1">← Back to rooms</button>' +
+                '<div class="ob-banner-t"><b>' + (calibrated ? 'Refine your match criteria' : isTeamUpFlow ? 'Quick Team-Up Setup (~30 sec)' : isDualFlow ? 'Step 1 of 2 · Room Search Setup' : 'Quick Matching Setup (~30 sec)') + '</b><span>' + (isTeamUpFlow ? 'Set your city, budget, habits &amp; short intro below to appear in Roommates and match with compatible partners.' : isDualFlow ? 'Set your room search preferences first. You can post your own place anytime with + Post a room.' : 'Save your city, areas, budget &amp; habits below and we will take you straight back to ranked room matches.') + '</span></div>' +
+                '<button type="button" class="ghb" data-prefs-back="1">' + backLabel + '</button>' +
                 '</div>'
                 : (calibrated
                     ? '<div class="ob-banner" style="margin-bottom:16px;background:rgba(18,128,92,.07);border-color:rgba(18,128,92,.25)">' +
                     '<div class="ob-banner-t"><b>Personalized matching is active</b><span>Rooms and roommates are ranked live using your saved preferences below.</span></div>' +
-                    '<button type="button" class="ob-banner-btn" data-prefs-back="1">Browse matches →</button>' +
+                    '<button type="button" class="ob-banner-btn" data-prefs-back="1">' + (isTeamUpFlow ? 'Browse roommates →' : 'Browse matches →') + '</button>' +
                     '</div>'
                     : '');
             return '<h1>Matching preferences</h1><div class="sub3">Tell us what you are looking for. Your match scores update automatically.</div>' + topBanner + hostNotice + '<div class="cd"><h3>Budget</h3><div class="s2">Monthly rent you are comfortable with.</div><div class="rg2"><div><label>Minimum · <b id="pl0">₹' + budgetMin.toLocaleString("en-IN") + '</b></label><input type="range" id="pb0" min="5000" max="' + sliderMax + '" step="1000" value="' + esc(budgetMin) + '"></div><div><label>Maximum · <b id="pl1">₹' + budgetMax.toLocaleString("en-IN") + '</b></label><input type="range" id="pb1" min="5000" max="' + sliderMax + '" step="1000" value="' + esc(budgetMax) + '"></div></div>' + (ER.b ? '<div class="er" style="display:block;color:#d92d20;font-size:13.5px;margin-top:6px">' + ER.b + '</div>' : '') + '</div>' +
                 '<div class="cd">' + nameField + cityField + ff("areas", "Preferred areas", areaFieldHtml, "Pick 1 to 3 areas in " + esc(selectedCity) + ".") + ff("types", "Place type", chp("types", ["Private room", "Full flat", "PG / Coliving"], 1)) + ff("mv", "Move-in timeline", chp("mv", ["Immediately", "Within 2 weeks", "Next month", "Flexible"])) + ff("ug", "Your gender", chp("ug", ["Female", "Male", "Non-binary", "Prefer not to say"]), "Used only to score women-only or men-only listings accurately.") + ff("gd", "Roommate gender preference", chp("gd", ["Any", "Female", "Male"])) + '</div>' +
                 '<div class="cd"><h3>Your living habits</h3><div class="s2">Optional lifestyle details that power compatibility scores with flatmates and house rules.</div>' + ff("diet", "Diet", chp("diet", HABIT_OPTIONS.diet)) + ff("smoke", "Smoking", chp("smoke", HABIT_OPTIONS.smoke)) + ff("pets", "Pets", chp("pets", HABIT_OPTIONS.pets)) + ff("sleep", "Sleep schedule", chp("sleep", HABIT_OPTIONS.sleep)) + ff("guests", "Guests", chp("guests", HABIT_OPTIONS.guests)) + ff("clean", "Cleanliness", chp("clean", HABIT_OPTIONS.clean)) + '</div>' +
-                '<div class="cd"><h3>Roommates tab visibility</h3><div class="s2">Choose whether other verified members looking to team up can discover your profile in the Roommates tab.</div>' + ff("teamUpVisibility", "Appear in Roommates", chp("teamUpVisibility", ["Show me in Roommates", "Rooms only (keep hidden)"]), "Turning this on adds Team-Up intent so your profile appears alongside roommates once your profile is active.") + '</div>' +
-                '<div class="hint" style="background:var(--bs)">' + IS.spk + '<div><b id="pmc">' + pm() + ' of ' + esc(D.length) + '</b> loaded rooms fit these preferences right now.</div></div><div class="pr-actions">' + '<button type="button" class="ghb" data-prefs-back="1">← Back to rooms</button>' + '<button type="button" class="msgb" data-sv="1"><em>Save preferences &amp; see matches</em></button></div>';
+                '<div class="cd"><h3>Roommates tab visibility</h3><div class="s2">Choose whether other verified members looking to team up can discover your profile in the Roommates tab.</div>' + ff("teamUpVisibility", "Appear in Roommates", chp("teamUpVisibility", ["Show me in Roommates", "Rooms only (keep hidden)"]), "Turning this on adds Team-Up intent so your profile appears alongside roommates once your profile is active.") + ((d.teamUpVisibility === "Show me in Roommates" && !(currentProfile && currentProfile.bio && currentProfile.bio.trim())) ? ff("prbio", "Short intro bio", '<textarea class="tx" id="pr-bio" maxlength="280" placeholder="A few lines about your routine and what you are looking for in a flatmate">' + esc(d.bio || '') + '</textarea>', "Required to appear in the public Roommates tab.") : '') + '</div>' +
+                '<div class="hint" style="background:var(--bs)">' + IS.spk + '<div>' + (isTeamUpFlow ? 'Your budget, city, areas &amp; habits match you with compatible Team-Up roommates in <b>Roommates</b> (plus <b id="pmc">' + pm() + '</b> rooms you could co-rent).' : '<b id="pmc">' + pm() + ' of ' + esc(D.length) + '</b> loaded rooms fit these preferences right now.') + '</div></div><div class="pr-actions">' + '<button type="button" class="ghb" data-prefs-back="1">' + backLabel + '</button>' + '<button type="button" class="msgb" data-sv="1"><em>' + (isTeamUpFlow ? 'Save &amp; view roommates' : 'Save preferences &amp; see matches') + '</em></button></div>';
         }
         let acS = function () {
             let t = S.st, h = '<h1>Settings</h1><div class="sub3">Your account, privacy and notifications.</div><div class="cf" style="padding:0 0 16px">' + ["Account", "Privacy", "Notifications"].map(function (x, i) { return '<button class="chip" data-st="' + i + '" aria-pressed="' + (t == i) + '">' + x + '</button>'; }).join("") + '</div>';
@@ -6257,7 +6480,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         function ac() {
             if (S.as === "edit" && !DR) DR = cl2(ME);
             if (S.as === "prefs" && !DR) DR = cl2(PR);
-            const isCurrentAdmin = Boolean(authUser && (['mukvr46@gmail.com', 'mrmukeshram111@gmail.com'].includes((authUser.email || '').toLowerCase()) || (currentProfile && (currentProfile.role === 'admin' || currentProfile.isAdmin === true))));
+            const isCurrentAdmin = isAdminAccount(currentProfile);
             const adminButton = isCurrentAdmin ? '<button class="al" data-n="admin" style="color:var(--brand);font-weight:600"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M12 2 4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5z"/></svg>Admin Portal</button>' : '';
             const h = '<div class="ac"><nav class="acn">' + ACS.map(function (a) { return '<button class="al" data-as="' + a[0] + '" aria-current="' + (S.as == a[0]) + '">' + a[2] + a[1] + (a[0] == "verify" ? '<span class="st3' + (ME.ver ? " ok" : "") + '"></span>' : "") + '</button>'; }).join("") + adminButton + '<hr><button class="al" data-so="1">' + P('<path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/>') + 'Sign out</button></nav><div class="acc">' + ACS.map(function (a) { return '<button class="chip" data-as="' + a[0] + '" aria-pressed="' + (S.as == a[0]) + '">' + a[1] + '</button>'; }).join("") + (isCurrentAdmin ? '<button class="chip" data-n="admin" style="color:var(--brand);font-weight:600">Admin Portal</button>' : '') + '</div><div class="acm">' + (S.rs ? '<div class="rb">' + IC.sh + '<div><b>Your account is restricted</b><br>Messaging and posting are paused while we review a report. You can still browse.</div><button data-sup="1">Contact support</button></div>' : '') +
                 (S.as == "profile" ? acP() : S.as == "edit" ? acE() : S.as == "verify" ? acV() : S.as == "prefs" ? acR() : acS()) + '</div></div>';
@@ -6266,7 +6489,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         function go(sec) { S.as = sec; DR = sec == "edit" ? cl2(ME) : sec == "prefs" ? cl2(PR) : null; ER = {}; render(); scrollTo(0, 0); }
         function dlg(h, w, cls) {
             if (disposed)
-                return; $("cfb").innerHTML = sanitizeRenderedHtml(h); $("cfb").parentNode.className = "cfm" + (w ? " w" : "") + (cls ? " " + cls : ""); $("cfb").scrollTop = 0; $("cfb").parentNode.scrollTop = 0; const appDlgBody = $("cfb").querySelector(".app-dlg-b"); if (appDlgBody) appDlgBody.scrollTop = 0; $("cfo").classList.add("o"); setTimeout(function () {
+                return; if (typeof rememberModalFocus === "function") rememberModalFocus(); $("cfb").innerHTML = sanitizeRenderedHtml(h); $("cfb").parentNode.className = "cfm" + (w ? " w" : "") + (cls ? " " + cls : ""); $("cfb").scrollTop = 0; $("cfb").parentNode.scrollTop = 0; const appDlgBody = $("cfb").querySelector(".app-dlg-b"); if (appDlgBody) appDlgBody.scrollTop = 0; $("cfo").classList.add("o"); scheduleTimer(function () {
                     const f = $("cfb").querySelector("input,textarea,button:not([data-cf='no'])") || $("cfb").querySelector("button"); if (f)
                         try { f.focus({ preventScroll: true }); } catch { f.focus(); }
                 }, 60);
@@ -6293,6 +6516,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (S.as === "prefs") {
                 const prCityEl = $("pr-city"); if (prCityEl) DR.city = prCityEl.value;
                 const prNameEl = $("pr-name"); if (prNameEl) DR.name = prNameEl.value;
+                const prBioEl = $("pr-bio"); if (prBioEl) DR.bio = prBioEl.value;
                 return;
             }
             if (S.as !== "edit") return;
@@ -6345,6 +6569,10 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (turnOn && (!DR.activeIntents || DR.activeIntents.length === 0)) {
                     toast("Please select a housing intent first (such as Team Up or Offer a Spare Room).");
                     return;
+                }
+                if (turnOn && DR.activeIntents.indexOf("team_up") === -1 && DR.activeIntents.indexOf("have_room") === -1) {
+                    DR.activeIntents.push("team_up");
+                    toast("Added Team-Up goal so other members can discover you in Roommates.");
                 }
                 DR.discover = turnOn;
                 render();
@@ -6412,17 +6640,19 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (d.m2) {
                     if (!Array.isArray(o[k])) o[k] = [];
                     const i = o[k].indexOf(d.v2);
-                    if (i > -1)
+                    if (i > -1) {
                         o[k].splice(i, 1);
-                    else
+                    }
+                    else {
                         if (S.as === "prefs" && k === "areas" && o[k].length >= 3) {
                             toast("You can pick up to 3 preferred areas.");
                             return;
                         }
-                    o[k].push(d.v2);
+                        o[k].push(d.v2);
+                    }
                 }
                 else
-                    o[k] = (S.as === "prefs" && ["ug", "diet", "smoke", "pets", "sleep"].indexOf(k) > -1 && o[k] === d.v2) ? "" : d.v2;
+                    o[k] = (S.as === "prefs" && ["ug", "diet", "smoke", "pets", "sleep", "guests", "clean"].indexOf(k) > -1 && o[k] === d.v2) ? "" : d.v2;
                 delete ER[k];
                 render();
             }
@@ -6446,6 +6676,12 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         ER.area = "Enter your locality";
                     if (DR.bio.length > 280)
                         ER.bio = "Keep it under 280 characters";
+                    if (DR.discover === true) {
+                        if (!DR.bio || !DR.bio.trim())
+                            ER.bio = "Add a short introduction before making your profile visible in Roommates";
+                        if (!DR.activeIntents || (!DR.activeIntents.includes("team_up") && !DR.activeIntents.includes("have_room")))
+                            DR.activeIntents = (DR.activeIntents || []).concat(["team_up"]);
+                    }
                 }
                 else {
                     if (!DR.b || !Array.isArray(DR.b)) DR.b = [10000, 35000];
@@ -6460,6 +6696,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         ER.areas = "Pick at least one area";
                     else if (DR.areas.length > 3)
                         ER.areas = "Pick at most 3 areas";
+                    if (DR.teamUpVisibility === "Show me in Roommates" && !(currentProfile && currentProfile.bio && currentProfile.bio.trim()) && (!DR.bio || !DR.bio.trim()))
+                        ER.prbio = "Add a short bio so flatmates can discover you";
                 }
                 if (Object.keys(ER).length) {
                     render();
@@ -6473,6 +6711,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     try {
                         if (!editing) { if (draft.teamUpVisibility === "Show me in Roommates") draft.teamUpDiscoverable = true; else if (draft.teamUpVisibility === "Rooms only (keep hidden)") draft.teamUpDiscoverable = false; }
                         payload = editing ? buildProfileEditorUpdate(draft, currentProfile || {}) : buildMatchingPreferencesUpdate(draft, currentProfile || {});
+                        if (!editing && draft.bio && draft.bio.trim()) {
+                            payload.bio = draft.bio.trim();
+                        }
                     }
                     catch (error) {
                         toast(error.message || "Check your profile details.");
@@ -6492,6 +6733,10 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                             if (draft.diet !== undefined) ME.diet = draft.diet;
                             if (draft.smoke !== undefined) ME.smoke = draft.smoke;
                             if (draft.sleep !== undefined) ME.sleep = draft.sleep;
+                            if (draft.pets !== undefined) ME.pets = draft.pets;
+                            if (draft.guests !== undefined) ME.guests = draft.guests;
+                            if (draft.clean !== undefined) ME.clean = draft.clean;
+                            if (payload.bio) ME.bio = payload.bio;
                             if (payload.housingPreferences && Array.isArray(payload.housingPreferences.activeIntents)) ME.activeIntents = payload.housingPreferences.activeIntents.slice();
                             if (typeof payload.roommateDiscoveryEnabled === "boolean") { ME.discover = payload.roommateDiscoveryEnabled; TG.vis = payload.roommateDiscoveryEnabled ? "discoverable" : "hidden"; }
                         }
@@ -6507,9 +6752,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         G.forEach(function (x) { if (x) x[9] = calcPGMatch(x); });
                         void loadPlacesPage(true);
                         void loadRoommatesPage(true);
-                        const returnDest = !editing ? (getSafeReturnDestination(searchParams.get('returnTo')) || '/explore') : null;
+                        const returnDest = !editing ? getSafeReturnDestination(searchParams.get('returnTo')) : null;
                         if (returnDest) {
-                            toast("Preferences saved — Personalized room matches are live!");
+                            toast(returnDest.indexOf('tab=roommates') > -1 ? "Team-Up profile is live in Roommates!" : "Preferences saved — Personalized room matches are live!");
                             try { await refreshProfile(); } catch { }
                             navigate(returnDest);
                             return;
@@ -6540,12 +6785,25 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             else if (d.sw === 'broadcasts' || d.vis) {
                 if (settingsInFlight) return;
-                if (!authUser || !currentProfile) { openAuthModal(); return; }
+                if (!authUser || !currentProfile) {
+                    openAuthModal({
+                        title: 'Sign in to continue',
+                        subtitle: 'Sign in or create an account to update your preferences.',
+                        redirect: currentReturnDestination(),
+                    });
+                    return;
+                }
                 const visibility = d.vis && (d.vis === 'discoverable' || d.vis === 'hidden');
                 if (d.vis && !visibility) return;
                 const visible = d.vis === 'discoverable';
-                if (visibility && visible && !resolveUserHousingIntent(currentProfile).activeIntents.length) {
-                    toast('Choose an active housing intent in Edit profile first.'); return;
+                if (visibility && visible) {
+                    const visIntents = resolveUserHousingIntent(currentProfile).activeIntents;
+                    const canPublish = visIntents.indexOf('team_up') > -1 || visIntents.indexOf('have_room') > -1;
+                    if (!canPublish || !currentProfile.bio || !currentProfile.bio.trim()) {
+                        toast('Add your short intro bio and select Team Up or Offer a Spare Room first.');
+                        go('edit');
+                        return;
+                    }
                 }
                 const enabled = !TG.broadcasts;
                 const update = visibility ? { roommateDiscoveryEnabled: visible } : { 'notificationPreferences.broadcasts': enabled };
@@ -6659,8 +6917,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         S.sim = "";
         function pgl() {
             const q = (S.q || "").toLowerCase().trim();
+            const effectiveMax = S.max >= 100000 ? Infinity : S.max;
             let res = G.filter(function (x) {
-                if (x[2] < (S.min || 0) || x[2] > S.max)
+                if (x[2] < (S.min || 0) || x[2] > effectiveMax)
                     return false;
                 if (S.propertyType && !String(x[18] && x[18].flatType || '').toLowerCase().includes(S.propertyType))
                     return false;
@@ -6673,15 +6932,15 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         return false;
                 }
                 if (S.move < 999) {
-                    const mDays = parseMoveIn(x[7]);
-                    if (mDays > S.move)
+                    const mDays = parseMoveInDays(x[7]);
+                    if (mDays === null || mDays > S.move)
                         return false;
                 }
                 if (S.city) {
                     const pgCity = (x[18] && x[18].city) || (x[1] && localitiesByCity && Object.keys(localitiesByCity).find(function (c) {
                         return (localitiesByCity[c] || []).some(function (loc) { return loc.toLowerCase() === x[1].toLowerCase(); });
-                    })) || "Bengaluru";
-                    if (!areSameCityAlias(pgCity.toLowerCase(), S.city.toLowerCase()))
+                    })) || "";
+                    if (!pgCity || !areSameCityAlias(pgCity.toLowerCase(), S.city.toLowerCase()))
                         return false;
                 }
                 if (q && [x[0], x[1], x[18] && x[18].city].filter(Boolean).join(" ").toLowerCase().indexOf(q) < 0)
@@ -6744,18 +7003,26 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     const resolvedSelfIntent = resolveUserHousingIntent(intentSource, (MY || []).filter(Boolean).map(function (m) { return Object.assign({}, m.f || {}, { id: m.id, status: m.st === 'Active' ? 'active' : 'pending' }); }));
                     const isSelfDiscoverable = Boolean(authUser && ME && intentSource.roommateDiscoveryEnabled && resolvedSelfIntent.isDiscoveryEligible);
                     const hasActiveListing = MY && MY.some(function (l) { return l && (l.st === "Active" || l.st === "Pending verification"); });
+                    const hasLiveInOwnedListing = MY && MY.some(function (l) { return l && l.st === "Active" && l.f && l.f.isLiveInRoom === true; });
                     const activeListing = MY && MY.find(function (l) { return l && (l.st === "Active" || l.st === "Pending verification"); });
-                    const cityName = (ME && (ME.city || ME.area)) || (activeListing && activeListing.loc) || S.city || "Bengaluru";
+                    const cityName = S.city || (ME && (ME.city || ME.area)) || (activeListing && (activeListing.city || activeListing.loc)) || "Bengaluru";
+                    const allCitiesBtn = (S.city && S.city !== "All Cities" && S.city !== "All")
+                        ? '<button class="nm-btn-outline" data-select-city=""><span>Browse All Cities</span></button>'
+                        : '';
                     if (isSelfDiscoverable || hasActiveListing) {
-                        const statusTitle = hasActiveListing
-                            ? 'Listing Active in ' + esc(cityName)
-                            : 'Roommate Profile Live in ' + esc(cityName);
+                        const statusTitle = hasLiveInOwnedListing
+                            ? 'Live-in Host Profile Active in ' + esc(cityName)
+                            : hasActiveListing
+                                ? 'Listing Active in Rooms & flats'
+                                : 'Roommate Profile Live in ' + esc(cityName);
                         const calloutTitle = hasActiveListing
                             ? (activeListing.t || 'Your Room Listing')
                             : ((ME && ME.n) || 'Your Roommate Profile');
-                        const calloutDesc = hasActiveListing
-                            ? 'Published under <strong>Rooms &amp; flats</strong>. To keep discovery focused on candidates seeking rooms, host listings are excluded from your candidate search.'
-                            : 'Your profile is active and discoverable to seekers in ' + esc(cityName) + '. As other members join, they will appear here.';
+                        const calloutDesc = hasLiveInOwnedListing
+                            ? 'Both your spare room (<strong>Rooms &amp; flats</strong>) and your host card (<strong>Roommates</strong>) are live in ' + esc(cityName) + '. Other Team-Up seekers and live-in hosts will appear here as they join.'
+                            : hasActiveListing
+                                ? 'Currently published in <strong>Rooms &amp; flats</strong> only. Edit your listing and choose <strong>Yes, I live here (Resident Host)</strong> to also show your host card in <strong>Roommates</strong>.'
+                                : 'Your Team-Up profile is discoverable in ' + esc(cityName) + '. Roommates lists other Team-Up seekers and verified live-in hosts (your own card is hidden here; non-resident landlords stay in Rooms &amp; flats).';
 
                         return '<div class="empty">' +
                             '<div class="nm-empty-card">' +
@@ -6771,8 +7038,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                             '<path d="M16 3.13a4 4 0 0 1 0 7.75"/>' +
                             '</svg>' +
                             '</div>' +
-                            '<h3 class="nm-empty-title">No Roommate Candidates Yet</h3>' +
-                            '<p class="nm-empty-desc">Your ' + (hasActiveListing ? 'host listing is active' : 'profile is live') + ' and discoverable to members in ' + esc(cityName) + '.</p>' +
+                            '<h3 class="nm-empty-title">No Other Roommates in ' + esc(S.city || 'This View') + ' Yet</h3>' +
+                            '<p class="nm-empty-desc">Roommates connects opted-in Team-Up seekers (co-renting together) and verified live-in hosts.</p>' +
                             '<div class="nm-host-callout">' +
                             '<div class="nm-hc-top">' +
                             '<span class="nm-hc-badge">' +
@@ -6788,8 +7055,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                             '<div class="nm-hc-desc">' + calloutDesc + '</div>' +
                             '</div>' +
                             '<div class="nm-empty-actions">' +
+                            allCitiesBtn +
                             (hasActiveListing && activeListing.id
-                                ? '<button class="nm-btn-primary" data-r="' + esc(activeListing.id) + '">' +
+                                ? '<button class="nm-btn-primary" data-view-room-id="' + esc(activeListing.id) + '">' +
                                 '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
                                 '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>' +
                                 '<circle cx="12" cy="12" r="3"/>' +
@@ -6806,9 +7074,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                             ) +
                             (hasActiveListing
                                 ? '<button class="nm-btn-outline" data-n="listings"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg><span>Manage Listings</span></button>'
-                                : '<button class="nm-btn-outline" data-n="profile" data-as="prefs"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Edit Preferences</span></button>'
+                                : '<button class="nm-btn-outline" data-go-teamup="1"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Edit Preferences</span></button>'
                             ) +
-
                             '</div></div></div>';
                     }
                     return '<div class="empty"><div class="nm-empty-card">' +
@@ -6821,13 +7088,25 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '</svg>' +
                         '</div>' +
                         '<h3 class="nm-empty-title">No Roommate Candidates Right Now</h3>' +
-                        '<p class="nm-empty-desc">Roommate discovery connects verified seekers and live-in hosts looking to share flats in ' + esc(cityName) + '.</p>' +
+                        '<p class="nm-empty-desc">Roommates displays opted-in Team-Up seekers looking to rent together and verified live-in hosts in ' + esc(cityName) + '.</p>' +
                         '<div class="nm-empty-actions">' +
+                        allCitiesBtn +
                         (authUser
-                            ? '<button class="nm-btn-primary" data-n="profile" data-as="prefs"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Create Roommate Profile</span></button>' +
+                            ? '<button class="nm-btn-primary" data-go-teamup="1"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Create Roommate Profile</span></button>' +
                             '<button class="nm-btn-outline" data-n="post"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span>Post a Room</span></button>'
                             : '<button class="nm-btn-primary" data-n="signin"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg><span>Sign in to Connect</span></button>'
                         ) +
+                        '</div></div></div>';
+                }
+                if (S.rmRole && S.rmRole !== 'all') {
+                    return '<div class="empty"><div class="nm-empty-card">' +
+                        '<div class="nm-empty-icon-wrap">' +
+                        '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' +
+                        '</div>' +
+                        '<h3 class="nm-empty-title">No Profiles in This Group Yet</h3>' +
+                        '<p class="nm-empty-desc">Try switching back to All Roommates to see everyone available.</p>' +
+                        '<div class="nm-empty-actions">' +
+                        '<button class="nm-btn-primary" data-rm-role="all"><span>Show All Roommates</span></button>' +
                         '</div></div></div>';
                 }
                 if (S.hiMatch) {
@@ -6941,11 +7220,11 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const cityLocs = localitiesByCity[activeCity] || LOC;
             let q = ($("q").value || "").trim().toLowerCase(), el = $("ppq"), h = '<button class="pcl" data-pop="">Cancel</button>';
             if (!q) {
-                h += '<div class="pph">Popular localities</div><div class="ppc2">' + cityLocs.map(function (l) { return '<button data-sq="' + l + '">' + l + '</button>'; }).join("") + '</div>' + (RS.length ? '<div class="pph">Recent searches</div>' + RS.map(function (r) { return '<button class="sgr" data-sq="' + esc(r) + '">' + P('<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>') + r + '</button>'; }).join("") : '');
+                h += '<div class="pph">Popular localities</div><div class="ppc2">' + cityLocs.map(function (l) { return '<button data-sq="' + esc(l) + '">' + esc(l) + '</button>'; }).join("") + '</div>' + (RS.length ? '<div class="pph">Recent searches</div>' + RS.map(function (r) { return '<button class="sgr" data-sq="' + esc(r) + '">' + P('<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>') + esc(r) + '</button>'; }).join("") : '');
             }
             else {
                 const m = cityLocs.filter(function (l) { return l.toLowerCase().indexOf(q) > -1; }).slice(0, 4), t = D.filter(function (d) { return d[1].toLowerCase().indexOf(q) > -1; }).slice(0, 3);
-                h += (m.length ? '<div class="pph">Localities</div>' + m.map(function (l) { return '<button class="sgr" data-sq="' + l + '">' + IC.pin + '<div>' + l + '<small>' + esc(activeCity) + '</small></div></button>'; }).join("") : '') + (t.length ? '<div class="pph" style="margin-top:8px">Places</div>' + t.map(function (d) { return '<button class="sgr" data-sq="' + esc(d[1].replace(/&amp;/g, "&")) + '">' + IC.home + '<div>' + esc(d[1]) + '<small>' + esc(d[2]) + '</small></div></button>'; }).join("") : '') || '<div class="pph" style="margin:8px 4px">No suggestions. Press Enter to search anyway.</div>';
+                h += (m.length ? '<div class="pph">Localities</div>' + m.map(function (l) { return '<button class="sgr" data-sq="' + esc(l) + '">' + IC.pin + '<div>' + esc(l) + '<small>' + esc(activeCity) + '</small></div></button>'; }).join("") : '') + (t.length ? '<div class="pph" style="margin-top:8px">Places</div>' + t.map(function (d) { return '<button class="sgr" data-sq="' + esc(d[1].replace(/&amp;/g, "&")) + '">' + IC.home + '<div>' + esc(d[1]) + '<small>' + esc(d[2]) + '</small></div></button>'; }).join("") : '') || '<div class="pph" style="margin:8px 4px">No suggestions. Press Enter to search anyway.</div>';
             }
             el.innerHTML = sanitizeRenderedHtml(h);
         }
@@ -7040,15 +7319,6 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (d.pop !== undefined) {
                 const op = (d.pop && $("pp" + d.pop).classList.contains("o"));
                 pop(op ? "" : d.pop);
-                if (!op && d.pop === "b") {
-                    document.querySelectorAll(".dot").forEach(function (e) { e.style.display = "none"; });
-                    if (authUser) {
-                        markAllNotificationsReadBackend(authUser.uid).then(function () {
-                            NT.forEach(function (x) { x.r = 1; });
-                            ub();
-                        }).catch(function () {});
-                    }
-                }
             }
             else if (d.dismissMatchHint !== undefined) {
                 try { localStorage.setItem('nm_match_hint_dismissed', '1'); } catch (e) {}
@@ -7102,7 +7372,11 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 }
                 else {
                     if (!authUser) {
-                        openAuthModal();
+                        openAuthModal({
+                            title: 'Sign in to submit report',
+                            subtitle: 'Sign in or create an account to report an issue.',
+                            redirect: currentReturnDestination(),
+                        });
                         return;
                     }
                     const target = RP.k == "l" ? (S.nav == "pg" ? G[S.pg] && G[S.pg][11] : D[S.room] && D[S.room][12]) : RM[S.rmi] && RM[S.rmi][9];
@@ -7179,7 +7453,6 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             $("pgt").textContent = ({ explore: "Explore rooms and roommates", saved: "Saved places", messages: "Inbox", notifications: "Notifications", listings: "My listings", connections: "My connections", profile: "Account", me: "Your space", room: "Room details", pg: "PG details", roommate: "Roommate profile", applicants: "Applicants", compare: "Compare applicants" })[S.nav] || "NestMate";
             syncActiveThreadSubscription();
             a11y();
-            document.querySelectorAll(".cd h3,.sec h3,.rl h3,.acm h3").forEach(function (h) { h.setAttribute("role", "heading"); h.setAttribute("aria-level", "2"); });
         }
         function a11y() {
             document.querySelectorAll("input:not([type=hidden]):not([aria-label]),textarea:not([aria-label]),select:not([aria-label])").forEach(function (e) {
@@ -7353,7 +7626,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             const s = stg(k, i);
             const matchVal = getApplicantListingMatchScore(k, i);
-            const matchTier = matchVal >= 75 ? 'match-high' : matchVal >= 50 ? 'match-mid' : 'match-low';
+            const hasMatchVal = typeof matchVal === 'number' && Number.isFinite(matchVal) && matchVal > 0;
+            const matchTier = hasMatchVal ? (matchVal >= 75 ? 'match-high' : matchVal >= 50 ? 'match-mid' : 'match-low') : 'match-neutral';
             const f = fit(i, l);
             const budgetVal = bn(x[4] || "")[1] > 0 ? esc(x[4]) : "Flexible";
             const headline = [(x[2] || '').trim(), (x[3] || '').trim()].filter(Boolean).join(' · ') || 'NestMate seeker';
@@ -7378,8 +7652,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '</div>' +
                 '<div class="ap-dt-sub">' + esc(headline) + '</div>' +
                 '<div class="ap-dt-match-row">' +
-                '<span class="mc ' + matchTier + '"><i style="--m:' + matchVal + '"></i>' + matchVal + '% match</span>' +
-                '<span class="ap-dt-score-hint">' + (matchVal >= 75 ? 'Great fit for this room' : matchVal >= 50 ? 'Good potential match' : 'Moderate match') + '</span>' +
+                '<span class="mc ' + matchTier + '"><i style="' + (hasMatchVal ? ('--m:' + esc(matchVal)) : 'background:#868e96') + '"></i>' + (hasMatchVal ? (esc(matchVal) + '% match') : 'Not enough info') + '</span>' +
+                '<span class="ap-dt-score-hint">' + (!hasMatchVal ? 'Complete details to calculate compatibility' : matchVal >= 75 ? 'Great fit for this room' : matchVal >= 50 ? 'Good potential match' : 'Moderate match') + '</span>' +
                 '</div>' +
                 '</div>' +
                 '</div>';
@@ -7606,7 +7880,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             h += '<div class="ap-left-col">';
 
             // 1. ONE Slim Sticky Header (sticky top 0)
-            h += '<header class="ap-slim-header" role="banner">' +
+            h += '<header class="ap-slim-header">' +
                 '<div class="ap-hdr-left">' +
                 '<button type="button" class="ap-back-btn" data-n="listings" aria-label="Back to My listings">' +
                 '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m15 18-6-6 6-6"/></svg>' +
@@ -7756,7 +8030,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             let df = S.diff, vis = rows.filter(function (r) {
                 if (!df)
                     return true; const v = a.map(function (i) { return r[1](i)[0]; }); return v.filter(function (x, j) { return v.indexOf(x) == j; }).length > 1;
-            }), h = '<div class="lw"><button class="ghb back" data-n="applicants">← Applicants</button><div class="lh"><div><h1>Compare</h1><div class="loc" style="margin-top:4px">' + esc(l.t) + ' · ' + fmt(l.rent) + ' / mo</div></div></div>' + (sl ? '<div class="sel"><b>' + (RM[l.sel] ? esc(RM[l.sel][1]) : "Occupancy not recorded") + '</b> is selected for this room.</div>' : '') + '<button class="dfr" data-diff="1" role="switch" aria-checked="' + (df ? "true" : "false") + '"><span class="sw" aria-hidden="true" style="pointer-events:none" ' + 'aria-checked="' + (df ? "true" : "false") + '"></span>Show only differences</button><div class="cpw"><div class="cpg" style="grid-template-columns:120px repeat(' + a.length + ',minmax(176px,1fr))"><div class="lab"></div>' + a.map(function (i) { const x = RM[i]; return '<div class="hc"><button class="xh" data-cmx="' + i + '" aria-label="Remove from comparison">×</button><div class="av2">' + ((x && x[10]) ? '<img src="' + esc(x[10]) + '" alt="' + esc(x[1]) + '" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">' : (x ? esc(x[0]) : 'RM')) + (x[6] ? '<span class="vb">' + IC.chk + '</span>' : '') + '</div>' + (getApplicantListingMatchScore(k, i) == best ? '<span class="bm">Best match</span>' : '') + '<b data-r="' + i + '">' + esc(x[1]) + '</b><small>' + esc(x[3]) + '</small></div>'; }).join("");
+            }), h = '<div class="lw"><button class="ghb back" data-n="applicants">← Applicants</button><div class="lh"><div><div style="font-size:18px;font-weight:700;color:var(--ink)">' + esc(l.t) + '</div><div class="loc" style="margin-top:4px">' + fmt(l.rent) + ' / mo</div></div></div>' + (sl ? '<div class="sel"><b>' + (RM[l.sel] ? esc(RM[l.sel][1]) : "Occupancy not recorded") + '</b> is selected for this room.</div>' : '') + '<button class="dfr" data-diff="1" role="switch" aria-checked="' + (df ? "true" : "false") + '"><span class="sw" aria-hidden="true" style="pointer-events:none" ' + 'aria-checked="' + (df ? "true" : "false") + '"></span>Show only differences</button><div class="cpw"><div class="cpg" style="grid-template-columns:120px repeat(' + a.length + ',minmax(176px,1fr))"><div class="lab"></div>' + a.map(function (i) { const x = RM[i]; return '<div class="hc"><button class="xh" data-cmx="' + i + '" aria-label="Remove from comparison">×</button><div class="av2">' + ((x && x[10]) ? '<img src="' + esc(x[10]) + '" alt="' + esc(x[1]) + '" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">' : (x ? esc(x[0]) : 'RM')) + (x[6] ? '<span class="vb">' + IC.chk + '</span>' : '') + '</div>' + (getApplicantListingMatchScore(k, i) == best ? '<span class="bm">Best match</span>' : '') + '<b data-r="' + i + '">' + esc(x[1]) + '</b><small>' + esc(x[3]) + '</small></div>'; }).join("");
             vis.forEach(function (r) { h += '<div class="lab" style="' + (r[0].length > 14 ? "font-size:13px;line-height:1.3" : "") + '">' + esc(r[0]) + '</div>' + a.map(function (i) { const v = r[1](i); return '<div class="' + v[1] + '">' + esc(v[0]).replace(/&amp;(?=[a-z#]+;)/g, "&") + '</div>'; }).join(""); });
             if (!vis.length)
                 h += '<div class="lab"></div><div style="grid-column:2/-1;color:var(--ink2)">These people are identical on every row.</div>';
@@ -7789,29 +8063,38 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
 
             let h = (MY.length === 1) ? '<div class="lw ml-shell ml-single-shell">' : '<div class="lw ml-shell">';
 
-            // 1. Slim Header Section
+            // 1. Slim Header Section (page title already in top bar #mtt)
             h += '<div class="ml-header-section">' +
                 '<div class="ml-header-text">' +
-                '<h1 class="ml-title" style="margin:0">My listings</h1>' +
                 '<div class="ml-subtitle">Manage your rooms, view applicants and track occupancy</div>' +
                 '</div>' +
                 '</div>';
 
             // 2. Verification Banners (existing KYC flow)
+            const isCurrentAdmin = isAdminAccount(currentProfile);
+            const isPublishablePendingListing = function (x) {
+                return Boolean(
+                    x &&
+                    (x.st === "Pending verification" || x.st === "pending_verification") &&
+                    x.f &&
+                    x.f.ownerVerified &&
+                    (x.f.publicationVersion !== 2 || Boolean(x.f.contentApprovedVersion))
+                );
+            };
             const hasPendingListings = MY.some(function (x) { return x && (x.st === "Pending verification" || x.st === "pending_verification"); });
+            const hasPublishableListing = MY.some(isPublishablePendingListing);
             const isUserVerified = (ME && (ME.ver || (USER_KYC && USER_KYC.status === 'approved')));
             const isKycPending = (USER_KYC && USER_KYC.status === 'pending');
             const isKycRejected = (USER_KYC && (USER_KYC.status === 'rejected' || USER_KYC.status === 'resubmission_required'));
             const rejReason = (USER_KYC && USER_KYC.doc && (USER_KYC.doc.reviewNote || USER_KYC.doc.rejectionReason)) || '';
             if (hasPendingListings) {
-                if (isUserVerified) {
-                    h += '<div class="ver-banner" style="background:#e6fcf5;border:1px solid #96f2d7;border-radius:14px;padding:16px 20px;margin-bottom:8px;display:flex;align-items:center;gap:14px;box-shadow:0 2px 8px rgba(0,0,0,0.03)">' +
-                        '<span style="display:flex;width:40px;height:40px;border-radius:50%;background:#c3fae8;align-items:center;justify-content:center;color:#0ca678;flex-shrink:0">' +
-                        '<svg style="width:22px;height:22px;fill:currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>' +
-                        '</span><div>' +
-                        '<b style="font-size:14.5px;color:#0ca678;display:block">Identity verified — Ready to publish!</b>' +
-                        '<span style="font-size:13px;color:#495057">Your verification was approved. Click "Publish listing" below to make your room visible in discovery.</span>' +
-                        '</div></div>';
+                if (hasPublishableListing || isUserVerified) {
+                    h += '<div class="ver-banner nm-status-banner is-approved" style="margin-bottom:12px">' +
+                        '<div class="rw" style="border:0;padding:0"><i class="ni g">' + IS.ver + '</i>' +
+                        '<div><b>Identity verified — ' + (hasPublishableListing ? 'Ready to publish!' : 'Awaiting listing review') + '</b>' +
+                        '<small>' + (hasPublishableListing ? 'Your listing verification was approved. Click "Publish listing" below to make your room visible in discovery.' : 'Your identity is verified. Your room is awaiting listing content approval and will go live automatically once approved.') + '</small>' +
+                        (!hasPublishableListing && isCurrentAdmin ? '<div style="margin-top:8px"><button type="button" class="chip" data-n="admin" style="font-size:12px;color:var(--brand);font-weight:600">Review Listings in Admin Portal →</button></div>' : '') +
+                        '</div></div></div>';
                 } else if (!isKycPending && !isKycRejected) {
                     h += '<div class="ver-banner" style="background:#fff4e5;border:1px solid #ffd8a8;border-radius:14px;padding:16px 20px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;box-shadow:0 2px 8px rgba(0,0,0,0.03)">' +
                         '<div style="display:flex;gap:14px;align-items:center">' +
@@ -7985,12 +8268,15 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     : '<div class="ml-compact-thumb-empty"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div>';
 
                 let pri = '';
+                const editBtn = (x.st === "Draft")
+                    ? ''
+                    : '<button type="button" class="ml-btn-compact-edit" data-la="edit" data-q="' + k + '" aria-label="Edit ' + esc(x.t) + '">Edit</button>';
                 if (x.st === "Draft") {
                     pri = '<button type="button" class="ml-btn-compact-pri" data-la="edit" data-q="' + k + '">Continue editing</button>';
                 } else if (x.st === "Pending verification") {
-                    if (isUserVerified || (x.f && x.f.ownerVerified)) {
+                    if (isPublishablePendingListing(x)) {
                         pri = '<button type="button" class="ml-btn-compact-pri" data-la="pub" data-q="' + k + '">Publish listing</button>';
-                    } else if (isKycPending) {
+                    } else if (isUserVerified || isKycPending || (x.f && x.f.ownerVerified)) {
                         pri = '<span class="ml-compact-status-badge st-pending">In review</span>';
                     } else if (isKycRejected) {
                         pri = '<button type="button" class="ml-btn-compact-pri" data-n="profile" data-as="verify" style="background:#e02424">Re-verify now</button>';
@@ -8025,10 +8311,12 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     '<span class="ml-compact-sep">·</span>' +
                     '<span class="ml-compact-app-txt">' + applicantTxt + '</span>' +
                     (nw ? '<span class="ml-compact-new-dot" title="' + nw + ' new applicants">' + nw + ' new</span>' : '') +
+                    ((x.f && x.f.isLiveInRoom === true) ? '<span class="ml-compact-sep">·</span><span style="color:#0ca678;font-weight:600">Live-in Host (in Roommates)</span>' : (x.f && x.f.roomType === 'Private room' && currentProfile && currentProfile.ownerType !== 'landlord') ? '<span class="ml-compact-sep">·</span><span style="color:var(--ink2)">Rooms &amp; flats only</span>' : '') +
                     '</div>' +
                     '</div>' +
                     '<div class="ml-compact-actions">' +
                     pri +
+                    editBtn +
                     renderListingOverflow(k, x) +
                     '</div>' +
                     '</article>';
@@ -8068,139 +8356,6 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 }
             }
 
-            return h + '</div>';
-        }
-        (ADM = { users: [], listings: [], reports: [], verifications: [], loaded: false, tab: 0, loading: false });
-        function loadAdminData() {
-            if (ADM.loading)
-                return;
-            ADM.loading = true;
-            fetchAdminDataBackend().then(function (res) {
-                ADM.users = (res && res.users) || [];
-                ADM.listings = (res && res.listings) || [];
-                ADM.reports = (res && res.reports) || [];
-                ADM.verifications = (res && res.verifications) || [];
-                ADM.loaded = true;
-                ADM.loading = false;
-                if (S.nav === 'admin')
-                    render();
-            }).catch(function (e) {
-                console.warn(e);
-                ADM.loading = false;
-            });
-        }
-        function adp() {
-            if (!ADM.loaded && !ADM.loading) {
-                loadAdminData();
-            }
-            const users = ADM.users || [];
-            const listings = ADM.listings || [];
-            const reports = ADM.reports || [];
-            const verifications = ADM.verifications || [];
-            const pendingKyc = verifications.filter(function (v) { return v.status === 'pending'; }).length;
-            const verifiedUsers = users.filter(function (u) { return u.isVerified; }).length;
-            const verifiedListings = listings.filter(function (l) { return l.ownerVerified || l.isOwnerVerified; }).length;
-            let h = '<div class="lw"><div class="lh"><h1>Admin &amp; Moderation Portal</h1><button class="ghb" data-ada="refresh" style="display:inline-flex;align-items:center;gap:6px">' + P('<path d="M21 12a9 9 0 1 1-9-9c2.5 0 4.8 1 6.4 2.6L21 8M21 3v5h-5"/>') + ' Refresh</button></div>';
-            h += '<div class="lsum">' +
-                '<div><b>' + listings.length + '</b><span>Total listings</span></div>' +
-                '<div><b>' + users.length + '</b><span>Registered users</span></div>' +
-                '<div><b>' + reports.length + '</b><span>Open reports</span></div>' +
-                '<div><b>' + pendingKyc + '</b><span>Pending KYC</span></div>' +
-                '</div>';
-            const tabs = ["Listings (" + listings.length + ")", "Users (" + users.length + ")", "Reports (" + reports.length + ")", "KYC Requests (" + verifications.length + ")"];
-            h += '<div class="lcs" style="margin-bottom:20px">' + tabs.map(function (t, i) {
-                return '<button class="chip" data-adtab="' + i + '" aria-pressed="' + (ADM.tab == i) + '">' + esc(t) + '</button>';
-            }).join('') + '</div>';
-            if (ADM.loading) {
-                return h + '<div style="padding:40px;text-align:center;color:var(--ink2)">Loading moderation queues from Firestore...</div></div>';
-            }
-            if (ADM.tab == 0) {
-                if (!listings.length) {
-                    h += em("No listings", "There are currently no listings in the database.");
-                }
-                else {
-                    listings.forEach(function (l) {
-                        const isVer = !!(l.ownerVerified || l.isOwnerVerified);
-                        const isAct = (l.status || 'active') === 'active';
-                        const photoUrl = (Array.isArray(l.images) && l.images[0]) || '';
-                        const photoHtml = photoUrl ? '<img src="' + esc(photoUrl) + '" alt="" style="width:100%;height:100%;object-fit:cover">' : '';
-                        h += '<article class="lc"><div class="ph">' + photoHtml + '<span class="stp st-' + (isAct ? 'Active' : 'Paused') + '">' + (isAct ? 'Active' : 'Paused') + '</span></div>' +
-                            '<div class="lb"><div class="lt"><b>' + esc(l.title || 'Untitled Space') + '</b>' + (isVer ? ' <span style="color:var(--ok);font-size:13px;font-weight:700">✓ Verified</span>' : '') + '</div>' +
-                            '<div class="loc">' + IC.pin + esc(l.locality || l.city || 'Bengaluru') + ' · ' + (l.monthlyRent || l.totalRent ? fmt(l.monthlyRent || l.totalRent) + ' / mo' : 'Rent not set') + '</div>' +
-                            '<div class="lap">Host: <b style="color:var(--ink)">' + esc(l.ownerName || l.ownerId || 'Unknown') + '</b></div>' +
-                            '<div class="lac">' +
-                            '<button class="msgb" data-adact="ver-list" data-id="' + esc(l.id) + '" data-val="' + (!isVer) + '"><em>' + (isVer ? 'Revoke verification' : 'Verify listing') + '</em></button>' +
-                            '<button class="ghb" data-adact="status-list" data-id="' + esc(l.id) + '" data-val="' + (isAct ? 'paused' : 'active') + '">' + (isAct ? 'Pause' : 'Activate') + '</button>' +
-                            '<button class="dl" data-adact="del-list" data-id="' + esc(l.id) + '" aria-label="Delete listing"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>' +
-                            '</div></div></article>';
-                    });
-                }
-            }
-            else if (ADM.tab == 1) {
-                if (!users.length) {
-                    h += em("No users", "There are currently no registered users in the database.");
-                }
-                else {
-                    users.forEach(function (u) {
-                        const isVer = !!u.isVerified;
-                        const isSusp = u.status === 'suspended';
-                        const av = u.avatar ? '<img src="' + esc(u.avatar) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">' : (u.name ? u.name[0].toUpperCase() : 'U');
-                        h += '<article class="lc"><div class="av2" style="margin:16px 0 0 16px;width:64px;height:64px;border-radius:18px;font-size:22px">' + av + (isVer ? '<span class="vb">' + IC.chk + '</span>' : '') + '</div>' +
-                            '<div class="lb"><div class="lt"><b>' + esc(u.name || u.email || 'Member') + '</b>' + (isVer ? ' <span style="color:var(--ok);font-size:13px;font-weight:700">✓ ID Verified</span>' : '') + '</div>' +
-                            '<div class="loc">' + esc(u.email || u.phone || 'No contact') + ' · ' + esc(u.city || u.locality || 'India') + '</div>' +
-                            '<div class="lap">Role: <b>' + esc(u.role || 'Member') + '</b> · Status: <b style="color:' + (isSusp ? 'red' : 'inherit') + '">' + (isSusp ? 'Suspended' : 'Active') + '</b></div>' +
-                            '<div class="lac">' +
-                            '<button class="msgb" data-adact="ver-user" data-uid="' + esc(u.uid) + '" data-val="' + (!isVer) + '"><em>' + (isVer ? 'Revoke KYC' : 'Verify Gov ID') + '</em></button>' +
-                            '<button class="ghb" data-adact="status-user" data-uid="' + esc(u.uid) + '" data-val="' + (isSusp ? 'active' : 'suspended') + '">' + (isSusp ? 'Reactivate' : 'Suspend account') + '</button>' +
-                            '</div></div></article>';
-                    });
-                }
-            }
-            else if (ADM.tab == 2) {
-                if (!reports.length) {
-                    h += em("No pending reports", "Everything is clear! No active flags or user reports.");
-                }
-                else {
-                    reports.forEach(function (r) {
-                        const isRes = (r.status === 'dismissed' || r.status === 'resolved' || r.status === 'actioned');
-                        h += '<article class="lc"><div class="lb" style="padding-left:18px">' +
-                            '<div class="lt"><b style="color:var(--brand)">Report #' + r.id.slice(0, 8) + '</b> · Target: <b>' + esc(r.targetType || 'Item') + ' (' + esc(r.targetId || '') + ')</b>' + (isRes ? ' <span style="color:var(--ok);font-size:13px;font-weight:700">✓ Resolved (' + esc(r.status) + ')</span>' : '') + '</div>' +
-                            '<div class="loc" style="margin:4px 0">Reason: <b>' + esc(r.reason || 'General concern') + '</b></div>' +
-                            '<div class="lap">' + esc(r.details || 'No additional details provided.') + '</div>' +
-                            (!isRes ? '<div class="lac" style="margin-top:10px">' +
-                                '<button class="ghb" data-adact="res-rep" data-id="' + esc(r.id) + '" data-val="dismissed">Dismiss report</button>' +
-                                '<button class="msgb" data-adact="res-rep" data-id="' + esc(r.id) + '" data-val="actioned"><em>Take down content</em></button>' +
-                                '</div>' : '') +
-                            '</div></article>';
-                    });
-                }
-            }
-            else if (ADM.tab == 3) {
-                if (!verifications.length) {
-                    h += em("No KYC requests", "No users have submitted documents for verification yet.");
-                }
-                else {
-                    verifications.forEach(function (v) {
-                        const isAppr = v.status === 'approved';
-                        const isRej = v.status === 'rejected';
-                        const isPend = v.status === 'pending';
-                        const stClass = isAppr ? 'Active' : isRej ? 'Paused' : 'Draft';
-                        const stLabel = isAppr ? 'Approved' : isRej ? 'Rejected' : 'Pending Review';
-                        const docUrl = v.documentPath || '';
-                        const dateStr = v.createdAt ? (typeof v.createdAt.toDate === 'function' ? v.createdAt.toDate().toLocaleDateString('en-IN') : String(v.createdAt).slice(0, 10)) : 'Recent';
-                        h += '<article class="lc"><div class="lb" style="padding-left:18px">' +
-                            '<div class="lt"><b>' + esc(v.declaredName || v.userName || 'Applicant') + '</b> <span class="stp st-' + stClass + '" style="position:static;display:inline-block;margin-left:8px">' + stLabel + '</span></div>' +
-                            '<div class="loc" style="margin:4px 0">Document: <b>' + esc(v.documentType || 'ID Document') + '</b> · Submitted: ' + dateStr + '</div>' +
-                            '<div class="lap">User ID: <code>' + esc(v.userId || v.id) + '</code>' + (v.rejectionReason ? ' · <span style="color:var(--err)">Reason: ' + esc(v.rejectionReason) + '</span>' : '') + '</div>' +
-                            '<div class="lac" style="margin-top:10px">' +
-                            (docUrl ? '<button class="ghb" data-adkyc="view" data-url="' + esc(docUrl) + '" data-name="' + esc(v.declaredName || v.userName || 'Document') + '">View Document</button>' : '') +
-                            (isPend ? '<button class="msgb" data-adkyc="approve" data-document-path="' + esc(v.documentPath || '') + '" data-uid="' + esc(v.userId || v.id) + '"><em>Approve KYC</em></button>' : '') +
-                            (isPend ? '<button class="ghb" style="color:var(--err)" data-adkyc="reject" data-document-path="' + esc(v.documentPath || '') + '" data-uid="' + esc(v.userId || v.id) + '">Reject KYC</button>' : '') +
-                            '</div>' +
-                            '</div></article>';
-                    });
-                }
-            }
             return h + '</div>';
         }
         function ml() { return mlf(); }
@@ -8263,14 +8418,20 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             else if (d.apst !== undefined) {
                 const idx = +d.apst;
                 const currentStage = stg(k, idx);
-                const next = currentStage === "Shortlisted" ? "New" : "Shortlisted";
-                applyApplicantDecision(idx, next);
+                if (currentStage === "Shortlisted") {
+                    toast("Already shortlisted.");
+                    return;
+                }
+                applyApplicantDecision(idx, "Shortlisted");
             }
             else if (d.appSelect !== undefined) {
                 const idx = +d.appSelect;
                 const currentStage = stg(k, idx);
-                const next = currentStage === "Selected" ? "New" : "Selected";
-                applyApplicantDecision(idx, next);
+                if (currentStage === "Selected") {
+                    toast("Already selected.");
+                    return;
+                }
+                applyApplicantDecision(idx, "Selected");
             }
             else if (d.apdcAsk !== undefined) {
                 S.apDeclineIdx = +d.apdcAsk;
@@ -8538,6 +8699,11 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                                 matchOpts = { matchScore: RM[i][7] };
                             }
                         }
+                        if (!currentProfile || !currentProfile.name?.trim() || !currentProfile.city?.trim() || !Array.isArray(currentProfile.localities) || !currentProfile.localities.length) {
+                            toast("Set your city & preferred areas (~30 sec) before sending a request.");
+                            goToMatchingPrefs(currentReturnDestination());
+                            return;
+                        }
                         await sendConnectionRequestBackend(targetUid, listingId, matchOpts);
                         toast(listingId
                             ? "Listing communication request sent. The poster must accept before chat opens."
@@ -8610,12 +8776,23 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const mgrAvContent = managerAv
                 ? '<img src="' + esc(managerAv) + '" alt="' + esc(managerName) + '" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">'
                 : (managerName.split(' ').map(function (w) { return w[0]; }).join('') || 'PG');
+            const pgListing = { ...(x[18] || {}), monthlyRent: x[2], partnerShare: x[2] };
+            const pgFit = currentProfile ? resolveCanonicalRoomCompatibility(currentProfile, pgListing) : null;
+            const pgCompatSection = (!isProfileCalibrated() || !pgFit || !pgFit.hasProfilePreferences)
+                ? '<section class="match-pref-prompt" style="background:linear-gradient(135deg,rgba(240,84,30,0.06) 0%,rgba(240,84,30,0.02) 100%),var(--sf);border:1px solid rgba(240,84,30,0.22);border-radius:20px;padding:20px">' +
+                '<div style="display:flex;align-items:flex-start;gap:14px">' +
+                '<div style="width:44px;height:44px;border-radius:12px;background:var(--bs);color:var(--brand);display:grid;place-items:center;font-size:22px;flex:none">🎯</div>' +
+                '<div style="flex:1"><h3 style="margin:0 0 4px;font-size:17px;font-weight:700">Calculate your compatibility match</h3>' +
+                '<p style="margin:0 0 14px;color:var(--ink2);font-size:14px;line-height:1.5">Set your budget, target areas, and lifestyle habits to unlock a personalized compatibility score for this stay.</p>' +
+                '<button class="msgb" data-go-prefs="1" style="height:40px;padding:0 20px;border-radius:999px;font-size:13.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%"><span>Set preferences to see match %</span></button></div></div></section>'
+                : '<section><div class="mh"><div class="ring" style="--m:' + pgFit.score + '"><b>' + pgFit.score + '%</b></div><div><h3 style="margin:0">Why this matches you</h3><span style="color:var(--ink2);font-size:14px">Based on your matching preferences</span></div></div><div class="bars">' + [['Budget', pgFit.budgetPct], ['Location', pgFit.locationPct], ['Lifestyle', pgFit.lifestylePct]].map(function (factor) { return '<div>' + factor[0] + '<u style="--w:' + (factor[1] == null ? 0 : factor[1]) + '%"></u><b>' + (factor[1] == null ? 'Not specified' : factor[1] + '%') + '</b></div>'; }).join('') + '</div><div style="margin-top:12px"><button type="button" class="ghb" data-why-match="pg_' + i + '">View 5-factor breakdown</button></div></section>';
             return '<div class="rd"><button class="ghb back" data-n="' + (S.back || "explore") + '">← Back</button>' + galHtml + '<div class="rl"><div class="mn">' +
                 '<section><div class="tgs"><span>' + esc(x[10]) + '</span>' + (x[8] ? '<span class="ok">✓ Verified</span>' : '') + '<span>' + esc(x[5]) + '</span></div><h2>' + esc(x[0]) + '</h2><div class="tl"><div class="loc">' + IC.pin + '<span>' + esc(x[1]) + ', ' + esc((x[18] && x[18].city) || S.city || 'Bengaluru') + '</span></div><span class="sp2"></span><div class="tl-actions"><button class="ghb tl-btn" data-shr2="1" aria-label="Share listing">' + IC.shr + '<span>Share</span></button><button class="ghb tl-btn sv" data-id="p' + i + '" aria-pressed="' + (isPgSaved(x, i) ? "true" : "false") + '" aria-label="Save listing">' + IC.heart + '<span>' + (isPgSaved(x, i) ? "Saved" : "Save") + '</span></button></div></div></section>' +
                 '<section><div class="kf"><div><small>From</small><b>' + fmt(x[2]) + '</b><span>per bed / month</span></div><div><small>Deposit</small><b>' + fmt(x[6]) + '</b><span>refundable</span></div><div><small>Available</small><b>' + (x[7] == "Available now" ? "Now" : x[7].replace("From ", "")) + '</b><span>move-in</span></div><div><small>For</small><b>' + esc(x[5]) + '</b><span>residents</span></div></div></section>' +
                 '<section><h3>Room options</h3><table class="rtb"><thead><tr><th>Type</th><th>Per bed</th><th>Beds left</th></tr></thead><tbody>' + opts.map(function (o) { return '<tr><td><b>' + o[0] + '</b></td><td>' + fmt(o[1]) + '</td><td><span class="bds' + (o[2] < 2 ? " lo" : "") + '">' + o[2] + ' left</span></td></tr>'; }).join("") + '</tbody></table></section>' +
                 '<section><h3>Food and amenities</h3><div class="inc"><div><i>' + IC.chk + '</i>' + esc(x[4]) + '</div>' + am.map(function (a) { return '<div><i>' + IC.chk + '</i>' + a + '</div>'; }).join("") + '</div></section>' +
                 rulesSection +
+                pgCompatSection +
                 '<section><div class="safe">' + IC.sh + '<div><b>Stay safe</b><br>Visit before you pay and read the agreement. <a href="/help">Read the Trust center</a></div></div><div style="text-align:center;margin-top:14px"><button class="ghb rpt-link" data-rpt="l" style="border:none;background:transparent;color:var(--ink2);font-size:13px;text-decoration:underline;cursor:pointer">⚐ Report this listing</button></div></section>' +
                 simSection + '</div>' +
                 '<aside class="ra"><div class="rc2"><div class="rp"><b>' + fmt(x[2]) + '</b><span> / bed</span></div><div class="sm">Deposit ' + fmt(x[6]) + ' · ' + esc(x[7]) + '</div>' + listingCommunicationButtons('p', i, true) + '<button class="ghb" data-save="p' + i + '">' + (isPgSaved(x, i) ? "Saved ✓" : "Save for later") + '</button><div class="who"><div class="av2">' + mgrAvContent + '</div><div>' + managerName + (x[8] ? ' <span style="color:var(--ok)">✓</span>' : '') + '<small>Manages this place</small></div></div></div></aside></div><div class="rbar"><div><b>' + fmt(x[2]) + '</b><span> / bed</span></div><button class="msgb" data-msg="p:' + i + '"><em>Message ' + esc(f) + '</em></button></div></div>';
@@ -8742,7 +8919,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                             "Update Preferences",
                             0,
                             function () {
-                                window.location.href = "/profile?section=prefs&returnTo=" + encodeURIComponent(window.location.pathname + window.location.search);
+                                navigate("/profile?section=prefs&returnTo=" + encodeURIComponent(window.location.pathname + window.location.search));
                             }
                         );
                         return;
@@ -8766,7 +8943,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                             "Matching Preferences",
                             0,
                             function () {
-                                window.location.href = "/profile?section=prefs&returnTo=" + encodeURIComponent(window.location.pathname + window.location.search);
+                                navigate("/profile?section=prefs&returnTo=" + encodeURIComponent(window.location.pathname + window.location.search));
                             }
                         );
                         return;
@@ -8815,7 +8992,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         "Update Preferences",
                         0,
                         function () {
-                            window.location.href = "/profile?section=prefs&returnTo=" + encodeURIComponent(window.location.pathname + window.location.search);
+                            navigate("/profile?section=prefs&returnTo=" + encodeURIComponent(window.location.pathname + window.location.search));
                         }
                     );
                     return;
@@ -8850,7 +9027,51 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     toast("Communication is currently unavailable with this profile.");
                     return;
                 }
-                openChat("m", i);
+                if (relationship.state === 'self') {
+                    S.nav = 'profile';
+                    go('edit');
+                    return;
+                }
+                const targetListingId = targetPerson[13] || '';
+                const hasProfileEssentials = Boolean(
+                    currentProfile &&
+                    currentProfile.name && currentProfile.name.trim() &&
+                    (currentProfile.city?.trim() || (Array.isArray(currentProfile.housingPreferences?.preferredCities) && currentProfile.housingPreferences.preferredCities.length)) &&
+                    ((Array.isArray(currentProfile.localities) && currentProfile.localities.length) || (Array.isArray(currentProfile.housingPreferences?.preferredLocalities) && currentProfile.housingPreferences.preferredLocalities.length))
+                );
+                if (!hasProfileEssentials) {
+                    toast("Set your name, city & preferred areas (~30 sec) before sending a request.");
+                    goToMatchingPrefs(currentReturnDestination(), 'team_up');
+                    return;
+                }
+                const isHostRow = Boolean((targetPerson[16] && targetPerson[16].isLiveInHost) || targetPerson[14] === 'live_in_host' || targetListingId);
+                const matchOpts = {
+                    note: isHostRow
+                        ? ('Hi ' + personName.split(' ')[0] + ', I saw your room & host profile on NestMate and would love to connect.')
+                        : ('Hi ' + personName.split(' ')[0] + ', would love to team up and look for a place together on NestMate!'),
+                };
+                if (typeof targetPerson[7] === 'number' && targetPerson[7] > 0) {
+                    matchOpts.matchScore = targetPerson[7];
+                }
+                CONNECTION_BUSY[targetUid] = true;
+                render();
+                sendConnectionRequestBackend(targetUid, targetListingId || undefined, matchOpts).then(function (connId) {
+                    LIVE_CONNS.sent = (LIVE_CONNS.sent || []).filter(function (c) { return c && c.toUserId !== targetUid; });
+                    LIVE_CONNS.sent.push({
+                        id: connId || ('pending_' + Date.now()),
+                        fromUserId: authUser.uid,
+                        toUserId: targetUid,
+                        listingId: targetListingId || undefined,
+                        matchScore: matchOpts.matchScore || 0,
+                        status: 'pending'
+                    });
+                    toast(isHostRow ? 'Connection request sent! Chat opens once accepted.' : 'Team-up request sent! Chat opens once accepted.');
+                }).catch(function (reqErr) {
+                    toast((reqErr && reqErr.message) || 'Could not send request.');
+                }).finally(function () {
+                    delete CONNECTION_BUSY[targetUid];
+                    if (!disposed) render();
+                });
                 return;
             }
             else if (d.ub) {
@@ -8888,9 +9109,6 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (!chat)
                     return;
                 cfm("Block this person?", "This restricts communication in every section.", "Block", 1, function () { blockUserBackend(chat.p).then(function () { S.cid = null; toast("Person blocked"); render(); }).catch(function (error) { toast(error.message || "Could not block person."); }); });
-            }
-            else if (d.ub !== undefined) {
-                toast("Unblocking is not available yet. No change was made.");
             }
             else if (d.ns) {
                 S.nav = "profile";
@@ -8940,102 +9158,194 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             return h;
         };
-        addDocListener("keydown", function (e) {
-            const breakdownOv = $("nm-breakdown-ov");
-            if (breakdownOv && breakdownOv.classList.contains("o")) {
-                if (e.key === "Escape") {
-                    e.preventDefault();
-                    closeMatchBreakdown();
-                    return;
+        let lastFocusedModalTrigger = null;
+        function rememberModalFocus() {
+            if (document.activeElement && document.activeElement !== document.body && !document.activeElement.closest('.ov.o, #pf.o, #gv.o')) {
+                lastFocusedModalTrigger = document.activeElement;
+            }
+        }
+        function restoreModalFocus() {
+            const target = lastFocusedModalTrigger;
+            lastFocusedModalTrigger = null;
+            if (target && typeof target.focus === "function" && target.isConnected) {
+                scheduleTimer(function () {
+                    try { target.focus({ preventScroll: true }); } catch { target.focus(); }
+                }, 20);
+            }
+        }
+        if ($("cfo")) {
+            $("cfo").onclick = function (e) {
+                if (e.target === this) {
+                    this.classList.remove("o");
+                    restoreModalFocus();
                 }
-                if (e.key === "Tab") {
-                    const focusables = breakdownOv.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
-                    if (focusables.length) {
-                        const first = focusables[0];
-                        const last = focusables[focusables.length - 1];
-                        if (e.shiftKey && document.activeElement === first) {
-                            e.preventDefault();
-                            last.focus();
-                        } else if (!e.shiftKey && document.activeElement === last) {
-                            e.preventDefault();
-                            first.focus();
-                        }
+            };
+        }
+        if ($("gv")) {
+            $("gv").onclick = function (e) {
+                if (e.target === this) {
+                    this.classList.remove("o");
+                    restoreModalFocus();
+                }
+            };
+        }
+        addDocListener("click", function (e) {
+            if (!e.target) return;
+            if (e.target.id === "ap-filter-sheet") {
+                S.apFilterSheetOpen = false;
+                render();
+                restoreModalFocus();
+            } else if (e.target.id === "ap-profile-sheet") {
+                S.apProfileSheetOpen = false;
+                render();
+                restoreModalFocus();
+            } else if (e.target.id === "ap-decline-modal") {
+                S.apDeclineIdx = null;
+                render();
+                restoreModalFocus();
+            } else if (e.target.closest("[data-ap-open-filter],[data-ap-open-profile],[data-apdc-ask],[data-open-tour-scheduler],[data-open-agreement]")) {
+                rememberModalFocus();
+            }
+        }, true);
+        function getTopOpenModal() {
+            const ids = ["ap-decline-modal", "nm-breakdown-ov", "nm-tour-scheduler-ov", "nm-agreement-modal-ov", "ap-profile-sheet", "ap-filter-sheet", "cfo", "gv", "ov", "pf"];
+            for (let i = 0; i < ids.length; i++) {
+                const el = $(ids[i]);
+                if (el && el.classList.contains("o")) return el;
+            }
+            return null;
+        }
+        addDocListener("keydown", function (e) {
+            const topModal = getTopOpenModal();
+            if (topModal && e.key === "Tab") {
+                const focusables = Array.from(topModal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter(function (el) {
+                    return el.offsetParent !== null || el === document.activeElement;
+                });
+                if (focusables.length) {
+                    const first = focusables[0];
+                    const last = focusables[focusables.length - 1];
+                    if (e.shiftKey && document.activeElement === first) {
+                        e.preventDefault();
+                        last.focus();
+                    } else if (!e.shiftKey && (document.activeElement === last || !topModal.contains(document.activeElement))) {
+                        e.preventDefault();
+                        first.focus();
                     }
                 }
             }
-            if (e.key != "Escape")
+            if (e.key !== "Escape")
                 return;
-            if ($("cfo").classList.contains("o"))
-                $("cfo").classList.remove("o");
-            else if ($("pf").classList.contains("o") && !document.querySelector(".pp.o,.gv.o")) {
+            if (document.querySelector(".pp.o")) {
+                pop("");
+                return;
+            }
+            if (!topModal) return;
+            e.preventDefault();
+            if (topModal.id === "ap-decline-modal") {
+                S.apDeclineIdx = null;
+                render();
+                restoreModalFocus();
+            } else if (topModal.id === "nm-breakdown-ov") {
+                closeMatchBreakdown();
+            } else if (topModal.id === "nm-tour-scheduler-ov" || topModal.id === "nm-agreement-modal-ov" || topModal.id === "cfo" || topModal.id === "gv" || topModal.id === "ov") {
+                topModal.classList.remove("o");
+                restoreModalFocus();
+            } else if (topModal.id === "ap-profile-sheet") {
+                S.apProfileSheetOpen = false;
+                render();
+                restoreModalFocus();
+            } else if (topModal.id === "ap-filter-sheet") {
+                S.apFilterSheetOpen = false;
+                render();
+                restoreModalFocus();
+            } else if (topModal.id === "pf") {
                 clearPostUrlParams();
                 setPfOpenState(false);
             }
         });
-        render();
-        // Sync User Profile from Firebase Auth
-        if (currentProfile) {
-            ME.n = currentProfile.name || ME.n;
-            ME.job = currentProfile.profession || ME.job;
-            ME.city = currentProfile.city || ME.city;
-            ME.area = (currentProfile.localities && currentProfile.localities[0]) || currentProfile.city || ME.area;
-            ME.bio = currentProfile.bio || ME.bio;
-            ME.ver = currentProfile.isVerified ? 1 : 0;
-            ME.ph = currentProfile.avatar || ME.ph;
-            ME.em = currentProfile.email || ME.em;
-            ME.phn = currentProfile.phone || ME.phn;
-            ME.activeIntents = resolveUserHousingIntent(currentProfile).activeIntents;
-            ME.isLandlord = Boolean((currentProfile.role === 'owner' || currentProfile.ownerType === 'landlord') && (!currentProfile.housingPreferences?.activeIntents || currentProfile.housingPreferences.activeIntents.length === 0));
-            ME.discover = Boolean(currentProfile.roommateDiscoveryEnabled === true);
-            if (currentProfile.name) {
-                PR.name = currentProfile.name;
+        function applyProfileToEngine(profileObj, options = {}) {
+            if (!profileObj) return;
+            const preserveDrafts = Boolean(options.preserveDrafts && S.nav === "profile" && (S.as === "edit" || S.as === "prefs") && dty());
+            ME.n = profileObj.name || ME.n;
+            ME.job = profileObj.profession || ME.job;
+            ME.city = profileObj.city || ME.city;
+            ME.area = (profileObj.localities && profileObj.localities[0]) || profileObj.city || ME.area;
+            ME.bio = profileObj.bio || ME.bio;
+            ME.ver = profileObj.isVerified ? 1 : 0;
+            ME.ph = profileObj.avatar || ME.ph;
+            ME.em = profileObj.email || ME.em;
+            ME.phn = profileObj.phone || ME.phn;
+            ME.activeIntents = resolveUserHousingIntent(profileObj).activeIntents;
+            ME.isLandlord = Boolean((profileObj.role === 'owner' || profileObj.ownerType === 'landlord') && (!profileObj.housingPreferences?.activeIntents || profileObj.housingPreferences.activeIntents.length === 0));
+            ME.discover = Boolean(profileObj.roommateDiscoveryEnabled === true);
+            TG.vis = profileObj.roommateDiscoveryEnabled === true ? "discoverable" : "hidden";
+            TG.broadcasts = profileObj.notificationPreferences?.broadcasts !== false;
+            if (!preserveDrafts) {
+                const profHp = profileObj.housingPreferences || {};
+                const profV2Ans = (profileObj.personalLifestyle && profileObj.personalLifestyle.answers) || (profileObj.preferencesV2 && profileObj.preferencesV2.answers) || null;
+                if (profileObj.name) {
+                    PR.name = profileObj.name;
+                }
+                if (profileObj.bio) {
+                    PR.bio = profileObj.bio;
+                }
+                if (profileObj.city) {
+                    PR.city = profileObj.city;
+                }
+                if (Array.isArray(profHp.preferredLocalities) && profHp.preferredLocalities.length) {
+                    PR.areas = profHp.preferredLocalities.slice();
+                } else if (Array.isArray(profileObj.localities) && profileObj.localities.length) {
+                    PR.areas = profileObj.localities.slice();
+                }
+                const profMin = (profHp.budgetMin !== undefined && profHp.budgetMin !== null) ? profHp.budgetMin : profileObj.budgetMin;
+                const profMax = (profHp.budgetMax !== undefined && profHp.budgetMax !== null) ? profHp.budgetMax : profileObj.budget;
+                if (profMax) {
+                    PR.b = [profMin || 0, profMax];
+                }
+                if (profHp.moveInTimeline || profileObj.moveInTimeline || profileObj.moveInDate) {
+                    PR.mv = profHp.moveInTimeline || profileObj.moveInTimeline || profileObj.moveInDate;
+                }
+                const profRoomTypes = Array.isArray(profHp.preferredRoomTypes) && profHp.preferredRoomTypes.length ? profHp.preferredRoomTypes : profileObj.preferredRoomTypes;
+                if (Array.isArray(profRoomTypes)) {
+                    PR.types = profRoomTypes.map(normalizePrefRoomType);
+                }
+                if (profileObj.roommateGenderPreference || (profileObj.desiredRoommatePreferences && profileObj.desiredRoommatePreferences.gender)) {
+                    PR.gd = profileObj.roommateGenderPreference || profileObj.desiredRoommatePreferences.gender;
+                }
+                if (profileObj.gender) {
+                    PR.ug = profileObj.gender;
+                }
+                if (profileObj.quizAnswers || profV2Ans) {
+                    PR.diet = mapExistingTrait("diet", profileObj.quizAnswers, profV2Ans);
+                    PR.smoke = mapExistingTrait("smoke", profileObj.quizAnswers, profV2Ans);
+                    PR.pets = mapExistingTrait("pets", profileObj.quizAnswers, profV2Ans);
+                    PR.sleep = mapExistingTrait("sleep", profileObj.quizAnswers, profV2Ans);
+                    PR.guests = mapExistingTrait("guests", profileObj.quizAnswers, profV2Ans) || (profileObj.householdExpectations && profileObj.householdExpectations.guestPolicy) || "";
+                    PR.clean = mapExistingTrait("clean", profileObj.quizAnswers, profV2Ans) || (profileObj.householdExpectations && profileObj.householdExpectations.cleanlinessPolicy) || "";
+                }
+                PR.teamUpVisibility = (searchParams.get('intent') === 'team_up' || (profileObj.roommateDiscoveryEnabled !== false && resolveUserHousingIntent(profileObj).activeIntents.indexOf("team_up") > -1)) ? "Show me in Roommates" : ((profileObj.roommateDiscoveryEnabled === false) ? "Rooms only (keep hidden)" : "");
             }
-            if (currentProfile.city) {
-                PR.city = currentProfile.city;
+            if (profileObj.savedRoomIds) {
+                profileObj.savedRoomIds.forEach(function (id) { SV[id] = true; });
             }
-            if (Array.isArray(currentProfile.localities) && currentProfile.localities.length) {
-                PR.areas = currentProfile.localities.slice();
-            }
-            if (currentProfile.budget) {
-                PR.b = [currentProfile.budgetMin || 0, currentProfile.budget];
-            }
-            if (currentProfile.moveInDate) {
-                PR.mv = currentProfile.moveInDate;
-            }
-            if (Array.isArray(currentProfile.preferredRoomTypes)) {
-                PR.types = currentProfile.preferredRoomTypes.slice();
-            }
-            if (currentProfile.roommateGenderPreference) {
-                PR.gd = currentProfile.roommateGenderPreference;
-            }
-            if (currentProfile.gender) {
-                PR.ug = currentProfile.gender;
-            }
-            if (currentProfile.quizAnswers) {
-                PR.diet = mapExistingTrait("diet", currentProfile.quizAnswers);
-                PR.smoke = mapExistingTrait("smoke", currentProfile.quizAnswers);
-                PR.pets = mapExistingTrait("pets", currentProfile.quizAnswers);
-                PR.sleep = mapExistingTrait("sleep", currentProfile.quizAnswers);
-            }
-            PR.teamUpVisibility = (currentProfile.roommateDiscoveryEnabled === true && resolveUserHousingIntent(currentProfile).activeIntents.indexOf("team_up") > -1) ? "Show me in Roommates" : ((currentProfile.roommateDiscoveryEnabled === false) ? "Rooms only (keep hidden)" : "");
-            if (currentProfile.savedRoomIds) {
-                currentProfile.savedRoomIds.forEach(function (id) { SV[id] = true; });
-            }
-            if (currentProfile.savedProfileIds) {
-                currentProfile.savedProfileIds.forEach(function (id) { SV['r' + id] = true; });
+            if (profileObj.savedProfileIds) {
+                profileObj.savedProfileIds.forEach(function (id) { SV['r' + id] = true; });
             }
             syn();
         }
+        render();
+        // Sync User Profile from Firebase Auth
+        applyProfileToEngine(currentProfile);
         // Override S.nav and S.cat with incoming route state
         if (targetNav) {
             S.nav = targetNav;
         }
         const postParam = searchParams.get('post') || searchParams.get('action');
         if (postParam === '1' || postParam === 'post') {
-            setTimeout(openPost, 150);
+            scheduleTimer(openPost, 150);
         }
         if (searchParams.get('openCity') === '1') {
-            setTimeout(function () {
+            scheduleTimer(function () {
                 pop("c");
                 if (typeof window !== "undefined" && window.history && window.history.replaceState) {
                     const u = new URL(window.location.href);
@@ -9054,7 +9364,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
         }
         if (searchParams.get('sample') === '1' || searchParams.get('demo') === '1') {
-            setTimeout(function () { loadDevSampleRoommates(true); }, 150);
+            scheduleTimer(function () { loadDevSampleRoommates(true); }, 150);
         }
         const route = readExploreLocation(location.pathname, searchParams);
         Object.assign(S, route.filters);
@@ -9068,7 +9378,12 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         if (route.section) {
             S.as = route.section;
             if (S.as === "edit") DR = cl2(ME);
-            else if (S.as === "prefs") DR = cl2(PR);
+            else if (S.as === "prefs") {
+                DR = cl2(PR);
+                if (searchParams.get('intent') === 'team_up') {
+                    DR.teamUpVisibility = "Show me in Roommates";
+                }
+            }
         }
         if (legacyOnboardingRequested && authUser && currentProfile && currentProfile.onboardingComplete !== true) {
             S.nav = 'profile';
@@ -9097,14 +9412,116 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         // Persist canonical IDs and query state in browser history. Native
         // popstate is handled by React Router, which remounts this lifecycle.
         let navigationReady = false;
+        let lastSyncedLocation = window.location.pathname + window.location.search;
+        function applyRouteToEngine(nextPathname, nextSearchParams) {
+            if (disposed) return;
+            const nextSp = nextSearchParams instanceof URLSearchParams ? nextSearchParams : new URLSearchParams(nextSearchParams || '');
+            const nextLocStr = (nextPathname || '/') + (nextSp.toString() ? '?' + nextSp.toString() : '');
+            if (nextLocStr === lastSyncedLocation) return;
+            lastSyncedLocation = nextLocStr;
+            searchParams = nextSp;
+            const nextRoute = readExploreLocation(nextPathname, nextSp);
+            if (!authUser && ['saved', 'messages', 'connections', 'listings', 'profile', 'notifications'].includes(nextRoute.nav)) {
+                openAuthModal({
+                    title: 'Sign in to continue',
+                    subtitle: 'Sign in or create an account to access this section.',
+                    redirect: getSafeReturnDestination(nextLocStr) || '/explore',
+                });
+                navigate('/explore', { replace: true });
+                return;
+            }
+            pop("");
+            if ($("ov")) $("ov").classList.remove("o");
+            if ($("cfo")) $("cfo").classList.remove("o");
+            if ($("gv")) $("gv").classList.remove("o");
+            closeMatchBreakdown();
+            if ($("nm-tour-scheduler-ov")) $("nm-tour-scheduler-ov").classList.remove("o");
+            if ($("nm-agreement-modal-ov")) $("nm-agreement-modal-ov").classList.remove("o");
+            setPfOpenState(false);
+            S.apFilterSheetOpen = false;
+            S.apProfileSheetOpen = false;
+            S.apDeclineIdx = null;
+            S.nav = nextRoute.nav;
+            S.cat = nextRoute.cat;
+            Object.assign(S, nextRoute.filters);
+            S.sub = nextRoute.requests;
+            S.inboxBox = nextRoute.inboxBox || "";
+            S.appId = nextRoute.appId || "";
+            if (nextRoute.section) {
+                S.as = nextRoute.section;
+                if (S.as === "edit") DR = cl2(ME);
+                else if (S.as === "prefs") {
+                    DR = cl2(PR);
+                    if (nextSp.get('intent') === 'team_up') {
+                        DR.teamUpVisibility = "Show me in Roommates";
+                    }
+                }
+            }
+            S.st = nextRoute.settingsTab;
+            if ($('q')) $('q').value = S.q;
+            if ($('bud')) $('bud').value = S.max;
+            if ($('sort')) $('sort').value = S.sort;
+            const roomQ = nextSp.get('room') || nextSp.get('pg') || nextSp.get('place');
+            if (roomQ) {
+                const foundIdx = D.findIndex(function (r) { return r[12] === roomQ; });
+                if (foundIdx > -1) { S.room = foundIdx; S.nav = 'room'; }
+                else {
+                    resolvePlace(roomQ).then(function (resolved) {
+                        if (disposed) return;
+                        if (resolved.room >= 0) { S.room = resolved.room; S.nav = 'room'; render(); }
+                        else if (resolved.pg >= 0) { S.pg = resolved.pg; S.nav = 'pg'; render(); }
+                    }).catch(function () {});
+                }
+            }
+            const personQ = nextSp.get('person');
+            if (personQ) {
+                const pIdx = RM.findIndex(function (r) { return r && r[9] === personQ; });
+                if (pIdx > -1) { S.rmi = pIdx; S.nav = 'roommate'; }
+                else {
+                    ensurePerson(personQ).then(function (resolvedIdx) {
+                        if (!disposed && resolvedIdx >= 0) { S.rmi = resolvedIdx; S.nav = 'roommate'; render(); }
+                    }).catch(function () {});
+                }
+            }
+            if (nextSp.get('post') === '1' || nextSp.get('action') === 'post') {
+                scheduleTimer(openPost, 80);
+            }
+            render();
+        }
+        syncRouteBridge = applyRouteToEngine;
+        syncAuthBridge = function (nextAuth) {
+            if (disposed) return;
+            const nextProfile = nextAuth ? nextAuth.profile : null;
+            if (nextProfile === currentProfile) return;
+            const wasOnboarded = Boolean(currentProfile && currentProfile.onboardingComplete === true);
+            currentProfile = nextProfile || null;
+            applyProfileToEngine(currentProfile, { preserveDrafts: true });
+            syncRailNav();
+            ub();
+            const isNowOnboarded = Boolean(currentProfile && currentProfile.onboardingComplete === true);
+            if (!wasOnboarded && isNowOnboarded && !PAGINATION_STATE.roommatesLoading) {
+                loadRoommatesPage(true);
+            }
+            render();
+        };
         addWinListener('popstate', function () {
             const openPf = $("pf") && $("pf").classList.contains("o");
             const openOv = $("ov") && $("ov").classList.contains("o");
             const openBreakdown = $("nm-breakdown-ov") && $("nm-breakdown-ov").classList.contains("o");
             const openCfo = $("cfo") && $("cfo").classList.contains("o");
             const openGv = $("gv") && $("gv").classList.contains("o");
-            if (openPf || openOv || openBreakdown || openCfo || openGv) {
+            const openTour = $("nm-tour-scheduler-ov") && $("nm-tour-scheduler-ov").classList.contains("o");
+            const openAgree = $("nm-agreement-modal-ov") && $("nm-agreement-modal-ov").classList.contains("o");
+            const openApFilter = Boolean(S.apFilterSheetOpen);
+            const openApProfile = Boolean(S.apProfileSheetOpen);
+            const openApDecline = S.apDeclineIdx !== null && S.apDeclineIdx !== undefined;
+            if (openPf || openOv || openBreakdown || openCfo || openGv || openTour || openAgree || openApFilter || openApProfile || openApDecline) {
+                if (openApDecline) S.apDeclineIdx = null;
+                if (openApProfile) S.apProfileSheetOpen = false;
+                if (openApFilter) S.apFilterSheetOpen = false;
                 if (openBreakdown) closeMatchBreakdown();
+                if (openTour) $("nm-tour-scheduler-ov").classList.remove("o");
+                if (openAgree) $("nm-agreement-modal-ov").classList.remove("o");
                 if (openOv) $("ov").classList.remove("o");
                 if (openCfo) $("cfo").classList.remove("o");
                 if (openGv) $("gv").classList.remove("o");
@@ -9112,14 +9529,14 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     clearPostUrlParams();
                     setPfOpenState(false);
                 }
+                if (openApDecline || openApProfile || openApFilter) render();
+                restoreModalFocus();
                 return;
             }
             navigationReady = false;
-            // Native pushState does not notify React Router. A Back destination
-            // may equal its stale context, so replace that same entry through
-            // the router to force a new lifecycle key without adding history.
             const state = window.history.state || {};
             const savedScroll = state.nestmateScroll;
+            applyRouteToEngine(window.location.pathname, new URLSearchParams(window.location.search));
             navigate(window.location.pathname + window.location.search + window.location.hash,
                 { replace: true, preventScrollReset: true, state: state.usr });
             if (savedScroll) window.history.replaceState({
@@ -9139,6 +9556,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 inboxBox: S.nav === 'messages' ? S.inboxBox : '', appId: S.nav === 'messages' ? S.appId : '',
                 section: S.as, settingsTab: S.st, requests: S.sub,
             });
+            lastSyncedLocation = next;
             if (next === window.location.pathname + window.location.search) return;
             const previous = window.history.state || {};
             const scroll = { x: window.scrollX, y: window.scrollY };
@@ -9331,6 +9749,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             });
             cleanupFns.push(unsubNotifs);
             const unsubOwner = subscribeOwnerListings(authUser.uid, function (ownerListings) {
+                const hadNoListings = !Array.isArray(MY) || MY.length === 0;
                 S.myLoaded = true;
                 window.APC_MAP = window.APC_MAP || {};
                 console.log('[NestMate ExploreEngine] Owner listings update received. Count:', ownerListings ? ownerListings.length : 0, 'User email:', authUser ? authUser.email : 'anon');
@@ -9394,7 +9813,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                             const lObj = item.f ? Object.assign({}, item.f, { rent: item.rent, loc: item.loc, id: item.id }) : item;
                             let directMatch = null;
                             try {
-                                directMatch = computeMatch(lObj, applicantRaw);
+                                directMatch = calculateCanonicalRoomCompatibility(applicantRaw, lObj, currentProfile || {});
                             } catch (dmErr) {
                                 directMatch = null;
                             }
@@ -9447,7 +9866,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                                 mappedAp.push(idx);
                                 APPLICATION_MATCH[kIdx + ':' + idx] = {
                                     score: canonicalApplicantScore,
-                                    reasons: directMatch ? directMatch.factors.filter(function (f) { return f.status === 'match'; }).map(function (f) { return f.detail; }) : [],
+                                    reasons: directMatch ? (Array.isArray(directMatch.reasons) && directMatch.reasons.length ? directMatch.reasons : (Array.isArray(directMatch.factors) ? directMatch.factors.filter(function (f) { return f.status === 'match'; }).map(function (f) { return f.detail; }) : [])) : [],
                                     breakdown: directMatch || null,
                                 };
                                 if (item.id && aUid) {
@@ -9468,7 +9887,10 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     return item;
                 });
                 syncReceivedConnectionCompatibility();
-                if (S.nav === 'listings' || S.nav === 'applicants' || S.nav === 'compare' || S.nav === 'messages' || S.nav === 'roommate' || (S.nav === 'connections' && S.sub === 1))
+                if (hadNoListings && MY.length > 0 && !PAGINATION_STATE.roommatesLoading && RM.length === 0) {
+                    loadRoommatesPage(true);
+                }
+                if (S.nav === 'listings' || S.nav === 'applicants' || S.nav === 'compare' || S.nav === 'messages' || S.nav === 'roommate' || (S.nav === 'explore' && S.cat === 2) || (S.nav === 'connections' && S.sub === 1))
                     render();
             });
             cleanupFns.push(unsubOwner);
@@ -9491,8 +9913,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             S.myLoaded = true;
         }
         // Safety timeout: never leave the UI hanging in skeleton state if network is slow
-        setTimeout(function () {
-            if (!S.myLoaded && !disposed) {
+        scheduleTimer(function () {
+            if (!S.myLoaded) {
                 S.myLoaded = true;
                 if (S.nav === 'listings' || S.nav === 'applicants') render();
             }
@@ -9500,8 +9922,23 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         // Initial render
         render();
     })();
+    if (typeof onReady === 'function') {
+        onReady({
+            syncAuth: function (nextAuth) {
+                if (!disposed && syncAuthBridge) syncAuthBridge(nextAuth);
+            },
+            syncRoute: function (nextPathname, nextSearchParams) {
+                if (!disposed && syncRouteBridge) syncRouteBridge(nextPathname, nextSearchParams);
+            },
+        });
+    }
     return () => {
         disposed = true;
+        activeTimers.forEach(function (timerId) { clearTimeout(timerId); });
+        activeTimers.clear();
+        if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+        window.AN = {};
+        window.APC_MAP = {};
         if (privatePreviewUrl)
             URL.revokeObjectURL(privatePreviewUrl);
         // Execute all cleanup handlers

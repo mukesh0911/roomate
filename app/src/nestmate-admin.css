@@ -1,5 +1,5 @@
 /* NestMate Admin Panel Official Stylesheet (Direct Design Reference) */
-:root {
+.nm-admin-root {
   --bg: #faf9f7;
   --sf: #fff;
   --sunk: #f5f4f2;
@@ -9,12 +9,17 @@
   --brand: #f0541e;
   --bs: #fff1ea;
   --ok: #12805c;
+  --err: #b42318;
+  --errb: #fde8e5;
+  --errt: #b42318;
   --brandt: #c2410c;
   --g: linear-gradient(135deg, #ff8a3d 0%, #f0541e 55%, #d9400b 100%);
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root:not([data-theme="light"]) .nm-admin-root,
+  .nm-admin-root:not([data-theme="light"]) {
     --bg: #0e0d0c;
     --sf: #1a1918;
     --sunk: #242321;
@@ -23,12 +28,16 @@
     --line: #2e2c29;
     --bs: #3a1f14;
     --ok: #4cc79b;
+    --err: #ff8a7d;
+    --errb: rgba(255, 120, 100, 0.14);
+    --errt: #ffb4ab;
     --brandt: #ff8a5c;
     color-scheme: dark;
   }
 }
 
-:root[data-theme="dark"] {
+:root[data-theme="dark"] .nm-admin-root,
+.nm-admin-root[data-theme="dark"] {
   --bg: #0e0d0c;
   --sf: #1a1918;
   --sunk: #242321;
@@ -37,6 +46,9 @@
   --line: #2e2c29;
   --bs: #3a1f14;
   --ok: #4cc79b;
+  --err: #ff8a7d;
+  --errb: rgba(255, 120, 100, 0.14);
+  --errt: #ffb4ab;
   --brandt: #ff8a5c;
   color-scheme: dark;
 }
@@ -914,10 +926,14 @@
 @media (max-width: 860px) {
   .nm-admin-root .sd {
     transform: translateX(-102%);
-    transition: transform 0.25s;
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform 0.25s, visibility 0.25s;
   }
   .nm-admin-root .sd.o {
     transform: none;
+    visibility: visible;
+    pointer-events: auto;
     box-shadow: 20px 0 50px rgba(0, 0, 0, 0.25);
   }
   .nm-admin-root .mn {
@@ -925,8 +941,8 @@
   }
   .nm-admin-root .mb {
     display: grid;
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     border-radius: 50%;
     place-items: center;
   }
@@ -999,7 +1015,9 @@
     flex-wrap: wrap;
   }
   .nm-admin-root .row .btn {
-    height: 38px;
+    min-height: 44px;
+    height: auto;
+    padding: 8px 14px;
   }
   .nm-admin-root .cd {
     padding: 18px;

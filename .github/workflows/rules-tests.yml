@@ -33,7 +33,7 @@ jobs:
       - name: Validate Functions syntax and regressions
         run: |
           npm --prefix app/functions run check
-          node --test app/functions/productionReadiness.functions.node-test.cjs app/functions/privacyCompatibility.node-test.cjs app/functions/accountDeletion.node-test.cjs app/functions/discoveryGateway.node-test.cjs app/functions/accountJobs.node-test.cjs
+          node --test app/functions/*.node-test.cjs
       - name: Run Firestore rules emulator tests
         run: npm run test:rules
       - name: Run Storage rules emulator tests

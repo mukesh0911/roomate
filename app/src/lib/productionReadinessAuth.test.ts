@@ -21,6 +21,9 @@ vi.mock('firebase/auth', () => ({
 vi.mock('firebase/firestore', () => ({
   doc: vi.fn(), setDoc: state.setDoc, updateDoc: vi.fn(), serverTimestamp: vi.fn(),
   getDoc: state.getDoc,
+  runTransaction: async (_db: unknown, callback: (tx: unknown) => Promise<void>) => callback({
+    get: async () => ({ exists: () => false }), set: state.setDoc,
+  }),
 }));
 vi.mock('./firebase', () => ({ auth: state.auth, db: {} }));
 vi.mock('./privateUserData', () => ({ hydrateOwnProfile: async (data: unknown) => data, savePrivateUserData: vi.fn() }));

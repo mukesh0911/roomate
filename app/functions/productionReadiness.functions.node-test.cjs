@@ -19,6 +19,15 @@ function harness() {
   };
   class HttpsError extends Error { constructor(code, message) { super(message); this.code = code; } }
   const stubs = {
+    './observability': { observed: (_name, handler) => handler },
+    './connectionService': require('./connectionService'),
+    './discoveryV2': require('./discoveryV2'),
+    './listingService': require('./listingService'),
+    './staffService': require('./staffService'),
+    './preferenceService': require('./preferenceService'),
+    './identityService': require('./identityService'),
+    './abuseService': require('./abuseService'),
+    './discoverySignals': require('./discoverySignals'),
     'firebase-admin/app': { initializeApp(options) { initialization.push(options); } },
     'firebase-admin/auth': { getAuth: () => ({ deleteUser: async () => {} }) },
     'firebase-admin/firestore': { FieldValue:{serverTimestamp:()=>0},FieldPath:{documentId:()=> '__name__'}, getFirestore: () => { dbAccesses++; return db; } },
@@ -30,7 +39,7 @@ function harness() {
     './discoveryGateway': require('./discoveryGateway'),
     './accountDeletionService': require('./accountDeletionService'),
     './applicationChatService': require('./applicationChatService'),
-    './privacyCompatibility': { deriveCompatibilitySummary: () => ({ band: 'high' }) },
+    './sharedCompatibilityV3': require('./sharedCompatibilityV3'),
   };
   const exports = {};
   vm.runInNewContext(readFileSync(`${__dirname}/index.js`, 'utf8'), {

@@ -13,6 +13,8 @@ describe('cityNormalization', () => {
     expect(areSameCityAlias('calcutta', 'kolkata')).toBe(true);
     expect(areSameCityAlias('pune', 'poona')).toBe(true);
     expect(areSameCityAlias('poona', 'pune')).toBe(true);
+    expect(areSameCityAlias('gurgaon', 'gurugram')).toBe(true);
+    expect(areSameCityAlias('gurugram', 'gurgaon')).toBe(true);
   });
 
   it('matches identical city names', () => {

@@ -1,3 +1,4 @@
+import type { PreferenceAnswer } from '@/lib/preferenceSchema';
 import { useState, useEffect, useCallback, useSyncExternalStore } from 'react';
 import {
   signOut,
@@ -10,10 +11,17 @@ import {
   sendPasswordResetEmail,
   type User as FirebaseUser,
 } from 'firebase/auth';
-import { doc, setDoc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, runTransaction, getDoc, onSnapshot, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { useStore } from '@/store/useStore';
 import { hydrateOwnProfile, savePrivateUserData } from '@/lib/privateUserData';
+import {
+  consumeGoogleRedirectReturnTo,
+  readPendingGoogleRedirect,
+  rememberGoogleRedirectReturnTo,
+  shouldUseGoogleRedirect,
+  startGoogleRedirect,
+} from '@/lib/googleRedirect';
 import type { UserHousingPreferences } from '@/lib/userIntent';
 
 export function extractGooglePhoto(
@@ -43,17 +51,18 @@ async function persistPublicUser(
     await savePrivateUserData(uid, privateFields);
   }
   const { phone: _p, email: _e, workEmail: _w, ...rest } = data;
-  await setDoc(
-    doc(db, 'users', uid),
-    {
+  // Concurrent signup/session recovery must never overwrite an existing profile.
+  await runTransaction(db, async transaction => {
+    const ref = doc(db, 'users', uid);
+    if ((await transaction.get(ref)).exists()) return;
+    transaction.set(ref, {
       ...rest,
       phone: '',
       email: '',
       workEmail: '',
       updatedAt: serverTimestamp(),
-    },
-    { merge: true }
-  );
+    });
+  });
 }
 
 declare global {
@@ -63,6 +72,7 @@ declare global {
 }
 
 export interface UserProfile {
+  preferencesV2?: { schemaVersion: 2; revision: number; answers: Record<string, PreferenceAnswer> };
   uid: string;
   phone: string;
   name: string;
@@ -83,6 +93,9 @@ export interface UserProfile {
   avatar: string;
   geoLocation?: { lat: number; lng: number; formattedAddress?: string } | null;
   quizAnswers: Record<string, string>;
+  personalLifestyle?: { version: 1; answers: Record<string, string> };
+  occupancyPreference?: string;
+  preferencesComplete?: boolean;
   onboardingComplete: boolean;
   isPremium: boolean;
   isVerified: boolean;
@@ -133,10 +146,11 @@ interface AuthSingletonState {
   error: string | null;
 }
 
+let stopProfileSnapshot: (() => void) | null = null;
 let authSingleton: AuthSingletonState = {
-  user: auth.currentUser,
+  user: auth?.currentUser ?? null,
   profile: null,
-  isLoading: true,
+  isLoading: Boolean(auth),
   error: null,
 };
 
@@ -163,32 +177,49 @@ let authLoadGeneration = 0;
 let activeSignupUid: string | null = null;
 
 function initSharedAuthListener() {
-  if (authListenerInitialized) return;
+  if (authListenerInitialized || !auth) return;
   authListenerInitialized = true;
 
-  // Fallback timer: Never let the UI hang on isLoading: true for more than 2000ms
+  // Fallback timer: outlasts getDoc (2500ms) + hydrateOwnProfile (2000ms) so UI doesn't see user without profile early.
   let safetyTimer: any = null;
   const resetSafetyTimer = () => {
     if (safetyTimer) clearTimeout(safetyTimer);
     safetyTimer = setTimeout(() => {
       if (authSingleton.isLoading) {
-        console.warn('[useAuth] Auth loading timed out after 2000ms, releasing UI.');
+        console.warn('[useAuth] Auth loading timed out after 5000ms, releasing UI.');
         setAuthSingleton({ isLoading: false });
       }
-    }, 2000);
+    }, 5000);
   };
   resetSafetyTimer();
+
+  void readPendingGoogleRedirect(auth).then((redirectResult) => {
+    if (redirectResult?.user && typeof window !== 'undefined') {
+      const returnTo = consumeGoogleRedirectReturnTo();
+      if (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')) {
+        window.history.replaceState(window.history.state, '', returnTo);
+      }
+    }
+  });
 
   onAuthStateChanged(
     auth,
     async (firebaseUser) => {
+      stopProfileSnapshot?.(); stopProfileSnapshot = null;
       const generation = ++authLoadGeneration;
       const isCurrent = () => generation === authLoadGeneration && auth.currentUser?.uid === firebaseUser?.uid;
 
       try {
         if (firebaseUser) {
-          setAuthSingleton({ user: firebaseUser, profile: null, isLoading: true, error: null });
-          resetSafetyTimer();
+          const sameSignedInUser =
+            authSingleton.user?.uid === firebaseUser.uid &&
+            authSingleton.profile?.uid === firebaseUser.uid;
+          if (!sameSignedInUser) {
+            setAuthSingleton({ user: firebaseUser, profile: null, isLoading: true, error: null });
+            resetSafetyTimer();
+          } else {
+            setAuthSingleton({ user: firebaseUser, error: null });
+          }
 
           const userRef = doc(db, 'users', firebaseUser.uid);
           let profileSnap: any = null;
@@ -206,8 +237,9 @@ function initSharedAuthListener() {
             return;
           }
 
-          if (profileSnap && profileSnap.exists()) {
-            const data = profileSnap.data() as UserProfile;
+          if (!profileSnap) throw new Error('Your account could not be read. Retry without creating another account.');
+          if (profileSnap.exists()) {
+            const data = { ...profileSnap.data(), uid: firebaseUser.uid } as UserProfile;
             const googlePhoto = extractGooglePhoto(firebaseUser);
             if (googlePhoto && (!data.avatar || data.avatar.trim() === '' || data.avatar.includes('dicebear'))) {
               data.avatar = googlePhoto;
@@ -284,9 +316,11 @@ function initSharedAuthListener() {
                   return;
                 }
                 const hydrated = await hydrateOwnProfile({ ...newProfile, phone, email }).catch(() => newProfile);
+                if (!isCurrent()) return;
                 if (safetyTimer) clearTimeout(safetyTimer);
                 setAuthSingleton({ user: firebaseUser, profile: hydrated, isLoading: false, error: null });
               } catch (healErr) {
+                if (!isCurrent()) return;
                 console.warn('Self-healing fallback user profile note:', healErr);
                 if (safetyTimer) clearTimeout(safetyTimer);
                 setAuthSingleton({ user: firebaseUser, profile: null, isLoading: false, error: null });
@@ -298,16 +332,36 @@ function initSharedAuthListener() {
           setAuthSingleton({ user: null, profile: null, isLoading: false, error: null });
         }
       } catch (err: any) {
+        if (!isCurrent()) return;
         if (safetyTimer) clearTimeout(safetyTimer);
         console.error('Unable to read user profile during auth load:', err);
         setAuthSingleton({ user: firebaseUser, profile: null, isLoading: false, error: 'Unable to load profile data. Please refresh or contact support.' });
       } finally {
+        if (firebaseUser && isCurrent()) {
+          let snapshotVersion = 0;
+          try {
+            stopProfileSnapshot = onSnapshot(doc(db, 'users', firebaseUser.uid), async snapshot => {
+              const version = ++snapshotVersion;
+              if (!isCurrent()) return;
+              if (!snapshot.exists()) {
+                setAuthSingleton({ profile: null, isLoading: false, error: 'Your profile is unavailable. Please refresh or contact support.' });
+                return;
+              }
+              const data = await hydrateOwnProfile({ ...snapshot.data(), uid: firebaseUser.uid } as UserProfile).catch(() => ({ ...snapshot.data(), uid: firebaseUser.uid } as UserProfile));
+              if (isCurrent() && version === snapshotVersion) setAuthSingleton({ profile: data, error: null, isLoading: false });
+            }, error => {
+              if (isCurrent()) setAuthSingleton({ ...(['permission-denied', 'unauthenticated'].includes(error.code) ? { profile: null } : {}), error: 'Account updates could not refresh. Retry or contact support.' });
+            });
+          } catch { /* The initial authenticated read remains available if the listener cannot start. */ }
+        }
         if (generation === authLoadGeneration && authSingleton.isLoading) {
           setAuthSingleton({ isLoading: false });
         }
       }
     },
     (err) => {
+      ++authLoadGeneration;
+      stopProfileSnapshot?.(); stopProfileSnapshot = null;
       if (safetyTimer) clearTimeout(safetyTimer);
       console.warn('[useAuth] onAuthStateChanged error:', err);
       setAuthSingleton({ user: null, profile: null, isLoading: false, error: null });
@@ -336,7 +390,7 @@ export function useAuth() {
   }, []);
 
   const refreshProfile = useCallback(async (uid?: string): Promise<UserProfile | null> => {
-    const profileUid = uid || user?.uid;
+    const profileUid = uid || auth.currentUser?.uid || user?.uid;
     if (!profileUid || profileUid !== auth.currentUser?.uid) return null;
     const generation = authLoadGeneration;
 
@@ -344,7 +398,7 @@ export function useAuth() {
       const profileSnap = await getDoc(doc(db, 'users', profileUid));
       if (profileSnap.exists()) {
         const rawData = profileSnap.data() as UserProfile;
-        const googlePhoto = extractGooglePhoto(user);
+        const googlePhoto = extractGooglePhoto(auth.currentUser || user);
         if (googlePhoto && (!rawData.avatar || rawData.avatar.trim() === '' || rawData.avatar.includes('dicebear'))) {
           rawData.avatar = googlePhoto;
         }
@@ -542,10 +596,10 @@ export function useAuth() {
    * Google Sign-in flow
    * Continues seamlessly, creates profile if new.
    */
-  const signInWithGoogle = useCallback(async (): Promise<{ isNew: boolean; role?: string | null; onboardingComplete?: boolean; email?: string | null; hasPhone: boolean }> => {
+  const signInWithGoogle = useCallback(async (returnTo?: string): Promise<{ isNew: boolean; role?: string | null; onboardingComplete?: boolean; email?: string | null; hasPhone: boolean }> => {
     setError(null);
+    const provider = new GoogleAuthProvider();
     try {
-      const provider = new GoogleAuthProvider();
       const result = await signInWithPopup(auth, provider);
       const firebaseUser = result.user;
       activeSignupUid = firebaseUser.uid;
@@ -620,12 +674,109 @@ export function useAuth() {
         activeSignupUid = null;
       }
     } catch (err: any) {
+      if (shouldUseGoogleRedirect(err?.code)) {
+        rememberGoogleRedirectReturnTo(returnTo);
+        await startGoogleRedirect(auth, provider);
+      }
       let msg = err.message || 'Google Sign-in failed';
       if (err.code === 'auth/popup-closed-by-user') {
         msg = 'Sign-in cancelled.';
       }
       setError(msg);
-      throw new Error(msg);
+      const thrownError: any = new Error(msg);
+      thrownError.code = err.code;
+      throw thrownError;
+    }
+  }, [setError, setProfile, setUser]);
+
+  const createDemoAccount = useCallback(async (role: 'seeker' | 'owner'): Promise<void> => {
+    setError(null);
+    const stamp = Date.now();
+    const demoEmail = `demo.${role}.${stamp}@nestmate.app`;
+    const demoPassword = `Demo!${stamp}`;
+    const userCred = await createUserWithEmailAndPassword(auth, demoEmail, demoPassword);
+    const uid = userCred.user.uid;
+    activeSignupUid = uid;
+    try {
+      const publicDoc: UserProfile = {
+        uid,
+        name: role === 'seeker' ? 'Rohan (Demo Seeker)' : 'Priya (Demo Owner)',
+        isDemo: true,
+        phone: '',
+        email: '',
+        role,
+        age: role === 'seeker' ? 25 : 28,
+        gender: role === 'seeker' ? 'male' : 'female',
+        city: 'Chennai',
+        localities: role === 'seeker' ? ['Velachery', 'Adyar'] : ['Anna Nagar'],
+        ...(role === 'seeker'
+          ? {
+            profession: 'Software Engineer',
+            company: 'Zoho',
+            budget: 12000,
+            budgetMin: 8000,
+            housingIntent: 'find_room',
+            housingPreferences: {
+              activeIntents: ['find_room', 'team_up'],
+              preferredCities: ['Chennai'],
+              preferredLocalities: ['Velachery', 'Adyar'],
+              budgetMin: 8000,
+              budgetMax: 12000,
+            },
+            preferredRoomTypes: ['Private room'],
+            roommateGenderPreference: 'Any',
+            personalLifestyle: {
+              version: 1,
+              answers: { diet: 'veg', smoking: 'never', sleep: 'early', cleanliness: 'high', guests: 'rarely', petsOwnership: 'none' },
+            },
+            quizAnswers: {
+              diet: 'Vegetarian', food_pref: 'veg',
+              smoke: 'Non-smoker', smoking: 'never',
+              sleep: 'Early riser', sleep_time: 'before_10',
+              clean: 'Very tidy', cleanliness: 'very',
+              guests: 'Rarely', pets: 'no', roommate_gender: 'any',
+            },
+          }
+          : {
+            profession: 'Homeowner',
+            company: '',
+            budget: 0,
+            housingIntent: 'have_room',
+            housingPreferences: { activeIntents: ['have_room'] },
+            quizAnswers: {},
+            savedRoomIds: [],
+          }),
+        bio: '',
+        moveInDate: '',
+        avatar: '',
+        onboardingComplete: true,
+        isPremium: false,
+        isVerified: false,
+        verificationLevel: 0,
+        status: 'active',
+        workEmailVerified: false,
+        connectsUsed: 0,
+        connectsLimit: 5,
+        savedProfileIds: [],
+        savedRoomIds: [],
+        skippedUserIds: [],
+        blockedUserIds: [],
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      } as UserProfile & { isDemo: boolean };
+
+      await persistPublicUser(uid, publicDoc as unknown as Record<string, unknown>, {
+        phone: role === 'seeker' ? '+919999900001' : '+919999900002',
+        email: demoEmail,
+      });
+      setProfile(await hydrateOwnProfile({
+        ...publicDoc,
+        phone: role === 'seeker' ? '+919999900001' : '+919999900002',
+        email: demoEmail,
+      }));
+      setUser(userCred.user);
+    } finally {
+      activeSignupUid = null;
     }
   }, [setError, setProfile, setUser]);
 
@@ -648,6 +799,7 @@ export function useAuth() {
     resetPassword,
     // Google auth
     signInWithGoogle,
+    createDemoAccount,
     // Shared
     logout,
     refreshProfile,

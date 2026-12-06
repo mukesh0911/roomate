@@ -19,24 +19,55 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
   const [searchParams] = useSearchParams();
   const { user, profile, logout, refreshProfile, isLoading: authLoading } = useAuth();
   const { openAuthModal } = useStore();
-
-  useEffect(() => {
-    if (!rootRef.current) return;
-    const currentNav = location.pathname.replace(/^\//, '') || initialNav;
-    const isPublicRoute = ['explore', 'rooms', 'roommates', 'pg'].includes(currentNav) || !currentNav;
-    if (authLoading && !isPublicRoute) return;
-
-    // The imperative renderer also writes native history. Re-read the current
-    // URL when auth/profile updates remount it, rather than a stale route snapshot.
-    return mountExploreEngine({initialNav,location: {pathname: window.location.pathname},
-      searchParams: new URLSearchParams(window.location.search),user,profile,
-      openAuthModal,refreshProfile,logout,navigate});
-  }, [initialNav, location, searchParams, navigate, user, profile, openAuthModal, refreshProfile, logout, authLoading]);
+  const controlsRef = useRef<{
+    syncAuth: (next: { user: typeof user; profile: typeof profile }) => void;
+    syncRoute: (pathname: string, search: URLSearchParams) => void;
+  } | null>(null);
+  const authSnapshotRef = useRef({ user, profile });
 
   const currentNav = location.pathname.replace(/^\//, '') || initialNav;
   const isPublicRoute = ['explore', 'rooms', 'roommates', 'pg'].includes(currentNav) || !currentNav;
-  if (authLoading && !isPublicRoute) {
-    return <main role="status" aria-live="polite" style={{ padding: '2rem' }}>Loading your account...</main>;
+  const isPrivateAuthBlocked = authLoading && !isPublicRoute;
+  const authUid = user?.uid || '';
+
+  useEffect(() => {
+    authSnapshotRef.current = { user, profile };
+    controlsRef.current?.syncAuth({ user, profile });
+  }, [user, profile]);
+
+  useEffect(() => {
+    if (!rootRef.current || isPrivateAuthBlocked) return;
+    controlsRef.current = null;
+
+    // The imperative renderer also writes native history. Re-read the current
+    // URL when auth UID transitions remount it, rather than a stale route snapshot.
+    const cleanup = mountExploreEngine({
+      initialNav,
+      location: { pathname: window.location.pathname },
+      searchParams: new URLSearchParams(window.location.search),
+      user: authSnapshotRef.current.user,
+      profile: authSnapshotRef.current.profile,
+      openAuthModal,
+      refreshProfile,
+      logout,
+      navigate,
+      onReady: (controls) => {
+        controlsRef.current = controls;
+      },
+    });
+
+    return () => {
+      controlsRef.current = null;
+      if (typeof cleanup === 'function') cleanup();
+    };
+  }, [initialNav, authUid, isPrivateAuthBlocked, navigate, openAuthModal, refreshProfile, logout]);
+
+  useEffect(() => {
+    controlsRef.current?.syncRoute(window.location.pathname, new URLSearchParams(window.location.search));
+  }, [location, searchParams]);
+
+  if (isPrivateAuthBlocked) {
+    return <main id="main-content" tabIndex={-1} role="status" aria-live="polite" style={{ padding: '2rem' }}>Loading your account...</main>;
   }
 
   return (
@@ -82,7 +113,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
             <div className="pp" id="ppb"></div>
           </div>
         </header>
-        <main className="pg">
+        <main className="pg" id="main-content" tabIndex={-1}>
           <h1 className="vh" id="pgt"></h1>
           <div className="hero" id="hero">
             <svg className="art" viewBox="0 0 380 170" aria-hidden="true">
@@ -112,8 +143,8 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
               <path d="M196 16l3.500 9 9 3.500-9 3.500-3.500 9-3.500-9-9-3.500 9-3.500z" fill="#fff"/>
               <path d="M350 70c0-6 9-8 12-2 3-6 12-4 12 2 0 7-12 14-12 14s-12-7-12-14z" fill="#fff" opacity=".85"/>
             </svg>
-            <h2 style={{ color: '#ffffff' }}>Find a room that fits your life</h2>
-            <p>Verified places in {(profile?.city) || 'India'}, matched to you.</p>
+            <h2 id="nm-hero-title" style={{ color: '#ffffff' }}>Find a room that fits your life</h2>
+            <p id="nm-hero-sub">Verified places in {(profile?.city) || 'India'}, matched to you.</p>
             <div className="cats" id="cats">
               <button className="chip" data-c="0" aria-pressed="true">All listings</button>
               <button className="chip" data-c="1" aria-pressed="false">Rooms &amp; flats</button>
@@ -182,9 +213,6 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
             <div className="sec"><h3>Move-in</h3><div className="sg" data-g="move"><button data-v="999" aria-pressed="true">Any time</button><button data-v="7">Within 7 days</button><button data-v="15">Within 15 days</button><button data-v="30">Within 30 days</button></div></div>
             <div className="sec" id="sec-place"><h3>Place</h3><div className="sg" id="types"><button data-v="Private room" aria-pressed="false">Private room</button><button data-v="Full flat" aria-pressed="false">Full flat</button></div></div>
             <div className="sec"><h3>Roommate gender</h3><div className="sg" data-g="gender"><button data-v="Any" aria-pressed="true">Any</button><button data-v="Female">Female</button><button data-v="Male">Male</button></div></div>
-            <div className="sec" id="sec-people-diet" style={{ display: 'none' }}><h3>Diet</h3><div className="sg" data-g="diet"><button data-v="Any" aria-pressed="true">Any</button><button data-v="Vegetarian">Vegetarian</button><button data-v="Non-vegetarian">Non-vegetarian</button></div></div>
-            <div className="sec" id="sec-people-smoke" style={{ display: 'none' }}><h3>Smoking</h3><div className="sg" data-g="smoking"><button data-v="Any" aria-pressed="true">Any</button><button data-v="Non-smoker">Non-smoker</button><button data-v="Smoker">Smoker</button></div></div>
-            <div className="sec" id="sec-people-pets" style={{ display: 'none' }}><h3>Pets</h3><div className="sg" data-g="pets"><button data-v="Any" aria-pressed="true">Any</button><button data-v="Pet-friendly">Pet-friendly</button><button data-v="No pets">No pets</button></div></div>
             <div className="sec" id="sec-match-score"><h3>Match score</h3><div className="sg" id="match-opts"><button type="button" id="hm" data-k="himatch" aria-pressed="false">70%+ best matches</button></div></div>
             <div className="sec" id="sec-good-to-have"><h3>Good to have</h3><div className="sg" id="opts"><button data-k="furn" id="opt-furn" aria-pressed="false">Fully furnished</button><button data-k="ver" aria-pressed="false">Verified only</button></div></div>
           </div>
@@ -208,7 +236,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
           <div className="lgm"><svg viewBox="0 0 24 24"><path d="M12 2.500 2.500 11H5v9h5.500v-6h3v6H19v-9h2.500z"/></svg></div>
           <div className="pseg" id="pseg"></div>
           <div className="pstr" id="pstr"></div>
-          <button className="ghb" data-p="exit">Close</button>
+          <button type="button" className="ghb" data-p="exit" aria-label="Close listing form">Close</button>
         </div>
         <div className="pfb" id="pfb">
           <div className="pfm" id="pfm"></div>
@@ -247,21 +275,21 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
             </div>
             <div className="nm-factor-row">
               <div className="nm-factor-info">
-                <b>Gender Requirement</b>
+                <b id="nm-label-gender">Gender Requirement</b>
                 <span id="nm-score-gender-text">0 / 20 pts</span>
               </div>
               <div className="nm-bar-track"><div className="nm-bar-fill" id="nm-bar-gender" style={{ width: '0%' }}></div></div>
             </div>
             <div className="nm-factor-row">
               <div className="nm-factor-info">
-                <b>House Rules &amp; Lifestyle Habits</b>
+                <b id="nm-label-rules">House Rules &amp; Lifestyle Habits</b>
                 <span id="nm-score-rules-text">0 / 20 pts</span>
               </div>
               <div className="nm-bar-track"><div className="nm-bar-fill" id="nm-bar-rules" style={{ width: '0%' }}></div></div>
             </div>
             <div className="nm-factor-row">
               <div className="nm-factor-info">
-                <b>Room &amp; Occupancy Preferences</b>
+                <b id="nm-label-pref">Room &amp; Occupancy Preferences</b>
                 <span id="nm-score-pref-text">0 / 15 pts</span>
               </div>
               <div className="nm-bar-track"><div className="nm-bar-fill" id="nm-bar-pref" style={{ width: '0%' }}></div></div>

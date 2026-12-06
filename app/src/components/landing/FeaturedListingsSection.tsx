@@ -9,8 +9,18 @@ import { saveUserBookmarkBackend, fetchBoundedExploreListings } from '@/lib/nest
 import { toast } from 'sonner';
 
 function ListingPhoto({ image, title, imageClassName = '' }: { image?: string; title: string; imageClassName?: string }) {
-  if (image) {
-    return <img src={image} alt={title} loading="lazy" decoding="async" className={`w-full h-full object-cover ${imageClassName}`} />;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  if (image && failedSrc !== image) {
+    return (
+      <img
+        src={image}
+        alt={title}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailedSrc(image)}
+        className={`w-full h-full object-cover ${imageClassName}`}
+      />
+    );
   }
 
   return (
@@ -160,8 +170,17 @@ export default function FeaturedListingsSection() {
             return (
               <div
                 key={item.id}
+                role="link"
+                tabIndex={0}
                 onClick={() => {
                   navigate('/explore?room=' + encodeURIComponent(item.id));
+                }}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    navigate('/explore?room=' + encodeURIComponent(item.id));
+                  }
                 }}
                 className="bg-white rounded-2xl overflow-hidden border border-gray-100 shadow-xs cursor-pointer flex flex-col"
                 onMouseEnter={prefetchRoomDetail}
@@ -305,10 +324,19 @@ export default function FeaturedListingsSection() {
               return (
                 <div
                   key={item.id}
+                  role="link"
+                  tabIndex={0}
                   onClick={() => {
                     navigate('/explore?room=' + encodeURIComponent(item.id));
                   }}
-                  className="group/card min-w-[270px] sm:min-w-[290px] md:min-w-0 flex-1 bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-border/60 shadow-xs hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col snap-start"
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      navigate('/explore?room=' + encodeURIComponent(item.id));
+                    }
+                  }}
+                  className="group/card min-w-[270px] sm:min-w-[290px] md:min-w-0 flex-1 bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-border/60 shadow-xs hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col snap-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A36]"
                   onMouseEnter={prefetchRoomDetail}
                   onTouchStart={prefetchRoomDetail}
                   onPointerDown={prefetchRoomDetail}

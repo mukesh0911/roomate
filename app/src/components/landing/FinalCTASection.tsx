@@ -30,7 +30,7 @@ export default function FinalCTASection() {
             Ready to find<br className="sm:hidden" /> your people?
           </h2>
 
-          <p className="text-[13px] sm:text-base text-gray-600 mb-5 sm:mb-8 leading-relaxed max-w-xs sm:max-w-md">
+          <p className="text-[13px] sm:text-base text-slate-700 mb-5 sm:mb-8 leading-relaxed max-w-xs sm:max-w-md">
             Join thousands who are already living better with NestMate.
           </p>
 
@@ -53,7 +53,7 @@ export default function FinalCTASection() {
         </div>
 
         {/* Right: Handwritten Script Sticker (Visible on mobile & desktop) */}
-        <div className="absolute right-4 sm:right-12 top-5 sm:top-8 text-right select-none pointer-events-none z-10">
+        <div className="hidden min-[420px]:block absolute right-4 sm:right-12 top-5 sm:top-8 text-right select-none pointer-events-none z-10">
           <span className="font-script text-xs sm:text-2xl md:text-3xl text-slate-800 leading-tight block transform -rotate-3">
             New City
           </span>

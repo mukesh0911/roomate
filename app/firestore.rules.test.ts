@@ -75,6 +75,7 @@ function validListing(overrides: Record<string, unknown> = {}) {
         screeningQuestions: [],
         status: 'pending_verification',
         ownerVerified: false,
+        publicationVersion: 2,
         ...overrides,
     };
 }
@@ -211,16 +212,16 @@ d('Firestore security rules (emulator)', () => {
         );
     });
 
-    it('seeker CAN create a pending connection (no listingId — legacy shape)', async () => {
-        await assertSucceeds(
+    it('legacy direct request creation is denied (no listingId — legacy shape)', async () => {
+        await assertFails(
             createCountedConnection(seekerDb(), {
                 fromUserId: SEEKER, toUserId: OWNER, status: 'pending', createdAt: serverTimestamp(),
             })
         );
     });
 
-    it('seeker CAN create a connection attributed to a listing OWNED BY THE RECIPIENT', async () => {
-        await assertSucceeds(
+    it('direct listing-context request creation is denied', async () => {
+        await assertFails(
             createCountedConnection(seekerDb(), {
                 fromUserId: SEEKER, toUserId: OWNER, status: 'pending',
                 listingId: 'listing-owned-by-owner', createdAt: serverTimestamp(),
@@ -284,18 +285,15 @@ d('Firestore security rules (emulator)', () => {
     });
 
     it('sender CANNOT self-accept their own pending request', async () => {
-        const ref = await assertSucceeds(
-            createCountedConnection(seekerDb(), {
-                fromUserId: SEEKER, toUserId: OWNER, status: 'pending', createdAt: serverTimestamp(),
-            })
-        );
+        const ref = doc(seekerDb(), 'connections', 'sender-self-accept');
+        await seedDisabled(async db => { await setDoc(doc(db, 'connections', ref.id), { fromUserId: SEEKER, toUserId: OWNER, status: 'pending', createdAt: serverTimestamp() }); });
         await assertFails(
             updateDoc(doc(env.authenticatedContext(SEEKER).firestore() as unknown as Firestore, 'connections', ref.id), { status: 'accepted' })
         );
     });
 
     // ── Server-Side Free Connection Quota (FREE_CONNECT_LIMIT = 5) ──
-    it('non-premium seeker CAN create connections 1 to 5 when quota is available', async () => {
+    it('all five direct client quota writes are denied', async () => {
         const USER_FIVE = 'seeker-limit-5';
         await seedDisabled(async (db) => {
             await setDoc(doc(db, 'users', USER_FIVE), {
@@ -308,12 +306,12 @@ d('Firestore security rules (emulator)', () => {
         });
         const userDb = fsOf(env.authenticatedContext(USER_FIVE));
         for (let i = 1; i <= 5; i++) {
-            await assertSucceeds(
+            await assertFails(
                 createCountedConnection(userDb, {
                     fromUserId: USER_FIVE, toUserId: `owner-${i}`, status: 'pending', createdAt: serverTimestamp(),
                 })
             );
-            expect((await getDoc(doc(userDb, 'users', USER_FIVE))).data()?.connectsUsed).toBe(i);
+            expect((await getDoc(doc(userDb, 'users', USER_FIVE))).data()?.connectsUsed).toBe(0);
         }
     });
 
@@ -334,7 +332,7 @@ d('Firestore security rules (emulator)', () => {
         );
     });
 
-    it('PREMIUM seeker CAN create connections beyond 5 without quota restriction', async () => {
+    it('premium direct request writes are denied', async () => {
         const USER_PREMIUM = 'seeker-pro-user';
         await seedDisabled(async (db) => {
             await setDoc(doc(db, 'users', USER_PREMIUM), {
@@ -343,7 +341,7 @@ d('Firestore security rules (emulator)', () => {
             });
         });
         const userDb = fsOf(env.authenticatedContext(USER_PREMIUM));
-        await assertSucceeds(
+        await assertFails(
             createCountedConnection(userDb, {
                 fromUserId: USER_PREMIUM, toUserId: OWNER, status: 'pending', createdAt: serverTimestamp(),
             })
@@ -373,12 +371,11 @@ d('Firestore security rules (emulator)', () => {
         );
     });
 
-    it('ADMIN CAN set isVerified', async () => {
-        await assertSucceeds(
+    it('ADMIN browser CANNOT set isVerified outside the trusted review command', async () => {
+        await assertFails(
             setDoc(doc(adminDb(), 'users', SEEKER), { isVerified: true }, { merge: true })
         );
-        const snap = await assertSucceeds(getDoc(doc(seekerDb(), 'users', SEEKER)));
-        expect(snap.data()?.isVerified).toBe(true);
+
     });
 
     // ── Reports ────────────────────────────────────────────────────
@@ -411,7 +408,7 @@ d('Firestore security rules (emulator)', () => {
 
     it('legacy contact fields cannot prevent an unrelated profile update or become editable', async () => {
         await seedDisabled(async db => { await updateDoc(doc(db,'users',SEEKER),{email:'legacy@example.test'}); });
-        await assertSucceeds(updateDoc(doc(seekerDb(),'users',SEEKER),{name:'Updated member'}));
+        await assertSucceeds(updateDoc(doc(seekerDb(),'users',SEEKER),{updatedAt:serverTimestamp()}));
         await assertFails(updateDoc(doc(seekerDb(),'users',SEEKER),{email:'changed@example.test'}));
         await assertFails(getDoc(doc(attackerDb(),'users',SEEKER)));
         await seedDisabled(async db => { await updateDoc(doc(db,'users',SEEKER),{email:''}); });
@@ -425,7 +422,7 @@ d('Firestore security rules (emulator)', () => {
         });
         await assertSucceeds(
             setDoc(doc(seekerDb(), 'users', SEEKER), {
-                phone: '', email: '', workEmail: '', whatsappNumber: '', bio: 'Updated safely',
+                phone: '', email: '', workEmail: '', whatsappNumber: '',
             }, { merge: true })
         );
     });
@@ -469,6 +466,14 @@ d('Firestore security rules (emulator)', () => {
         );
     });
 
+    it('new direct drafts share the trusted ten-photo and twenty-rule limits', async () => {
+        const images = Array.from({length:10},(_,i)=>`https://example.test/photo-${i}.webp`);
+        const houseRules = Array.from({length:20},(_,i)=>`House rule ${i}`);
+        await assertSucceeds(addDoc(collection(ownerDb(), 'listings'), validListing({images,houseRules})));
+        await assertFails(addDoc(collection(ownerDb(), 'listings'), validListing({images:[...images,'https://example.test/extra.webp']})));
+        await assertFails(addDoc(collection(ownerDb(), 'listings'), validListing({houseRules:[...houseRules,'Extra rule']})));
+    });
+
     it('UNAUTHENTICATED user CANNOT create a listing', async () => {
         const anonDb = env.unauthenticatedContext().firestore() as unknown as Firestore;
         await assertFails(addDoc(collection(anonDb, 'listings'), validListing()));
@@ -502,7 +507,7 @@ d('Firestore security rules (emulator)', () => {
         }, { merge: true }));
     });
 
-    it('fresh Google sign-in account CAN save Matching Preferences via updateDoc', async () => {
+    it('legacy direct preference writer is denied: fresh Google sign-in account CAN save Matching Preferences via updateDoc', async () => {
         const uid = 'google-fresh-seeker';
         await seedDisabled(async (db) => {
             await setDoc(doc(db, 'users', uid), {
@@ -553,13 +558,13 @@ d('Firestore security rules (emulator)', () => {
         expect(payload.onboardingComplete).toBe(true);
 
         const googleDb = fsOf(env.authenticatedContext(uid));
-        await assertSucceeds(updateDoc(doc(googleDb, 'users', uid), {
+        await assertFails(updateDoc(doc(googleDb, 'users', uid), {
             ...payload,
             updatedAt: serverTimestamp(),
         }));
     });
 
-    it('fresh Email sign-up account without a name CAN save Matching Preferences when inline name is provided', async () => {
+    it('legacy direct preference writer is denied: fresh Email sign-up account without a name CAN save Matching Preferences when inline name is provided', async () => {
         const uid = 'email-fresh-seeker';
         await seedDisabled(async (db) => {
             await setDoc(doc(db, 'users', uid), {
@@ -597,7 +602,7 @@ d('Firestore security rules (emulator)', () => {
         expect(payload.onboardingComplete).toBe(true);
 
         const emailDb = fsOf(env.authenticatedContext(uid));
-        await assertSucceeds(updateDoc(doc(emailDb, 'users', uid), {
+        await assertFails(updateDoc(doc(emailDb, 'users', uid), {
             ...payload,
             updatedAt: serverTimestamp(),
         }));
@@ -646,13 +651,13 @@ d('Firestore security rules (emulator)', () => {
             savedRoomIds: [],
             skippedUserIds: [],
             blockedUserIds: [],
-            ...payload,
+            name:'Kavya Nair',
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
         }));
     });
 
-    it('authenticated signup CAN create users/{uid} with status: active and explicit Team-Up opt-in', async () => {
+    it('legacy direct preference writer is denied: authenticated signup CAN create users/{uid} with status: active and explicit Team-Up opt-in', async () => {
         const uid = 'active-signup-seeker';
         const payload = buildMatchingPreferencesUpdate({
             name: 'Rohan Mehta',
@@ -665,10 +670,10 @@ d('Firestore security rules (emulator)', () => {
             teamUpDiscoverable: true,
         });
         expect(payload.roommateDiscoveryEnabled).toBe(true);
-        expect(payload.housingPreferences.activeIntents).toEqual(['team_up']);
+        expect(payload.housingPreferences.activeIntents).toEqual(['find_room', 'team_up']);
 
         const signupDb = fsOf(env.authenticatedContext(uid));
-        await assertSucceeds(setDoc(doc(signupDb, 'users', uid), {
+        await assertFails(setDoc(doc(signupDb, 'users', uid), {
             uid,
             phone: '',
             email: '',
@@ -851,13 +856,17 @@ d('Firestore security rules (emulator)', () => {
         }));
     });
 
-    it('anonymous visitor CAN create a bounded support ticket but CANNOT read it', async () => {
-        const anonDb = env.unauthenticatedContext().firestore() as unknown as Firestore;
-        const ticket = await assertSucceeds(addDoc(collection(anonDb, 'supportTickets'), {
-            userId: 'anonymous', userEmail: null, userPhone: null, userName: 'Anonymous User',
-            topic: 'other', message: 'Please help', status: 'open', createdAt: serverTimestamp(),
-        }));
-        await assertFails(getDoc(doc(anonDb, 'supportTickets', ticket.id)));
+    it('anonymous and member browser writes cannot bypass trusted support intake', async () => {
+        for(const context of [env.unauthenticatedContext(),env.authenticatedContext(SEEKER)]) await assertFails(setDoc(doc(context.firestore() as unknown as Firestore,'supportTickets','browser-bypass'),{userId:SEEKER,topic:'other',message:'Help',status:'open',createdAt:serverTimestamp()}));
+    });
+    it('own malformed preferences and direct V2 revisions require the validated command',async()=>{
+        for(const patch of [{personalLifestyle:{version:1,answers:{smoking:'invalid'}}},{housingPreferences:{budgetMax:-1}},{preferencesV2:{schemaVersion:2,revision:999,answers:{}}}])await assertFails(updateDoc(doc(seekerDb(),'users',SEEKER),patch));
+    });
+    it('prompt dismissal is owner-only and uses the server clock',async()=>{
+        const path=['users',SEEKER,'preferencePromptState','browse'];
+        await assertSucceeds(setDoc(doc(seekerDb(),...path),{schemaVersion:2,dismissedAt:serverTimestamp()}));
+        await assertFails(getDoc(doc(ownerDb(),...path)));
+        await assertFails(setDoc(doc(seekerDb(),...path),{schemaVersion:2,dismissedAt:123}));
     });
 
     // ── Owner Verification Security Gate ───────────────────────────
@@ -889,8 +898,8 @@ d('Firestore security rules (emulator)', () => {
             );
         });
 
-        it('Admin CAN approve owner verification (status=APPROVED)', async () => {
-            await assertSucceeds(
+        it('Admin browser CANNOT approve identity outside the trusted command', async () => {
+            await assertFails(
                 setDoc(doc(adminDb(), 'ownerVerifications', OWNER), {
                     status: 'APPROVED',
                     reviewedBy: 'seed-admin',
@@ -917,7 +926,7 @@ d('Firestore security rules (emulator)', () => {
             );
         });
 
-        it('completed profile is required to create a listing', async () => {
+        it('a publisher with a saved name can create a draft without general onboarding', async () => {
             const incompleteUid = 'incomplete-listing-user';
             await seedDisabled(async (db) => {
                 await setDoc(doc(db, 'users', incompleteUid), {
@@ -925,7 +934,7 @@ d('Firestore security rules (emulator)', () => {
                 });
             });
             const incompleteDb = fsOf(env.authenticatedContext(incompleteUid));
-            await assertFails(addDoc(collection(incompleteDb, 'listings'), validListing({ ownerId: incompleteUid })));
+            await assertSucceeds(addDoc(collection(incompleteDb, 'listings'), validListing({ ownerId: incompleteUid })));
         });
 
         it('a legacy authenticated account without a users profile cannot create a listing', async () => {
@@ -996,7 +1005,7 @@ d('Firestore security rules (emulator)', () => {
             );
         });
 
-        it('Admin CAN activate an unverified listing and set ownerVerified=true', async () => {
+        it('Admin browser CANNOT activate an unreviewed listing', async () => {
             const listingId = 'unverified-room-admin-update';
             await seedDisabled(async (db) => {
                 await setDoc(doc(db, 'listings', listingId), {
@@ -1007,7 +1016,7 @@ d('Firestore security rules (emulator)', () => {
                     ownerVerified: false,
                 });
             });
-            await assertSucceeds(
+            await assertFails(
                 updateDoc(doc(adminDb(), 'listings', listingId), {
                     status: 'active',
                     ownerVerified: true,

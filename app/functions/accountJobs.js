@@ -10,7 +10,7 @@ function createAccountJobs({getDb,getBucket,HttpsError,fieldValue,documentId,now
  const fail=(code,message)=>{throw new HttpsError(code,message);};
  const uidOf=request=>{if(!request.auth)fail('unauthenticated','Sign in first.');if(!validId(request.auth.uid))fail('invalid-argument','Invalid account.');return request.auth.uid;};
  function recent(request){const seconds=Number(request.auth.token?.auth_time);if(!Number.isFinite(seconds)||seconds>now()/1000+60||now()/1000-seconds>900)fail('failed-precondition','Sign out and sign in again before requesting or downloading an export.');}
- async function administrator(request){const uid=uidOf(request),token=request.auth.token||{};if(token.email_verified!==true||typeof token.email!=='string')fail('permission-denied','Administrator access required.');const row=await getDb().doc('admins/'+token.email.toLowerCase()).get();if(!row.exists||row.data().role!=='admin'||row.data().active===false||row.data().enabled===false)fail('permission-denied','Administrator access required.');const account=await getDb().doc('users/'+uid).get();if(!account.exists||(account.data().status||'active')!=='active')fail('permission-denied','An active administrator account is required.');return uid;}
+ async function administrator(request){const uid=uidOf(request),token=request.auth.token||{};if(token.email_verified!==true||typeof token.email!=='string')fail('permission-denied','Administrator access required.');const row=await getDb().doc('admins/'+token.email.toLowerCase()).get();const role=String(row.data()?.role||'').toLowerCase();if(!row.exists||!['admin','superadmin'].includes(role)||row.data().active===false||row.data().enabled===false)fail('permission-denied','Administrator access required.');const account=await getDb().doc('users/'+uid).get();if(!account.exists||(account.data().status||'active')!=='active')fail('permission-denied','An active administrator account is required.');return uid;}
  async function exportRequest(request){
   const uid=uidOf(request),action=request.data?.action||'start';
   if(!['start','status','retry','download'].includes(action))fail('invalid-argument','Unsupported export action.');
@@ -22,7 +22,7 @@ function createAccountJobs({getDb,getBucket,HttpsError,fieldValue,documentId,now
    const state=job.exists?job.data():null;
    if(state?.status==='queued'&&action==='start')return;
    if(state&&['processing','cleaning'].includes(state.status)&&state.leaseUntil>now())return;
-   if(state&&state.status==='complete'&&state.expiresAt?.toMillis()>now())return;
+   if(state&&state.status==='complete'&&state.expiresAt?.toMillis()>now()&&!(action==='retry'&&request.data?.force===true))return;
    if(state&&['queued','processing','failed','cleaning'].includes(state.status)){
     tx.update(ref,{status:'queued',leaseUntil:0,expiresAt:new Date(now()+86400000),updatedAt:fieldValue.serverTimestamp()});return;
    }
@@ -57,10 +57,20 @@ function createAccountJobs({getDb,getBucket,HttpsError,fieldValue,documentId,now
   try{if(state.schemaVersion!==1)throw Error('Unreviewed broadcast schema');for(;;){
    const job=await ref.get(),current=job.data();if(current.leaseId!==state.leaseId)throw Error('Delivery lease changed');
    let query=db.collection('users').orderBy(documentId).limit(200);if(current.cursor)query=query.startAfter(current.cursor);const page=await query.get(),batch=db.batch();let delivered=0;
+   let ownerSet=null;
+   if(current.target==='owners'){
+    ownerSet=new Set();
+    const candidateUids=page.docs.filter(u=>{const d=u.data();return (d.status||'active')==='active'&&d.notificationPreferences?.broadcasts!==false;}).map(u=>u.id);
+    for(let i=0;i<candidateUids.length;i+=30){
+     const chunk=candidateUids.slice(i,i+30);
+     const snap=await db.collection('listings').where('ownerId','in',chunk).get();
+     for(const l of snap.docs){const oid=l.data()?.ownerId;if(oid)ownerSet.add(oid);}
+    }
+   }
    for(const user of page.docs){const data=user.data();if((data.status||'active')!=='active'||data.notificationPreferences?.broadcasts===false)continue;
     const intents=resolveUserHousingIntent({...data,uid:user.id}).activeIntents;
     if(current.target==='seekers'&&!intents.some(x=>['find_room','team_up'].includes(x)))continue;
-    if(current.target==='owners'&&(await db.collection('listings').where('ownerId','==',user.id).limit(1).get()).empty)continue;
+    if(current.target==='owners'&&!ownerSet?.has(user.id))continue;
     batch.set(db.doc('notifications/broadcast_'+id+'_'+user.id),{userId:user.id,type:'system',title:current.title,description:current.description,broadcastId:id,read:false,createdAt:fieldValue.serverTimestamp()});delivered++;
    }
    const done=page.size<200;
@@ -95,12 +105,14 @@ function createAccountJobs({getDb,getBucket,HttpsError,fieldValue,documentId,now
   }catch(error){await file.delete({ignoreNotFound:true}).catch(()=>{});await failed(ref,state.leaseId);throw error;}
  }
  async function cleanupExports(){
-  const db=getDb();for await(const row of pages(db.collection('accountExports').where('expiresAt','<=',new Date(now())).orderBy('expiresAt'))){
-   const state=await db.runTransaction(async tx=>{const current=await tx.get(row.ref),data=current.data();if(!data||data.status==='expired'||data.leaseUntil>now()||data.expiresAt?.toMillis()>now()||!validId(row.id)||!generationId(data.generation))return null;const leaseId=randomUUID();tx.update(row.ref,{status:'cleaning',leaseId,leaseUntil:now()+600000});return{...data,leaseId};});
+  const db=getDb();let failedCount=0;
+  for await(const row of pages(db.collection('accountExports').where('expiresAt','<=',new Date(now())).orderBy('expiresAt'))){
+   const state=await db.runTransaction(async tx=>{const current=await tx.get(row.ref),data=current.data();if(!data||data.status==='expired'||data.leaseUntil>now()||data.expiresAt?.toMillis()>now()||!validId(row.id)||!generationId(data.generation))return null;const leaseId=randomUUID();tx.update(row.ref,{status:'cleaning',leaseId,leaseUntil:now()+600000});return{...data,leaseId};}).catch(()=>null);
    if(!state)continue;
    try{if(generationId(state.previousGeneration))await getBucket().deleteFiles({prefix:'accountExports/'+row.id+'/'+state.previousGeneration+'/'});await getBucket().deleteFiles({prefix:'accountExports/'+row.id+'/'+state.generation+'/'});await db.runTransaction(async tx=>{const current=await tx.get(row.ref);if(current.data()?.leaseId===state.leaseId)tx.update(row.ref,{status:'expired',leaseUntil:0,updatedAt:fieldValue.serverTimestamp()});});}
-   catch(error){await failed(row.ref,state.leaseId);throw error;}
+   catch(error){failedCount++;await failed(row.ref,state.leaseId).catch(()=>{});console.error('cleanupExports item failed',{uid:row.id,code:error?.code||'unknown'});}
   }
+  if(failedCount>0)throw Error(`cleanupExports encountered ${failedCount} failure(s)`);
  }
  return{exportRequest,broadcastRequest,runExport,runBroadcast,cleanupExports};
 }

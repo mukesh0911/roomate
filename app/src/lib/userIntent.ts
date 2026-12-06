@@ -501,11 +501,10 @@ export function resolveUserHousingIntent(
   const isLiveInHost = claimsHaveRoom && hasValidAvailableRoom && ownerType !== 'landlord';
 
   // Commercial landlord distinction:
-  // Role 'owner' with ownerType 'landlord', or owner who does not have verified live-in status and does not have seeker team-up intent.
-  const isPropertyHost = role === 'owner' && (ownerType === 'landlord' || (!isLiveInHost && !claimsHaveRoom));
-
+  // Role 'owner' with ownerType 'landlord', or owner who has neither live-in status, room-offering intent, nor seeker/team-up intent.
   const isLookingForRoom = intents.includes('find_room');
   const isTeamUpSeeker = intents.includes('team_up');
+  const isPropertyHost = role === 'owner' && (ownerType === 'landlord' || (!isLiveInHost && !claimsHaveRoom && !isLookingForRoom && !isTeamUpSeeker));
 
   // Check if intent completion is needed
   const needsIntentCompletion = !isPropertyHost && intents.length === 0;

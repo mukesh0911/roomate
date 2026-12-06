@@ -1,0 +1,143 @@
+const crypto = require('node:crypto');
+const { projectPlace, isDemoRecord } = require('./discoveryGateway');
+const { resolveUserHousingIntent } = require('./sharedUserIntent');
+const { roomFit, teamUpFit } = require('./sharedCompatibilityV3');
+const canonical = v => String(v || '').trim().toLowerCase().replace(/^bangalore$/, 'bengaluru').replace(/^madras$/, 'chennai');
+const roomTypeKey = v => canonical(v).replace(/^full flat$/, 'entire flat');
+const slug = v => canonical(v).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const ms = v => v?.toMillis?.() || (v?.seconds ? v.seconds * 1000 : 0);
+const active = u => !!u && (u.status || 'active') === 'active';
+const positive = v => Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0;
+function normalizePlace(p = {}) {
+  const pg = /pg|coliving|hostel/i.test(`${p.flatType || ''} ${p.propertyType || ''}`);
+  const anchor = ms(p.lastConfirmedAt) || ms(p.updatedAt) || ms(p.createdAt);
+  return {
+    cityId: slug(p.city), localityId: slug(p.locality), category: pg ? 'pg' : 'rooms',
+    rentAmount: positive(p.partnerShare || p.monthlyRent || p.totalRent),
+    priceUnit: ['room', 'bed', 'property'].includes(p.priceUnit) ? p.priceUnit : 'unknown',
+    roomType: p.roomType || '', furnishing: p.furnishing || '', eligibility: p.preferredGender || p.genderPreference || '',
+    availableFromDay: /^\d{4}-\d{2}-\d{2}$/.test(p.availableFrom || '') ? p.availableFrom : /^(now|immediate|immediately)$/i.test(p.availableFrom || '') ? '0000-01-01' : '',
+    createdAtMs: ms(p.createdAt), confirmedAtMs: anchor,
+    public: p.status === 'active' && !isDemoRecord(p, p.id) && p.isDeleted !== true && p.ownerVerified !== false && (p.publicationVersion !== 2 || !!p.contentApprovedVersion),
+    sourceRevision: ms(p.updatedAt), schemaVersion: 2,
+  };
+}
+function normalizePerson(p = {}) {
+  return { cityId: slug(p.city), localityIds: (p.localities || []).map(slug),
+    createdAtMs: ms(p.createdAt), public: active(p) && p.roommateDiscoveryEnabled === true,
+    sourceRevision: ms(p.updatedAt), schemaVersion: 2 };
+}
+function createDiscoveryV2({ getDb, HttpsError, now = Date.now }) {
+  const fail = (code, message) => { throw new HttpsError(code, message); };
+  const validId = id => typeof id === 'string' && id.length > 0 && id.length <= 128 && !/[\/\s]/.test(id) && id !== '.' && id !== '..';
+  async function project(collection, id) {
+    const db = getDb(), source = db.doc(`${collection}/${id}`);
+    const dest = db.doc(`${collection === 'listings' ? 'discoveryPlacesV2' : 'discoveryPeopleV2'}/${id}`);
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(source);
+      if (!snap.exists) tx.delete(dest);
+      else tx.set(dest, collection === 'listings' ? normalizePlace(snap.data()) : normalizePerson(snap.data()));
+    });
+  }
+  async function read(request) {
+    const db = getDb(), data = request.data || {}, uid = request.auth?.uid;
+    const readiness = await db.doc('discoveryConfig/v2').get();
+    if (readiness.data()?.operations?.discovery === false) fail('failed-precondition', 'Discovery is temporarily unavailable. Please try again later.');
+    const action = data.action || 'places', people = action === 'people' || action === 'person';
+    if (!['places', 'place', 'people', 'person'].includes(action)) fail('invalid-argument', 'Unsupported discovery action.');
+    const own = uid ? (await db.doc(`users/${uid}`).get()).data() : null;
+    if (people && !uid) fail('unauthenticated', 'Sign in to browse people. Personal profiles are visible to members only.');
+    if (people && !active(own)) fail('permission-denied', 'An active account is required to browse people.');
+    const blocked = target => !!uid && ((own?.blockedUserIds || []).includes(target.uid) || (target.blockedUserIds || []).includes(uid));
+    async function record(id) {
+      if (!validId(id)) fail('invalid-argument', 'Invalid record ID.');
+      const snap = await db.doc(`${people ? 'users' : 'listings'}/${id}`).get();
+      if (!snap.exists) return null;
+      const source = snap.data();
+      if (people) {
+        if (!active(source) || source.roommateDiscoveryEnabled !== true || !source.name?.trim() || !source.city?.trim() || !source.localities?.length || blocked({ ...source, uid: id }) || source.role === 'admin' || isDemoRecord(source, id)) return null;
+        const listings = await db.collection('listings').where('ownerId', '==', id).where('status', '==', 'active').limit(30).get();
+        const validListings = listings.docs.map(s => ({ ...s.data(), id: s.id })).filter(p => {
+          const n = normalizePlace(p); return n.public && (p.publicationVersion !== 2 || source.isVerified === true) && n.confirmedAtMs && now() - n.confirmedAtMs < 45 * 86400000;
+        });
+        const resolved = resolveUserHousingIntent({ ...source, uid: id }, validListings);
+        if (!resolved.isDiscoveryEligible) return null;
+        const household = resolved.isLiveInHost ? validListings.find(p => p.id === resolved.associatedListingId) : null;
+        const fit = uid === id ? null : household ? roomFit(own || {}, household) : teamUpFit(own || {}, source);
+        return { uid: id, name: source.name.slice(0, 80), avatar: safeImage(source.avatar), city: source.city, localities: source.localities.slice(0, 3),
+          bio: String(source.bio || '').slice(0, 280), profession: String(source.profession || '').slice(0, 64),
+          budget: positive(source.housingPreferences?.budgetMax || source.budget) || null, moveInDate: source.moveInDate || '',
+          isVerified: source.isVerified === true, activeIntents: resolved.activeIntents,
+          residentListingId: household?.id || null, sourceRevision: ms(source.updatedAt), fit, schemaVersion: 2 };
+      }
+      const n = normalizePlace(source);
+      if (!n.public || isDemoRecord(source, id) || !source.ownerId || !n.confirmedAtMs || now() - n.confirmedAtMs >= 45 * 86400000 || (ms(source.expiresAt) && ms(source.expiresAt) <= now())) return null;
+      const owner = (await db.doc(`users/${source.ownerId}`).get()).data();
+      if (!active(owner) || isDemoRecord(owner, source.ownerId) || source.publicationVersion === 2 && owner.isVerified !== true) return null;
+      return { ...projectPlace(id, source, !!uid), ...n, availability: now() - n.confirmedAtMs >= 14 * 86400000 ? 'needs_confirmation' : 'available',
+        fit: uid && active(own) ? roomFit(own, source) : null, schemaVersion: 2 };
+    }
+    if (['place', 'person'].includes(action)) {
+      const result = await record(data.id);
+      if (!result) fail('not-found', 'This listing or profile is unavailable. It may have been removed or made private.');
+      return { record: result, schemaVersion: 2 };
+    }
+    if (readiness.data()?.ready !== true) fail('failed-precondition', 'Discovery is being prepared for this environment. Please try again shortly.');
+    const input = data.filters || {};
+    const f = {
+      cityId: slug(input.cityId || input.city), localityId: slug(input.localityId || input.locality),
+      category: ['rooms', 'pg'].includes(input.category) ? input.category : '',
+      min: Number(input.min || 0), max: input.max == null || input.max === '' ? null : Number(input.max),
+      priceUnit: ['room', 'bed', 'property'].includes(input.priceUnit) ? input.priceUnit : '',
+      availableBy: input.availableBy || '', roomType: input.roomType || '', furnishing: input.furnishing || '', eligibility: input.eligibility || '',
+      sort: ['rent_asc', 'rent_desc'].includes(input.sort) && !people ? input.sort : 'newest',
+    };
+    if (!Number.isFinite(f.min) || f.min < 0 || f.max !== null && (!Number.isFinite(f.max) || f.max < f.min) || f.availableBy && !/^\d{4}-\d{2}-\d{2}$/.test(f.availableBy)) fail('invalid-argument', 'Check your search filters.');
+    if (f.sort !== 'newest' && !f.priceUnit) fail('invalid-argument', 'Choose a price unit before sorting by rent.');
+    const fingerprint = crypto.createHash('sha256').update(JSON.stringify([2, uid || '', action, f])).digest('hex').slice(0, 24);
+    const size = Math.min(24, Math.max(1, Number.isInteger(data.limit) ? data.limit : 12));
+    const order = f.sort === 'newest' ? 'createdAtMs' : 'rentAmount', direction = f.sort === 'rent_asc' ? 'asc' : 'desc';
+    let query = db.collection(people ? 'discoveryPeopleV2' : 'discoveryPlacesV2').where('public', '==', true);
+    if (f.cityId) query = query.where('cityId', '==', f.cityId);
+    query = query.orderBy(order, direction).orderBy('__name__', direction);
+    let cursor = null;
+    if (data.cursor) {
+      try { cursor = JSON.parse(Buffer.from(data.cursor, 'base64url').toString()); } catch { fail('failed-precondition', 'Refresh results to continue.'); }
+      if (!Array.isArray(cursor) || cursor[0] !== fingerprint || !Number.isFinite(cursor[1]) || !validId(cursor[2])) fail('failed-precondition', 'Your search changed. Refresh results to continue.');
+      query = query.startAfter(cursor[1], cursor[2]);
+    }
+    // Bounded server scan applies all filters before forming an output page.
+    // Sparse pages retain a continuation, so missing matches never imply exhaustion.
+    const records = []; let scanned = 0, last = null, exhausted = false;
+    while (records.length < size && scanned < 240) {
+      const page = await query.limit(Math.min(24, 240 - scanned)).get();
+      if (!page.size) { exhausted = true; break; }
+      for (const s of page.docs) {
+        scanned++; last = s;
+        const index = s.data();
+        let matches = true;
+        if (!people) matches = (!f.category || index.category === f.category) && (!f.localityId || index.localityId === f.localityId)
+          && (!f.priceUnit || index.priceUnit === f.priceUnit) && index.rentAmount >= f.min && (f.max === null || index.rentAmount <= f.max)
+          && (!f.availableBy || !!index.availableFromDay && index.availableFromDay <= f.availableBy)
+          && (!f.roomType || roomTypeKey(index.roomType) === roomTypeKey(f.roomType)) && (!f.furnishing || canonical(index.furnishing) === canonical(f.furnishing)) && (!f.eligibility || canonical(index.eligibility) === canonical(f.eligibility));
+        else matches = !f.localityId || (index.localityIds || []).includes(f.localityId);
+        if (matches && !(people && s.id === uid)) {
+          const result = await record(s.id);
+          // Do not serve a stale projection under old filters or ordering.
+          if (result && result.sourceRevision === index.sourceRevision) {
+            if (!people || (!f.min || result.budget >= f.min) && (f.max === null || result.budget && result.budget <= f.max)) records.push(result);
+          }
+        }
+        if (records.length === size) break;
+      }
+      if (records.length === size) break;
+      if (page.size < Math.min(24, 240 - (scanned - page.size))) { exhausted = true; break; }
+      query = query.startAfter(last.data()[order], last.id);
+    }
+    return { records, hasMore: !exhausted, cursor: !exhausted && last ? Buffer.from(JSON.stringify([fingerprint, last.data()[order], last.id])).toString('base64url') : null,
+      scanned, schemaVersion: 2, scope: 'server-filtered', sort: f.sort };
+  }
+  return { read, project };
+}
+function safeImage(value) { return typeof value === 'string' && /^https?:\/\//.test(value) && value.length <= 4096 ? value : ''; }
+module.exports = { createDiscoveryV2, normalizePlace, normalizePerson, slug };

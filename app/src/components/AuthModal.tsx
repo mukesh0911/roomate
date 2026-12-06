@@ -1,13 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
-import { createUserWithEmailAndPassword } from 'firebase/auth';
-import { doc, setDoc } from 'firebase/firestore';
-import { auth, db } from '@/lib/firebase';
 import { toast } from 'sonner';
-import { X, Sparkles, User, Building2, ShieldCheck, Loader2 } from 'lucide-react';
+import { X, Sparkles, User, Building2, ShieldCheck, Loader2, Eye, EyeOff } from 'lucide-react';
 import { DEMO_MODE_ENABLED } from '@/lib/runtimeConfig';
-import { savePrivateUserData } from '@/lib/privateUserData';
 import { updateUserProfileBackend } from '@/lib/nestmateBackend';
 import { getSafeReturnDestination } from '@/lib/roleNavigation';
 
@@ -28,27 +24,34 @@ export default function AuthModal({
 }: AuthModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if(!isOpen)return;
-    const previous=document.activeElement as HTMLElement|null;
-    const dialog=dialogRef.current;
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const previous = document.activeElement as HTMLElement | null;
+    const dialog = dialogRef.current;
     dialog?.querySelector<HTMLElement>('button,input')?.focus();
-    const handleKey=(event:KeyboardEvent) => {
-      if(event.key==='Escape'){event.preventDefault();onClose();return;}
-      if(event.key!=='Tab'||!dialog)return;
-      const elements=Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),a[href]'));
-      const first=elements[0],last=elements[elements.length-1];
-      if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
-      else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.preventDefault(); onClose(); return; }
+      if (event.key !== 'Tab' || !dialog) return;
+      const elements = Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),a[href]'));
+      const first = elements[0], last = elements[elements.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     };
-    document.addEventListener('keydown',handleKey);
-    return ()=>{document.removeEventListener('keydown',handleKey);previous?.focus();};
-  },[isOpen,onClose]);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('keydown', handleKey);
+      document.body.style.overflow = prevOverflow;
+      previous?.focus();
+    };
+  }, [isOpen, onClose]);
   const navigate = useNavigate();
-  const { signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword, refreshProfile } = useAuth();
+  const { signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword, refreshProfile, createDemoAccount } = useAuth();
   const [mode, setMode] = useState<'signin' | 'signup' | 'reset' | 'intent'>('signin');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
   const [intentBusy, setIntentBusy] = useState(false);
@@ -77,7 +80,7 @@ export default function AuthModal({
     setAuthBusy(true); setAuthError('');
     try {
       let authRes: any = null;
-      if (google) authRes = await signInWithGoogle();
+      if (google) authRes = await signInWithGoogle(getSafeReturnDestination(redirectAfterLogin) || undefined);
       else if (mode === 'reset') {
         await resetPassword(email.trim());
         toast.success('Password reset requested. Check your email.');
@@ -85,7 +88,10 @@ export default function AuthModal({
       } else if (mode === 'signup') authRes = await signUpWithEmail(email.trim(), password, fullName.trim());
       else authRes = await signInWithEmail(email.trim(), password);
       continueAfterAuth(authRes);
-    } catch (error: any) { setAuthError(error?.message || 'Unable to sign in. Please try again.'); }
+    } catch (error: any) {
+      if (error?.code === 'auth/redirect-initiated') return;
+      setAuthError(error?.message || 'Unable to sign in. Please try again.');
+    }
     finally { setAuthBusy(false); }
   };
   const [loadingRole, setLoadingRole] = useState<'seeker' | 'owner' | null>(null);
@@ -110,21 +116,22 @@ export default function AuthModal({
           role: intent === 'have_room' ? 'owner' : 'seeker',
           housingIntent: activeIntents.length === 1 ? activeIntents[0] : '',
           housingPreferences: { activeIntents },
-          roommateDiscoveryEnabled: intent === 'team_up',
+          ...(intent === 'find_room' ? { roommateDiscoveryEnabled: false } : {}),
         });
         await refreshProfile();
       }
       onClose();
-      if (pendingRedirect) {
-        navigate(pendingRedirect);
-      } else if (intent === 'have_room') {
-        navigate('/explore?post=1');
+      const nonProfileRedirect = pendingRedirect && !pendingRedirect.startsWith('/profile') ? pendingRedirect : '';
+      if (intent === 'have_room') {
+        navigate(nonProfileRedirect || '/explore?post=1');
       } else if (intent === 'team_up') {
-        navigate('/profile?section=prefs&returnTo=' + encodeURIComponent('/explore?tab=roommates'));
-      } else if (intent === 'find_room' || intent === 'both') {
-        navigate('/profile?section=prefs&returnTo=' + encodeURIComponent('/explore?tab=rooms'));
+        navigate('/profile?section=prefs&intent=team_up&returnTo=' + encodeURIComponent(nonProfileRedirect || '/explore?tab=roommates'));
+      } else if (intent === 'both') {
+        navigate('/profile?section=prefs&intent=both&returnTo=' + encodeURIComponent(nonProfileRedirect || '/explore?tab=rooms'));
+      } else if (intent === 'find_room') {
+        navigate('/profile?section=prefs&returnTo=' + encodeURIComponent(nonProfileRedirect || '/explore?tab=rooms'));
       } else {
-        navigate('/explore');
+        navigate(pendingRedirect || '/explore');
       }
     } catch (error: any) {
       setAuthError(error?.message || 'Could not save your starting goal. Please try again.');
@@ -134,53 +141,10 @@ export default function AuthModal({
   };
 
   const handleDemoLogin = async (role: 'seeker' | 'owner') => {
-    if (!DEMO_MODE_ENABLED) return;
+    if (!DEMO_MODE_ENABLED || loadingRole !== null) return;
     setLoadingRole(role);
     try {
-      // Anonymous Auth is disabled on the NestMate Firebase project.
-      // Use ephemeral email/password demo accounts instead (no paid dependency).
-      const stamp = Date.now();
-      const demoEmail = `demo.${role}.${stamp}@nestmate.app`;
-      const demoPassword = `Demo!${stamp}`;
-      const userCred = await createUserWithEmailAndPassword(auth, demoEmail, demoPassword);
-      const uid = userCred.user.uid;
-
-      await setDoc(doc(db, 'users', uid), {
-        uid,
-        name: role === 'seeker' ? 'Rohan (Demo Seeker)' : 'Priya (Demo Owner)',
-        // Sprint 2E: quarantine flag — demo accounts are excluded from
-        // discovery, matching and analytics via lib/demoUsers.ts
-        isDemo: true,
-        phone: '',
-        email: '',
-        role,
-        age: role === 'seeker' ? 25 : 28,
-        gender: role === 'seeker' ? 'male' : 'female',
-        ...(role === 'seeker'
-          ? {
-            profession: 'Software Engineer',
-            company: 'Zoho',
-            localities: ['Velachery', 'Adyar'],
-            budget: 12000,
-            quizAnswers: { q1: '1', q2: '2', q3: '1', q4: '3', q5: '2', q6: '1', q7: '4', q8: '2', q9: '1', q10: '3' },
-          }
-          : { savedRoomIds: [] }),
-        city: '',
-        bio: '',
-        onboardingComplete: true,
-        isPremium: false,
-        isVerified: false,
-        // Sprint 4A (truth): even demo accounts start unverified.
-        verificationLevel: 0,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-
-      await savePrivateUserData(uid, {
-        phone: role === 'seeker' ? '+919999900001' : '+919999900002',
-        email: demoEmail,
-      });
-
+      await createDemoAccount(role);
       toast.success(`Demo ${role} account ready`);
       onClose();
       const safeRedirect = getSafeReturnDestination(redirectAfterLogin);
@@ -198,7 +162,10 @@ export default function AuthModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-ink/60 backdrop-blur-sm animate-fade-in">
+    <div
+      className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-ink/60 backdrop-blur-sm animate-fade-in"
+      onClick={onClose}
+    >
       <div
         ref={dialogRef}
         role="dialog" aria-modal="true" aria-labelledby="auth-modal-title"
@@ -208,7 +175,7 @@ export default function AuthModal({
         <button
           onClick={onClose}
           aria-label="Close"
-          className="absolute top-3 right-3 touch-target p-2 rounded-full text-ink/40 hover:text-ink hover:bg-cream/60 transition-all flex items-center justify-center"
+          className="absolute top-3 right-3 min-w-[44px] min-h-[44px] p-2 rounded-full text-ink/70 hover:text-ink hover:bg-cream/60 transition-all flex items-center justify-center"
         >
           <X className="w-5 h-5" />
         </button>
@@ -247,7 +214,7 @@ export default function AuthModal({
         ) : <>
 
         {DEMO_MODE_ENABLED && <div className="space-y-3 my-4">
-          <div className="text-[11px] font-bold text-ink/40 uppercase tracking-wider text-center">
+          <div className="text-[11px] font-bold text-ink/70 uppercase tracking-wider text-center">
             Instant 1-Click Evaluation
           </div>
 
@@ -262,10 +229,10 @@ export default function AuthModal({
               </div>
               <div>
                 <div className="text-sm font-bold text-ink">Continue as Seeker</div>
-                <div className="text-[11px] text-ink/50">Browse matches &amp; send connects</div>
+                <div className="text-[11px] text-ink/70">Browse matches &amp; send connects</div>
               </div>
             </div>
-            <ShieldCheck className="w-4 h-4 text-fire/40" />
+            <ShieldCheck className="w-4 h-4 text-fire/70" />
           </button>
 
           <button
@@ -279,17 +246,17 @@ export default function AuthModal({
               </div>
               <div>
                 <div className="text-sm font-bold text-ink">Continue as Owner</div>
-                <div className="text-[11px] text-ink/50">Manage listing &amp; applicants</div>
+                <div className="text-[11px] text-ink/70">Manage listing &amp; applicants</div>
               </div>
             </div>
-            <ShieldCheck className="w-4 h-4 text-navy/40" />
+            <ShieldCheck className="w-4 h-4 text-navy/70" />
           </button>
         </div>}
 
         {DEMO_MODE_ENABLED && <div className="relative my-5">
           <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div>
           <div className="relative flex justify-center text-[10px] uppercase tracking-widest">
-            <span className="bg-white px-3 text-ink/40 font-bold">or</span>
+            <span className="bg-white px-3 text-ink/70 font-bold">or</span>
           </div>
         </div>}
 
@@ -297,7 +264,7 @@ export default function AuthModal({
           {mode === 'signup' && (
             <label className="block text-xs font-semibold text-ink">Full Name
               <input
-                className="mt-1 w-full rounded-xl border border-border p-3 text-sm"
+                className="mt-1 w-full rounded-xl border border-border p-3 text-base sm:text-sm"
                 type="text"
                 autoComplete="name"
                 minLength={2}
@@ -310,16 +277,34 @@ export default function AuthModal({
             </label>
           )}
           <label className="block text-xs font-semibold text-ink">Email
-            <input className="mt-1 w-full rounded-xl border border-border p-3 text-sm" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
+            <input className="mt-1 w-full rounded-xl border border-border p-3 text-base sm:text-sm" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
           </label>
           {mode !== 'reset' && <label className="block text-xs font-semibold text-ink">Password
-            <input className="mt-1 w-full rounded-xl border border-border p-3 text-sm" type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={mode === 'signup' ? 8 : undefined} required value={password} onChange={(event) => setPassword(event.target.value)} />
+            <div className="relative mt-1">
+              <input
+                className="w-full rounded-xl border border-border p-3 pr-12 text-base sm:text-sm"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                minLength={mode === 'signup' ? 8 : undefined}
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+              <button
+                type="button"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                onClick={() => setShowPassword(v => !v)}
+                className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-ink/70 hover:text-ink"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </label>}
-          {authError && <p role="alert" className="text-xs text-red-600">{authError}</p>}
-          <button disabled={authBusy || loadingRole !== null} className="w-full py-3 rounded-xl bg-ink text-white text-sm font-bold" type="submit">{authBusy ? 'Please wait…' : mode === 'signup' ? 'Create account' : mode === 'reset' ? 'Send reset email' : 'Sign in with email'}</button>
-          <div className="flex justify-between gap-3 text-xs">
-            <button type="button" onClick={() => { setMode(mode === 'signup' ? 'signin' : 'signup'); setAuthError(''); }}>{mode === 'signup' ? 'Already have an account? Sign in' : 'Create an account'}</button>
-            <button type="button" onClick={() => { setMode(mode === 'reset' ? 'signin' : 'reset'); setAuthError(''); }}>{mode === 'reset' ? 'Back to sign in' : 'Forgot password?'}</button>
+          {authError && <p role="alert" className="text-xs text-red-700 font-medium">{authError}</p>}
+          <button disabled={authBusy || loadingRole !== null} className="w-full min-h-[44px] py-3 rounded-xl bg-ink text-white text-sm font-bold disabled:opacity-60" type="submit">{authBusy ? 'Please wait…' : mode === 'signup' ? 'Create account' : mode === 'reset' ? 'Send reset email' : 'Sign in with email'}</button>
+          <div className="flex justify-between gap-2 text-xs">
+            <button type="button" className="min-h-[44px] px-2 text-left text-ink/80 hover:text-ink font-medium underline-offset-2 hover:underline" onClick={() => { setMode(mode === 'signup' ? 'signin' : 'signup'); setAuthError(''); }}>{mode === 'signup' ? 'Already have an account? Sign in' : 'Create an account'}</button>
+            <button type="button" className="min-h-[44px] px-2 text-right text-ink/80 hover:text-ink font-medium underline-offset-2 hover:underline" onClick={() => { setMode(mode === 'reset' ? 'signin' : 'reset'); setAuthError(''); }}>{mode === 'reset' ? 'Back to sign in' : 'Forgot password?'}</button>
           </div>
         </form>
         <button

@@ -358,4 +358,25 @@ describe('NestMate Core Match Engine (computeMatch)', () => {
     expect(html).toContain('Fits budget');
     expect(html).toContain('Location');
   });
+
+  it('returns null for missing or unparseable move-in timelines and parses standard windows', () => {
+    expect(parseMoveInDays(null)).toBeNull();
+    expect(parseMoveInDays(undefined)).toBeNull();
+    expect(parseMoveInDays('Not provided')).toBeNull();
+    expect(parseMoveInDays('Flexible')).toBeNull();
+    expect(parseMoveInDays('Someday next quarter maybe')).toBeNull();
+    expect(parseMoveInDays('Within 7 days')).toBe(7);
+    expect(parseMoveInDays('Next month')).toBe(30);
+  });
+
+  it('escapes unsafe HTML characters in match breakdown markup', () => {
+    const match = computeMatch(
+      { budgetMax: 15000, city: 'Chennai' },
+      { monthlyRent: 15000, city: 'Chennai' },
+    );
+    const html = renderMatchBreakdownHtml(match, '<script>alert(1)</script><img onerror="x">');
+    expect(html).not.toContain('<script>');
+    expect(html).not.toContain('<img onerror');
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+  });
 });

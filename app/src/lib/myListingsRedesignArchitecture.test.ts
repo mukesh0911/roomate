@@ -36,13 +36,12 @@ describe('My Listings & Applicants Architectural Simplification Suite', () => {
       expect(engine).toContain('id="lq"');
     });
 
-    it('4. Uses dynamic layout for 1 listing: centered 680px column + tip card', () => {
+    it('4. Uses dynamic layout for 1 listing: full-width single column + tip card', () => {
       expect(engine).toContain('if (MY.length === 1 && L.length === 1 && !q && (S.lt === 0 || S.lt === 1))');
       expect(engine).toContain('class="ml-single-column"');
       expect(engine).toContain('class="ml-tip-card"');
       expect(engine).toContain('Share your listing to get more applicants');
       expect(css).toContain('.nm-explore-root .ml-single-column');
-      expect(css).toContain('max-width: 680px');
       expect(css).toContain('.nm-explore-root .ml-tip-card');
     });
 
@@ -69,10 +68,10 @@ describe('My Listings & Applicants Architectural Simplification Suite', () => {
       expect(postBtnMatch).toBeTruthy();
     });
 
-    it('7. Container is centered with max-width 1200px and zero dead space', () => {
+    it('7. Container expands cleanly across available width without dead margins', () => {
       expect(css).toContain('.nm-explore-root .ml-shell');
-      expect(css).toContain('max-width: 1200px');
-      expect(css).toContain('margin: 0 auto');
+      expect(css).toContain('width: 100%');
+      expect(css).toContain('max-width: none');
     });
   });
 

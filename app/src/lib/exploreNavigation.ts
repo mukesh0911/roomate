@@ -11,7 +11,7 @@ export interface ExploreRouteState extends DiscoveryFilters {
 }
 const routes = new Set(['explore','saved','messages','connections','listings','profile','notifications']);
 const inboxBoxes = new Set(['chats','requests','closed']);
-const days: Record<string, number> = { Immediately: 0, 'Within 7 days': 7, 'Within 15 days': 15, 'Within 30 days': 30, 'Next month': 60 };
+const days: Record<string, number> = { Immediately: 0, 'Within 7 days': 7, 'Within 15 days': 15, 'Within 30 days': 30, 'Next month': 30 };
 const number = (value: string | null, fallback: number) => value !== null && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : fallback;
 export function readExploreLocation(pathname: string, params: URLSearchParams) {
   const nav = pathname.replace(/^\//, '');

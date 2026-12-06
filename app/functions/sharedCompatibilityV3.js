@@ -1,0 +1,184 @@
+// Generated from src/lib/compatibilityV3.ts (36fb8c1631f78d24bfe7e492ce23ea2bfd602212d6e2dc639226e7411f28ef94).
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+var stdin_exports = {};
+__export(stdin_exports, {
+  FIT_VERSION: () => FIT_VERSION,
+  confirmedHabits: () => confirmedHabits,
+  roomFit: () => roomFit,
+  teamUpFit: () => teamUpFit
+});
+module.exports = __toCommonJS(stdin_exports);
+const FIT_VERSION = "canonical-v3.2-evidence";
+const norm = (v) => typeof v === "string" ? v.trim().toLowerCase() : "";
+const positive = (v) => Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0;
+const v2 = (p) => p.preferencesV2?.schemaVersion === 2;
+const answer = (p, key) => p.preferencesV2?.answers?.[key]?.state === "answered" ? p.preferencesV2.answers[key].value : void 0;
+const CITY_ALIASES = {
+  bangalore: "bengaluru",
+  bombay: "mumbai",
+  madras: "chennai",
+  calcutta: "kolkata",
+  poona: "pune",
+  cochin: "kochi",
+  trivandrum: "thiruvananthapuram",
+  gurgaon: "gurugram"
+};
+const normalizeCity = (value) => {
+  const c = norm(value);
+  return CITY_ALIASES[c] || c;
+};
+const searchCities = (p) => {
+  const declared = v2(p) ? answer(p, "search.cities") : p.housingPreferences?.preferredCities;
+  const values = Array.isArray(declared) ? declared : [];
+  return [...new Set((values.length || v2(p) ? values : [p.city]).map(normalizeCity).filter(Boolean))];
+};
+const areas = (p) => (v2(p) ? answer(p, "search.localities") || [] : p.housingPreferences?.preferredLocalities || p.localities || []).map(norm);
+const budget = (p) => positive(v2(p) ? answer(p, "search.budgetMax") : p.housingPreferences?.budgetMax || p.budgetMax || p.budget);
+const types = (p) => {
+  const value = v2(p) ? answer(p, "search.roomTypes") : p.preferredRoomTypes;
+  return Array.isArray(value) ? value.map(norm) : [];
+};
+const occupancy = (p) => norm(v2(p) ? answer(p, "search.occupancy") === "any" ? "" : answer(p, "search.occupancy") : p.occupancyPreference || p.preferredOccupancy || p.occupancy);
+const noPreference = (p, key) => p.preferencesV2?.answers?.[key]?.state === "answered" && p.preferencesV2.answers[key].value === "any";
+const HABIT_KEYS = ["diet", "smoking", "drinking", "sleep", "cleanliness", "privacy", "guests", "workFromHome", "petsOwnership", "noise"];
+function confirmedHabits(p = {}) {
+  const source = v2(p) ? Object.fromEntries(HABIT_KEYS.map((key) => [key, answer(p, "personal." + key)])) : p.personalLifestyle?.version === 1 ? p.personalLifestyle.answers : null;
+  if (!source || typeof source !== "object" || Array.isArray(source)) return {};
+  const result = {};
+  for (const key of HABIT_KEYS) {
+    if (norm(source[key])) result[key] = norm(source[key]);
+  }
+  return result;
+}
+function revision(p) {
+  const v = p.updatedAt;
+  return JSON.stringify([
+    p.preferencesV2?.revision ?? p.revision ?? null,
+    typeof v?.seconds === "number" ? [v.seconds, v.nanoseconds ?? 0] : v?.toMillis?.() ?? v ?? null
+  ]);
+}
+function finish(kind, factors, conflicts, inputs, nonResidentWeightPool = 0) {
+  const known = factors.filter((f) => f.known);
+  let score = nonResidentWeightPool > 0 && known.length >= 3 ? Math.round(known.reduce((n, f) => n + f.points, 0) / nonResidentWeightPool * 100) : Math.round(known.reduce((n, f) => n + f.points, 0));
+  if (conflicts.includes("Different cities")) score = Math.min(60, Math.round(score * 0.6));
+  if (conflicts.includes("Listing gender requirement differs")) score = Math.min(40, score);
+  return {
+    kind,
+    score: known.length >= 3 ? Math.max(0, Math.min(100, score)) : null,
+    factors,
+    conflicts,
+    coverage: known.reduce((n, f) => n + (f.evidenceWeight ?? f.weight), 0),
+    missingFactors: factors.flatMap((f) => f.missingEvidence || (!f.known ? [f.label] : [])),
+    engineVersion: FIT_VERSION,
+    sourceRevision: inputs.map(revision).join(":"),
+    reasons: known.filter((f) => f.points > 0).map((f) => f.explanation),
+    caveats: [...conflicts, ...factors.filter((f) => !f.known).map((f) => `${f.label}: not enough information`)]
+  };
+}
+function roomFit(seeker = {}, listing = {}) {
+  const rent = positive(listing.rentAmount || listing.partnerShare || listing.monthlyRent || listing.totalRent);
+  const b = budget(seeker), cities = searchCities(seeker), bCity = normalizeCity(listing.city);
+  const locationKnown = cities.length > 0 && !!bCity, sameCity = cities.includes(bCity);
+  const gender = norm(listing.preferredGender || listing.genderPreference), mine = norm(seeker.gender);
+  const required = ["female", "male"].includes(gender) ? gender : "";
+  const conflicts = [];
+  if (locationKnown && !sameCity) conflicts.push("Different cities");
+  if (required && mine && required !== mine) conflicts.push("Listing gender requirement differs");
+  const habits = confirmedHabits(seeker);
+  const rules = Array.isArray(listing.houseRules) ? listing.houseRules.map(norm) : [];
+  const comparisons = [];
+  const comparedKeys = /* @__PURE__ */ new Set();
+  const compare = (key, requiredRule, ans, expected, conflict) => {
+    if (!requiredRule || !ans) return;
+    comparedKeys.add(key);
+    comparisons.push(ans === expected);
+    if (ans !== expected) conflicts.push(conflict);
+  };
+  compare("diet", rules.some((r) => ["vegetarian", "veg only", "vegetarian only"].includes(r)), habits.diet, "veg", "Diet conflicts with kitchen rules");
+  compare("smoking", rules.some((r) => ["non-smoker", "no smoking", "smoke-free"].includes(r)), habits.smoking, "never", "Smoking conflicts with house rules");
+  const ownership = v2(seeker) ? answer(seeker, "personal.petsOwnership") : seeker.personalLifestyle?.version === 1 ? seeker.personalLifestyle.answers?.petsOwnership : void 0;
+  const hasExplicitOwnership = ["none", "has_pets"].includes(ownership);
+  compare("pets", rules.includes("no pets"), hasExplicitOwnership ? ownership : void 0, "none", "Pets conflict with house rules");
+  const household = listing.householdLifestyle?.answers || {};
+  for (const key of ["diet", "smoking", "sleep", "cleanliness", "guests"]) {
+    if (!comparedKeys.has(key) && habits[key] && norm(household[key])) {
+      comparedKeys.add(key);
+      comparisons.push(habits[key] === norm(household[key]));
+    }
+  }
+  if (!comparedKeys.has("pets") && hasExplicitOwnership && norm(household.pets)) {
+    const hp = norm(household.pets);
+    if (hp === "no_pets" || hp === "none") {
+      comparisons.push(ownership === "none");
+      if (ownership !== "none") conflicts.push("Pets conflict with house rules");
+    } else if (hp === "pet_friendly" || hp === "has_pets") {
+      comparisons.push(true);
+    }
+  }
+  const roomType = norm(listing.roomType), preferred = types(seeker);
+  const anyType = noPreference(seeker, "search.roomTypes"), anyOccupancy = noPreference(seeker, "search.occupancy");
+  const typeKnown = !!roomType && (preferred.length > 0 || anyType), occupancyKnown = (!!occupancy(seeker) || anyOccupancy) && !!occupancy(listing);
+  const budgetKnown = !!b && !!rent;
+  const eligibilityKnown = !!required && !!mine || ["any", "co-ed", "coed"].includes(gender);
+  const isNonResidentNoRules = listing.isLiveInRoom === false && comparisons.length === 0;
+  const factors = [
+    { key: "budget", label: "Budget", weight: 25, known: budgetKnown, points: budgetKnown ? b >= rent ? 25 : b >= rent * 0.85 ? 20 : b >= rent * 0.75 ? 12 : 0 : 0, explanation: !budgetKnown ? "Budget not fully specified" : b >= rent ? "Rent fits your budget" : "Rent exceeds your budget" },
+    { key: "location", label: "Location", weight: 20, known: locationKnown, points: sameCity ? areas(seeker).includes(norm(listing.locality)) ? 20 : 14 : 0, explanation: !locationKnown ? "Location not fully specified" : sameCity ? "Same target city" : "Different target cities" },
+    { key: "eligibility", label: "Declared eligibility", weight: 20, known: eligibilityKnown, points: eligibilityKnown && (["any", "co-ed", "coed"].includes(gender) || required && mine === required) ? 20 : 0, explanation: !eligibilityKnown ? "Gender requirement not fully specified" : required && mine && mine !== required ? "Declared gender eligibility differs" : "Meets declared gender eligibility" },
+    { key: "household", label: "Household lifestyle", weight: 20, known: comparisons.length >= 5, points: comparisons.length >= 5 ? 20 * comparisons.filter(Boolean).length / comparisons.length : 0, explanation: "Confirmed habits compared with this household" },
+    { key: "preferences", label: "Room and occupancy", weight: 15, known: typeKnown || occupancyKnown, evidenceWeight: (typeKnown ? 8 : 0) + (occupancyKnown ? 7 : 0), missingEvidence: [...!typeKnown ? ["Room preferences"] : [], ...!occupancyKnown ? ["Occupancy preferences"] : []], points: (typeKnown && (anyType || preferred.includes(roomType)) ? 8 : 0) + (occupancyKnown && (anyOccupancy || occupancy(seeker) === occupancy(listing)) ? 7 : 0), explanation: "Room and occupancy preferences compared" }
+  ];
+  return finish("room", factors, conflicts, [seeker, listing], isNonResidentNoRules ? 80 : 0);
+}
+function teamUpFit(a = {}, b = {}) {
+  const ac = searchCities(a), bc = searchCities(b), ab = budget(a), bb = budget(b);
+  const locationKnown = ac.length > 0 && bc.length > 0, sameCity = ac.some((value) => bc.includes(value));
+  const aq = confirmedHabits(a), bq = confirmedHabits(b);
+  const keys = Object.keys(aq).filter((k) => k !== "petsOwnership" && bq[k]);
+  const at = types(a), bt = types(b), ao = occupancy(a), bo = occupancy(b);
+  const atAny = noPreference(a, "search.roomTypes"), btAny = noPreference(b, "search.roomTypes"), aoAny = noPreference(a, "search.occupancy"), boAny = noPreference(b, "search.occupancy");
+  const roomKnown = (at.length > 0 || atAny) && (bt.length > 0 || btAny), roomAgrees = roomKnown && (atAny || btAny || at.some((t) => bt.includes(t)));
+  const occupancyKnown = (!!ao || aoAny) && (!!bo || boAny), occupancyAgrees = occupancyKnown && (aoAny || boAny || ao === bo);
+  const comparisons = keys.map((key) => {
+    const desiredA = norm(v2(a) ? answer(a, "desired." + key) : a.desiredRoommatePreferences?.[key]), desiredB = norm(v2(b) ? answer(b, "desired." + key) : b.desiredRoommatePreferences?.[key]);
+    if (!desiredA && !desiredB) return aq[key] === bq[key] ? 1 : 0;
+    const directions = [desiredA ? Number(desiredA === "any" || desiredA === bq[key]) : null, desiredB ? Number(desiredB === "any" || desiredB === aq[key]) : null].filter((v) => v !== null);
+    return directions.reduce((n, v) => n + v, 0) / directions.length;
+  });
+  const ownA = norm(v2(a) ? answer(a, "personal.petsOwnership") : aq.petsOwnership), ownB = norm(v2(b) ? answer(b, "personal.petsOwnership") : bq.petsOwnership);
+  const desPetsA = norm(v2(a) ? answer(a, "desired.pets") : a.desiredRoommatePreferences?.pets), desPetsB = norm(v2(b) ? answer(b, "desired.pets") : b.desiredRoommatePreferences?.pets);
+  const petMatches = (desired, owner) => {
+    if (!desired || !owner) return null;
+    if (desired === "any") return 1;
+    if (desired === "accepts") return 1;
+    return Number(owner === "none");
+  };
+  const petDirs = [petMatches(desPetsA, ownB), petMatches(desPetsB, ownA)].filter((v) => v !== null);
+  if (petDirs.length > 0) {
+    comparisons.push(petDirs.reduce((n, v) => n + v, 0) / petDirs.length);
+  }
+  const lifestyleCount = comparisons.length;
+  return finish("team_up", [
+    { key: "location", label: "Location", weight: 25, known: locationKnown, points: sameCity ? 15 + (areas(a).some((l) => areas(b).includes(l)) ? 10 : 0) : 0, explanation: !locationKnown ? "Target cities not fully specified" : sameCity ? "Same target city; locality overlap compared" : "Different target cities" },
+    { key: "budget", label: "Budget", weight: 25, known: !!ab && !!bb, points: ab && bb ? 25 * Math.min(ab, bb) / Math.max(ab, bb) : 0, explanation: !!ab && !!bb ? "Declared budgets compared" : "Budgets not fully specified" },
+    { key: "lifestyle", label: "Lifestyle", weight: 30, known: lifestyleCount >= 5, points: lifestyleCount >= 5 ? 30 * comparisons.reduce((n, v) => n + v, 0) / lifestyleCount : 0, explanation: "Confirmed habits and declared roommate preferences compared in both directions" },
+    { key: "room", label: "Room preferences", weight: 10, known: roomKnown, points: roomAgrees ? 10 : 0, explanation: !roomKnown ? "Room preferences not fully specified" : roomAgrees ? "Room preferences overlap" : "Different room preferences" },
+    { key: "occupancy", label: "Occupancy", weight: 10, known: occupancyKnown, points: occupancyAgrees ? 10 : 0, explanation: !occupancyKnown ? "Occupancy preferences not fully specified" : occupancyAgrees ? "Occupancy preferences align" : "Different occupancy preferences" }
+  ], locationKnown && !sameCity ? ["Different cities"] : [], [a, b]);
+}

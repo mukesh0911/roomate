@@ -24,6 +24,8 @@ const CITY_ALIASES: ReadonlyMap<string, string> = new Map([
   ['cochin', 'kochi'],
   ['thiruvananthapuram', 'trivandrum'],
   ['trivandrum', 'thiruvananthapuram'],
+  ['gurgaon', 'gurugram'],
+  ['gurugram', 'gurgaon'],
 ]);
 
 /**

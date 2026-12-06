@@ -24,7 +24,9 @@ describe('canonical discovery navigation', () => {
   });
   it('accepts the existing hero move-in values and rejects invalid numeric filters', () => {
     expect(readExploreLocation('/explore', new URLSearchParams('move=Immediately')).filters.move).toBe(0);
+    expect(readExploreLocation('/explore', new URLSearchParams('move=Within+7+days')).filters.move).toBe(7);
     expect(readExploreLocation('/explore', new URLSearchParams('move=Within+15+days')).filters.move).toBe(15);
+    expect(readExploreLocation('/explore', new URLSearchParams('move=Next+month')).filters.move).toBe(30);
     const restored=readExploreLocation('/explore', new URLSearchParams('max=Infinity&min=-2&type=unknown&sort=unknown'));
     expect(restored.filters.max).toBe(100000); expect(restored.filters.min).toBe(0); expect(restored.filters.types).toEqual([]); expect(restored.filters.sort).toBe('m');
   });
