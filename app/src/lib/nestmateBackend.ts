@@ -760,7 +760,7 @@ async function mapLiveChatMessage(
   const who = isSystem ? 'sys' : isMe ? 'me' : 't';
   return [
     who,
-    md.content || (md.imagePath && !image ? 'Attachment unavailable' : ''),
+    md.content || md.text || (md.imagePath && !image ? 'Attachment unavailable' : ''),
     image,
     day,
     dateStr,

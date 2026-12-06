@@ -142,7 +142,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
       : (Array.isArray(candidate.housingPreferences?.preferredLocalities) && candidate.housingPreferences.preferredLocalities.length > 0)
         ? candidate.housingPreferences.preferredLocalities.filter(l => typeof l === 'string' && l.trim())
         : (typeof candidate.locality === 'string' && candidate.locality.trim() ? [candidate.locality.trim()] : []);
-    if (!hasLiveInListing && (!resolvedCity || !resolvedLocs.length)) return null;
+    if (!hasLiveInListing && candidate.roommateDiscoveryEnabled !== true) return null;
     const resolved = resolveUserHousingIntent({ ...candidate, uid }, candidateListings, { allowFindRoomSeekers: false });
     if (!resolved.isDiscoveryEligible) return null;
     if (!resolved.isLiveInHost && candidate.roommateDiscoveryEnabled !== true) return null;

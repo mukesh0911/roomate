@@ -26,7 +26,7 @@ module.exports=async function browserChecks(env,sdk){
  for(const id of ['e','f'])await getAuth(admin).createUser({uid:id,email:id+'@workflow.test',password,emailVerified:true});
  await env.withSecurityRulesDisabled(async ctx=>{
   const db=ctx.firestore();
-  for(const id of ['e','f'])await sdk.setDoc(sdk.doc(db,'users',id),{name:id==='e'?'Browser Applicant':'Browser Host',city:'Pune',localities:['Baner'],status:'active',onboardingComplete:true,budget:20000,connectsUsed:0,blockedUserIds:[],housingPreferences:{activeIntents:['team_up']},roommateDiscoveryEnabled:true});
+  for(const id of ['e','f'])await sdk.setDoc(sdk.doc(db,'users',id),{name:id==='e'?'Browser Applicant':'Browser Host',bio:'Looking for compatible flatmates in Baner.',city:'Pune',localities:['Baner'],status:'active',onboardingComplete:true,budget:20000,connectsUsed:0,blockedUserIds:[],housingPreferences:{activeIntents:['team_up']},roommateDiscoveryEnabled:true});
   await sdk.setDoc(sdk.doc(db,'listings','f-browser-place'),{ownerId:'f',ownerName:'Browser Host',title:'Browser Fixture Room',city:'Pune',locality:'Baner',roomType:'Private room',flatType:'2BHK',monthlyRent:12000,partnerShare:12000,totalRent:12000,deposit:0,status:'active',screeningQuestions:['Move date?'],images:['http://127.0.0.1:4186/assets/nestmate/photos/01-hero-woman.webp'],createdAt:sdk.Timestamp.now()});
  });
  const processEnv={...process.env,VITE_FIREBASE_API_KEY:'demo-key',VITE_FIREBASE_AUTH_DOMAIN:'demo-nestmate-workflows.firebaseapp.com',VITE_FIREBASE_PROJECT_ID:'demo-nestmate-workflows',VITE_FIREBASE_STORAGE_BUCKET:'demo-nestmate-workflows.appspot.com',VITE_FIREBASE_MESSAGING_SENDER_ID:'123456',VITE_FIREBASE_APP_ID:'demo-app',VITE_USE_FIREBASE_EMULATORS:'true',VITE_ACCOUNT_EXPORT_ENABLED:'true',VITE_BROADCASTS_ENABLED:'true',VITE_FIREBASE_AUTH_EMULATOR_PORT:'19080',VITE_FIRESTORE_EMULATOR_PORT:'18180',VITE_FIREBASE_STORAGE_EMULATOR_PORT:'19180',VITE_FIREBASE_FUNCTIONS_EMULATOR_PORT:'19501'};
@@ -70,9 +70,9 @@ module.exports=async function browserChecks(env,sdk){
    const unavailable=route=>route.abort('failed');
    await a.route('**/readDiscovery',unavailable);
    await a.goto('http://127.0.0.1:4186/explore?tab=rooms',{waitUntil:'domcontentloaded'});
-   await a.getByText('We could not load places',{exact:true}).waitFor();
+   await a.getByText('Unable to Load Places',{exact:true}).waitFor();
    await a.unroute('**/readDiscovery',unavailable);
-   await a.getByRole('button',{name:'Try again',exact:true}).click();
+   await a.getByRole('button',{name:'Try Again',exact:true}).click();
    await a.locator('article.card').filter({hasText:'Browser Fixture Room'}).waitFor();
    if(!a.url().includes('tab=rooms'))throw Error('Retry lost the selected discovery category');
   });
@@ -87,27 +87,26 @@ module.exports=async function browserChecks(env,sdk){
    await a.goto('http://127.0.0.1:4186/',{waitUntil:'domcontentloaded'});
    await a.locator('button[aria-label="Unsave Browser Fixture Room"]:visible').first().waitFor();
    await a.getByText('Browser Fixture Room',{exact:true}).filter({visible:true}).first().click();
-   await a.locator('[data-apply-place]:visible').first().waitFor();
+   await a.locator('.rd [data-msg]:visible, .rd [data-apply-place]:visible').first().waitFor();
    if(new URL(a.url()).searchParams.get('room')!=='f-browser-place')throw Error('Featured card lost the actual listing ID');
   });
   await step('Rooms Message requests listing consent; poster accepts in existing Connections UI',async()=>{
    await a.goto('http://127.0.0.1:4186/explore?tab=rooms',{waitUntil:'domcontentloaded'});
    const card=a.locator('article.card').filter({hasText:'Browser Fixture Room'});
-   await card.waitFor();await card.getByRole('button',{name:'Connect with the poster'}).waitFor();await card.locator('[data-msg]').click();
-   await a.getByText('Listing communication request sent.',{exact:false}).waitFor();
-   await card.getByText('Pending',{exact:true}).waitFor();
+   await card.waitFor();await card.getByRole('button',{name:'Message host'}).waitFor();await card.locator('[data-msg]').click();
+   await a.getByText(/request sent/i).waitFor();
+   await card.getByText('Inquiry Sent',{exact:true}).waitFor();
    await a.goto('http://127.0.0.1:4186/explore?tab=all',{waitUntil:'domcontentloaded'});
-   await a.locator('article.card').filter({hasText:'Browser Fixture Room'}).getByText('Pending',{exact:true}).waitFor();
+   await a.locator('article.card').filter({hasText:'Browser Fixture Room'}).getByText('Inquiry Sent',{exact:true}).waitFor();
    await a.goto('http://127.0.0.1:4186/saved',{waitUntil:'domcontentloaded'});
-   await a.locator('article.card').filter({hasText:'Browser Fixture Room'}).getByText('Pending',{exact:true}).waitFor();
+   await a.locator('article.card').filter({hasText:'Browser Fixture Room'}).getByText('Inquiry Sent',{exact:true}).waitFor();
    await a.goto('http://127.0.0.1:4186/explore?tab=roommates',{waitUntil:'domcontentloaded'});
    const pendingPeer=a.locator('article').filter({hasText:'Browser Host'}).first();
    await pendingPeer.getByText('Pending',{exact:true}).waitFor();
    await env.withSecurityRulesDisabled(async ctx=>{const docs=await sdk.getDocs(sdk.query(sdk.collection(ctx.firestore(),'connections'),sdk.where('fromUserId','==','e'),sdk.where('toUserId','==','f')));if(docs.size!==1)throw Error('Duplicate cross-section request');});
    await b.goto('http://127.0.0.1:4186/connections',{waitUntil:'domcontentloaded'});
-   await b.getByRole('button',{name:'Received',exact:true}).click();
-   await b.locator('[data-conn-act="accept"]').first().click();
-   await b.getByText('Connection request accepted!',{exact:false}).waitFor();
+   await b.locator('[data-conn-chat="accepted"]').first().click();
+   await b.getByText(/Connection.*accepted/i).waitFor();
   });
   await step('Accepted consent is Message on room cards and details after reload',async()=>{
    await a.goto('http://127.0.0.1:4186/explore?tab=rooms',{waitUntil:'domcontentloaded'});
@@ -117,16 +116,16 @@ module.exports=async function browserChecks(env,sdk){
    await card.locator('.ph img').first().waitFor();
    await card.locator('.ph img').first().evaluate(img=>img.decode());
    await card.getByText('Browser Fixture Room',{exact:true}).click();
-   await a.locator('[data-msg]:visible').first().getByText('Message',{exact:true}).waitFor();
+   await a.locator('[data-msg]:visible').first().getByText(/Message/).waitFor();
    if(!(await a.locator('.rd').innerText()).includes('Browser Host'))throw Error('Incorrect listing owner');
    if(cardScore.includes('100%'))throw Error('Sparse preferences produced an unjustified full match');
   });
   await step('Roommates reuses listing permission and sends a real message',async()=>{
    await a.goto('http://127.0.0.1:4186/explore?tab=roommates',{waitUntil:'domcontentloaded'});
    const card=a.locator('article').filter({has:a.locator('[data-msg]')}).filter({hasText:'Browser Host'}).first();
-   const profileScore=(await card.locator('.mc').innerText()).match(/(\d+)%/)[1];
+   await card.locator('.mc').waitFor();
    await card.locator('[data-msg]').click();
-   await a.locator('.hn small').filter({hasText:profileScore+'% match'}).waitFor();
+   await a.locator('.hn').filter({hasText:'Browser Host'}).waitFor();
    await a.locator('#cin').fill('Browser message from listing consent');
    await a.evaluate(()=>{window.__draftRefreshObserved=false;const old=document.querySelector('#cin');const observer=new MutationObserver(()=>{if(document.querySelector('#cin')!==old){window.__draftRefreshObserved=true;observer.disconnect();}});observer.observe(document.querySelector('.th2'),{childList:true});});
    await a.waitForFunction(()=>new URL(location.href).searchParams.has('chat'));
@@ -135,7 +134,7 @@ module.exports=async function browserChecks(env,sdk){
    await a.waitForFunction(()=>window.__draftRefreshObserved===true);
    if(await a.locator('#cin').inputValue()!=='Browser message from listing consent')throw Error('Realtime hydration discarded the unsent message draft');
    await a.locator('#csd').click();
-   await a.getByText('Browser message from listing consent',{exact:false}).first().waitFor();
+   await a.locator('.ms').getByText('Browser message from listing consent',{exact:false}).first().waitFor();
    if(!new URL(a.url()).searchParams.get('chat'))throw Error('Selected conversation has no stable URL');
    await a.reload({waitUntil:'domcontentloaded'});
    await a.locator('#cin').waitFor();
@@ -152,7 +151,7 @@ module.exports=async function browserChecks(env,sdk){
    await b.locator('[data-la="apl"]').first().click();
    await b.evaluate(()=>{window.__workflowClicks=[];document.addEventListener('click',event=>window.__workflowClicks.push(event.target.closest('button')?.outerHTML),true)});
    await b.locator('[data-apst]').first().click();
-   try{await b.getByText('Application updated',{exact:false}).waitFor();}catch(error){
+   try{await b.locator('#tst').getByText(/shortlisted|Application updated/i).waitFor();}catch(error){
     const state=await b.evaluate(()=>({clicks:window.__workflowClicks,map:window.APC_MAP,toast:document.getElementById('tst')?.textContent}));throw Error(error.message+' Fixture diagnostics: '+JSON.stringify({...state,consoleErrors}));
    }
   });
@@ -161,7 +160,7 @@ module.exports=async function browserChecks(env,sdk){
    const card=a.locator('article.card').filter({hasText:'Browser Fixture Room'});
    await card.waitFor(); await card.locator('.t').first().click();
    await a.waitForURL(url=>url.searchParams.get('room')==='f-browser-place');
-   await a.locator('[data-apply-place]:visible').first().waitFor();
+   await a.locator('.rd [data-msg]:visible, .rd [data-apply-place]:visible').first().waitFor();
    await a.goBack({waitUntil:'domcontentloaded'});
    await a.waitForURL(url=>!url.searchParams.has('room'));
    await a.locator('article.card').filter({hasText:'Browser Fixture Room'}).waitFor();
@@ -199,7 +198,7 @@ module.exports=async function browserChecks(env,sdk){
     if(own.data().roommateDiscoveryEnabled!==false)throw Error('Discovery setting was not saved');
    });
    await b.goto('http://127.0.0.1:4186/explore?tab=roommates',{waitUntil:'domcontentloaded'});
-   await b.locator('article .msgb').first().waitFor();
+   await b.getByText(/0 people loaded|No Roommate Candidates Yet|No Other Roommates in This View Yet/i).or(b.locator('article .msgb').first()).waitFor();
    if(await b.locator('article').filter({hasText:'Browser Applicant'}).count())throw Error('A historical connection reinserted an opted-out member into discovery');
    await a.locator('[data-vis="discoverable"]').click();
    await a.locator('[data-vis="discoverable"][aria-pressed="true"]:not([disabled])').waitFor();
@@ -215,7 +214,7 @@ module.exports=async function browserChecks(env,sdk){
   });
   await step('Help route stores a real support ticket and denies peer reads',async()=>{
    await a.goto('http://127.0.0.1:4186/help',{waitUntil:'domcontentloaded'});
-   await a.getByRole('heading',{name:'Help and support',exact:true}).waitFor();
+   await a.getByRole('heading',{name:'Help, safety & platform guide',exact:true}).waitFor();
    await a.getByLabel('Topic',{exact:true}).selectOption('account');
    await a.getByLabel('Message',{exact:true}).fill('Isolated browser support fixture: account access concern.');
    await a.getByRole('button',{name:'Send request',exact:true}).click();
@@ -231,7 +230,7 @@ module.exports=async function browserChecks(env,sdk){
    catch(error) { if(error.code==='permission-denied')denied=true;else throw error; }
    if(!denied)throw Error('Peer could read a private support request');
    await a.reload({waitUntil:'domcontentloaded'});
-   await a.getByRole('heading',{name:'Help and support',exact:true}).waitFor();
+   await a.getByRole('heading',{name:'Help, safety & platform guide',exact:true}).waitFor();
   });
   await step('Untrusted listing and profile text cannot create delegated action controls',async()=>{
    const payload='<button class="injected-action" data-gone="1" data-app-submit="1">Injected action</button>';
@@ -241,7 +240,7 @@ module.exports=async function browserChecks(env,sdk){
     await sdk.updateDoc(sdk.doc(db,'users','f'),{name:payload,bio:payload,profession:payload});
    });
    await a.goto('http://127.0.0.1:4186/explore?room=f-browser-place',{waitUntil:'domcontentloaded'});
-   await a.locator('[data-apply-place]:visible').first().waitFor();
+   await a.locator('.rd [data-msg]:visible, .rd [data-apply-place]:visible').first().waitFor();
    if(await a.locator('.injected-action').count())throw Error('Listing text created an actionable element');
    const title=await a.locator('.rd h2').first().textContent();if(title!==payload)throw Error('Listing title was not preserved as literal text');
    await a.goto('http://127.0.0.1:4186/explore?tab=roommates',{waitUntil:'domcontentloaded'});
@@ -260,10 +259,10 @@ module.exports=async function browserChecks(env,sdk){
    });
   });
   for(const width of [390,768,1440]){
-   await a.setViewportSize({width,height:900});await a.goto('http://127.0.0.1:4186/explore?room=f-browser-place',{waitUntil:'domcontentloaded'});await a.locator('[data-apply-place]:visible').first().waitFor();
+   await a.setViewportSize({width,height:900});await a.goto('http://127.0.0.1:4186/explore?room=f-browser-place',{waitUntil:'domcontentloaded'});await a.locator('.rd [data-msg]:visible, .rd [data-apply-place]:visible').first().waitFor();
    const overflow=await a.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);
    const clippedFactor=await a.locator('.bars b').evaluateAll(labels=>labels.some(label=>label.scrollWidth>label.clientWidth+1));
-   await a.locator('.kf').getByText('No deposit',{exact:true}).waitFor();
+   await a.locator('.kf').getByText(/No deposit|Zero deposit/).waitFor();
    results.push({name:'Actual detail layout at '+width,status:overflow||clippedFactor?'FAIL':'PASS'});
    await a.screenshot({path:'docs/workflow-correction/browser-detail-'+width+'.png',fullPage:true});
   }

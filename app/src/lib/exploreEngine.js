@@ -783,6 +783,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 ? '<span class="tag" style="background:#e8f5e9;color:#2e7d32;font-weight:700;padding:6px 14px;border-radius:20px;font-size:13px;display:inline-block;margin-bottom:12px">Your Listing</span><button class="msgb big" data-la="edit" data-q="' + (x[12] || i) + '"><em>Edit Listing</em></button><button class="ghb" data-n="listings">Manage in My listings</button>'
                 : '<div class="room-side-actions" style="display:flex;flex-direction:column;gap:10px;width:100%;margin-bottom:16px">' +
                 applyBtn +
+                (!hasActiveApp ? '<button class="ghb" data-apply-place="' + esc(x[12] || i) + '" style="width:100%;height:44px;border-radius:14px;justify-content:center;margin-top:0;font-weight:700;border-color:var(--brand);color:var(--brand)">Apply for room</button>' : '') +
                 '<button class="ghb" data-save="' + i + '" style="width:100%;height:44px;border-radius:14px;justify-content:center;margin-top:0">' + (isRoomSaved(x, i) ? "Saved ✓" : "♡ Save for later") + '</button>' +
                 '</div>';
             const bottomCta = isOwn
@@ -1680,13 +1681,21 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     }
 
                     let roomObj = D.find(function (d) { return d && (d[12] === listingId || String(D.indexOf(d)) === String(listingId)); });
-                    const rIdx = roomObj ? D.indexOf(roomObj) : -1;
-                    if (rIdx >= 0) {
-                        await openChat("r", rIdx);
+                    const qs = (roomObj && roomObj[21] && Array.isArray(roomObj[21].screeningQuestions)) ? roomObj[21].screeningQuestions : [];
+                    if (roomObj && qs.length > 0) {
+                        const qHtml = qs.map(function (q, qi) {
+                            return '<div class="pff" style="margin-bottom:12px"><label for="answer-' + qi + '">' + esc(q) + '</label><input id="answer-' + qi + '" type="text" placeholder="Your answer" style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px"></div>';
+                        }).join('');
+                        dlg('<div class="app-dlg-b"><h3 style="margin:0 0 6px;font-size:19px">Apply for ' + esc(roomObj[1] || 'room') + '</h3><p style="margin:0 0 14px;font-size:13px;color:var(--ink2)">Answer the host\'s questions so they can review your application.</p>' + qHtml + '<div class="pff" style="margin-bottom:14px"><label for="app-note">Short note (optional)</label><input id="app-note" type="text" placeholder="Introduce yourself and move-in timeline" style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px"></div><div class="app-dlg-f"><div class="r" style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="ghb" data-cf="no">Cancel</button><button type="button" class="msgb" data-app-submit="' + esc(roomObj[12] || listingId) + '" data-questions="' + esc(JSON.stringify(qs)) + '"><em>Submit Application</em></button></div></div></div>', 1);
                     } else {
-                        const hName = (roomObj && roomObj[16]) || 'Host';
-                        const hId = (roomObj && (roomObj[20] || (roomObj[21] && roomObj[21].ownerId))) || ('demo_host_' + listingId);
-                        await openHostChat(hId, listingId, hName);
+                        const rIdx = roomObj ? D.indexOf(roomObj) : -1;
+                        if (rIdx >= 0) {
+                            await openChat("r", rIdx);
+                        } else {
+                            const hName = (roomObj && roomObj[16]) || 'Host';
+                            const hId = (roomObj && (roomObj[20] || (roomObj[21] && roomObj[21].ownerId))) || ('demo_host_' + listingId);
+                            await openHostChat(hId, listingId, hName);
+                        }
                     }
                     return;
                 }
@@ -2092,8 +2101,10 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 }
                 else if (b.dataset.appSubmit) {
                     const answers = {}, questions = JSON.parse(b.dataset.questions);
-                    questions.forEach(function (q, i) { answers[q] = $('answer-' + i).value; });
-                    await submitApplicationBackend(b.dataset.appSubmit, answers);
+                    questions.forEach(function (q, i) { answers[q] = ($('answer-' + i) && $('answer-' + i).value) || ''; });
+                    const noteEl = $('app-note');
+                    const noteVal = (noteEl && noteEl.value.trim()) || Object.values(answers).filter(Boolean).join(' · ') || 'Interested in applying for this room.';
+                    await submitApplicationBackend(b.dataset.appSubmit, answers, { note: noteVal });
                     toast("Application submitted");
                     $("cfo").classList.remove("o");
                 }
@@ -4723,7 +4734,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             pf();
         }
         addDocListener("click", function (e) {
-            const b = e.target.closest("button");
+            const b = e.target.closest("button, [data-la][role='button']");
             if (!b)
                 return;
             const d = b.dataset;

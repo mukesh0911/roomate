@@ -35,37 +35,56 @@
     },
     {
       "name": "Privacy and announcement settings persist and enforce discovery opt-in",
-      "status": "FAIL",
-      "error": "locator.waitFor: Timeout 90000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('article .msgb').first() to be visible\u001b[22m\n"
+      "status": "PASS"
+    },
+    {
+      "name": "Help route stores a real support ticket and denies peer reads",
+      "status": "PASS"
+    },
+    {
+      "name": "Untrusted listing and profile text cannot create delegated action controls",
+      "status": "PASS"
+    },
+    {
+      "name": "Actual detail layout at 390",
+      "status": "PASS"
+    },
+    {
+      "name": "Actual detail layout at 768",
+      "status": "PASS"
+    },
+    {
+      "name": "Actual detail layout at 1440",
+      "status": "PASS"
     }
   ],
   "pageErrors": [],
   "sourceHashes": {
-    "scripts/test-callable-server.cjs": "2b6221331ce3eaa9afb5599178dd47377b95e70409a5f5a968a9fdbae18c31b8",
-    "scripts/test-workflow-browser.cjs": "f9d7fc8795be0bb01415ada9fc57551b9218bacb2a4703981e41ffc7bcccd5b3",
-    "app/functions/accountJobs.js": "ad65b8efde5f2391bbc0e2f8ebe420843398b5307ae0136719d7d6ee695e09c8",
+    "scripts/test-callable-server.cjs": "0d365eb3c7c9cac77cd5a4667d1df3df279c1bb075e94659ad53d6324b743ab5",
+    "scripts/test-workflow-browser.cjs": "619fd2b65d16de1fd558700a57b0f6bd15e5cba3f842e5907b27ce26e6f3cd35",
+    "app/functions/accountJobs.js": "2c4b297cc5462f21a458b7b3ad6c4da991fac5a16a28d411ba7cec78d02ab266",
     "app/src/lib/accountJobs.ts": "9db10e0626b3e558084716c3e4a3552691c00ac83581aa7cf5b38d6455b5fa8c",
-    "app/functions/package-lock.json": "257a5a4611ea2c1f25e79297eda662b83226228322f591f4ad3d459ac40cd912",
-    "app/src/lib/exploreEngine.js": "097f7b8c9edef91dd178e1b69767c11050cac39226f15d367b8415f4f24a2089",
-    "app/src/lib/exploreNavigation.ts": "cd7189f5d2594448b40020d072025026381e2e336bd058d9b17c60c4580784de",
-    "app/src/pages/ExplorePage.tsx": "d81bbbcfcdd094f4007077519f00752ec3c82bc6b93f5b67edbf0f57f58b3f93",
-    "app/src/App.tsx": "942b3631784ad3d6ee91e48264042f8d254cef7a20527e18fab3ae04d7594c81",
-    "app/src/pages/HelpPage.tsx": "fdf9ae1627a2df4899750db94b3e6b67b8468788bf5abe2a8a675b8b35b40ebb",
-    "app/src/lib/support.ts": "be780822ed84b75624dc82466e493574285ae3749a1fde0e25126db8c1ea4620",
-    "app/src/components/landing/LandingFooter.tsx": "c88e7c96e2ef1d2a42c2d451f9394284053c8f6941a92ccb1252049892a41142",
-    "app/src/lib/nestmateBackend.ts": "91c42cf901b81e5a1c221eb7c4ac9acc929be809d182854f34ce5715ba76c309",
+    "app/functions/package-lock.json": "a0d262c1ad9acc26f991e3d174e8576e146beaaaf904db190c01e075802122ee",
+    "app/src/lib/exploreEngine.js": "c7f15ab688b559892f2bed25c4326d14a12f46ea3a9e04cda4cdcb1a4072486b",
+    "app/src/lib/exploreNavigation.ts": "3222627730558ba4e8088e4bf6d5b4d55152b9262dd6e20ff54e94fa39c4393d",
+    "app/src/pages/ExplorePage.tsx": "cfd705ba32197a80332a46fb5c72a90843cad111a25d1dd080d92ef8853e5f3e",
+    "app/src/App.tsx": "d652bf4757585a7da99f517ef45882f96a6ca90205a075278222b50de8b2d1f3",
+    "app/src/pages/HelpPage.tsx": "f025ceac979214b8f8ab060ccd88a359a3a63ff4aa38b5132b7bb6d445e9391b",
+    "app/src/lib/support.ts": "2ab90cbd4a22a33cd412b28ef07974e1055942ca7f32ee1c6b930a6cc2f18f7e",
+    "app/src/components/landing/LandingFooter.tsx": "c997b0fdd9b3099cc24334d339409d7adaeb27c525f26959f55c51c015f8604d",
+    "app/src/lib/nestmateBackend.ts": "4e16daa01da52e5497255488bcdf95ed40d3fb9d8473613b2cf282c891620148",
     "app/src/lib/listingTruth.ts": "2765ac903efc67482913293fd356b9fc864abdbc57da87ee256e8d958203568f",
     "app/src/lib/sanitizeRenderedHtml.ts": "964a8b8bdf49a7465953aa50584baeb5f9d013516c9741ce9e31dfe748d3caf1",
-    "app/src/components/landing/FeaturedListingsSection.tsx": "592afce38a7cbfdbe6f190efb197d89345824121fea5c39a5a1809bb0d35e664",
-    "app/src/nestmate-explore.css": "821980708aec855bdd1ba4662fbbffc9923a84ab9e50daa94525387c4ba78db2",
-    "app/src/lib/discoveryGateway.ts": "44573ccac25947bd138cf2c0ea16c13fb9ecae0006b0878b92d3057c0d5a67a2",
-    "app/functions/discoveryGateway.js": "1c244446954d39dd0e596f91f32634ddf65e9f532bf56dee52334fb5043ba7d8",
-    "app/functions/sharedMatching.js": "b373c5c08925438e8fcfc82645990a86909e665f86d36a0bc50cb4cee67f83f0",
-    "app/functions/sharedUserIntent.js": "282cb6952dba747765c80811d2129bcb4cc2d47699c540acef3beaf2a3959c13",
-    "app/functions/index.js": "a2079db513442b69e44a97522ff62f1a73308b96bd8d188415ece53977a720a6",
-    "app/firestore.indexes.json": "3164e72216ec9b94c3f5586c2284ba30d14b849334182e7272036300550eddf4",
-    "app/firestore.rules": "b39dad35085d230fca27abd5bc6a087619f9e067b217f3324092a4be64bdf055",
-    "app/storage.rules": "94c0b380dbb0e4bf999e1ba549b9f72046efff5642eacb71bf5cbff16f3c6071",
+    "app/src/components/landing/FeaturedListingsSection.tsx": "31bf0836362b4dba4f7e6e3b5c2951eaf8fe84a38aca33c733e9bf5bc72e0733",
+    "app/src/nestmate-explore.css": "cd4b720dd6a4429230c017fe6ec5d69625116ec90744f871ce37f173b67fed64",
+    "app/src/lib/discoveryGateway.ts": "c8b6e436ec080efa60bf80a7a3d0ecdcc9559bca1d08eb6f7876f3129d354b9a",
+    "app/functions/discoveryGateway.js": "27192f590f68365952dd80d1c600b6730e8ccd62008e6c85cd5f387c4a2d6cb5",
+    "app/functions/sharedMatching.js": "9a5c406de6f3b23aebd08bf54a468712f83f5c499fd633740b5af67eec5a7984",
+    "app/functions/sharedUserIntent.js": "2b5ab5e494c47dcc4e1846fce91fd6c62feaf1962ab4262ad04fe96f3d231a4b",
+    "app/functions/index.js": "592aaa64bc40d8f8784ce328a54e619e678a743b5147cfa43bbfa8c09b1ec6af",
+    "app/firestore.indexes.json": "fe042b648a560432a09d5d90d72675dd7ac81013b9ffcf30b96fdc6966e93b62",
+    "app/firestore.rules": "7d79126d7c062a766132baa42ffc738ac64e051101a80a489ebb2bcd37f85f0f",
+    "app/storage.rules": "34728a5f039df748bd42793d9bfcee0bb1936b9fa1278981b193d9821bb62d20",
     "app/package-lock.json": "ce26736155e656d8916dadacd920dbb0a3d226a296c87a2e7c90b6d0c15232bc"
   },
   "sourceChangedDuringRun": false

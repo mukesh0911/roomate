@@ -75,8 +75,9 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
       }
       const used = ledger.exists ? ledger.data().used || 0 : 0;
       if (used >= 5) fail('resource-exhausted', `Your five monthly requests are used. Your allowance renews ${new Date(window.renewsAt).toISOString()}.`);
+      const senderSummaryLocs = senderLocs.length ? senderLocs : (senderPrefLocs.length ? senderPrefLocs : (typeof a.locality === 'string' && a.locality.trim() ? [a.locality.trim()] : []));
       tx.set(connection, { fromUserId: uid, toUserId: target, status: 'pending', note,
-        senderSummary: { name: a.name, city: a.city, localities: a.localities.slice(0, 3), profession: String(a.profession || '').slice(0, 64) },
+        senderSummary: { name: a.name, city: senderCity, localities: senderSummaryLocs.slice(0, 3), profession: String(a.profession || '').slice(0, 64) },
         ...(data.listingId ? { listingId: data.listingId } : {}),
         createdAt: fieldValue.serverTimestamp(), updatedAt: fieldValue.serverTimestamp(), schemaVersion: 2 });
       const lock = { participants: [uid, target], connectionId: connection.id };
@@ -131,7 +132,9 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
         if (!room && introNote) {
           tx.set(db.doc(`chatRooms/${roomId}/messages/${connectionId}_intro`), {
             senderId: peer,
+            content: introNote,
             text: introNote,
+            kind: 'text',
             type: 'text',
             createdAt: fieldValue.serverTimestamp(),
           });
