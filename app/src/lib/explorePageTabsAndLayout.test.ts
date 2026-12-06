@@ -6,6 +6,14 @@ import type { MatchedUser } from '@/hooks/useMatches';
 import type { Listing } from '@/hooks/useListings';
 import type { CategoryTab } from '@/pages/ExplorePage';
 
+const readCompactExploreCss = () =>
+  readFileSync(resolve(__dirname, '../nestmate-explore.css'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\s*([{}:;,>])\s*/g, '$1')
+    .replace(/\s*!\s*important/g, '!important')
+    .replace(/;}/g, '}');
+
 describe('ExplorePage Unified Portal & Layout Architecture', () => {
   describe('Tab Routing & Classification', () => {
     it('supports all essential discovery, saved, and connection categories', () => {
@@ -138,7 +146,7 @@ describe('ExplorePage Unified Portal & Layout Architecture', () => {
     });
 
     it('keeps .cfm modals bounded and scrollable on desktop and unifies direct message routing without modal form clutter', () => {
-      const css = readFileSync(resolve(__dirname, '../nestmate-explore.css'), 'utf8');
+      const css = readCompactExploreCss();
       const engine = readFileSync(resolve(__dirname, 'exploreEngine.js'), 'utf8');
 
       expect(css).toMatch(/\.nm-explore-root \.cfm\{[^}]*max-height:min\(90vh,calc\(100dvh - 32px\)\);[^}]*overflow:hidden;/);
@@ -159,7 +167,7 @@ describe('ExplorePage Unified Portal & Layout Architecture', () => {
     });
 
     it('fixes sidebar Withdraw button width blowout and enforces persisted end-to-end room applications', () => {
-      const css = readFileSync(resolve(__dirname, '../nestmate-explore.css'), 'utf8');
+      const css = readCompactExploreCss();
       const engine = readFileSync(resolve(__dirname, 'exploreEngine.js'), 'utf8');
       const backend = readFileSync(resolve(__dirname, 'nestmateBackend.ts'), 'utf8');
 
@@ -189,7 +197,7 @@ describe('ExplorePage Unified Portal & Layout Architecture', () => {
     });
 
     it('renders host Applicants with a cohesive control panel and Roommates-matched mobile-first cards', () => {
-      const css = readFileSync(resolve(__dirname, '../nestmate-explore.css'), 'utf8');
+      const css = readCompactExploreCss();
       const engine = readFileSync(resolve(__dirname, 'exploreEngine.js'), 'utf8');
 
       expect(css).toContain('.nm-explore-root .ap-panel{');
@@ -208,7 +216,7 @@ describe('ExplorePage Unified Portal & Layout Architecture', () => {
       expect(engine).toContain('<em>Message</em>');
     });
     it('renders Inbox chat-first controls, mobile full-screen .nm-explore-root.chat rule, application cards, system timeline & inline decision dock', () => {
-      const css = readFileSync(resolve(__dirname, '../nestmate-explore.css'), 'utf8');
+      const css = readCompactExploreCss();
       const engine = readFileSync(resolve(__dirname, 'exploreEngine.js'), 'utf8');
 
       expect(css).toContain('body.chat .nm-explore-root .top,body.chat .nm-explore-root .bb,.nm-explore-root.chat .top,.nm-explore-root.chat .bb{display:none}');
@@ -236,7 +244,7 @@ describe('ExplorePage Unified Portal & Layout Architecture', () => {
     it('moves 70%+ Best matches to Filters dialog and places Edit preferences in the toolbar slot', () => {
       const page = readFileSync(resolve(__dirname, '../pages/ExplorePage.tsx'), 'utf8');
       const engine = readFileSync(resolve(__dirname, 'exploreEngine.js'), 'utf8');
-      const css = readFileSync(resolve(__dirname, '../nestmate-explore.css'), 'utf8');
+      const css = readCompactExploreCss();
 
       // 1. "70%+ Best matches" moved to Filters panel under "Match score" section
       expect(page).toContain('id="sec-match-score"');
@@ -271,7 +279,7 @@ describe('ExplorePage Unified Portal & Layout Architecture', () => {
     it('keeps Post a Room 5-step header, footer alignment, preview sheet, and completion CTAs mobile-consistent', () => {
       const page = readFileSync(resolve(__dirname, '../pages/ExplorePage.tsx'), 'utf8');
       const engine = readFileSync(resolve(__dirname, 'exploreEngine.js'), 'utf8');
-      const css = readFileSync(resolve(__dirname, '../nestmate-explore.css'), 'utf8');
+      const css = readCompactExploreCss();
 
       expect(page).toContain('aria-label="Close listing form"');
       expect(engine).toContain('Step \' + (s + 1) + \' of \' + PS.length');

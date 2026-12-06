@@ -2611,8 +2611,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '<b>Your listing is in Rooms &amp; flats — live there too?</b>' +
                         '<span>Roommates displays Team-Up seekers and live-in residents. Edit your listing and select "Yes, I live here" to appear here as a host, or turn on Team-Up if you are searching.</span>' +
                         '</div>' +
-                        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-                        '<button type="button" class="ghb" data-n="listings" style="height:36px;padding:0 14px;font-size:13px">My listings</button>' +
+                        '<div class="nm-roommate-promo-acts">' +
+                        '<button type="button" class="ghb nm-promo-action-btn" data-n="listings">My listings</button>' +
                         '<button type="button" class="nm-roommate-promo-btn" data-go-teamup="1"><span>Join Team-Up</span></button>' +
                         '</div>' +
                         '</div>';
@@ -2627,14 +2627,14 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '</button>' +
                         '</div>';
                 } else if (RM.length > 0) {
-                    promoHtml = '<div class="nm-roommate-promo-bar" style="background:var(--sf);border-color:var(--line);margin-top:12px" role="region" aria-label="How Roommates and Team Up work">' +
+                    promoHtml = '<div class="nm-roommate-promo-bar is-live" role="region" aria-label="How Roommates and Team Up work">' +
                         '<div class="nm-roommate-promo-text">' +
                         '<b>' + (hasLiveInOwned ? 'Your Live-in Host profile is active' : 'Your Team-Up profile is live') + '</b>' +
                         '<span>Browse Team-Up partners to rent a flat together or verified hosts offering a spare room. Send a request to unlock Inbox chat.</span>' +
                         '</div>' +
-                        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-                        '<button type="button" class="ghb" data-pvw="1" style="height:36px;padding:0 14px;font-size:13px">Preview my card</button>' +
-                        '<button type="button" class="ghb" data-go-teamup="1" style="height:36px;padding:0 14px;font-size:13px">Edit visibility</button>' +
+                        '<div class="nm-roommate-promo-acts">' +
+                        '<button type="button" class="ghb nm-promo-action-btn" data-pvw="1">Preview my card</button>' +
+                        '<button type="button" class="ghb nm-promo-action-btn" data-go-teamup="1">Edit visibility</button>' +
                         '</div>' +
                         '</div>';
                 }
@@ -2744,7 +2744,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         h += '<div class="lm-wrap" style="grid-column:1/-1;display:flex;justify-content:center;padding:24px 0 32px"><button class="pill" data-act="load-more-rm" style="height:44px;padding:0 24px;border-color:var(--brand);color:var(--brand);font-weight:600">' + (PAGINATION_STATE.roommatesLoading ? 'Loading...' : 'Show more roommates') + '</button></div>';
                     }
                     else if (N === "explore" && ix.length > 0) {
-                        h += '<div class="lm-wrap" style="grid-column:1/-1;display:flex;justify-content:center;padding:24px 0 32px;color:var(--ink2);font-size:13px;font-weight:500"><span>Loaded ' + ix.length + ' roommates</span></div>';
+                        h += '<div class="lm-wrap nm-lm-status"><span>Loaded ' + ix.length + (ix.length === 1 ? ' roommate' : ' roommates') + '</span></div>';
                     }
                     if (N == "connections" && !h) {
                         const emptyTitles = ["No accepted connections yet", "No received requests", "No pending requests sent"];
@@ -2785,7 +2785,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     h += '<div class="lm-wrap" style="grid-column:1/-1;display:flex;justify-content:center;padding:24px 0 32px"><button class="pill" data-act="load-more" style="height:44px;padding:0 24px;border-color:var(--brand);color:var(--brand);font-weight:600">' + (PAGINATION_STATE.placesLoading ? 'Loading...' : 'Load more places') + '</button></div>';
                 }
                 else if (N === "explore" && r.length > 0) {
-                    h += '<div class="lm-wrap" style="grid-column:1/-1;display:flex;justify-content:center;padding:24px 0 12px;color:var(--ink2);font-size:13px;font-weight:500"><span>Loaded ' + esc(r.length) + ' places</span></div>';
+                    h += '<div class="lm-wrap nm-lm-status"><span>Loaded ' + esc(r.length) + (r.length === 1 ? ' place' : ' places') + '</span></div>';
                 }
                 if (N === "explore" && r.length > 0) {
                     h += '<div class="miss-cta" style="grid-column:1/-1">' +

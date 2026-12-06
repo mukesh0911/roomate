@@ -198,4 +198,13 @@ describe('Phase 3 Production UX Suite', () => {
     expect(css).toContain('.nm-explore-root .ml-btn-compact-edit');
     expect(css).toContain('top: calc(100% + 8px);');
   });
+
+  it('21. verifies mobile layout removes clipped horizontal swiping, compacts live promo bar, and balances Roommate cards', () => {
+    expect(engine).toContain('class="nm-roommate-promo-bar is-live"');
+    expect(engine).toContain('class="nm-roommate-promo-acts"');
+    expect(engine).toContain('class="lm-wrap nm-lm-status"');
+    expect(css).toContain('.nm-explore-root .subt.nm-rm-role-tabs');
+    expect(css).toContain('grid-template-columns: repeat(3, minmax(0, 1fr))');
+    expect(css).toContain('.nm-explore-root .card.rm:not(.apc)');
+  });
 });
