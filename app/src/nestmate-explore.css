@@ -532,6 +532,7 @@
   letter-spacing: -.01em;
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden
 }
@@ -1704,7 +1705,8 @@
 
 .nm-explore-root .t {
   font-size: 15.5px;
-  -webkit-line-clamp: 1
+  -webkit-line-clamp: 1;
+  line-clamp: 1
 }
 
 .nm-explore-root .sv {
@@ -2554,6 +2556,7 @@
 .nm-explore-root .sim-rooms .sim-title {
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   height: 2.6em;
@@ -3013,6 +3016,7 @@
     white-space: normal;
     display: -webkit-box;
     -webkit-line-clamp: 2;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden
   }
@@ -6738,7 +6742,8 @@ body.ns .top,
 
   .nm-explore-root .t {
     font-size: 15px;
-    -webkit-line-clamp: 2
+    -webkit-line-clamp: 2;
+    line-clamp: 2
   }
 
   .nm-explore-root .loc {
@@ -7016,8 +7021,6 @@ body.ns .top,
   .nm-explore-root .pfm {
     padding: 20px 16px 32px
   }
-
-  .nm-explore-root .ph.pvh {}
 }
 
 /* Full-Screen Chat Mode (Desktop & Mobile) */
@@ -8859,6 +8862,7 @@ html.lock {
     line-height: 1.3;
     display: -webkit-box;
     -webkit-line-clamp: 2;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
     min-width: 0;
@@ -9086,6 +9090,7 @@ html.lock {
     line-height: 1.3;
     display: -webkit-box;
     -webkit-line-clamp: 1;
+    line-clamp: 1;
     -webkit-box-orient: vertical;
     overflow: hidden;
     min-width: 0;
@@ -15948,7 +15953,7 @@ html.lock {
   pointer-events: none;
 }
 
-/* Desktop helpers for compact Roommates promo bar & load-more status */
+/* Desktop helpers for Roommates promo bar & load-more status */
 .nm-explore-root .nm-roommate-promo-bar.is-live {
   background: var(--sf);
   border-color: var(--line);
@@ -15978,359 +15983,61 @@ html.lock {
   font-weight: 500;
 }
 
-/* ==========================================================================
-   MOBILE EXPLORE & ROOMMATES POLISH (<= 640px)
-   Compact proportions, zero horizontal tab clipping, balanced card geometry
-   ========================================================================== */
+.nm-explore-root .subt {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.nm-explore-root .subt::-webkit-scrollbar {
+  display: none;
+}
+
+.nm-explore-root .subt .chip {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* Mobile alignment and spacing refinements (preserving original horizontal tabs & card layout) */
 @media (max-width: 640px) {
-  .nm-explore-root .top {
-    padding: 8px 12px;
-    gap: 8px;
-  }
-
-  .nm-explore-root .search {
-    height: 40px;
-  }
-
-  .nm-explore-root .city {
-    height: 30px;
-    max-width: 96px;
-    padding: 0 8px;
-    font-size: 12px;
-  }
-
-  .nm-explore-root .search input {
-    padding: 0 6px 0 8px !important;
-    font-size: 13px;
-  }
-
   .nm-explore-root .pg {
-    padding: 8px 12px calc(84px + env(safe-area-inset-bottom, 0px));
-  }
-
-  /* Compact Hero & 2x2 Category Grid (no clipped horizontal swipe strip) */
-  .nm-explore-root .hero {
-    margin: 0 0 10px;
-    padding: 13px 14px 12px;
-    border-radius: 18px;
-  }
-
-  .nm-explore-root .hero h2 {
-    font-size: 18px;
-    line-height: 1.2;
-  }
-
-  .nm-explore-root .hero .cats {
-    display: grid !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-    margin: 10px 0 0 !important;
-    padding: 0 !important;
-    overflow: visible !important;
-    -webkit-mask-image: none !important;
-    mask-image: none !important;
-  }
-
-  .nm-explore-root .hero .chip {
-    width: 100%;
-    height: 34px;
-    padding: 0 8px;
-    font-size: 12.5px;
-    font-weight: 600;
-    justify-content: center;
-    text-align: center;
-  }
-
-  /* Sticky Control Bar */
-  .nm-explore-root .hd {
-    top: 56px;
-    margin: 0 -12px 6px;
-    padding: 5px 12px;
-  }
-
-  .nm-explore-root .hd .ctl {
-    gap: 6px;
-  }
-
-  .nm-explore-root .hd .pill:not(.edit-prefs-pill) {
-    height: 38px;
-    font-size: 13px;
-    padding: 0 11px;
-  }
-
-  .nm-explore-root .hd select.pill {
-    padding-right: 26px !important;
+    padding: 10px 12px calc(92px + env(safe-area-inset-bottom, 0px));
   }
 
   .nm-explore-root .grid {
-    gap: 10px;
+    gap: 12px;
   }
 
-  /* Compact "Your Team-Up profile is live" banner */
-  .nm-explore-root .nm-roommate-promo-bar {
-    margin: 2px 0 4px !important;
-    padding: 10px 12px;
-    gap: 8px;
-    border-radius: 14px;
+  .nm-explore-root .nm-roommate-promo-bar,
+  .nm-explore-root .nm-roommate-promo-bar.is-live {
+    margin: 4px 0 4px !important;
+    padding: 12px 14px;
+    gap: 10px;
   }
 
   .nm-explore-root .nm-roommate-promo-text {
     min-width: 0;
-    gap: 2px;
   }
 
-  .nm-explore-root .nm-roommate-promo-text b {
-    font-size: 13px;
-    line-height: 1.25;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .nm-explore-root .nm-roommate-promo-bar.is-live .nm-roommate-promo-text b::before {
-    content: "";
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--ok);
-    flex-shrink: 0;
-  }
-
-  .nm-explore-root .nm-roommate-promo-text span {
-    font-size: 11.5px;
-    line-height: 1.35;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  .nm-explore-root .nm-roommate-promo-acts {
-    width: 100%;
-    flex-wrap: nowrap;
-    gap: 6px;
-  }
-
-  .nm-explore-root .nm-promo-action-btn,
-  .nm-explore-root .nm-roommate-promo-btn {
-    height: 30px;
-    padding: 0 10px;
-    font-size: 11.5px;
-    flex: 1;
-    justify-content: center;
-  }
-
-  /* Non-scrolling Segmented Sub-Tabs for Roommates & clean wrap for other .subt */
   .nm-explore-root .subt {
-    flex-wrap: wrap;
-    gap: 6px;
-    width: 100%;
-    overflow-x: visible;
     margin: 2px 0 4px;
+    padding: 2px 0;
   }
 
-  .nm-explore-root .subt .chip {
-    height: 32px;
-    font-size: 12px;
-    padding: 0 11px;
+  .nm-explore-root .card.rm {
+    padding: 10px;
+    gap: 12px;
   }
 
-  .nm-explore-root .subt.nm-rm-role-tabs {
-    display: grid !important;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 4px;
-    padding: 4px;
-    margin: 2px 0 4px !important;
-    background: var(--sunk);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-  }
-
-  .nm-explore-root .subt.nm-rm-role-tabs .chip {
-    width: 100%;
-    height: auto;
-    min-height: 36px;
-    padding: 5px 6px;
-    border: 0;
-    border-radius: 10px;
-    background: transparent;
-    color: var(--ink2);
-    font-size: 11.5px;
-    font-weight: 600;
-    line-height: 1.18;
-    white-space: normal;
-    text-align: center;
-    justify-content: center;
-    display: flex;
-    align-items: center;
-  }
-
-  .nm-explore-root .subt.nm-rm-role-tabs .chip[aria-pressed="true"] {
-    background: var(--g);
-    color: #fff;
-    box-shadow: 0 2px 8px rgba(240, 84, 30, 0.22);
-  }
-
-  /* Balanced Mobile Roommate Profile Card (full-width metadata & actions) */
-  .nm-explore-root .card.rm:not(.apc),
-  .nm-explore-root .grid.list .card.rm:not(.apc) {
-    display: grid !important;
-    grid-template-columns: 58px minmax(0, 1fr) !important;
-    grid-template-rows: auto auto auto auto auto auto;
-    gap: 6px 10px !important;
-    padding: 12px !important;
-    border-radius: 18px !important;
-    align-items: start;
-  }
-
-  .nm-explore-root .card.rm:not(.apc) .av2 {
-    grid-column: 1;
-    grid-row: 1 / span 3;
-    width: 58px !important;
-    height: 58px !important;
-    border-radius: 14px !important;
-    align-self: start;
-  }
-
-  .nm-explore-root .card.rm:not(.apc) .av2 .vb {
-    width: 18px;
-    height: 18px;
-    right: 3px;
-    bottom: 3px;
-    top: auto;
-  }
-
-  .nm-explore-root .card.rm:not(.apc) .av2 .vb svg {
-    width: 10px;
-    height: 10px;
-  }
-
-  .nm-explore-root .card.rm:not(.apc) .bd {
-    display: contents !important;
-    padding: 0 !important;
-  }
-
-  .nm-explore-root .card.rm:not(.apc) .tr {
-    grid-column: 2;
-    grid-row: 1;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .nm-explore-root .card.rm:not(.apc) .t {
-    font-size: 15px;
-    line-height: 1.25;
-  }
-
-  .nm-explore-root .card.rm:not(.apc) .sv {
-    width: 28px;
-    height: 28px;
-    margin: 0;
-  }
-
-  .nm-explore-root .card.rm:not(.apc) .rm-chips-row {
-    grid-column: 2;
-    grid-row: 2;
-    margin: 0 !important;
-    gap: 4px !important;
-  }
-
-  .nm-explore-root .card.rm:not(.apc) .loc {
-    grid-column: 2;
-    grid-row: 3;
-    margin: 0;
-    font-size: 12px;
-  }
-
-  .nm-explore-root .card.rm:not(.apc) .fx {
-    grid-column: 1 / -1;
-    grid-row: 4;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
+  .nm-explore-root .card.rm .fx {
     gap: 4px 10px;
-    margin: 2px 0 0;
-    padding: 6px 10px;
-    background: var(--sunk);
-    border-radius: 10px;
-    font-size: 12px;
   }
 
-  .nm-explore-root .card.rm:not(.apc) .fx div {
-    font-size: 12px;
-    flex: 0 1 auto;
-  }
-
-  .nm-explore-root .card.rm:not(.apc) .tg {
-    grid-column: 1 / -1;
-    grid-row: 5;
-    gap: 5px;
-    margin: 0;
-  }
-
-  .nm-explore-root .card.rm:not(.apc) .tg span {
-    font-size: 11px;
-    padding: 2px 8px;
-  }
-
-  .nm-explore-root .card.rm:not(.apc) .ft {
-    grid-column: 1 / -1;
-    grid-row: 6;
-    padding-top: 8px;
-    margin-top: 2px;
-    border-top: 1px solid var(--line);
-  }
-
-  .nm-explore-root .card.rm:not(.apc) .ft .msgb {
-    height: 32px;
-    padding: 0 13px;
-    font-size: 12.5px;
-  }
-
-  /* Compact Loaded status & Profile nudge card */
   .nm-explore-root .nm-lm-status {
-    padding: 6px 0 8px;
-    font-size: 12px;
+    padding: 14px 0 8px;
   }
 
   .nm-explore-root .pr-popup {
-    padding: 12px 14px;
-    gap: 6px;
-    border-radius: 14px;
-    margin: 2px 0 8px;
-    box-shadow: 0 6px 18px rgba(20, 16, 12, 0.08);
-  }
-
-  .nm-explore-root .pr-popup-badge {
-    font-size: 11px;
-    padding: 2px 8px;
-  }
-
-  .nm-explore-root .pr-popup b {
-    font-size: 13.5px;
-  }
-
-  .nm-explore-root .pr-popup p {
-    font-size: 12px;
-    line-height: 1.35;
-  }
-
-  .nm-explore-root .pr-popup-acts .ob-banner-btn,
-  .nm-explore-root .pr-popup-acts .ghb {
-    height: 32px;
-    padding: 0 13px;
-    font-size: 12px;
-  }
-
-  /* Mobile Bottom Navigation Balance */
-  .nm-explore-root .bb {
-    padding: 5px 6px calc(6px + env(safe-area-inset-bottom, 0px));
-  }
-
-  .nm-explore-root .fab {
-    width: 44px;
-    height: 44px;
-    margin-bottom: 6px;
+    margin: 4px 0 8px;
   }
 }

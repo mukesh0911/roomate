@@ -199,12 +199,13 @@ describe('Phase 3 Production UX Suite', () => {
     expect(css).toContain('top: calc(100% + 8px);');
   });
 
-  it('21. verifies mobile layout removes clipped horizontal swiping, compacts live promo bar, and balances Roommate cards', () => {
+  it('21. preserves original horizontal sliding mobile tabs and profile card while refining promo/card spacing', () => {
     expect(engine).toContain('class="nm-roommate-promo-bar is-live"');
     expect(engine).toContain('class="nm-roommate-promo-acts"');
     expect(engine).toContain('class="lm-wrap nm-lm-status"');
-    expect(css).toContain('.nm-explore-root .subt.nm-rm-role-tabs');
-    expect(css).toContain('grid-template-columns: repeat(3, minmax(0, 1fr))');
-    expect(css).toContain('.nm-explore-root .card.rm:not(.apc)');
+    expect(css).toContain('.nm-explore-root .subt');
+    expect(css).toContain('overflow-x: auto');
+    expect(css).not.toContain('.nm-explore-root .subt.nm-rm-role-tabs');
+    expect(css).not.toContain('.nm-explore-root .card.rm:not(.apc)');
   });
 });

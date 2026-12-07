@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
-import type { Connection } from '@/hooks/useConnections';
-import type { MatchedUser } from '@/hooks/useMatches';
-import type { Listing } from '@/hooks/useListings';
-import type { CategoryTab } from '@/pages/ExplorePage';
+import type { Connection } from '../hooks/useConnections';
+import type { MatchedUser } from '../hooks/useMatches';
+import type { Listing } from '../hooks/useListings';
+import type { CategoryTab } from '../pages/ExplorePage';
 
 const readCompactExploreCss = () =>
   readFileSync(resolve(__dirname, '../nestmate-explore.css'), 'utf8')
@@ -28,11 +28,11 @@ describe('ExplorePage Unified Portal & Layout Architecture', () => {
       const resolveTab = (raw: string | null): CategoryTab => {
         return raw === 'rooms' ? 'rooms'
           : raw === 'roommates' ? 'roommates'
-          : raw === 'pg' ? 'pg'
-          : raw === 'saved' ? 'saved'
-          : raw === 'connections' ? 'connections'
-          : raw === 'all' ? 'all'
-          : 'rooms';
+            : raw === 'pg' ? 'pg'
+              : raw === 'saved' ? 'saved'
+                : raw === 'connections' ? 'connections'
+                  : raw === 'all' ? 'all'
+                    : 'rooms';
       };
 
       expect(resolveTab(null)).toBe('rooms');
