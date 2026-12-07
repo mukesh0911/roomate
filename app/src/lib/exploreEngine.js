@@ -9351,6 +9351,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         if (targetNav) {
             S.nav = targetNav;
         }
+        if (S.nav === 'saved' && currentProfile) {
+            fetchSavedPlacesAndProfiles();
+        }
         const postParam = searchParams.get('post') || searchParams.get('action');
         if (postParam === '1' || postParam === 'post') {
             scheduleTimer(openPost, 150);
@@ -9512,6 +9515,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const isNowOnboarded = Boolean(currentProfile && currentProfile.onboardingComplete === true);
             if (!wasOnboarded && isNowOnboarded && !PAGINATION_STATE.roommatesLoading) {
                 loadRoommatesPage(true);
+            }
+            if (S.nav === 'saved' && currentProfile) {
+                fetchSavedPlacesAndProfiles();
             }
             render();
         };
