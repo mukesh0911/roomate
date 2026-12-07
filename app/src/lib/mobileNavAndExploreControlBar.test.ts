@@ -12,4 +12,12 @@ describe('current route and landing search integration', () => {
   expect(hero).toContain('max: String(selectedBudget.max)');
   expect(hero).toContain('move: moveInDate');
  });
+ it('dynamically hides mobile bottom nav (and Post FAB) on downward scroll and reveals on upward scroll', () => {
+  const engine = readFileSync(resolve(__dirname, 'exploreEngine.js'), 'utf8');
+  const css = readFileSync(resolve(__dirname, '../nestmate-explore.css'), 'utf8');
+  expect(engine).toContain('function setMobileNavHidden(nextHidden)');
+  expect(engine).toContain('resetMobileNavOnRouteChange');
+  expect(css).toContain('.nm-explore-root.nm-bb-hidden .bb');
+  expect(css).toContain('translate3d(0, calc(100% + 28px), 0)');
+ });
 });

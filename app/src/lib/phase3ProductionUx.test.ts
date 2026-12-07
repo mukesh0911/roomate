@@ -208,4 +208,10 @@ describe('Phase 3 Production UX Suite', () => {
     expect(css).not.toContain('.nm-explore-root .subt.nm-rm-role-tabs');
     expect(css).not.toContain('.nm-explore-root .card.rm:not(.apc)');
   });
+
+  it('22. compacts Your Team-Up profile is live bar cleanly on <=640px mobile viewports', () => {
+    expect(css).toContain('.nm-explore-root .nm-roommate-promo-bar.is-live .nm-roommate-promo-text span');
+    expect(css).toContain('.nm-explore-root .nm-roommate-promo-acts');
+    expect(css).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))');
+  });
 });

@@ -1319,7 +1319,22 @@
   }
 
   .nm-explore-root .bb {
-    display: grid
+    display: grid;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    will-change: transform
+  }
+
+  .nm-explore-root.nm-bb-hidden .bb,
+  .nm-explore-root .bb.bb-hidden {
+    transform: translate3d(0, calc(100% + 28px), 0);
+    opacity: 0;
+    pointer-events: none
+  }
+
+  @media (prefers-reduced-motion:reduce) {
+    .nm-explore-root .bb {
+      transition: none
+    }
   }
 
   .nm-explore-root .lgm {
@@ -16010,13 +16025,66 @@ html.lock {
 
   .nm-explore-root .nm-roommate-promo-bar,
   .nm-explore-root .nm-roommate-promo-bar.is-live {
-    margin: 4px 0 4px !important;
-    padding: 12px 14px;
-    gap: 10px;
+    flex-direction: column;
+    align-items: stretch;
+    margin: 2px 0 4px !important;
+    padding: 10px 12px;
+    gap: 8px;
+    border-radius: 14px;
   }
 
   .nm-explore-root .nm-roommate-promo-text {
     min-width: 0;
+    width: 100%;
+  }
+
+  .nm-explore-root .nm-roommate-promo-bar.is-live .nm-roommate-promo-text b {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13.5px;
+    line-height: 1.25;
+  }
+
+  .nm-explore-root .nm-roommate-promo-bar.is-live .nm-roommate-promo-text b::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ok);
+    flex-shrink: 0;
+  }
+
+  .nm-explore-root .nm-roommate-promo-bar.is-live .nm-roommate-promo-text span {
+    display: none;
+  }
+
+  .nm-explore-root .nm-roommate-promo-bar:not(.is-live) .nm-roommate-promo-text b {
+    font-size: 13.5px;
+    line-height: 1.25;
+  }
+
+  .nm-explore-root .nm-roommate-promo-bar:not(.is-live) .nm-roommate-promo-text span {
+    font-size: 12px;
+    line-height: 1.38;
+  }
+
+  .nm-explore-root .nm-roommate-promo-acts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .nm-explore-root .nm-promo-action-btn,
+  .nm-explore-root .nm-roommate-promo-bar > .nm-roommate-promo-btn,
+  .nm-explore-root .nm-roommate-promo-acts .nm-roommate-promo-btn {
+    width: 100%;
+    height: 32px;
+    padding: 0 10px;
+    font-size: 12.5px;
+    justify-content: center;
+    white-space: nowrap;
   }
 
   .nm-explore-root .subt {

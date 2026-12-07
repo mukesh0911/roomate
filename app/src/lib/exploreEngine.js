@@ -203,6 +203,17 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             $("rail").innerHTML = sanitizeRenderedHtml('<div class="lg"><svg viewBox="0 0 24 24"><path d="M12 2.500 2.500 11H5v9h5.500v-6h3v6H19v-9h2.500z"/></svg></div>' + nv("explore", "Explore", IC.exp) + nv("saved", "Saved", IC.heart, SB) + nv("messages", "Inbox", IC.chat, '<i class="nb mu"></i>') + nv("listings", "My listings", IC.home) + (isCurrentAdmin ? nv("admin", "Admin", '<svg viewBox="0 0 24 24" style="width:20px;height:20px" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5z"/></svg>') : '') + '<div class="sp"></div>' + nv("profile", "Profile", IC.me));
         }
         syncRailNav();
+        let mobileNavHidden = false;
+        let resetMobileNavOnRouteChange = null;
+        function setMobileNavHidden(nextHidden) {
+            const normalized = Boolean(nextHidden);
+            mobileNavHidden = normalized;
+            const rootEl = document.querySelector(".nm-explore-root");
+            if (rootEl) rootEl.classList.toggle("nm-bb-hidden", normalized);
+            const bbEl = $("bb");
+            if (bbEl) bbEl.classList.toggle("bb-hidden", normalized);
+            document.body.classList.toggle("nm-bb-hidden", normalized);
+        }
         function syncMobileNav() {
             const isHost = Boolean(authUser && ((currentProfile && currentProfile.role === 'owner') || (Array.isArray(MY) && MY.length > 0)));
             const isListings = (S.nav === "listings" || S.nav === "applicants" || S.nav === "compare");
@@ -210,6 +221,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const hideFab = (S.nav === "applicants" || S.nav === "compare");
             if ($("bb")) {
                 $("bb").className = "bb" + (hideFab ? " ap-nav-no-fab" : "");
+                if (mobileNavHidden) $("bb").classList.add("bb-hidden");
                 $("bb").innerHTML = sanitizeRenderedHtml(
                     nv("explore", "Explore", IC.exp) +
                     secNav +
@@ -7482,19 +7494,64 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         render = function (...args) {
             if (disposed)
                 return; _r.apply(this, args); fixHd();
+            if (typeof resetMobileNavOnRouteChange === "function") resetMobileNavOnRouteChange();
         };
         (function () {
-            let ly = 0, tk = false; addWinListener("scroll", function () {
+            let ly = Math.max(0, window.scrollY || document.documentElement.scrollTop || 0), tk = false, bbAcc = 0, lastNavRoute = "";
+            resetMobileNavOnRouteChange = function () {
+                const routeKey = [S.nav, S.as || "", S.cat, S.sub].join(":");
+                if (lastNavRoute && routeKey !== lastNavRoute) {
+                    setMobileNavHidden(false);
+                    bbAcc = 0;
+                    ly = Math.max(0, window.scrollY || document.documentElement.scrollTop || 0);
+                }
+                lastNavRoute = routeKey;
+            };
+            resetMobileNavOnRouteChange();
+            addWinListener("scroll", function () {
                 if (tk)
-                    return; tk = true; requestAnimationFrame(function () {
-                        const y = scrollY, d = y - ly; if (innerWidth <= 900) {
-                            if (y > 90 && d > 6)
-                                document.body.classList.add("hdn");
-                            else if (d < -6 || y <= 90)
-                                document.body.classList.remove("hdn");
-                        } const h = document.querySelector(".hd"); if (h)
-                            h.classList.toggle("st", y > 140); ly = y; tk = false;
-                    });
+                    return;
+                tk = true;
+                requestAnimationFrame(function () {
+                    const rawY = Math.max(0, window.scrollY || document.documentElement.scrollTop || 0);
+                    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+                    const y = Math.min(rawY, maxScroll);
+                    const d = y - ly;
+                    if (innerWidth <= 900) {
+                        if (y > 90 && d > 6)
+                            document.body.classList.add("hdn");
+                        else if (d < -6 || y <= 90)
+                            document.body.classList.remove("hdn");
+
+                        const modalLocked = document.body.classList.contains("chat") ||
+                            document.body.classList.contains("pf-open") ||
+                            document.body.classList.contains("ppo") ||
+                            document.documentElement.classList.contains("lock");
+                        if (modalLocked || maxScroll <= 16 || y <= 16) {
+                            setMobileNavHidden(false);
+                            bbAcc = 0;
+                        } else if (d !== 0) {
+                            if ((d > 0 && bbAcc < 0) || (d < 0 && bbAcc > 0)) {
+                                bbAcc = 0;
+                            }
+                            bbAcc += d;
+                            if (y > 36 && bbAcc >= 12) {
+                                setMobileNavHidden(true);
+                                bbAcc = 0;
+                            } else if ((y < maxScroll - 2 && bbAcc <= -10) || bbAcc <= -24) {
+                                setMobileNavHidden(false);
+                                bbAcc = 0;
+                            }
+                        }
+                    } else {
+                        setMobileNavHidden(false);
+                        bbAcc = 0;
+                    }
+                    const h = document.querySelector(".hd");
+                    if (h) h.classList.toggle("st", y > 140);
+                    ly = y;
+                    tk = false;
+                });
             }, { passive: true });
         })();
         /* Real applicants loaded dynamically from database */
@@ -9967,7 +10024,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             catch (e) { /* ignore */ }
         });
         // Remove any modal or mobile classes added to body/document
-        document.body.classList.remove('chat', 'ns', 'hdn', 'ppo', 'pf-open');
+        document.body.classList.remove('chat', 'ns', 'hdn', 'ppo', 'pf-open', 'nm-bb-hidden');
         document.documentElement.classList.remove('lock');
     };
 }
