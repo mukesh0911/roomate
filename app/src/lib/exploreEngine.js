@@ -1453,13 +1453,17 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const place = await fetchPlaceByIdBackend(id, currentProfile);
                 if (disposed)
                     return;
-                if (place.roomType !== undefined) {
-                    ri = D.length;
-                    D.push(mapRoomToTuple(place));
-                }
-                else {
-                    pi = G.length;
-                    G.push(mapPgToTuple(place));
+                ri = D.findIndex(function (x) { return x[12] === id; });
+                pi = G.findIndex(function (x) { return x[11] === id; });
+                if (ri < 0 && pi < 0) {
+                    if (place.roomType !== undefined) {
+                        ri = D.length;
+                        D.push(mapRoomToTuple(place));
+                    }
+                    else {
+                        pi = G.length;
+                        G.push(mapPgToTuple(place));
+                    }
                 }
             }
             return { room: ri, pg: pi };
@@ -9350,9 +9354,6 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         // Override S.nav and S.cat with incoming route state
         if (targetNav) {
             S.nav = targetNav;
-        }
-        if (S.nav === 'saved' && currentProfile) {
-            fetchSavedPlacesAndProfiles();
         }
         const postParam = searchParams.get('post') || searchParams.get('action');
         if (postParam === '1' || postParam === 'post') {
