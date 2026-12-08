@@ -2481,7 +2481,35 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 return;
             let N = S.nav, ex = N == "explore" || N == "saved", h = "", r = [], t = "";
             const expRoot = document.querySelector(".nm-explore-root");
-            if (expRoot) expRoot.setAttribute("data-nav", N);
+            if (expRoot) {
+                expRoot.setAttribute("data-nav", N);
+                expRoot.setAttribute("data-cat", String(S.cat));
+            }
+            const rmRoleLabels = { all: "All roommates", team_up: "Looking to team up", hosts: "Hosts" };
+            const rmRoleLabelEl = $("rm-role-dd-label");
+            if (rmRoleLabelEl) rmRoleLabelEl.textContent = rmRoleLabels[S.rmRole] || "All roommates";
+            document.querySelectorAll("#rm-role-dd-menu [data-rm-role]").forEach(function (opt) {
+                const isSel = (opt.getAttribute("data-rm-role") || "all") === (S.rmRole || "all");
+                opt.classList.toggle("sel", isSel);
+                opt.setAttribute("aria-checked", isSel ? "true" : "false");
+            });
+            document.querySelectorAll("#sort-opts [data-sort-v]").forEach(function (btn) {
+                btn.setAttribute("aria-pressed", (btn.getAttribute("data-sort-v") || "m") === (S.sort || "m") ? "true" : "false");
+            });
+            const hpIntentsSync = (currentProfile && currentProfile.housingPreferences && Array.isArray(currentProfile.housingPreferences.activeIntents)) ? currentProfile.housingPreferences.activeIntents : [];
+            const hasLiveInSync = Array.isArray(MY) && MY.some(function (l) { return l && l.st === "Active" && l.f && l.f.isLiveInRoom === true; });
+            const isTeamUpLiveSync = Boolean(authUser && currentProfile && currentProfile.roommateDiscoveryEnabled === true && (hpIntentsSync.indexOf("team_up") > -1 || hasLiveInSync));
+            const teamUpDotEl = $("teamup-live-dot");
+            if (teamUpDotEl) teamUpDotEl.style.display = isTeamUpLiveSync ? "block" : "none";
+            const teamUpToggleEl = $("nm-teamup-vis-toggle");
+            if (teamUpToggleEl) {
+                teamUpToggleEl.setAttribute("aria-checked", isTeamUpLiveSync ? "true" : "false");
+                teamUpToggleEl.disabled = Boolean(settingsInFlight);
+            }
+            const teamUpVisSubEl = $("nm-teamup-vis-sub");
+            if (teamUpVisSubEl) {
+                teamUpVisSubEl.textContent = isTeamUpLiveSync ? "Your profile is live in Roommates discovery" : "Your profile is hidden from Roommates discovery";
+            }
             syncMobileNav();
             const navKey = { me: "me", profile: "me", post: "post", applicants: "listings", compare: "listings" }[N] || N;
             document.querySelectorAll(".nv").forEach(function (b) { b.setAttribute("aria-current", b.dataset.n == navKey); });
@@ -2986,7 +3014,108 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             loadRoommatesPage(true);
             render();
         }
+        function closeRmRoleMenu() {
+            const menu = $("rm-role-dd-menu");
+            const btn = $("btn-rm-role-dd");
+            if (menu) menu.classList.remove("o");
+            if (btn) btn.setAttribute("aria-expanded", "false");
+        }
+        if ($("btn-rm-role-dd")) {
+            $("btn-rm-role-dd").onclick = function (ev) {
+                ev.stopPropagation();
+                pop("");
+                const menu = $("rm-role-dd-menu");
+                if (!menu) return;
+                const nextOpen = !menu.classList.contains("o");
+                menu.classList.toggle("o", nextOpen);
+                this.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+            };
+        }
+        addDocListener("click", function (ev) {
+            if (!ev.target.closest("#nm-rm-role-dd-wrap")) closeRmRoleMenu();
+        });
+        if ($("btn-teamup-sheet")) {
+            $("btn-teamup-sheet").onclick = function () {
+                closeRmRoleMenu();
+                pop("");
+                rememberModalFocus();
+                if ($("nm-teamup-ov")) $("nm-teamup-ov").classList.add("o");
+                try {
+                    if (!window.history.state || window.history.state.modalOverlay !== 'teamup') {
+                        window.history.pushState({ ...window.history.state, modalOverlay: 'teamup' }, '', window.location.href);
+                    }
+                } catch (_) { }
+            };
+        }
+        if ($("nm-teamup-x")) {
+            $("nm-teamup-x").onclick = function () {
+                if ($("nm-teamup-ov")) $("nm-teamup-ov").classList.remove("o");
+                restoreModalFocus();
+            };
+        }
+        if ($("nm-teamup-ov")) {
+            $("nm-teamup-ov").onclick = function (ev) {
+                if (ev.target === this) {
+                    this.classList.remove("o");
+                    restoreModalFocus();
+                }
+            };
+        }
+        if ($("nm-teamup-preview-row")) {
+            $("nm-teamup-preview-row").onclick = function () {
+                if ($("nm-teamup-ov")) $("nm-teamup-ov").classList.remove("o");
+                if (!authUser) {
+                    openAuthModal({
+                        title: 'Sign in to preview your card',
+                        subtitle: 'Sign in or create an account to preview how others see your profile.',
+                        redirect: currentReturnDestination(),
+                    });
+                    return;
+                }
+                pvw();
+            };
+        }
+        if ($("nm-teamup-vis-toggle")) {
+            $("nm-teamup-vis-toggle").onclick = function () {
+                if (settingsInFlight) return;
+                if (!authUser || !currentProfile) {
+                    if ($("nm-teamup-ov")) $("nm-teamup-ov").classList.remove("o");
+                    openAuthModal({
+                        title: 'Sign in to continue',
+                        subtitle: 'Sign in or create an account to manage your Team-Up visibility.',
+                        redirect: currentReturnDestination(),
+                    });
+                    return;
+                }
+                const nextVisible = this.getAttribute("aria-checked") !== "true";
+                const visIntents = resolveUserHousingIntent(currentProfile).activeIntents;
+                const hasLiveIn = Array.isArray(MY) && MY.some(function (l) { return l && l.st === "Active" && l.f && l.f.isLiveInRoom === true; });
+                const canPublish = visIntents.indexOf('team_up') > -1 || visIntents.indexOf('have_room') > -1 || hasLiveIn;
+                if (nextVisible && (!canPublish || !currentProfile.bio || !currentProfile.bio.trim())) {
+                    if ($("nm-teamup-ov")) $("nm-teamup-ov").classList.remove("o");
+                    toast('Add your short intro bio and select Team Up or Offer a Spare Room first.');
+                    goToMatchingPrefs('/explore?tab=roommates', 'team_up');
+                    return;
+                }
+                settingsInFlight = true;
+                render();
+                updateUserProfileBackend({ roommateDiscoveryEnabled: nextVisible }).then(function () {
+                    TG.vis = nextVisible ? 'discoverable' : 'hidden';
+                    ME.discover = nextVisible;
+                    if (currentProfile) currentProfile.roommateDiscoveryEnabled = nextVisible;
+                    void loadRoommatesPage(true);
+                    toast(nextVisible ? 'Your Team-Up profile is now visible.' : 'Your Team-Up profile is now hidden.');
+                    return refreshProfile();
+                }).catch(function () {
+                    toast('Could not update visibility. Try again.');
+                }).finally(function () {
+                    settingsInFlight = false;
+                    if (!disposed) render();
+                });
+            };
+        }
         $("fb").onclick = function () {
+            closeRmRoleMenu();
             pop("");
             rememberModalFocus();
             $("ov").classList.add("o");
@@ -3343,6 +3472,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const bRmRole = e.target.closest("[data-rm-role]");
             if (bRmRole) {
                 S.rmRole = bRmRole.getAttribute("data-rm-role") || "all";
+                closeRmRoleMenu();
                 render();
                 return;
             }
@@ -3480,6 +3610,12 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 (o2 = b.getAttribute("aria-pressed") != "true");
                 b.setAttribute("aria-pressed", o2);
                 S[b.dataset.k] = o2 ? 1 : 0;
+                render();
+            }
+            else if (sg && sg.id == "sort-opts") {
+                const nextSort = b.getAttribute("data-sort-v") || "m";
+                S.sort = nextSort;
+                if ($("sort")) $("sort").value = nextSort;
                 render();
             }
             else if (b.classList.contains("sv")) {
@@ -9280,7 +9416,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
         }, true);
         function getTopOpenModal() {
-            const ids = ["ap-decline-modal", "nm-breakdown-ov", "nm-tour-scheduler-ov", "nm-agreement-modal-ov", "ap-profile-sheet", "ap-filter-sheet", "cfo", "gv", "ov", "pf"];
+            const ids = ["ap-decline-modal", "nm-breakdown-ov", "nm-tour-scheduler-ov", "nm-agreement-modal-ov", "nm-teamup-ov", "ap-profile-sheet", "ap-filter-sheet", "cfo", "gv", "ov", "pf"];
             for (let i = 0; i < ids.length; i++) {
                 const el = $(ids[i]);
                 if (el && el.classList.contains("o")) return el;
@@ -9307,6 +9443,10 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             if (e.key !== "Escape")
                 return;
+            if ($("rm-role-dd-menu") && $("rm-role-dd-menu").classList.contains("o")) {
+                closeRmRoleMenu();
+                return;
+            }
             if (document.querySelector(".pp.o")) {
                 pop("");
                 return;
@@ -9319,7 +9459,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 restoreModalFocus();
             } else if (topModal.id === "nm-breakdown-ov") {
                 closeMatchBreakdown();
-            } else if (topModal.id === "nm-tour-scheduler-ov" || topModal.id === "nm-agreement-modal-ov" || topModal.id === "cfo" || topModal.id === "gv" || topModal.id === "ov") {
+            } else if (topModal.id === "nm-tour-scheduler-ov" || topModal.id === "nm-agreement-modal-ov" || topModal.id === "nm-teamup-ov" || topModal.id === "cfo" || topModal.id === "gv" || topModal.id === "ov") {
                 topModal.classList.remove("o");
                 restoreModalFocus();
             } else if (topModal.id === "ap-profile-sheet") {
@@ -9503,7 +9643,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 return;
             }
             pop("");
+            closeRmRoleMenu();
             if ($("ov")) $("ov").classList.remove("o");
+            if ($("nm-teamup-ov")) $("nm-teamup-ov").classList.remove("o");
             if ($("cfo")) $("cfo").classList.remove("o");
             if ($("gv")) $("gv").classList.remove("o");
             closeMatchBreakdown();
@@ -9582,6 +9724,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         addWinListener('popstate', function () {
             const openPf = $("pf") && $("pf").classList.contains("o");
             const openOv = $("ov") && $("ov").classList.contains("o");
+            const openTeamUpOv = $("nm-teamup-ov") && $("nm-teamup-ov").classList.contains("o");
             const openBreakdown = $("nm-breakdown-ov") && $("nm-breakdown-ov").classList.contains("o");
             const openCfo = $("cfo") && $("cfo").classList.contains("o");
             const openGv = $("gv") && $("gv").classList.contains("o");
@@ -9590,7 +9733,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const openApFilter = Boolean(S.apFilterSheetOpen);
             const openApProfile = Boolean(S.apProfileSheetOpen);
             const openApDecline = S.apDeclineIdx !== null && S.apDeclineIdx !== undefined;
-            if (openPf || openOv || openBreakdown || openCfo || openGv || openTour || openAgree || openApFilter || openApProfile || openApDecline) {
+            if (openPf || openOv || openTeamUpOv || openBreakdown || openCfo || openGv || openTour || openAgree || openApFilter || openApProfile || openApDecline) {
                 if (openApDecline) S.apDeclineIdx = null;
                 if (openApProfile) S.apProfileSheetOpen = false;
                 if (openApFilter) S.apFilterSheetOpen = false;
@@ -9598,6 +9741,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (openTour) $("nm-tour-scheduler-ov").classList.remove("o");
                 if (openAgree) $("nm-agreement-modal-ov").classList.remove("o");
                 if (openOv) $("ov").classList.remove("o");
+                if (openTeamUpOv) $("nm-teamup-ov").classList.remove("o");
                 if (openCfo) $("cfo").classList.remove("o");
                 if (openGv) $("gv").classList.remove("o");
                 if (openPf) {

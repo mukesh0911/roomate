@@ -156,6 +156,32 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
             <h1 id="h1"></h1>
             <p id="n"></p>
             <div className="ctl" id="ctl">
+              <div className="nm-rm-role-dd-wrap" id="nm-rm-role-dd-wrap">
+                <button
+                  type="button"
+                  className="pill nm-rm-role-btn"
+                  id="btn-rm-role-dd"
+                  aria-haspopup="menu"
+                  aria-expanded="false"
+                >
+                  <span id="rm-role-dd-label">All roommates</span>
+                  <span className="nm-rm-caret" aria-hidden="true">&#9662;</span>
+                </button>
+                <div className="nm-rm-role-menu" id="rm-role-dd-menu" role="menu" aria-labelledby="btn-rm-role-dd">
+                  <button type="button" className="nm-rm-role-opt sel" role="menuitemradio" aria-checked="true" data-rm-role="all">
+                    <span>All roommates</span>
+                    <span className="nm-rm-chk" aria-hidden="true">&#10003;</span>
+                  </button>
+                  <button type="button" className="nm-rm-role-opt" role="menuitemradio" aria-checked="false" data-rm-role="team_up">
+                    <span>Looking to team up</span>
+                    <span className="nm-rm-chk" aria-hidden="true">&#10003;</span>
+                  </button>
+                  <button type="button" className="nm-rm-role-opt" role="menuitemradio" aria-checked="false" data-rm-role="hosts">
+                    <span>Hosts</span>
+                    <span className="nm-rm-chk" aria-hidden="true">&#10003;</span>
+                  </button>
+                </div>
+              </div>
               <select className="pill" id="sort" aria-label="Sort">
                 <option value="m">Best match</option>
                 <option value="recent">Active recently</option>
@@ -191,6 +217,32 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
                 </svg>
                 <span>Edit preferences</span>
               </button>
+              <button
+                type="button"
+                className="pill nm-teamup-icon-btn"
+                id="btn-teamup-sheet"
+                aria-label="Your Team-Up profile"
+                title="Your Team-Up profile"
+                aria-haspopup="dialog"
+              >
+                <svg
+                  className="i"
+                  style={{ width: '18px', height: '18px' }}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                <span className="nm-teamup-dot" id="teamup-live-dot" style={{ display: 'none' }} aria-hidden="true"></span>
+              </button>
               <div className="vt">
                 <button aria-pressed="true" data-v="grid" aria-label="Grid view" title="Grid view">
                   <svg className="i" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>
@@ -209,6 +261,14 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
         <div className="sh" role="dialog" aria-modal="true" aria-label="Filters">
           <header>Filters<button className="ib" id="x" aria-label="Close"><svg className="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
           <div className="sb">
+            <div className="sec nm-sort-sec" id="sec-sort">
+              <h3>Sort by</h3>
+              <div className="sg" id="sort-opts">
+                <button type="button" data-sort-v="m" aria-pressed="true">Best match</button>
+                <button type="button" data-sort-v="recent" aria-pressed="false">Newest</button>
+                <button type="button" data-sort-v="a" aria-pressed="false">Rent: low to high</button>
+              </div>
+            </div>
             <div className="sec"><h3>Monthly budget <span id="bv"></span></h3><input type="range" id="bud" min="5000" max="100000" step="1000" defaultValue="100000" /></div>
             <div className="sec"><h3>Move-in</h3><div className="sg" data-g="move"><button data-v="999" aria-pressed="true">Any time</button><button data-v="7">Within 7 days</button><button data-v="15">Within 15 days</button><button data-v="30">Within 30 days</button></div></div>
             <div className="sec" id="sec-place"><h3>Place</h3><div className="sg" id="types"><button data-v="Private room" aria-pressed="false">Private room</button><button data-v="Full flat" aria-pressed="false">Full flat</button></div></div>
@@ -217,6 +277,39 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
             <div className="sec" id="sec-good-to-have"><h3>Good to have</h3><div className="sg" id="opts"><button data-k="furn" id="opt-furn" aria-pressed="false">Fully furnished</button><button data-k="ver" aria-pressed="false">Verified only</button></div></div>
           </div>
           <footer><button className="ln" id="rs">Reset all</button><button className="apply" id="ap"></button></footer>
+        </div>
+      </div>
+      <div className="ov" id="nm-teamup-ov">
+        <div className="sh nm-teamup-sh" role="dialog" aria-modal="true" aria-label="Your Team-Up profile">
+          <header>
+            Your Team-Up profile
+            <button className="ib" id="nm-teamup-x" aria-label="Close">
+              <svg className="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+          </header>
+          <div className="sb nm-teamup-sb">
+            <button type="button" className="nm-teamup-row" id="nm-teamup-preview-row">
+              <span className="nm-teamup-row-text">
+                <b>Preview my card</b>
+                <small>See how your card appears to roommates</small>
+              </span>
+              <span className="nm-teamup-chev" aria-hidden="true">&#8250;</span>
+            </button>
+            <div className="nm-teamup-row">
+              <span className="nm-teamup-row-text">
+                <b>Visible to others</b>
+                <small id="nm-teamup-vis-sub">Show your profile in Roommates discovery</small>
+              </span>
+              <button
+                type="button"
+                className="sw"
+                id="nm-teamup-vis-toggle"
+                role="switch"
+                aria-checked="false"
+                aria-label="Visible to others"
+              ></button>
+            </div>
+          </div>
         </div>
       </div>
       <div className="ov" id="cfo"><div className="cfm" role="dialog" aria-modal="true"><div id="cfb"></div></div></div>

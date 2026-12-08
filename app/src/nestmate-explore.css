@@ -16109,3 +16109,204 @@ html.lock {
     margin: 4px 0 8px;
   }
 }
+
+/* Mobile Explore Roommates tab compact toolbar, role dropdown & Team-Up sheet */
+.nm-explore-root .nm-rm-role-dd-wrap,
+.nm-explore-root .nm-teamup-icon-btn,
+.nm-explore-root .nm-sort-sec {
+  display: none;
+}
+
+.nm-explore-root .nm-teamup-sh {
+  width: min(480px, 100%);
+}
+
+.nm-explore-root .nm-teamup-sb {
+  padding: 12px 20px calc(22px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nm-explore-root .nm-teamup-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--sf);
+  text-align: left;
+}
+
+button.nm-teamup-row {
+  cursor: pointer;
+}
+
+button.nm-teamup-row:active {
+  background: var(--sunk);
+}
+
+.nm-explore-root .nm-teamup-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.nm-explore-root .nm-teamup-row-text b {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.nm-explore-root .nm-teamup-row-text small {
+  font-size: 12.5px;
+  color: var(--ink2);
+  line-height: 1.35;
+}
+
+.nm-explore-root .nm-teamup-chev {
+  font-size: 20px;
+  line-height: 1;
+  color: var(--ink2);
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .nm-explore-root[data-nav="explore"][data-cat="2"] .hd {
+    z-index: 45;
+  }
+
+  .nm-explore-root[data-nav="explore"][data-cat="2"] .hd .ctl {
+    overflow: visible;
+    width: 100%;
+    gap: 8px;
+  }
+
+  .nm-explore-root[data-nav="explore"][data-cat="2"] #sort {
+    display: none;
+  }
+
+  .nm-explore-root[data-nav="explore"][data-cat="2"] .nm-sort-sec {
+    display: block;
+  }
+
+  .nm-explore-root[data-nav="explore"][data-cat="2"] .subt.nm-rm-role-tabs {
+    display: none !important;
+  }
+
+  .nm-explore-root[data-nav="explore"][data-cat="2"] .edit-prefs-pill {
+    display: none !important;
+  }
+
+  .nm-explore-root[data-nav="explore"][data-cat="2"] .nm-roommate-promo-bar {
+    display: none !important;
+  }
+
+  .nm-explore-root[data-nav="explore"][data-cat="2"] .nm-rm-role-dd-wrap {
+    display: inline-flex;
+    position: relative;
+  }
+
+  .nm-explore-root[data-nav="explore"][data-cat="2"] .nm-rm-role-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 40px;
+    padding: 0 13px;
+    font-size: 13.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .nm-explore-root .nm-rm-caret {
+    font-size: 11px;
+    color: var(--ink2);
+    line-height: 1;
+  }
+
+  .nm-explore-root .nm-rm-role-menu {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    min-width: 210px;
+    padding: 6px;
+    border-radius: 16px;
+    background: var(--sf);
+    border: 1px solid var(--line);
+    box-shadow: 0 12px 32px rgba(20, 16, 12, 0.14);
+    z-index: 60;
+    gap: 2px;
+  }
+
+  .nm-explore-root .nm-rm-role-menu.o {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .nm-explore-root .nm-rm-role-opt {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ink);
+    font-size: 13.5px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .nm-explore-root .nm-rm-role-opt:active,
+  .nm-explore-root .nm-rm-role-opt:hover {
+    background: var(--sunk);
+  }
+
+  .nm-explore-root .nm-rm-role-opt.sel {
+    font-weight: 600;
+    color: var(--brand);
+    background: var(--bs);
+  }
+
+  .nm-explore-root .nm-rm-chk {
+    opacity: 0;
+    font-weight: 700;
+    color: var(--brand);
+  }
+
+  .nm-explore-root .nm-rm-role-opt.sel .nm-rm-chk {
+    opacity: 1;
+  }
+
+  .nm-explore-root[data-nav="explore"][data-cat="2"] .nm-teamup-icon-btn {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border-radius: 999px;
+    margin-left: auto;
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .nm-explore-root .nm-teamup-dot {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--ok);
+    border: 2px solid var(--sf);
+  }
+}

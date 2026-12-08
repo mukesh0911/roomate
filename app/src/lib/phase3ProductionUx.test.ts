@@ -214,4 +214,14 @@ describe('Phase 3 Production UX Suite', () => {
     expect(css).toContain('.nm-explore-root .nm-roommate-promo-acts');
     expect(css).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))');
   });
+
+  it('23. configures mobile Roommates toolbar with role dropdown, Filters Sort by, and Team-Up sheet', () => {
+    expect(page).toContain('id="sec-sort"');
+    expect(page).toContain('id="btn-rm-role-dd"');
+    expect(page).toContain('id="btn-teamup-sheet"');
+    expect(page).toContain('id="nm-teamup-ov"');
+    expect(engine).toContain('expRoot.setAttribute("data-cat", String(S.cat))');
+    expect(css).toContain('.nm-explore-root[data-nav="explore"][data-cat="2"] .nm-rm-role-dd-wrap');
+    expect(css).toContain('.nm-explore-root[data-nav="explore"][data-cat="2"] .nm-teamup-icon-btn');
+  });
 });
