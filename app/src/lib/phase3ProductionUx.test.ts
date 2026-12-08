@@ -224,4 +224,13 @@ describe('Phase 3 Production UX Suite', () => {
     expect(css).toContain('.nm-explore-root[data-nav="explore"][data-cat="2"] .nm-rm-role-dd-wrap');
     expect(css).toContain('.nm-explore-root[data-nav="explore"][data-cat="2"] .nm-teamup-icon-btn');
   });
+
+  it('24. treats any saved non-empty bio as complete and persists profile reminder dismissal', () => {
+    expect(engine).toContain('if (!(ME.bio || "").trim()) missing.push("short bio");');
+    expect(engine).toContain('ck("Write a short bio", Boolean((m.bio || "").trim()), "edit")');
+    expect(engine).toContain('localStorage.setItem("nm_pr_rem_hide_" + authUser.uid, "1")');
+    expect(engine).toContain('id="ed-bio" maxlength="280"');
+    expect(engine).toContain('else if (id == "pr-bio")');
+    expect(engine).toContain('if (typeof profileObj.bio === "string") ME.bio = profileObj.bio;');
+  });
 });

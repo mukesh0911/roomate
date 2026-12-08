@@ -1203,7 +1203,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             if (relation.state === 'blocked') return '<button class="' + baseCls + '" ' + (isOutline ? 'style="' + outlineStyle + '"' : '') + ' disabled>Connection blocked</button>';
             if (relation.state === 'restricted') return '<button class="' + baseCls + '" ' + (isOutline ? 'style="' + outlineStyle + '"' : '') + ' disabled>Unavailable</button>';
-            if (relation.state === 'sent') return '<div style="display:flex;align-items:center;gap:8px;width:100%;min-width:0;margin-top:10px"><span style="position:static;flex:1;min-width:0;height:44px;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;border-radius:12px;background:var(--bs);color:var(--brandt);border:1px solid rgba(240,84,30,.24);font-size:13.5px;font-weight:600;white-space:nowrap">Inquiry Sent</span><button class="ghb" data-withdraw="' + esc(relation.connectionId) + '" style="width:auto;height:44px;margin-top:0;padding:0 16px;white-space:nowrap;flex:none;justify-content:center">Withdraw</button></div>';
+            if (relation.state === 'sent') return '<button class="ghb" data-withdraw="' + esc(relation.connectionId) + '" style="width:auto;height:44px;margin-top:0;padding:0 16px;white-space:nowrap;flex:none;justify-content:center">Withdraw</button>';
             if (relation.state === 'received') return '<div style="display:flex;align-items:center;gap:8px;width:100%;margin-top:10px"><button class="ghb" data-conn-act="decline" data-conn-id="' + esc(relation.connectionId) + '" style="flex:1;width:auto;height:44px;margin-top:0;justify-content:center">Decline</button><button class="msgb" data-conn-act="accept" data-conn-id="' + esc(relation.connectionId) + '" style="flex:1;width:auto;height:44px;margin-top:0;justify-content:center">Accept</button></div>';
             if (relation.state === 'accepted') return '<button class="' + baseCls + '" data-msg="' + kind + ':' + i + '" aria-label="Message the poster" ' + (isOutline ? 'style="' + outlineStyle + 'border-color:var(--brand);color:var(--brand);"' : '') + '>' + IC.chat + '<em>Message</em></button>';
             if (kind === 'r') {
@@ -3535,7 +3535,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const bDismissRem = e.target.closest("[data-dismiss-rem]");
             if (bDismissRem) {
                 if (authUser) {
-                    try { sessionStorage.setItem("nm_pr_rem_hide_" + authUser.uid, "1"); } catch { }
+                    try { localStorage.setItem("nm_pr_rem_hide_" + authUser.uid, "1"); } catch { }
                 }
                 render();
                 return;
@@ -6357,18 +6357,18 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         const ACS = [["profile", "Profile", IC.me], ["edit", "Edit profile", P('<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>')], ["verify", "Verification", IS.ver], ["prefs", "Matching preferences", P('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>')], ["settings", "Settings", P('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"/>')]];
         const TR = [["smoke", "Smoking"], ["diet", "Diet"], ["sleep", "Sleep schedule"], ["guests", "Guests"], ["clean", "Cleanliness"], ["pets", "Pets"]];
         function syn() { YOU.smoke = ME.smoke; YOU.diet = ME.diet; YOU.sleep = ME.sleep; YOU.b = [PR.b[0] / 1000, PR.b[1] / 1000]; YOU.areas = PR.areas.slice(); }
-        function ps() { let m = ME, n = 0; n += m.ph ? 15 : 0; n += (m.bio || "").trim().length >= 40 ? 15 : 0; n += m.job ? 10 : 0; n += (m.diet && m.smoke && m.sleep && m.guests && m.clean) ? 15 : 0; n += m.ver ? 25 : 0; n += m.phone ? 5 : 0; n += m.email ? 5 : 0; n += (m.n || "").trim().length >= 2 ? 10 : 0; return n; }
+        function ps() { let m = ME, n = 0; n += m.ph ? 15 : 0; n += (m.bio || "").trim().length > 0 ? 15 : 0; n += m.job ? 10 : 0; n += (m.diet && m.smoke && m.sleep && m.guests && m.clean) ? 15 : 0; n += m.ver ? 25 : 0; n += m.phone ? 5 : 0; n += m.email ? 5 : 0; n += (m.n || "").trim().length >= 2 ? 10 : 0; return n; }
         function getRemainingSeekerDetails() {
             if (!authUser || !isProfileCalibrated()) {
                 return { missing: [], pct: ps(), dismissed: true, targetSec: "edit" };
             }
             const missing = [];
             if (!ME.ph) missing.push("profile photo");
-            if ((ME.bio || "").trim().length < 40) missing.push("short bio");
+            if (!(ME.bio || "").trim()) missing.push("short bio");
             if (!(ME.job || "").trim()) missing.push("profession");
             if (!ME.ver) missing.push("ID verification");
             let dismissed = false;
-            try { dismissed = sessionStorage.getItem("nm_pr_rem_hide_" + authUser.uid) === "1"; } catch { }
+            try { dismissed = localStorage.getItem("nm_pr_rem_hide_" + authUser.uid) === "1"; } catch { }
             const targetSec = (missing.length === 1 && missing[0] === "ID verification") ? "verify" : "edit";
             return { missing, pct: ps(), dismissed, targetSec };
         }
@@ -6399,7 +6399,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         function acP() {
             const m = ME, p = ps(), lf = [["Diet", m.diet], ["Smoking", m.smoke], ["Sleep", m.sleep], ["Guests", m.guests], ["Cleanliness", m.clean], ["Budget", "₹" + PR.b[0] / 1000 + "k–" + PR.b[1] / 1000 + "k"]];
             return '<div class="cd"><div class="phd pho">' + avm(m) + '<div style="flex:1;min-width:200px"><h1>' + esc(m.n) + '</h1><div class="loc" style="margin:0">' + IC.pin + esc(m.area) + ' · ' + esc(m.job) + '</div><div class="btns"><button class="msgb" data-as="edit"><em>Edit profile</em></button><button class="ghb" data-pvw="1">Preview</button><button class="ghb" data-shr="1">Share</button></div></div></div></div>' +
-                '<div class="cd"><div class="sr"><div class="pring" style="--m:' + p + '"><b>' + p + '%</b></div><div><h2 style="margin:0">' + (p < 100 ? "Complete your profile" : "Your profile is complete") + '</h2><div class="s2" style="margin:0">Complete profiles get more replies and better matches.</div></div></div>' + ck("Add a profile photo", m.ph, "edit") + ck("Write a short bio (40+ characters)", m.bio.trim().length >= 40, "edit") + ck("Verify your ID", m.ver, "verify") + ck("Fill in your lifestyle", m.diet && m.smoke && m.sleep && m.guests && m.clean, "edit") + '</div>' +
+                '<div class="cd"><div class="sr"><div class="pring" style="--m:' + p + '"><b>' + p + '%</b></div><div><h2 style="margin:0">' + (p < 100 ? "Complete your profile" : "Your profile is complete") + '</h2><div class="s2" style="margin:0">Complete profiles get more replies and better matches.</div></div></div>' + ck("Add a profile photo", m.ph, "edit") + ck("Write a short bio", Boolean((m.bio || "").trim()), "edit") + ck("Verify your ID", m.ver, "verify") + ck("Fill in your lifestyle", m.diet && m.smoke && m.sleep && m.guests && m.clean, "edit") + '</div>' +
                 '<div class="cd"><h2>About</h2><p style="color:var(--ink2);margin:6px 0 16px">' + esc(m.bio) + '</p><div class="lf">' + lf.map(function (x) { return '<div><small>' + esc(x[0]) + '</small><b>' + esc(x[1]) + '</b></div>'; }).join("") + '</div></div>' +
                 '<div class="cd"><h2>Trust</h2><div class="tru"><div><i class="' + (m.ver ? "" : "no") + '">' + (m.ver ? "✓" : "–") + '</i>Government ID ' + (m.ver ? "verified" : "not verified yet") + (m.ver ? '' : ' <button class="lk2" data-as="verify" style="color:var(--brand);font-weight:600;margin-left:8px">Verify now</button>') + '</div><div><i>✓</i>Email verified</div></div></div>' +
                 '<p class="hp" style="margin-top:8px">Design state: <button data-rs="1" style="text-decoration:underline">' + (S.rs ? "Show normal account" : "Preview a restricted account") + '</button></p>';
@@ -6491,7 +6491,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '</div>';
 
             return '<h1>Edit profile</h1><div class="sub3">This is what people see when they open your profile.</div><div class="cd"><div class="phd">' + avm(d) + '<div><label for="efile" class="ghb" style="cursor:pointer" role="button"><input type="file" id="efile" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none">Change photo</label>' + (d.ph ? ' <button class="ghb" data-rph="1">Remove</button>' : '') + '<div class="hp" style="margin-top:8px">A clear face photo builds trust.</div></div></div></div>' +
-                '<div class="cd">' + ff("n", "Full name", '<div class="pin"><input id="ed-n" aria-label="Full name" value="' + esc(d.n || '') + '" placeholder="Your name"></div>') + ff("job", "What do you do?", '<div class="pin"><input id="ed-job" value="' + esc(d.job || '') + '" placeholder="e.g. Product manager"></div>') + ff("city", "City", '<div class="pin"><input id="ed-city" aria-label="City" value="' + esc(d.city || '') + '" placeholder="Your city" maxlength="64"></div>') + ff("area", "Locality", '<div class="pin"><input id="ed-area" aria-label="Locality" value="' + esc(d.area || '') + '" placeholder="Your locality" maxlength="128"></div>') + ff("bio", "About you", '<textarea class="tx" id="ed-bio" placeholder="A few lines about how you live">' + esc(d.bio || '') + '</textarea><div class="hp"><span id="bc">' + esc((d.bio || '').length) + '</span>/280</div>') + '</div>' +
+                '<div class="cd">' + ff("n", "Full name", '<div class="pin"><input id="ed-n" aria-label="Full name" value="' + esc(d.n || '') + '" placeholder="Your name"></div>') + ff("job", "What do you do?", '<div class="pin"><input id="ed-job" value="' + esc(d.job || '') + '" placeholder="e.g. Product manager"></div>') + ff("city", "City", '<div class="pin"><input id="ed-city" aria-label="City" value="' + esc(d.city || '') + '" placeholder="Your city" maxlength="64"></div>') + ff("area", "Locality", '<div class="pin"><input id="ed-area" aria-label="Locality" value="' + esc(d.area || '') + '" placeholder="Your locality" maxlength="128"></div>') + ff("bio", "About you", '<textarea class="tx" id="ed-bio" maxlength="280" placeholder="A few lines about how you live">' + esc(d.bio || '') + '</textarea><div class="hp"><span id="bc">' + esc((d.bio || '').length) + '</span>/280</div>') + '</div>' +
                 intentCardsHtml +
                 (!isLandlord ? discoverySectionHtml : '') +
                 '<div class="cd"><h3>Lifestyle</h3><div class="s2">Used to calculate your match with rooms and roommates.</div>' + [["diet", "Diet", HABIT_OPTIONS.diet], ["smoke", "Smoking", HABIT_OPTIONS.smoke], ["sleep", "Sleep", HABIT_OPTIONS.sleep], ["pets", "Pets", HABIT_OPTIONS.pets], ["guests", "Guests", HABIT_OPTIONS.guests], ["clean", "Cleanliness", HABIT_OPTIONS.clean]].map(function (q) { return ff(q[0], q[1], chp(q[0], q[2])); }).join("") + '</div>' + sv();
@@ -6899,7 +6899,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                             if (draft.pets !== undefined) ME.pets = draft.pets;
                             if (draft.guests !== undefined) ME.guests = draft.guests;
                             if (draft.clean !== undefined) ME.clean = draft.clean;
-                            if (payload.bio) ME.bio = payload.bio;
+                            if (payload.bio !== undefined) ME.bio = payload.bio;
                             if (payload.housingPreferences && Array.isArray(payload.housingPreferences.activeIntents)) ME.activeIntents = payload.housingPreferences.activeIntents.slice();
                             if (typeof payload.roommateDiscoveryEnabled === "boolean") { ME.discover = payload.roommateDiscoveryEnabled; TG.vis = payload.roommateDiscoveryEnabled ? "discoverable" : "hidden"; }
                         }
@@ -6961,7 +6961,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const visible = d.vis === 'discoverable';
                 if (visibility && visible) {
                     const visIntents = resolveUserHousingIntent(currentProfile).activeIntents;
-                    const canPublish = visIntents.indexOf('team_up') > -1 || visIntents.indexOf('have_room') > -1;
+                    const hasLiveInVis = Array.isArray(MY) && MY.some(function (l) { return l && l.st === "Active" && l.f && l.f.isLiveInRoom === true; });
+                    const canPublish = visIntents.indexOf('team_up') > -1 || visIntents.indexOf('have_room') > -1 || hasLiveInVis;
                     if (!canPublish || !currentProfile.bio || !currentProfile.bio.trim()) {
                         toast('Add your short intro bio and select Team Up or Offer a Spare Room first.');
                         go('edit');
@@ -7042,6 +7043,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             else if (id == "ed-bio") {
                 DR.bio = t.value;
                 $("bc").textContent = t.value.length;
+            }
+            else if (id == "pr-bio") {
+                DR.bio = t.value;
             }
             else if (id == "pb0" || id == "pb1") {
                 const i = +id[2];
@@ -9482,7 +9486,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             ME.job = profileObj.profession || ME.job;
             ME.city = profileObj.city || ME.city;
             ME.area = (profileObj.localities && profileObj.localities[0]) || profileObj.city || ME.area;
-            ME.bio = profileObj.bio || ME.bio;
+            if (typeof profileObj.bio === "string") ME.bio = profileObj.bio;
             ME.ver = profileObj.isVerified ? 1 : 0;
             ME.ph = profileObj.avatar || ME.ph;
             ME.em = profileObj.email || ME.em;
@@ -9498,7 +9502,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (profileObj.name) {
                     PR.name = profileObj.name;
                 }
-                if (profileObj.bio) {
+                if (typeof profileObj.bio === "string") {
                     PR.bio = profileObj.bio;
                 }
                 if (profileObj.city) {

@@ -161,8 +161,8 @@ describe('ExplorePage Unified Portal & Layout Architecture', () => {
       expect(engine).toContain('openHostChat');
       expect(engine).toContain('openChat');
       expect(engine).toContain('const appDlgBody = $("cfb").querySelector(".app-dlg-b"); if (appDlgBody) appDlgBody.scrollTop = 0;');
-      expect(engine).toContain('<span style="position:static;flex:1;min-width:0;height:44px;');
-      expect(engine).not.toContain('<span class="tag" style="flex:1;text-align:center">Inquiry Sent</span>');
+      expect(engine).toContain('>Withdraw</button>');
+      expect(engine).not.toContain('Inquiry Sent</span>');
       expect(engine).toContain('$("cfb").parentNode.scrollTop = 0;');
     });
 
