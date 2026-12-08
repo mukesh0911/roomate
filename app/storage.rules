@@ -60,30 +60,35 @@ service firebase.storage {
         && decided >= owner.get('communicationRevokedAt', {}).get(application.applicantId, timestamp.value(0));
     }
 
-    function acceptedListingStoragePair(a, b) {
-      let existsPair = firestore.exists(/databases/(default)/documents/listingPairs/$(a + '_' + b));
-      let pair = existsPair ? firestore.get(/databases/(default)/documents/listingPairs/$(a + '_' + b)).data : null;
-      let hasPair = pair != null && pair.get('user1', '') == a && pair.get('user2', '') == b;
-      let connId = hasPair ? pair.get('connectionId', '') : '';
-      let appId = hasPair && connId == '' ? pair.get('applicationId', '') : '';
-      let connDoc = connId != '' && firestore.exists(/databases/(default)/documents/connections/$(connId))
-        ? firestore.get(/databases/(default)/documents/connections/$(connId)).data
-        : null;
-      let appDoc = appId != '' && firestore.exists(/databases/(default)/documents/applications/$(appId))
-        ? firestore.get(/databases/(default)/documents/applications/$(appId)).data
-        : null;
-      return (
-        connDoc != null
+    function acceptedConnListingPair(connId, a, b) {
+      let connDoc = firestore.get(/databases/(default)/documents/connections/$(connId)).data;
+      return connId != ''
+        && firestore.exists(/databases/(default)/documents/connections/$(connId))
         && connDoc.get('status', '') == 'accepted'
         && connDoc.get('fromUserId', '') in [a, b]
         && connDoc.get('toUserId', '') in [a, b]
-        && consentFresh(connDoc)
-      ) || (
-        appDoc != null
+        && consentFresh(connDoc);
+    }
+
+    function acceptedAppListingPair(appId, a, b) {
+      let appDoc = firestore.get(/databases/(default)/documents/applications/$(appId)).data;
+      return appId != ''
+        && firestore.exists(/databases/(default)/documents/applications/$(appId))
         && appDoc.get('status', '') in ['selected', 'accepted_by_user']
         && appDoc.get('applicantId', '') in [a, b]
         && appDoc.get('ownerId', '') in [a, b]
-        && appConsentFresh(appDoc)
+        && appConsentFresh(appDoc);
+    }
+
+    function acceptedListingStoragePair(a, b) {
+      let existsPair = firestore.exists(/databases/(default)/documents/listingPairs/$(a + '_' + b));
+      let pair = firestore.get(/databases/(default)/documents/listingPairs/$(a + '_' + b)).data;
+      let hasPair = existsPair && pair.get('user1', '') == a && pair.get('user2', '') == b;
+      let connId = hasPair ? pair.get('connectionId', '') : '';
+      let appId = hasPair && connId == '' ? pair.get('applicationId', '') : '';
+      return hasPair && (
+        (connId != '' && acceptedConnListingPair(connId, a, b))
+        || (appId != '' && acceptedAppListingPair(appId, a, b))
       );
     }
     function canUploadToChat(roomId) {
