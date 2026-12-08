@@ -92,7 +92,13 @@ export async function gatewayPage(action: 'places' | 'people', cursor: any, size
   };
 }
 /** Public invalidation signal contains no account/listing IDs or source fields. */
-export function subscribeDiscovery<T>(read: () => Promise<T>, update: (data: T) => void, fail: (error: unknown) => void, topics: string[] = []): () => void {
+export function subscribeDiscovery<T>(
+  read: () => Promise<T>,
+  update: (data: T) => void,
+  fail: (error: unknown) => void,
+  topics: string[] = [],
+  options: { pollIntervalMs?: number } = {}
+): () => void {
   let disposed = false, busy = false, pending = false, stopPolling = false;
   const stops: Array<() => void> = [];
   const refresh = async () => {
@@ -113,7 +119,13 @@ export function subscribeDiscovery<T>(read: () => Promise<T>, update: (data: T) 
     if (!disposed) for (const source of sources) { let baseline = true; stops.push(onSnapshot(source, () => { if (baseline) { baseline = false; return; } void refresh(); }, () => { })); }
 
   }).catch(() => { /* Optional invalidation; polling still refreshes the feed. */ });
-  const timer = setInterval(() => { if (!stopPolling) void refresh(); }, 60000); stops.push(() => clearInterval(timer));
+  const pollIntervalMs = Number.isFinite(options.pollIntervalMs) && Number(options.pollIntervalMs) >= 10000
+    ? Number(options.pollIntervalMs)
+    : 60000;
+  const timer = setInterval(() => {
+    if (!stopPolling && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) void refresh();
+  }, pollIntervalMs);
+  stops.push(() => clearInterval(timer));
   return () => { disposed = true; stops.forEach(stop => stop()); };
 }
 

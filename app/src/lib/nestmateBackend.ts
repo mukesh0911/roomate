@@ -695,7 +695,7 @@ export function subscribeBoundedListingsHead(onUpdate: (latest: RoomItem | PGIte
   return subscribeDiscovery(() => gatewayPage('places', null, 1), page => {
     const record = page.docs[0];
     onUpdate(!record ? null : /pg|coliving|hostel/i.test(record.data().flatType || '') ? mapFirestorePG(record) : mapFirestoreListing(record));
-  }, () => onUpdate(null), ['rooms_all']);
+  }, () => onUpdate(null), ['rooms_all'], { pollIntervalMs: 600000 });
 }
 
 export function subscribeLiveListings(profileOrCb: any, maybeCb?: (rooms: RoomItem[], pgs: PGItem[], error?: unknown) => void): () => void {
@@ -727,11 +727,55 @@ export function deterministicChatRoomId(uidA: string, uidB: string): string {
   return [uidA, uidB].sort().join('___');
 }
 
+const ALLOWED_CHAT_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const ALLOWED_CHAT_FILE_TYPES = new Set([
+  'application/pdf',
+  'text/plain',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+]);
+const CHAT_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+const chatAttachmentPromiseCache = new Map<string, Promise<{ url: string; type: string; isImage: boolean } | null>>();
+
+function loadChatAttachmentBlob(
+  imagePath: string,
+  imageCache: Map<string, string>,
+  objectUrls: Set<string>
+): Promise<{ url: string; type: string; isImage: boolean } | null> {
+  const existingUrl = imageCache.get(imagePath);
+  if (existingUrl) {
+    return Promise.resolve({ url: existingUrl, type: 'image/jpeg', isImage: true });
+  }
+  const inflight = chatAttachmentPromiseCache.get(imagePath);
+  if (inflight) return inflight;
+  const req = getBlob(ref(storage, imagePath), CHAT_ATTACHMENT_MAX_BYTES)
+    .then((blob) => {
+      const mime = String(blob?.type || '').toLowerCase();
+      const isImage = ALLOWED_CHAT_IMAGE_TYPES.has(mime);
+      if (isImage || ALLOWED_CHAT_FILE_TYPES.has(mime)) {
+        const url = URL.createObjectURL(blob);
+        objectUrls.add(url);
+        if (isImage) imageCache.set(imagePath, url);
+        return { url, type: mime, isImage };
+      }
+      return null;
+    })
+    .catch(() => null)
+    .finally(() => {
+      if (chatAttachmentPromiseCache.get(imagePath) === req) {
+        chatAttachmentPromiseCache.delete(imagePath);
+      }
+    });
+  chatAttachmentPromiseCache.set(imagePath, req);
+  return req;
+}
+
 async function mapLiveChatMessage(
   docSnap: any,
   userId: string,
   imageCache: Map<string, string>,
-  objectUrls: Set<string>
+  objectUrls: Set<string>,
+  resolvedFileCache?: Map<string, { url: string; type: string; isImage: boolean }>
 ): Promise<any[]> {
   const md = docSnap.data() || {};
   const isSystem = md.kind === 'system_event' || md.senderId === 'system';
@@ -740,34 +784,46 @@ async function mapLiveChatMessage(
   const dateStr = date ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now';
   const day = date ? (date.toDateString() === new Date().toDateString() ? 'Today' : date.toLocaleDateString()) : 'Sending';
   let image = md.imageUrl || '';
+  let kind = md.kind || 'text';
+  let payload = md.payload || null;
   if (md.imagePath) {
-    image = imageCache.get(md.imagePath) || '';
-    if (!image) {
-      try {
-        const blob = await getBlob(ref(storage, md.imagePath), 10 * 1024 * 1024);
-        if (['image/jpeg', 'image/png', 'image/webp'].includes(blob.type)) {
-          image = URL.createObjectURL(blob);
-          objectUrls.add(image);
-          imageCache.set(md.imagePath, image);
+    const cachedFile = resolvedFileCache?.get(md.imagePath) || null;
+    const cachedUrl = imageCache.get(md.imagePath);
+    if (cachedUrl) {
+      image = cachedUrl;
+    } else if (cachedFile) {
+      if (cachedFile.isImage) image = cachedFile.url;
+      else {
+        kind = 'file';
+        payload = { ...(payload || {}), fileUrl: cachedFile.url, fileType: cachedFile.type, fileName: payload?.fileName || md.content || 'Attachment' };
+      }
+    } else {
+      const loaded = await loadChatAttachmentBlob(md.imagePath, imageCache, objectUrls);
+      if (loaded) {
+        resolvedFileCache?.set(md.imagePath, loaded);
+        if (loaded.isImage) {
+          image = loaded.url;
         } else {
-          image = '';
+          kind = 'file';
+          payload = { ...(payload || {}), fileUrl: loaded.url, fileType: loaded.type, fileName: payload?.fileName || md.content || 'Attachment' };
         }
-      } catch {
+      } else {
         image = '';
       }
     }
   }
+  const hasResolvedAttachment = Boolean(image || (payload && payload.fileUrl));
   const who = isSystem ? 'sys' : isMe ? 'me' : 't';
   return [
     who,
-    md.content || md.text || (md.imagePath && !image ? 'Attachment unavailable' : ''),
+    md.content || md.text || (md.imagePath && !hasResolvedAttachment ? 'Attachment unavailable' : ''),
     image,
     day,
     dateStr,
     docSnap.id,
     md.createdAt?.toMillis?.() || 0,
-    md.kind || 'text',
-    md.payload || null,
+    kind,
+    payload,
   ];
 }
 
@@ -781,6 +837,7 @@ export function subscribeActiveChatMessages(
   let generation = 0;
   const objectUrls = new Set<string>();
   const imageCache = new Map<string, string>();
+  const resolvedFileCache = new Map<string, { url: string; type: string; isImage: boolean }>();
   try {
     const q = query(
       collection(db, 'chatRooms', roomId, 'messages'),
@@ -795,7 +852,7 @@ export function subscribeActiveChatMessages(
           const historyCursor = msgSnap.docs[msgSnap.docs.length - 1] || null;
           const hasOlder = msgSnap.docs.length === 50;
           const messages = await mapConcurrent([...msgSnap.docs].reverse(), 3, (m) =>
-            mapLiveChatMessage(m, userId, imageCache, objectUrls)
+            mapLiveChatMessage(m, userId, imageCache, objectUrls, resolvedFileCache)
           );
           if (!disposed && version === generation) {
             onUpdate({ messages, historyCursor, hasOlder });
@@ -830,7 +887,9 @@ export function subscribeLiveUserChats(
   let generation = 0;
   const objectUrls = new Set<string>();
   const imageCache = new Map<string, string>();
+  const resolvedFileCache = new Map<string, { url: string; type: string; isImage: boolean }>();
   const roomCache = new Map<string, { fingerprint: string; room: any }>();
+  const roomMessagesCache = new Map<string, { sig: string; msgs: any[]; historyCursor: any; hasOlder: boolean }>();
   const contextCache = new Map<string, any>();
   const compatCache = new Map<string, { score: number | null; reasons: string[]; breakdown: any; applicantBudget: number }>();
   try {
@@ -933,35 +992,44 @@ export function subscribeLiveUserChats(
           }
 
           if (disposed || snapshotGeneration !== generation) return null;
-          // Fetch messages subcollection only if thread changed / wasn't cached
+          // Fetch messages subcollection only if thread message head changed (avoids N+1 reads on read-state/bucket updates)
           let msgs: any[] = [], historyCursor: any = null, hasOlder = false, historyError = false;
-          try {
-            const msgSnap = await getDocs(
-              query(collection(db, 'chatRooms', docSnap.id, 'messages'), orderBy('createdAt', 'desc'), limit(50))
-            );
-            if (disposed || snapshotGeneration !== generation) return null;
-            historyCursor = msgSnap.docs[msgSnap.docs.length - 1] || null; hasOlder = msgSnap.docs.length === 50;
-            msgs = await mapConcurrent([...msgSnap.docs].reverse(), 3, m =>
-              mapLiveChatMessage(m, userId, imageCache, objectUrls)
-            );
-            if (liveMatchScore !== null) {
-              msgs = msgs.map((m) => {
-                if (m && m[7] === 'application_card' && m[8] && typeof m[8] === 'object') {
-                  return [
-                    ...m.slice(0, 8),
-                    {
-                      ...m[8],
-                      matchScore: liveMatchScore,
-                      matchReasons: liveMatchReasons.length ? liveMatchReasons : (m[8].matchReasons || []),
-                      ...(liveApplicantBudget > 0 ? { applicantBudget: liveApplicantBudget } : {}),
-                    },
-                  ];
-                }
-                return m;
-              });
+          const msgSig = JSON.stringify([data.lastMessageId || '', data.lastMessageAt?.toMillis?.() || 0, liveMatchScore]);
+          const cachedMsgs = roomMessagesCache.get(docSnap.id);
+          if (cachedMsgs && cachedMsgs.sig === msgSig) {
+            msgs = cachedMsgs.msgs;
+            historyCursor = cachedMsgs.historyCursor;
+            hasOlder = cachedMsgs.hasOlder;
+          } else {
+            try {
+              const msgSnap = await getDocs(
+                query(collection(db, 'chatRooms', docSnap.id, 'messages'), orderBy('createdAt', 'desc'), limit(50))
+              );
+              if (disposed || snapshotGeneration !== generation) return null;
+              historyCursor = msgSnap.docs[msgSnap.docs.length - 1] || null; hasOlder = msgSnap.docs.length === 50;
+              msgs = await mapConcurrent([...msgSnap.docs].reverse(), 3, m =>
+                mapLiveChatMessage(m, userId, imageCache, objectUrls, resolvedFileCache)
+              );
+              if (liveMatchScore !== null) {
+                msgs = msgs.map((m) => {
+                  if (m && m[7] === 'application_card' && m[8] && typeof m[8] === 'object') {
+                    return [
+                      ...m.slice(0, 8),
+                      {
+                        ...m[8],
+                        matchScore: liveMatchScore,
+                        matchReasons: liveMatchReasons.length ? liveMatchReasons : (m[8].matchReasons || []),
+                        ...(liveApplicantBudget > 0 ? { applicantBudget: liveApplicantBudget } : {}),
+                      },
+                    ];
+                  }
+                  return m;
+                });
+              }
+              roomMessagesCache.set(docSnap.id, { sig: msgSig, msgs, historyCursor, hasOlder });
+            } catch {
+              historyError = true;
             }
-          } catch {
-            historyError = true;
           }
 
           const authorized = context?.active === true && context.blocked !== true && context.accepted === true;
@@ -1065,6 +1133,7 @@ export function subscribeLiveNotifications(
 export function subscribeOwnerListings(ownerId: string, onUpdate: (items: any[]) => void): () => void {
   let places: any[] = [], applications: any[] = [], legacy: any[] = [], generation = 0, disposed = false;
   let placesLoaded = false;
+  const personRecordCache = new Map<string, any>();
   const publish = async () => {
     if (!placesLoaded) return;
     const version = ++generation;
@@ -1112,19 +1181,22 @@ export function subscribeOwnerListings(ownerId: string, onUpdate: (items: any[])
         }
         const ap = (await Promise.all([...latest.values()].map(async a => {
           if (!a || !a.fromUserId) return null;
-          let user: any = null;
-          try {
-            const snap = gatewayDocument((await Promise.race([
-              readDiscovery({ action: 'person', id: a.fromUserId }),
-              new Promise<any>((_, reject) => setTimeout(() => reject(new Error('timeout')), 2500))
-            ])).record);
-            user = snap.exists() ? mapFirestoreUser(snap) : null;
-          } catch {
-            user = null;
-          }
           const entry = compatByApplicant[a.fromUserId];
           const summary = entry?.applicantSummary;
           const canonicalCompat = entry?.compatibility;
+          let user: any = personRecordCache.get(a.fromUserId) || null;
+          if (!user && !summary) {
+            try {
+              const snap = gatewayDocument((await Promise.race([
+                readDiscovery({ action: 'person', id: a.fromUserId }),
+                new Promise<any>((_, reject) => setTimeout(() => reject(new Error('timeout')), 2500))
+              ])).record);
+              user = snap.exists() ? mapFirestoreUser(snap) : null;
+              if (user) personRecordCache.set(a.fromUserId, user);
+            } catch {
+              user = null;
+            }
+          }
           let calculatedRoomScore: number | null = null;
           let calculatedRoomReasons: string[] = [];
           let calculatedRoomCompat: any = null;
@@ -1830,12 +1902,74 @@ export async function getOrCreateChatRoomBackend(targetUserId: string, listingId
   return chosenId;
 }
 
-export async function uploadChatImageBackend(roomId: string, file: File): Promise<string> {
-  if (!auth.currentUser || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size >= 10 * 1024 * 1024) throw new Error('Choose a JPEG, PNG or WebP image under 10 MiB.');
+export interface ChatAttachmentUploadResult {
+  path: string;
+  fileName: string;
+  fileType: string;
+  fileSize: number;
+  isImage: boolean;
+}
+
+export async function uploadChatAttachmentBackend(roomId: string, file: File): Promise<ChatAttachmentUploadResult> {
+  if (!auth.currentUser) throw new Error('Sign in required to send attachments.');
+  const rawType = String(file?.type || '').toLowerCase();
+  const nameLower = String(file?.name || '').toLowerCase();
+  const isImageInput = rawType.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/.test(nameLower);
+  const inferredDocType = ALLOWED_CHAT_FILE_TYPES.has(rawType)
+    ? rawType
+    : nameLower.endsWith('.pdf')
+      ? 'application/pdf'
+      : nameLower.endsWith('.txt')
+        ? 'text/plain'
+        : nameLower.endsWith('.doc')
+          ? 'application/msword'
+          : nameLower.endsWith('.docx')
+            ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+            : '';
+
+  if (!isImageInput && !inferredDocType) {
+    throw new Error('Choose a photo (JPEG, PNG, WebP) or document (PDF, DOC, TXT) under 10 MiB.');
+  }
+
+  let uploadBlob: Blob = file;
+  let uploadType = inferredDocType || rawType;
+  if (isImageInput) {
+    try {
+      uploadBlob = await compressImage(file, 1600, 1600, 0.84);
+      uploadType = ALLOWED_CHAT_IMAGE_TYPES.has(String(uploadBlob.type || '').toLowerCase()) ? uploadBlob.type : 'image/jpeg';
+    } catch {
+      uploadBlob = file;
+      uploadType = ALLOWED_CHAT_IMAGE_TYPES.has(rawType) ? rawType : '';
+    }
+    if (!ALLOWED_CHAT_IMAGE_TYPES.has(String(uploadType || '').toLowerCase())) {
+      throw new Error('Choose a JPEG, PNG or WebP image under 10 MiB.');
+    }
+  }
+
+  if (uploadBlob.size >= CHAT_ATTACHMENT_MAX_BYTES) {
+    throw new Error('File must be under 10 MiB.');
+  }
+
   const object = ref(storage, 'chats/' + roomId + '/' + auth.currentUser.uid + '/' + generateSafeId().replace(/[^a-zA-Z0-9-]/g, '-'));
-  await uploadBytesResumable(object, file, { contentType: file.type });
+  await uploadBytesResumable(object, uploadBlob, { contentType: uploadType });
   // Private object path; render with authenticated getBlob, not a bearer token.
-  return object.fullPath;
+  return {
+    path: object.fullPath,
+    fileName: file.name || (isImageInput ? 'Photo' : 'Attachment'),
+    fileType: uploadType,
+    fileSize: uploadBlob.size,
+    isImage: isImageInput,
+  };
+}
+
+export async function uploadChatImageBackend(roomId: string, file: File): Promise<string> {
+  if (!auth.currentUser) throw new Error('Choose a JPEG, PNG or WebP image under 10 MiB.');
+  const rawType = String(file?.type || '').toLowerCase();
+  if (!ALLOWED_CHAT_IMAGE_TYPES.has(rawType) && !rawType.startsWith('image/')) {
+    throw new Error('Choose a JPEG, PNG or WebP image under 10 MiB.');
+  }
+  const uploaded = await uploadChatAttachmentBackend(roomId, file);
+  return uploaded.path;
 }
 
 export async function sendMessageBackend(
@@ -1864,7 +1998,7 @@ export async function sendMessageBackend(
     if (payload) msgData.payload = payload;
     tx.set(messageRef, msgData);
     tx.update(roomRef, {
-      lastMessage: content || (kind === 'tour_proposal' ? 'Visit proposed' : 'Photo'),
+      lastMessage: content || (kind === 'tour_proposal' ? 'Visit proposed' : kind === 'file' ? ('📎 ' + (payload?.fileName || 'Attachment')) : 'Photo'),
       lastMessageId: clientMessageId,
       lastMessageAt: serverTimestamp(),
       unreadBy: { ...room.data().unreadBy, [recipient]: (room.data().unreadBy?.[recipient] || 0) + 1 }

@@ -392,7 +392,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
       };
     }
     const isPeople = action === 'people' || action === 'person';
-    const own = isPeople ? await viewer(db, request.auth, true, accounts) : null;
+    const own = isPeople ? await viewer(db, request.auth, action === 'people', accounts) : null;
     const viewerProfile = (own && request.auth) ? { ...own, uid: request.auth.uid } : null;
     const viewerListings = (isPeople && request.auth) ? (await db.collection('listings').where('ownerId','==',request.auth.uid).where('status','==','active').limit(10).get()).docs.map(doc => ({ ...doc.data(), id: doc.id })).filter(l => l.isDeleted !== true) : [];
     if (action === 'place') {

@@ -339,6 +339,10 @@ function initSharedAuthListener() {
       } finally {
         if (firebaseUser && isCurrent()) {
           let snapshotVersion = 0;
+          let baselineProfileSig = '';
+          if (authSingleton.profile && authSingleton.profile.uid === firebaseUser.uid) {
+            baselineProfileSig = String((authSingleton.profile.updatedAt as any)?.toMillis?.() ?? authSingleton.profile.updatedAt ?? '');
+          }
           try {
             stopProfileSnapshot = onSnapshot(doc(db, 'users', firebaseUser.uid), async snapshot => {
               const version = ++snapshotVersion;
@@ -347,7 +351,12 @@ function initSharedAuthListener() {
                 setAuthSingleton({ profile: null, isLoading: false, error: 'Your profile is unavailable. Please refresh or contact support.' });
                 return;
               }
-              const data = await hydrateOwnProfile({ ...snapshot.data(), uid: firebaseUser.uid } as UserProfile).catch(() => ({ ...snapshot.data(), uid: firebaseUser.uid } as UserProfile));
+              const rawSnapData = snapshot.data() as Record<string, any>;
+              const snapSig = String(rawSnapData.updatedAt?.toMillis?.() ?? rawSnapData.updatedAt ?? '');
+              if (version === 1 && baselineProfileSig && snapSig === baselineProfileSig && authSingleton.profile?.uid === firebaseUser.uid) {
+                return;
+              }
+              const data = await hydrateOwnProfile({ ...rawSnapData, uid: firebaseUser.uid } as UserProfile).catch(() => ({ ...rawSnapData, uid: firebaseUser.uid } as UserProfile));
               if (isCurrent() && version === snapshotVersion) setAuthSingleton({ profile: data, error: null, isLoading: false });
             }, error => {
               if (isCurrent()) setAuthSingleton({ ...(['permission-denied', 'unauthenticated'].includes(error.code) ? { profile: null } : {}), error: 'Account updates could not refresh. Retry or contact support.' });

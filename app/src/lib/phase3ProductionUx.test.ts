@@ -233,4 +233,22 @@ describe('Phase 3 Production UX Suite', () => {
     expect(engine).toContain('else if (id == "pr-bio")');
     expect(engine).toContain('if (typeof profileObj.bio === "string") ME.bio = profileObj.bio;');
   });
+
+  it('25. fixes Saved index double-counting, renders all Connections with fallback, supports chat document attachments, and optimizes button responsiveness & discovery queries', () => {
+    const backend = fs.readFileSync(path.resolve(__dirname, 'nestmateBackend.ts'), 'utf8');
+    const storageRules = fs.readFileSync(path.resolve(__dirname, '../../storage.rules'), 'utf8');
+    const gatewayClient = fs.readFileSync(path.resolve(__dirname, 'discoveryGateway.ts'), 'utf8');
+    expect(engine).toContain('if (/^\\d+$/.test(cleanId))');
+    expect(engine).toContain('function uniqueConnPeerList(rawList, modeIdx)');
+    expect(engine).toContain('function synthesizeConnectionTuple(uid, conn)');
+    expect(engine).toContain('const signature = String(S.city || \'\');');
+    expect(engine).toContain('uploadChatAttachmentBackend(c.id, file)');
+    expect(engine).toContain('accept="image/*,.pdf,.doc,.docx,.txt"');
+    expect(backend).toContain('export async function uploadChatAttachmentBackend');
+    expect(backend).toContain('const roomMessagesCache = new Map');
+    expect(storageRules).toContain('function isChatAttachmentUpload()');
+    expect(storageRules).toContain("pair.get('applicationId', '')");
+    expect(backend).toContain('pollIntervalMs: 600000');
+    expect(gatewayClient).toContain('visibilityState !== \'hidden\'');
+  });
 });

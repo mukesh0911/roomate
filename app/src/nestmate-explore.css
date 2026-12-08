@@ -5232,6 +5232,29 @@ body.pf-open .nm-explore-root .toast,
   margin-bottom: 4px
 }
 
+.nm-explore-root .b2 .chat-file-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.06);
+  color: inherit;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.nm-explore-root .b2.me .chat-file-pill {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+.nm-explore-root .b2.is-pending {
+  opacity: 0.84;
+}
+
 .nm-explore-root .b2 small {
   display: flex;
   align-items: center;

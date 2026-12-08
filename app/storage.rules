@@ -52,10 +52,39 @@ service firebase.storage {
         && consentFresh(firestore.get(/databases/(default)/documents/connections/$(firestore.get(/databases/(default)/documents/acceptedPairs/$(userA + '_' + userB)).data.connectionId)).data);
     }
 
+    function appConsentFresh(application) {
+      let applicant = firestore.get(/databases/(default)/documents/users/$(application.applicantId)).data;
+      let owner = firestore.get(/databases/(default)/documents/users/$(application.ownerId)).data;
+      let decided = application.get('updatedAt', application.get('createdAt', timestamp.value(0)));
+      return decided >= applicant.get('communicationRevokedAt', {}).get(application.ownerId, timestamp.value(0))
+        && decided >= owner.get('communicationRevokedAt', {}).get(application.applicantId, timestamp.value(0));
+    }
+
     function acceptedListingStoragePair(a, b) {
-      return firestore.exists(/databases/(default)/documents/listingPairs/$(a + '_' + b))
-        && firestore.get(/databases/(default)/documents/connections/$(firestore.get(/databases/(default)/documents/listingPairs/$(a + '_' + b)).data.connectionId)).data.status == 'accepted'
-        && consentFresh(firestore.get(/databases/(default)/documents/connections/$(firestore.get(/databases/(default)/documents/listingPairs/$(a + '_' + b)).data.connectionId)).data);
+      let existsPair = firestore.exists(/databases/(default)/documents/listingPairs/$(a + '_' + b));
+      let pair = existsPair ? firestore.get(/databases/(default)/documents/listingPairs/$(a + '_' + b)).data : null;
+      let hasPair = pair != null && pair.get('user1', '') == a && pair.get('user2', '') == b;
+      let connId = hasPair ? pair.get('connectionId', '') : '';
+      let appId = hasPair && connId == '' ? pair.get('applicationId', '') : '';
+      let connDoc = connId != '' && firestore.exists(/databases/(default)/documents/connections/$(connId))
+        ? firestore.get(/databases/(default)/documents/connections/$(connId)).data
+        : null;
+      let appDoc = appId != '' && firestore.exists(/databases/(default)/documents/applications/$(appId))
+        ? firestore.get(/databases/(default)/documents/applications/$(appId)).data
+        : null;
+      return (
+        connDoc != null
+        && connDoc.get('status', '') == 'accepted'
+        && connDoc.get('fromUserId', '') in [a, b]
+        && connDoc.get('toUserId', '') in [a, b]
+        && consentFresh(connDoc)
+      ) || (
+        appDoc != null
+        && appDoc.get('status', '') in ['selected', 'accepted_by_user']
+        && appDoc.get('applicantId', '') in [a, b]
+        && appDoc.get('ownerId', '') in [a, b]
+        && appConsentFresh(appDoc)
+      );
     }
     function canUploadToChat(roomId) {
       let participants = firestore.get(/databases/(default)/documents/chatRooms/$(roomId)).data.participants;
@@ -90,6 +119,18 @@ service firebase.storage {
 
     function isIdentityDocumentUpload() {
       return isImageUpload() || (request.resource != null && request.resource.contentType == 'application/pdf');
+    }
+
+    function isChatAttachmentUpload() {
+      return isImageUpload()
+        || (request.resource != null
+          && request.resource.contentType != null
+          && request.resource.contentType in [
+            'application/pdf',
+            'text/plain',
+            'application/msword',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+          ]);
     }
 
     // ── Identity / Verification Documents ─────────────────────
@@ -162,7 +203,7 @@ service firebase.storage {
     match /chats/{roomId}/{uploaderId}/{fileName} {
       // New attachments are immutable and belong to their actual uploader.
       allow create: if resource == null && isAuthenticated() && request.auth.uid == uploaderId
-        && canUploadToChat(roomId) && isImageUpload() && sizeUnderMb(10);
+        && canUploadToChat(roomId) && isChatAttachmentUpload() && sizeUnderMb(10);
       allow delete: if isAuthenticated() && request.auth.uid == uploaderId
         && canUploadToChat(roomId);
     }

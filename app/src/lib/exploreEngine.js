@@ -16,7 +16,7 @@ import { compressImage } from '@/lib/imageCompressor';
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword, verifyBeforeUpdateEmail } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { readDiscovery } from '@/lib/discoveryGateway';
-import { loadOlderMessagesBackend, fetchOwnApplicationBackend, fetchPersonByIdBackend, fetchPlaceByIdBackend, submitApplicationBackend, updateApplicationStatusBackend, disconnectConnectionBackend, blockUserBackend, unblockUserBackend, uploadChatImageBackend, markConversationReadBackend, uploadProfileAvatarBackend, getOrCreateChatRoomBackend, getVerificationDocumentBlobBackend, submitReportBackend, markNotificationReadBackend, markAllNotificationsReadBackend, fetchBoundedExploreListings, fetchBoundedExploreRoommates, subscribeBoundedListingsHead, subscribeLiveUserChats, subscribeLiveNotifications, subscribeOwnerListings, subscribeUserApplications, subscribeLiveConnections, createNewListingBackend, updateListingStatusBackend, updateListingBackend, deleteListingBackend, updateConnectionStatusBackend, withdrawConnectionRequestBackend, sendConnectionRequestBackend, sendMessageBackend, updateTourProposalStatusBackend, saveUserBookmarkBackend, updateUserProfileBackend, submitManualKycBackend, subscribeUserKycStatus, getSubmittedApplicationRoom, subscribeActiveChatMessages, deterministicChatRoomId, } from '@/lib/nestmateBackend';
+import { loadOlderMessagesBackend, fetchOwnApplicationBackend, fetchPersonByIdBackend, fetchPlaceByIdBackend, submitApplicationBackend, updateApplicationStatusBackend, disconnectConnectionBackend, blockUserBackend, unblockUserBackend, uploadChatAttachmentBackend, uploadChatImageBackend, markConversationReadBackend, uploadProfileAvatarBackend, getOrCreateChatRoomBackend, getVerificationDocumentBlobBackend, submitReportBackend, markNotificationReadBackend, markAllNotificationsReadBackend, fetchBoundedExploreListings, fetchBoundedExploreRoommates, subscribeBoundedListingsHead, subscribeLiveUserChats, subscribeLiveNotifications, subscribeOwnerListings, subscribeUserApplications, subscribeLiveConnections, createNewListingBackend, updateListingStatusBackend, updateListingBackend, deleteListingBackend, updateConnectionStatusBackend, withdrawConnectionRequestBackend, sendConnectionRequestBackend, sendMessageBackend, updateTourProposalStatusBackend, saveUserBookmarkBackend, updateUserProfileBackend, submitManualKycBackend, subscribeUserKycStatus, getSubmittedApplicationRoom, subscribeActiveChatMessages, deterministicChatRoomId, } from '@/lib/nestmateBackend';
 export function mountExploreEngine({ initialNav, location, searchParams, user, profile, openAuthModal, refreshProfile, logout, navigate, onReady }) {
     // Determine initial navigation state from route or search params
     let initialCat = 0;
@@ -147,28 +147,36 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         }
         function getSavedRoomCount() {
             const ids = new Set();
-            if (currentProfile && currentProfile.savedRoomIds) {
-                currentProfile.savedRoomIds.forEach(function (id) { ids.add(id); });
+            if (currentProfile && Array.isArray(currentProfile.savedRoomIds)) {
+                currentProfile.savedRoomIds.forEach(function (id) { if (id) ids.add(id); });
             }
             Object.keys(SV).forEach(function (k) {
-                if (!SV[k]) return;
-                if (!k.startsWith("r")) {
-                    const cleanId = k.startsWith("p") ? k.slice(1) : k;
-                    ids.add(cleanId);
+                if (!SV[k] || k.startsWith("r")) return;
+                const cleanId = k.startsWith("p") ? k.slice(1) : k;
+                if (/^\d+$/.test(cleanId)) {
+                    const idxNum = Number(cleanId);
+                    const resolved = k.startsWith("p") ? (G[idxNum] && G[idxNum][11]) : (D[idxNum] && D[idxNum][12]);
+                    if (resolved) ids.add(resolved);
+                    return;
                 }
+                if (cleanId) ids.add(cleanId);
             });
             return ids.size;
         }
         function getSavedProfileCount() {
             const ids = new Set();
-            if (currentProfile && currentProfile.savedProfileIds) {
-                currentProfile.savedProfileIds.forEach(function (id) { ids.add(id); });
+            if (currentProfile && Array.isArray(currentProfile.savedProfileIds)) {
+                currentProfile.savedProfileIds.forEach(function (id) { if (id) ids.add(id); });
             }
             Object.keys(SV).forEach(function (k) {
-                if (!SV[k]) return;
-                if (k.startsWith("r")) {
-                    ids.add(k.slice(1));
+                if (!SV[k] || !k.startsWith("r")) return;
+                const cleanId = k.slice(1);
+                if (/^\d+$/.test(cleanId)) {
+                    const resolved = RM[Number(cleanId)] && RM[Number(cleanId)][9];
+                    if (resolved) ids.add(resolved);
+                    return;
                 }
+                if (cleanId) ids.add(cleanId);
             });
             return ids.size;
         }
@@ -1116,55 +1124,83 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 scrollTo(0, 0);
                 return;
             }
-            try {
-                const chatId = await getOrCreateChatRoomBackend(hostUid, listingId || undefined);
-                let k = CH.findIndex(function (c) { return c.id === chatId; });
-                if (k < 0) {
-                    CH.unshift({ id: chatId, p: hostUid, ctx: chatCtx, un: 0, m: [], otherName: ownerName || 'Host', authorized: true });
-                    k = 0;
-                }
-                S.cid = k;
-                S.chat = k;
-                S.back = S.nav;
+            const localRel = relationshipState(authUser.uid, hostUid, LIVE_CONNS, (currentProfile && currentProfile.blockedUserIds) || [], CH.map(function (c) { return { id: c.id, participants: (c.raw && c.raw.participants) || [authUser.uid, c.p], authorized: c.authorized === true }; }));
+            if (localRel.state === 'blocked' || localRel.state === 'restricted') {
+                toast('Communication is currently unavailable with this host.');
+                return;
+            }
+            if (localRel.state === 'received') {
+                userPickedInboxBox = true;
+                S.inboxBox = 'requests';
+                S.selectedReqId = localRel.connectionId || null;
                 S.nav = 'messages';
                 const cfo = $("cfo");
                 if (cfo) cfo.classList.remove("o");
                 render();
+                toast('Host already sent a communication request — accept it in Inbox → Requests to chat.');
+                return;
+            }
+            if (localRel.state === 'sent') {
+                toast('Communication request already sent to this host. Chat opens once they accept.');
+                return;
+            }
+            if (localRel.state !== 'accepted') {
+                let matchOpts = {};
+                if (rIdx >= 0 && D[rIdx]) {
+                    const roomFit = calcRoomMatch(D[rIdx]);
+                    if (roomFit && roomFit.total > 0) {
+                        matchOpts = { matchScore: roomFit.total, matchReasons: roomFit.reasons || [] };
+                    }
+                }
+                const tempConnId = 'pending_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                const optRec = { id: tempConnId, fromUserId: authUser.uid, toUserId: hostUid, toUserName: ownerName || 'Host', listingId: listingId || undefined, matchScore: matchOpts.matchScore || 0, status: 'pending' };
+                LIVE_CONNS.sent = (LIVE_CONNS.sent || []).concat([optRec]);
+                CONN_ID_MAP[hostUid] = tempConnId;
+                ub();
+                render();
+                toast('Communication request sent to host! Chat opens once the host accepts.');
+                const reqPromise = sendConnectionRequestBackend(hostUid, listingId || undefined, matchOpts).then(function (realConnId) {
+                    if (disposed) return realConnId;
+                    const resolvedId = realConnId || tempConnId;
+                    if (LIVE_CONNS.sent) {
+                        LIVE_CONNS.sent.forEach(function (c) { if (c && c.id === tempConnId) c.id = resolvedId; });
+                    }
+                    if (CONN_ID_MAP[hostUid] === tempConnId) CONN_ID_MAP[hostUid] = resolvedId;
+                    render();
+                    return resolvedId;
+                }).catch(function (reqErr) {
+                    if (disposed) return;
+                    LIVE_CONNS.sent = (LIVE_CONNS.sent || []).filter(function (c) { return c && c.id !== tempConnId; });
+                    if (CONN_ID_MAP[hostUid] === tempConnId) delete CONN_ID_MAP[hostUid];
+                    ub();
+                    render();
+                    toast((reqErr && reqErr.message) || 'Could not send communication request.');
+                }).finally(function () {
+                    PENDING_CONN_PROMISES.delete(tempConnId);
+                });
+                PENDING_CONN_PROMISES.set(tempConnId, reqPromise);
+                return;
+            }
+            try {
+                const optimisticRoomId = deterministicChatRoomId(authUser.uid, hostUid);
+                let k = CH.findIndex(function (c) { return c.id === optimisticRoomId || c.p === hostUid; });
+                if (k < 0) {
+                    CH.unshift({ id: optimisticRoomId, p: hostUid, ctx: chatCtx, un: 0, m: [], otherName: ownerName || 'Host', authorized: true });
+                    k = 0;
+                }
+                S.cid = k; S.chat = k; S.back = S.nav; S.nav = 'messages';
+                const cfo = $("cfo");
+                if (cfo) cfo.classList.remove("o");
+                render();
                 scrollTo(0, 0);
+                const chatId = await getOrCreateChatRoomBackend(hostUid, listingId || undefined);
+                if (!disposed && chatId && chatId !== optimisticRoomId) {
+                    const existingReal = CH.findIndex(function (c) { return c.id === chatId; });
+                    if (existingReal >= 0) { S.cid = existingReal; S.chat = existingReal; } else if (CH[k]) { CH[k].id = chatId; }
+                    if (S.nav === 'messages') render();
+                }
             } catch (error) {
                 const msg = String((error && error.message) || '');
-                if (msg.includes('Request communication consent')) {
-                    const alreadySent = (LIVE_CONNS.sent || []).some(function (c) { return c && c.toUserId === hostUid && c.status === 'pending'; });
-                    const alreadyReceived = (LIVE_CONNS.received || []).some(function (c) { return c && c.fromUserId === hostUid && c.status === 'pending'; });
-                    if (alreadyReceived) {
-                        userPickedInboxBox = true;
-                        S.inboxBox = 'requests';
-                        S.nav = 'messages';
-                        const cfo = $("cfo");
-                        if (cfo) cfo.classList.remove("o");
-                        render();
-                        toast('Host already sent a communication request — accept it in Inbox → Requests to chat.');
-                        return;
-                    }
-                    if (alreadySent) {
-                        toast('Communication request already sent to this host. Chat opens once they accept.');
-                        return;
-                    }
-                    try {
-                        let matchOpts = {};
-                        if (rIdx >= 0 && D[rIdx]) {
-                            const roomFit = calcRoomMatch(D[rIdx]);
-                            if (roomFit && roomFit.total > 0) {
-                                matchOpts = { matchScore: roomFit.total, matchReasons: roomFit.reasons || [] };
-                            }
-                        }
-                        await sendConnectionRequestBackend(hostUid, listingId || undefined, matchOpts);
-                        toast('Communication request sent to host! Chat opens once the host accepts.');
-                    } catch (reqErr) {
-                        toast((reqErr && reqErr.message) || 'Could not send communication request.');
-                    }
-                    return;
-                }
                 toast(msg || 'Unable to start conversation with host right now.');
             }
         }
@@ -1429,20 +1465,54 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 m.resolvedIntent || null, m.raw || {}
             ];
         }
+        const PERSON_ENSURE_PROMISES = new Map();
+        const PERSON_ENSURE_RETRY_AT = new Map();
+        const PENDING_CONN_PROMISES = new Map();
+        function synthesizeConnectionTuple(uid, conn) {
+            const chatPeer = CH.find(function (c) { return c && c.p === uid; });
+            const isRecv = authUser && conn && conn.toUserId === authUser.uid;
+            const peerName = (conn && (isRecv ? conn.fromUserName : conn.toUserName)) || (chatPeer && chatPeer.otherName) || "NestMate Member";
+            const initials = peerName.trim().split(/\s+/).map(function (w) { return w[0]; }).slice(0, 2).join("").toUpperCase() || "NM";
+            const avatar = (chatPeer && chatPeer.otherAvatar) || "";
+            const verified = (chatPeer && chatPeer.otherVerified) ? 1 : 0;
+            const score = (conn && typeof conn.matchScore === "number" && conn.matchScore > 0) ? Math.round(conn.matchScore) : null;
+            const listingId = (conn && conn.listingId) || "";
+            const roleLabel = listingId ? "Room connection" : "Connection";
+            const tuple = [initials, peerName, roleLabel, (currentProfile && currentProfile.city) || "", "Flexible", (conn && conn.moveIn) || "Flexible", verified, score, [], uid, avatar, "Any", roleLabel, listingId, listingId ? "live_in_host" : "team_up", [], null, { uid: uid, _connStub: true }];
+            tuple._connStub = true;
+            return tuple;
+        }
         async function ensurePerson(uid) {
-            let index = RM.findIndex(function (m) { return m && m[9] === uid; });
-            if (index >= 0)
-                return index;
-            const person = await fetchPersonByIdBackend(uid);
-            if (disposed)
-                return -1;
-            index = RM.findIndex(function (m) { return m && m[9] === uid; });
-            if (index >= 0)
-                return index;
-            index = RM.length;
-            RM.push(mapRoommateToTuple(person));
-            RX.push([person.diet || "", person.smoking || "", person.sleep || "", person.guests || "", person.cleanliness || "", person.bio || ""]);
-            return index;
+            if (!uid) return -1;
+            let index = RM.findIndex(function (m) { return m && m[9] === uid && !m._connStub; });
+            if (index >= 0) return index;
+            const retryAt = PERSON_ENSURE_RETRY_AT.get(uid) || 0;
+            if (retryAt > Date.now()) {
+                return RM.findIndex(function (m) { return m && m[9] === uid; });
+            }
+            if (PERSON_ENSURE_PROMISES.has(uid)) return PERSON_ENSURE_PROMISES.get(uid);
+            const req = fetchPersonByIdBackend(uid).then(function (person) {
+                if (disposed || !person) return -1;
+                const mapped = mapRoommateToTuple(person);
+                const rxRow = [person.diet || "", person.smoking || "", person.sleep || "", person.guests || "", person.cleanliness || "", person.bio || ""];
+                const existingIdx = RM.findIndex(function (m) { return m && m[9] === uid; });
+                if (existingIdx >= 0) {
+                    RM[existingIdx] = mapped;
+                    RX[existingIdx] = rxRow;
+                    return existingIdx;
+                }
+                const newIdx = RM.length;
+                RM.push(mapped);
+                RX.push(rxRow);
+                return newIdx;
+            }).catch(function () {
+                PERSON_ENSURE_RETRY_AT.set(uid, Date.now() + 30000);
+                return RM.findIndex(function (m) { return m && m[9] === uid; });
+            }).finally(function () {
+                PERSON_ENSURE_PROMISES.delete(uid);
+            });
+            PERSON_ENSURE_PROMISES.set(uid, req);
+            return req;
         }
         async function openPersonByUid(uid, origin) {
             try {
@@ -2697,10 +2767,27 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             if (N == "saved")
                 sub = chips(["Saved rooms", "Saved roommates"]);
+            function uniqueConnPeerList(rawList, modeIdx) {
+                const seen = new Set();
+                const out = [];
+                (rawList || []).forEach(function (c) {
+                    if (!c) return;
+                    const pUid = modeIdx == 0
+                        ? (c.fromUserId === (authUser ? authUser.uid : "") ? c.toUserId : c.fromUserId)
+                        : (modeIdx == 1 ? (c.fromUserId || c.senderId) : (c.toUserId || c.recipientId));
+                    if (!pUid || seen.has(pUid)) return;
+                    seen.add(pUid);
+                    out.push({ uid: pUid, conn: c });
+                });
+                return out;
+            }
             if (N == "connections") {
-                const accCount = (LIVE_CONNS.accepted || []).filter(function (c) { return !c.listingId; }).length;
-                const recvCount = (LIVE_CONNS.received || []).length;
-                const sentCount = (LIVE_CONNS.sent || []).length;
+                const accPeers = uniqueConnPeerList(LIVE_CONNS.accepted || [], 0);
+                const recvPeers = uniqueConnPeerList(LIVE_CONNS.received || [], 1);
+                const sentPeers = uniqueConnPeerList(LIVE_CONNS.sent || [], 2);
+                const accCount = accPeers.length;
+                const recvCount = recvPeers.length;
+                const sentCount = sentPeers.length;
                 const appCount = (SEEKER_APPS || []).filter(function (a) { return a && a.status !== 'withdrawn' && a.status !== 'declined_by_applicant'; }).length;
                 sub = chips([
                     "Accepted" + (accCount ? " (" + accCount + ")" : ""),
@@ -2726,25 +2813,29 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         ix = [];
                     } else {
                         md = ["acc", "recv", "sent"][S.sub] || "acc";
-                        const connList = S.sub == 0 ? (LIVE_CONNS.accepted || []).filter(function (c) { return !c.listingId; }) : S.sub == 1 ? (LIVE_CONNS.received || []) : (LIVE_CONNS.sent || []);
-                        const connUids = connList.map(function (c) {
-                            return S.sub == 0
-                                ? (c.fromUserId === (authUser ? authUser.uid : '') ? c.toUserId : c.fromUserId)
-                                : S.sub == 1 ? c.fromUserId : c.toUserId;
-                        }).filter(Boolean);
-                        if (connUids.some(function (u) { return String(u).startsWith("demo_"); }) && !RM.some(function (m) { return m && String(m[9]).startsWith("demo_"); })) {
-                            loadDevSampleRoommates(true);
-                        }
+                        const peerEntries = uniqueConnPeerList(S.sub == 0 ? (LIVE_CONNS.accepted || []) : S.sub == 1 ? (LIVE_CONNS.received || []) : (LIVE_CONNS.sent || []), S.sub);
+                        const missingToFetch = [];
                         const foundIndices = [];
-                        connUids.forEach(function (pUid) {
-                            for (let rIdx = 0; rIdx < RM.length; rIdx++) {
-                                if (RM[rIdx] && RM[rIdx][9] === pUid) {
-                                    if (foundIndices.indexOf(rIdx) < 0)
-                                        foundIndices.push(rIdx);
-                                    break;
+                        peerEntries.forEach(function (entry) {
+                            const pUid = entry.uid;
+                            let rIdx = RM.findIndex(function (m) { return m && m[9] === pUid; });
+                            if (rIdx < 0) {
+                                rIdx = RM.length;
+                                RM.push(synthesizeConnectionTuple(pUid, entry.conn));
+                                RX.push(["", "", "", "", "", (entry.conn && entry.conn.note) || ""]);
+                                if (!String(pUid).startsWith("demo_") && !PERSON_ENSURE_PROMISES.has(pUid) && ((PERSON_ENSURE_RETRY_AT.get(pUid) || 0) <= Date.now())) {
+                                    missingToFetch.push(pUid);
                                 }
+                            } else if (RM[rIdx]._connStub && !String(pUid).startsWith("demo_") && !PERSON_ENSURE_PROMISES.has(pUid) && ((PERSON_ENSURE_RETRY_AT.get(pUid) || 0) <= Date.now())) {
+                                missingToFetch.push(pUid);
                             }
+                            if (foundIndices.indexOf(rIdx) < 0) foundIndices.push(rIdx);
                         });
+                        if (missingToFetch.length) {
+                            Promise.allSettled(missingToFetch.map(ensurePerson)).then(function () {
+                                if (!disposed && S.nav === "connections") render();
+                            });
+                        }
                         ix = foundIndices;
                     }
                 }
@@ -3637,7 +3728,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     return;
                 }
                 nextSaved = isProfile ? !isProfileSaved(RM[index], index) : isPg ? !isPgSaved(G[index], index) : !isRoomSaved(D[index], index);
-                SV[id] = nextSaved;
+                delete SV[id];
                 if (recordId) {
                     if (isProfile) {
                         SV["r" + recordId] = nextSaved;
@@ -3664,7 +3755,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
 
                 saveUserBookmarkBackend(recordId, !isProfile, nextSaved).catch(function (error) {
                     const revertSaved = !nextSaved;
-                    SV[id] = revertSaved;
+                    delete SV[id];
                     if (recordId) {
                         if (isProfile) {
                             SV["r" + recordId] = revertSaved;
@@ -3753,7 +3844,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     return;
                 }
                 nextSaved = isProfile ? !isProfileSaved(RM[index], index) : isPg ? !isPgSaved(G[index], index) : !isRoomSaved(D[index], index);
-                SV[q2] = nextSaved;
+                delete SV[q2];
                 if (recordId) {
                     if (isProfile) {
                         SV["r" + recordId] = nextSaved;
@@ -3778,7 +3869,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
 
                 saveUserBookmarkBackend(recordId, !isProfile, nextSaved).catch(function (error) {
                     const revertSaved = !nextSaved;
-                    SV[q2] = revertSaved;
+                    delete SV[q2];
                     if (recordId) {
                         if (isProfile) {
                             SV["r" + recordId] = revertSaved;
@@ -5666,10 +5757,16 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     const isNextSameSender = nextM && nextM[0] === m[0] && nextM[7] !== "application_card" && nextM[7] !== "system_event" && nextM[0] !== "sys";
                     const isGroupLast = !isNextSameSender;
                     const groupCls = isGroupLast ? " group-last" : " group-middle";
-                    const tickHtml = m[0] === "me" ? '<span class="b2-tick">✓✓</span>' : '';
-                    h += '<div class="b2' + (m[0] == "me" ? " me" : "") + groupCls + '">' +
+                    const isOptPending = Boolean(m[9]);
+                    const tickHtml = m[0] === "me" ? (isOptPending ? '<span class="b2-tick is-sending">⏳</span>' : '<span class="b2-tick">✓✓</span>') : '';
+                    const filePayload = (m[7] === "file" && m[8] && m[8].fileUrl) ? m[8] : null;
+                    const fileChipHtml = filePayload
+                        ? '<a class="chat-file-pill" href="' + esc(filePayload.fileUrl) + '" download="' + esc(filePayload.fileName || "attachment") + '" target="_blank" rel="noopener noreferrer"><span>📎</span><span>' + esc(filePayload.fileName || m[1] || "Attachment") + '</span></a>'
+                        : '';
+                    h += '<div class="b2' + (m[0] == "me" ? " me" : "") + (isOptPending ? " is-pending" : "") + groupCls + '">' +
                         (m[2] ? '<img src="' + esc(m[2]) + '" alt="">' : '') +
-                        (m[1] ? esc(m[1]) : '') +
+                        fileChipHtml +
+                        (!fileChipHtml && m[1] ? esc(m[1]) : '') +
                         (isGroupLast ? '<small>' + esc(m[4]) + (tickHtml ? ' ' + tickHtml : '') + '</small>' : '') +
                         '</div>';
                 }
@@ -5736,7 +5833,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
 
             return h + '<div class="cp2">' +
-                '<label for="cfile" class="at" title="Attach photo" role="button"><span class="vh">Attach photo</span><input type="file" id="cfile" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none">' + IS.clip + '</label>' +
+                '<label for="cfile" class="at" title="Attach file" role="button"><span class="vh">Attach file</span><input type="file" id="cfile" accept="image/*,.pdf,.doc,.docx,.txt" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none">' + IS.clip + '</label>' +
                 '<textarea id="cin" rows="1" placeholder="Write a message..." autocomplete="off">' + esc(CHAT_DRAFTS.get(c.id) || '') + '</textarea>' +
                 '<button class="sd" data-snd="1" id="csd" ' + (!String(CHAT_DRAFTS.get(c.id) || '').trim() || CHAT_SENDS.has(c.id) ? 'disabled' : '') + ' aria-label="Send">' + IS.snd + '</button>' +
                 '</div>';
@@ -5877,13 +5974,36 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 }
                 if (!c.pendingMessage || c.pendingMessage.text !== t || c.pendingMessage.image !== img)
                     c.pendingMessage = { id: crypto.randomUUID(), text: t, image: img };
-                await sendMessageBackend(c.id, t || "", img || "", c.pendingMessage.id);
+                const msgId = c.pendingMessage.id;
+                const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                c.m = Array.isArray(c.m) ? c.m : [];
+                const optBubble = ["me", t || (img ? "Photo" : ""), "", "Today", nowTime, msgId, Date.now(), "text", null, true];
+                if (!c.m.some(function (x) { return x && x[5] === msgId; })) {
+                    c.m.push(optBubble);
+                }
+                c.lastMessageText = t || "Photo";
+                c.lastMessageAtMs = Date.now();
+                const savedDraft = CHAT_DRAFTS.get(c.id) || "";
+                CHAT_DRAFTS.delete(c.id);
+                if (!disposed && CH[S.cid]?.id === c.id && $('cin')) $('cin').value = "";
+                rth();
+                await sendMessageBackend(c.id, t || "", img || "", msgId);
+                if (Array.isArray(c.m)) {
+                    c.m.forEach(function (x) { if (x && x[5] === msgId) x[9] = false; });
+                }
                 delete c.pendingMessage;
                 const current = CH.find(function (room) { return room.id === c.id; }); if (current) delete current.pendingMessage;
-                if (String(CHAT_DRAFTS.get(c.id) || '').trim() === String(t || '').trim()) CHAT_DRAFTS.delete(c.id);
-                if (!disposed && CH[S.cid]?.id === c.id && $('cin')) $('cin').value = CHAT_DRAFTS.get(c.id) || '';
+                if (!disposed && S.nav === "messages" && CH[S.cid]?.id === c.id) rth();
             }
             catch (error) {
+                if (c.pendingMessage) {
+                    c.m = (c.m || []).filter(function (x) { return !x || x[5] !== c.pendingMessage.id; });
+                }
+                if (t && !CHAT_DRAFTS.has(c.id)) {
+                    CHAT_DRAFTS.set(c.id, t);
+                    if (!disposed && CH[S.cid]?.id === c.id && $('cin') && !$('cin').value) $('cin').value = t;
+                }
+                if (!disposed && S.nav === "messages" && CH[S.cid]?.id === c.id) rth();
                 if (!disposed) toast(error.message || "Message was not sent. Please try again.");
             }
             finally {
@@ -5915,59 +6035,71 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         async function runInboxAppDecision(appId, nextStatus, reason, btn) {
             if (!appId) return;
             if (btn) btn.disabled = true;
-            try {
-                const isDemo = String(appId).startsWith("demo_");
-                if (!isDemo) await updateApplicationStatusBackend(appId, nextStatus, reason);
-                const submittedMeta = isDemo ? null : getSubmittedApplicationRoom(appId);
-                const room = CH.find(function (c) { return c && (c.latestApplicationId === appId || (submittedMeta && submittedMeta.roomId && c.id === submittedMeta.roomId)); }) || CH[S.cid];
-                const nextUnlocked = nextStatus === "selected";
-                const nextClosed = nextStatus === "rejected" || nextStatus === "withdrawn" || nextStatus === "declined_by_applicant";
-                const nextBox = nextUnlocked ? "chats" : nextClosed ? "closed" : "requests";
-                if (room) {
-                    room.latestApplicationStatus = nextStatus;
-                    if (nextUnlocked) { room.unlocked = true; room.authorized = true; }
-                    else if (nextClosed) { room.unlocked = false; room.authorized = false; }
-                    if (reason) room.decisionReason = reason;
-                    if (authUser) {
-                        room.inboxBucketByUser = room.inboxBucketByUser || {};
-                        room.inboxBucketByUser[authUser.uid] = nextBox;
-                    }
-                    if (Array.isArray(room.m)) {
-                        room.m.forEach(function (msg) {
-                            if (msg && msg[7] === "application_card" && msg[8] && (!msg[8].applicationId || msg[8].applicationId === appId)) {
-                                msg[8].status = nextStatus;
-                            }
-                        });
-                        if (isDemo) {
-                            const sysText = nextStatus === "selected" ? "Application accepted! You can now chat directly."
-                                : nextStatus === "shortlisted" ? "Applicant was shortlisted."
-                                    : nextStatus === "rejected" ? ("Application declined" + (reason ? ": " + reason : "."))
-                                        : nextStatus === "withdrawn" ? "Application was withdrawn."
-                                            : "Move-in offer declined by applicant.";
-                            room.m.push(["sys", sysText, "", "Today", new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), "demo_sys_" + Date.now(), Date.now(), "system_event", { applicationId: appId, status: nextStatus, text: sysText }]);
+            const isDemo = String(appId).startsWith("demo_");
+            const submittedMeta = isDemo ? null : getSubmittedApplicationRoom(appId);
+            const room = CH.find(function (c) { return c && (c.latestApplicationId === appId || (submittedMeta && submittedMeta.roomId && c.id === submittedMeta.roomId)); }) || CH[S.cid];
+            const prevSnapshot = {
+                roomStatus: room ? room.latestApplicationStatus : undefined,
+                roomUnlocked: room ? room.unlocked : undefined,
+                roomAuth: room ? room.authorized : undefined,
+                roomReason: room ? room.decisionReason : undefined,
+                roomBucket: (room && authUser && room.inboxBucketByUser) ? room.inboxBucketByUser[authUser.uid] : undefined,
+                inboxBox: S.inboxBox,
+                userPicked: userPickedInboxBox,
+            };
+            const sa = (SEEKER_APPS || []).find(function (a) { return a && a.id === appId; });
+            const prevSaStatus = sa ? sa.status : undefined;
+            const nextUnlocked = nextStatus === "selected";
+            const nextClosed = nextStatus === "rejected" || nextStatus === "withdrawn" || nextStatus === "declined_by_applicant";
+            const nextBox = nextUnlocked ? "chats" : nextClosed ? "closed" : "requests";
+            if (room) {
+                room.latestApplicationStatus = nextStatus;
+                if (nextUnlocked) { room.unlocked = true; room.authorized = true; }
+                else if (nextClosed) { room.unlocked = false; room.authorized = false; }
+                if (reason) room.decisionReason = reason;
+                if (authUser) {
+                    room.inboxBucketByUser = room.inboxBucketByUser || {};
+                    room.inboxBucketByUser[authUser.uid] = nextBox;
+                }
+                if (Array.isArray(room.m)) {
+                    room.m.forEach(function (msg) {
+                        if (msg && msg[7] === "application_card" && msg[8] && (!msg[8].applicationId || msg[8].applicationId === appId)) {
+                            msg[8].status = nextStatus;
                         }
+                    });
+                    if (isDemo) {
+                        const sysText = nextStatus === "selected" ? "Application accepted! You can now chat directly."
+                            : nextStatus === "shortlisted" ? "Applicant was shortlisted."
+                                : nextStatus === "rejected" ? ("Application declined" + (reason ? ": " + reason : "."))
+                                    : nextStatus === "withdrawn" ? "Application was withdrawn."
+                                        : "Move-in offer declined by applicant.";
+                        room.m.push(["sys", sysText, "", "Today", new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), "demo_sys_" + Date.now(), Date.now(), "system_event", { applicationId: appId, status: nextStatus, text: sysText }]);
                     }
                 }
-                const sa = (SEEKER_APPS || []).find(function (a) { return a && a.id === appId; });
-                if (sa) {
-                    sa.status = nextStatus;
-                    if (reason) sa.decisionReason = reason;
-                }
-                declinePickerAppId = null;
-                userPickedInboxBox = true;
-                S.inboxBox = nextBox === "chats" ? "" : nextBox;
-                ub();
-                render();
-                const toastMap = {
-                    shortlisted: "Applicant shortlisted",
-                    selected: "Application accepted! Chat unlocked.",
-                    rejected: "Application declined",
-                    withdrawn: "Application withdrawn",
-                    declined_by_applicant: "Offer declined"
-                };
-                toast(toastMap[nextStatus] || "Application updated");
+            }
+            if (sa) { sa.status = nextStatus; if (reason) sa.decisionReason = reason; }
+            declinePickerAppId = null;
+            userPickedInboxBox = true;
+            S.inboxBox = nextBox === "chats" ? "" : nextBox;
+            ub();
+            render();
+            const toastMap = { shortlisted: "Applicant shortlisted", selected: "Application accepted! Chat unlocked.", rejected: "Application declined", withdrawn: "Application withdrawn", declined_by_applicant: "Offer declined" };
+            toast(toastMap[nextStatus] || "Application updated");
+            try {
+                if (!isDemo) await updateApplicationStatusBackend(appId, nextStatus, reason);
             } catch (error) {
-                if (!disposed) toast(error && error.message ? error.message : "Could not update application.");
+                if (room) {
+                    room.latestApplicationStatus = prevSnapshot.roomStatus;
+                    room.unlocked = prevSnapshot.roomUnlocked;
+                    room.authorized = prevSnapshot.roomAuth;
+                    room.decisionReason = prevSnapshot.roomReason;
+                    if (authUser && room.inboxBucketByUser) room.inboxBucketByUser[authUser.uid] = prevSnapshot.roomBucket;
+                    if (Array.isArray(room.m)) room.m.forEach(function (msg) { if (msg && msg[7] === "application_card" && msg[8] && (!msg[8].applicationId || msg[8].applicationId === appId)) msg[8].status = prevSnapshot.roomStatus; });
+                }
+                if (sa) sa.status = prevSaStatus;
+                S.inboxBox = prevSnapshot.inboxBox;
+                userPickedInboxBox = prevSnapshot.userPicked;
+                if (!disposed) { ub(); render(); toast(error && error.message ? error.message : "Could not update application."); }
             } finally {
                 if (btn) btn.disabled = false;
             }
@@ -6154,27 +6286,31 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     return;
                 }
                 b.disabled = true;
+                const prevRecv = (LIVE_CONNS.received || []).slice();
+                const prevSent = (LIVE_CONNS.sent || []).slice();
+                const prevAcc = (LIVE_CONNS.accepted || []).slice();
+                LIVE_CONNS.received = prevRecv.filter(function (c) { return c.id !== connId; });
+                LIVE_CONNS.sent = prevSent.filter(function (c) { return c.id !== connId; });
+                if (act === "accepted") {
+                    const origConn = prevRecv.find(function (c) { return c && c.id === connId; }) || {};
+                    LIVE_CONNS.accepted = prevAcc.filter(function (c) { return c.id !== connId; }).concat([{ ...origConn, id: connId, fromUserId: origConn.fromUserId || peerUid, toUserId: authUser ? authUser.uid : "", status: "accepted" }]);
+                    ub();
+                    const roomId = authUser && peerUid ? deterministicChatRoomId(authUser.uid, peerUid) : "";
+                    if (roomId) openInboxThread({ roomId: roomId, peerUid: peerUid, unlocked: true, inboxBox: "chats" }); else render();
+                    toast("Connection accepted! Chat unlocked.");
+                } else {
+                    ub(); render();
+                    toast(act === "withdrawn" ? "Request withdrawn" : "Request declined");
+                }
                 const connReqPromise = act === "withdrawn"
                     ? withdrawConnectionRequestBackend(connId)
                     : updateConnectionStatusBackend(connId, act);
-                connReqPromise.then(function (res) {
-                    LIVE_CONNS.received = (LIVE_CONNS.received || []).filter(function (c) { return c.id !== connId; });
-                    if (act === "accepted") {
-                        LIVE_CONNS.accepted = (LIVE_CONNS.accepted || []).filter(function (c) { return c.id !== connId; }).concat([{ id: connId, fromUserId: peerUid, toUserId: authUser ? authUser.uid : "", status: "accepted" }]);
-                        ub();
-                        const roomId = (res && res.roomId) || (authUser && peerUid ? deterministicChatRoomId(authUser.uid, peerUid) : "");
-                        if (roomId) {
-                            openInboxThread({ roomId: roomId, peerUid: peerUid, unlocked: true, inboxBox: "chats" });
-                        } else {
-                            render();
-                        }
-                        toast("Connection accepted! Chat unlocked.");
-                    } else {
-                        LIVE_CONNS.sent = (LIVE_CONNS.sent || []).filter(function (c) { return c.id !== connId; });
-                        ub(); render();
-                        toast(act === "withdrawn" ? "Request withdrawn" : "Request declined");
-                    }
-                }).catch(function (error) { toast(error.message || "Could not update request."); }).finally(function () { b.disabled = false; });
+                connReqPromise.catch(function (error) {
+                    LIVE_CONNS.received = prevRecv;
+                    LIVE_CONNS.sent = prevSent;
+                    LIVE_CONNS.accepted = prevAcc;
+                    if (!disposed) { ub(); render(); toast(error.message || "Could not update request."); }
+                }).finally(function () { b.disabled = false; });
             }
             else if (d.cfl !== undefined) {
                 S.cf = +d.cfl;
@@ -6273,7 +6409,14 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     return;
                 }
                 b.disabled = true;
-                updateConnectionStatusBackend(connectionId, d.na == "Accepted" ? "accepted" : "rejected").then(function () { if (n2) n2.done = d.na; render(); toast(d.na == "Accepted" ? "Connection accepted" : "Request declined"); }).catch(function (error) { toast(error.message || "Could not update request."); }).finally(function () { b.disabled = false; });
+                const prevDone = n2 ? n2.done : undefined;
+                if (n2) n2.done = d.na;
+                render();
+                toast(d.na == "Accepted" ? "Connection accepted" : "Request declined");
+                updateConnectionStatusBackend(connectionId, d.na == "Accepted" ? "accepted" : "rejected").catch(function (error) {
+                    if (n2) n2.done = prevDone;
+                    if (!disposed) { render(); toast(error.message || "Could not update request."); }
+                }).finally(function () { b.disabled = false; });
             }
         });
         addDocListener("input", function (e) {
@@ -6294,9 +6437,39 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const file = e.target.files[0];
                 e.target.value = "";
                 const c = CH[S.cid];
-                if (!c)
+                if (!c || !c.id) return;
+                if (!isThreadUnlocked(c)) {
+                    toast("Accept this application or connection request to attach files.");
                     return;
-                uploadChatImageBackend(c.id, file).then(function (path) { return snd("", path); }).catch(function (error) { toast(error.message || "Upload failed"); });
+                }
+                const tempId = crypto.randomUUID();
+                const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const isImgPreview = String(file.type || "").toLowerCase().startsWith("image/") || /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(file.name || "");
+                const previewUrl = isImgPreview && typeof URL !== "undefined" && URL.createObjectURL ? URL.createObjectURL(file) : "";
+                c.m = Array.isArray(c.m) ? c.m : [];
+                c.m.push(["me", isImgPreview ? "" : ("Uploading " + (file.name || "file") + "…"), previewUrl, "Today", nowTime, tempId, Date.now(), isImgPreview ? "text" : "file", isImgPreview ? null : { fileName: file.name || "Attachment", fileUrl: "" }, true]);
+                rth();
+                uploadChatAttachmentBackend(c.id, file).then(function (uploaded) {
+                    if (c.id && c.id.startsWith("demo_chat_")) {
+                        if (Array.isArray(c.m)) c.m.forEach(function (x) { if (x && x[5] === tempId) { x[9] = false; x[1] = uploaded.isImage ? "Attached photo" : uploaded.fileName; } });
+                        rth();
+                        return;
+                    }
+                    const msgText = uploaded.isImage ? "" : uploaded.fileName;
+                    const msgKind = uploaded.isImage ? "text" : "file";
+                    const msgPayload = uploaded.isImage ? null : { fileName: uploaded.fileName, fileType: uploaded.fileType, fileSize: uploaded.fileSize };
+                    return sendMessageBackend(c.id, msgText, uploaded.path, tempId, msgKind, msgPayload).then(function () {
+                        if (Array.isArray(c.m)) {
+                            c.m.forEach(function (x) { if (x && x[5] === tempId) { x[9] = false; if (!uploaded.isImage) x[1] = uploaded.fileName; } });
+                        }
+                        if (!disposed && S.nav === "messages" && CH[S.cid]?.id === c.id) rth();
+                    });
+                }).catch(function (error) {
+                    c.m = (c.m || []).filter(function (x) { return !x || x[5] !== tempId; });
+                    if (previewUrl && typeof URL !== "undefined" && URL.revokeObjectURL) try { URL.revokeObjectURL(previewUrl); } catch (_) {}
+                    if (!disposed && S.nav === "messages") rth();
+                    toast((error && error.message) || "Upload failed. Check permissions or file size.");
+                });
             }
         });
         function cl2(o) { return JSON.parse(JSON.stringify(o)); }
@@ -9043,15 +9216,27 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     return;
                 }
                 const rIdx = d.rIdx !== undefined ? +d.rIdx : -1;
-                withdrawConnectionRequestBackend(connId).then(function () {
-                    if (rIdx > -1)
-                        CN[rIdx] = false;
-                    toast("Connection request withdrawn");
-                }).catch(function (err) {
+                const prevSent = (LIVE_CONNS.sent || []).slice();
+                const removedEntry = prevSent.find(function (c) { return c && c.id === connId; });
+                LIVE_CONNS.sent = prevSent.filter(function (c) { return c && c.id !== connId; });
+                if (rIdx > -1) CN[rIdx] = false;
+                ub();
+                render();
+                toast("Connection request withdrawn");
+                (async function () {
+                    let resolvedId = connId;
+                    if (String(resolvedId).startsWith("pending_") && PENDING_CONN_PROMISES.has(resolvedId)) {
+                        resolvedId = await PENDING_CONN_PROMISES.get(resolvedId);
+                    }
+                    if (!resolvedId || String(resolvedId).startsWith("pending_")) return;
+                    await withdrawConnectionRequestBackend(resolvedId);
+                })().catch(function (err) {
+                    if (removedEntry) LIVE_CONNS.sent = (LIVE_CONNS.sent || []).concat([removedEntry]);
+                    if (rIdx > -1) CN[rIdx] = true;
+                    if (!disposed) { ub(); render(); }
                     console.warn("Withdraw note:", err);
                     toast("Could not withdraw request. Try again.");
                 });
-                render();
                 return;
             }
             else if (d.connAct !== undefined) {
@@ -9265,25 +9450,41 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (typeof targetPerson[7] === 'number' && targetPerson[7] > 0) {
                     matchOpts.matchScore = targetPerson[7];
                 }
-                CONNECTION_BUSY[targetUid] = true;
+                const tempConnId = 'pending_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                const optSentRec = {
+                    id: tempConnId,
+                    fromUserId: authUser.uid,
+                    toUserId: targetUid,
+                    toUserName: personName,
+                    listingId: targetListingId || undefined,
+                    matchScore: matchOpts.matchScore || 0,
+                    status: 'pending'
+                };
+                LIVE_CONNS.sent = (LIVE_CONNS.sent || []).filter(function (c) { return c && c.toUserId !== targetUid; });
+                LIVE_CONNS.sent.push(optSentRec);
+                CN[i] = true;
+                CONN_ID_MAP[targetUid] = tempConnId;
+                ub();
                 render();
-                sendConnectionRequestBackend(targetUid, targetListingId || undefined, matchOpts).then(function (connId) {
-                    LIVE_CONNS.sent = (LIVE_CONNS.sent || []).filter(function (c) { return c && c.toUserId !== targetUid; });
-                    LIVE_CONNS.sent.push({
-                        id: connId || ('pending_' + Date.now()),
-                        fromUserId: authUser.uid,
-                        toUserId: targetUid,
-                        listingId: targetListingId || undefined,
-                        matchScore: matchOpts.matchScore || 0,
-                        status: 'pending'
-                    });
-                    toast(isHostRow ? 'Connection request sent! Chat opens once accepted.' : 'Team-up request sent! Chat opens once accepted.');
+                toast(isHostRow ? 'Connection request sent! Chat opens once accepted.' : 'Team-up request sent! Chat opens once accepted.');
+                const sendProm = sendConnectionRequestBackend(targetUid, targetListingId || undefined, matchOpts).then(function (connId) {
+                    const realId = connId || tempConnId;
+                    if (LIVE_CONNS.sent) {
+                        LIVE_CONNS.sent.forEach(function (c) { if (c && c.id === tempConnId) c.id = realId; });
+                    }
+                    if (CONN_ID_MAP[targetUid] === tempConnId) CONN_ID_MAP[targetUid] = realId;
+                    if (!disposed) render();
+                    return realId;
                 }).catch(function (reqErr) {
+                    LIVE_CONNS.sent = (LIVE_CONNS.sent || []).filter(function (c) { return c && c.id !== tempConnId; });
+                    CN[i] = false;
+                    if (CONN_ID_MAP[targetUid] === tempConnId) delete CONN_ID_MAP[targetUid];
+                    if (!disposed) { ub(); render(); }
                     toast((reqErr && reqErr.message) || 'Could not send request.');
                 }).finally(function () {
-                    delete CONNECTION_BUSY[targetUid];
-                    if (!disposed) render();
+                    PENDING_CONN_PROMISES.delete(tempConnId);
                 });
+                PENDING_CONN_PROMISES.set(tempConnId, sendProm);
                 return;
             }
             else if (d.ub) {
@@ -9793,16 +9994,16 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             searchParams = new URLSearchParams(window.location.search);
         }
-        let lastQuerySignature = '', queryRefreshTimer;
+        let lastQuerySignature = null, queryRefreshTimer;
         cleanupFns.push(function () { clearTimeout(queryRefreshTimer); });
         const origRender = render;
         render = function (...args) {
             if (disposed) return;
             origRender.apply(this, args);
             if (S.nav === 'explore') {
-                const signature = JSON.stringify([S.cat, S.city, S.q, S.min, S.max, S.move, S.types, S.propertyType, S.furn, S.ver, S.gender]);
+                const signature = String(S.city || '');
                 if (signature !== lastQuerySignature) {
-                    const hadQuery = !!lastQuerySignature;
+                    const hadQuery = lastQuerySignature !== null;
                     lastQuerySignature = signature;
                     clearTimeout(queryRefreshTimer);
                     if (hadQuery) queryRefreshTimer = setTimeout(function () {
@@ -9883,8 +10084,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 // Permission state does not depend on loading display profiles.
                 ub();
                 if (['messages', 'connections', 'roommate', 'room', 'pg', 'explore', 'saved'].includes(S.nav)) render();
-                const people = [...liveConns.accepted, ...liveConns.received, ...liveConns.sent].map(function (c) { return c.fromUserId === authUser.uid ? c.toUserId : c.fromUserId; });
-                await Promise.allSettled(Array.from(new Set(people)).map(ensurePerson));
+                const people = [...liveConns.accepted, ...liveConns.received, ...liveConns.sent].map(function (c) { return c.fromUserId === authUser.uid ? c.toUserId : c.fromUserId; }).filter(Boolean);
+                const missingPeople = Array.from(new Set(people)).filter(function (uid) { return !RM.some(function (m) { return m && m[9] === uid && !m._connStub; }); });
+                if (missingPeople.length) await Promise.allSettled(missingPeople.map(ensurePerson));
                 if (disposed || version !== connectionVersion)
                     return;
                 LIVE_CONNS = liveConns || { accepted: [], received: [], sent: [], restricted: [] };

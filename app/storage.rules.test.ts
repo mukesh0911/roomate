@@ -171,10 +171,36 @@ d('Firebase Storage security rules (emulator)', () => {
         await assertSucceeds(
             uploadBytes(ref(aliceStorage(), `chats/room-1/${ALICE}/photo.png`), PNG_BYTES, { contentType: 'image/png' })
         );
+        await assertSucceeds(
+            uploadBytes(ref(aliceStorage(), `chats/room-1/${ALICE}/lease.pdf`), new Uint8Array([0x25, 0x50, 0x44, 0x46]), { contentType: 'application/pdf' })
+        );
         await assertSucceeds(getBytes(ref(aliceStorage(), `chats/room-1/${ALICE}/photo.png`)));
         await assertFails(getBytes(ref(malloryStorage(), `chats/room-1/${ALICE}/photo.png`)));
         await assertFails(
             uploadBytes(ref(malloryStorage(), `chats/room-1/${MALLORY}/evil.png`), PNG_BYTES, { contentType: 'image/png' })
+        );
+    });
+
+    it('application-unlocked chat participant CAN upload attachments via listingPairs applicationId', async () => {
+        await env.withSecurityRulesDisabled(async ctx => {
+            const db = ctx.firestore() as unknown as Firestore;
+            await setDoc(doc(db, 'users', 'carol-1'), { name: 'Carol', status: 'active' });
+            await setDoc(doc(db, 'chatRooms', 'room-app-1'), { participants: [ALICE, 'carol-1'] });
+            await setDoc(doc(db, 'applications', 'app-1'), {
+                applicantId: 'carol-1',
+                ownerId: ALICE,
+                listingId: 'listing-1',
+                status: 'selected',
+            });
+            await setDoc(doc(db, 'listingPairs', `${ALICE}_carol-1`), {
+                user1: ALICE,
+                user2: 'carol-1',
+                listingId: 'listing-1',
+                applicationId: 'app-1',
+            });
+        });
+        await assertSucceeds(
+            uploadBytes(ref(aliceStorage(), `chats/room-app-1/${ALICE}/doc.pdf`), new Uint8Array([0x25, 0x50, 0x44, 0x46]), { contentType: 'application/pdf' })
         );
     });
 });
