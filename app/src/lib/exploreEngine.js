@@ -254,29 +254,10 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 : (currentProfile && currentProfile.locality)
                     ? [currentProfile.locality]
                     : ((Array.isArray(MY) && MY[0] && MY[0].loc) ? [MY[0].loc] : (S.q ? [S.q] : []));
-            let smoke = undefined;
-            if (currentProfile) {
-                const he = currentProfile.householdExpectations || {};
-                const qa = currentProfile.quizAnswers || {};
-                if (he.smokingPolicy === 'smoking_allowed' || qa.smoke === 'Smoker' || qa.smoking === 'yes' || qa.smoking === 'social') {
-                    smoke = "Smoker";
-                }
-                else if (he.smokingPolicy === 'no_smoking' || qa.smoke === 'Non-smoker' || qa.smoking === 'never') {
-                    smoke = "Non-smoker";
-                }
-            }
-            let diet = undefined;
-            if (currentProfile) {
-                const he2 = currentProfile.householdExpectations || {};
-                const qa2 = currentProfile.quizAnswers || {};
-                diet = he2.dietPref || qa2.diet || qa2.food_pref || (currentProfile.lifestyle && currentProfile.lifestyle.diet) || undefined;
-            }
-            let sleep = undefined;
-            if (currentProfile) {
-                const he3 = currentProfile.householdExpectations || {};
-                const qa3 = currentProfile.quizAnswers || {};
-                sleep = he3.quietHoursPolicy || qa3.sleep || qa3.sleep_time || (currentProfile.lifestyle && currentProfile.lifestyle.sleep) || undefined;
-            }
+            const sigTraits = currentProfile ? resolveProfileLifestyleTraits(currentProfile) : {};
+            const smoke = sigTraits.smoke || undefined;
+            const diet = sigTraits.diet || (currentProfile && currentProfile.lifestyle && currentProfile.lifestyle.diet) || undefined;
+            const sleep = sigTraits.sleep || (currentProfile && currentProfile.lifestyle && currentProfile.lifestyle.sleep) || undefined;
             return {
                 budget: b,
                 b: (bMin && bMax) ? [bMin, bMax] : undefined,
@@ -451,46 +432,77 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             return '<button type="button" class="mp mp-neutral" data-why-match="' + (roomIndex !== undefined ? esc(roomIndex) : '') + '" title="View compatibility breakdown" style="border:0;cursor:pointer"><i style="background:#868e96"></i>Not enough info</button>';
         }
-        function mapExistingTrait(key, qa, v2Ans) {
+        function unwrapPrefVal(raw) {
+            if (raw && typeof raw === "object" && !Array.isArray(raw) && "state" in raw) {
+                return raw.state === "answered" ? raw.value : "";
+            }
+            return raw === undefined || raw === null ? "" : raw;
+        }
+        function pickTraitVal(v2, flatKey, prefKey) {
+            const pVal = unwrapPrefVal(v2[prefKey]);
+            if (pVal !== undefined && pVal !== null && pVal !== "") return pVal;
+            const fVal = unwrapPrefVal(v2[flatKey]);
+            return (fVal !== undefined && fVal !== null && fVal !== "") ? fVal : "";
+        }
+        function mapExistingTrait(key, qa, v2Ans, he) {
             const v2 = v2Ans || {};
+            const h = he || {};
             if (key === "diet") {
-                const v = (qa && (qa.diet || qa.food_pref)) || v2.diet || "";
+                const v = pickTraitVal(v2, "diet", "personal.diet") || (qa && (qa.diet || qa.food_pref)) || h.dietPref || "";
                 if (v === "veg" || v === "Vegetarian") return "Vegetarian";
                 if (v === "non_veg" || v === "Non-vegetarian") return "Non-vegetarian";
                 if (v === "egg" || v === "Eggetarian") return "Eggetarian";
                 if (v === "flexible" || v === "Flexible") return "Flexible";
             }
             if (key === "smoke") {
-                const v = (qa && (qa.smoke || qa.smoking)) || v2.smoking || "";
+                const heSmoke = h.smokingPolicy === "smoking_allowed" ? "Smoker" : h.smokingPolicy === "no_smoking" ? "Non-smoker" : "";
+                const v = pickTraitVal(v2, "smoking", "personal.smoking") || (qa && (qa.smoke || qa.smoking)) || heSmoke || "";
                 if (v === "never" || v === "Non-smoker") return "Non-smoker";
-                if (v === "outside" || v === "Outside only") return "Outside only";
-                if (v === "regular" || v === "Smoker") return "Smoker";
+                if (v === "outside" || v === "Outside only" || v === "social") return "Outside only";
+                if (v === "regular" || v === "yes" || v === "Smoker") return "Smoker";
             }
             if (key === "pets") {
-                const v = (qa && qa.pets) || (v2.petsOwnership === "has_pets" ? "has_pets" : v2.petsOwnership === "none" ? "no" : "");
+                const v2Pets = pickTraitVal(v2, "petsOwnership", "personal.petsOwnership");
+                const v = (v2Pets === "has_pets" ? "has_pets" : v2Pets === "none" ? "no" : v2Pets) || (qa && qa.pets) || "";
                 if (v === "no" || v === "allergic" || v === "No pets / allergic") return "No pets / allergic";
                 if (v === "yes" || v === "Pet-friendly") return "Pet-friendly";
                 if (v === "has_pets" || v === "Has pets") return "Has pets";
             }
             if (key === "sleep") {
-                const v = (qa && (qa.sleep || qa.sleep_time)) || v2.sleep || "";
+                const v = pickTraitVal(v2, "sleep", "personal.sleep") || (qa && (qa.sleep || qa.sleep_time)) || h.quietHoursPolicy || "";
                 if (v === "before_10" || v === "early" || v === "Early riser") return "Early riser";
                 if (v === "after_12" || v === "late" || v === "Night owl") return "Night owl";
                 if (v === "flexible" || v === "Flexible") return "Flexible";
             }
             if (key === "guests") {
-                const v = (qa && qa.guests) || v2.guests || "";
+                const v = pickTraitVal(v2, "guests", "personal.guests") || (qa && qa.guests) || h.guestPolicy || "";
                 if (v === "often" || v === "Often") return "Often";
                 if (v === "sometimes" || v === "Sometimes") return "Sometimes";
                 if (v === "rarely" || v === "Rarely") return "Rarely";
             }
             if (key === "clean") {
-                const v = (qa && (qa.clean || qa.cleanliness)) || v2.cleanliness || "";
+                const v = pickTraitVal(v2, "cleanliness", "personal.cleanliness") || (qa && (qa.clean || qa.cleanliness)) || h.cleanlinessPolicy || "";
                 if (v === "very" || v === "high" || v === "Very tidy") return "Very tidy";
                 if (v === "regular" || v === "Neat & regular") return "Neat & regular";
                 if (v === "relaxed" || v === "Relaxed") return "Relaxed";
             }
             return "";
+        }
+        function resolveProfileLifestyleTraits(profileObj) {
+            const p = profileObj || {};
+            const v2Pref = (p.preferencesV2 && p.preferencesV2.answers) || {};
+            const v2Pers = (p.personalLifestyle && p.personalLifestyle.answers) || {};
+            const mergedV2 = Object.assign({}, v2Pref, v2Pers);
+            const qa = p.quizAnswers || null;
+            const he = p.householdExpectations || null;
+            return {
+                diet: mapExistingTrait("diet", qa, mergedV2, he),
+                smoke: mapExistingTrait("smoke", qa, mergedV2, he),
+                pets: mapExistingTrait("pets", qa, mergedV2, he),
+                sleep: mapExistingTrait("sleep", qa, mergedV2, he),
+                guests: mapExistingTrait("guests", qa, mergedV2, he),
+                clean: mapExistingTrait("clean", qa, mergedV2, he)
+            };
         }
         function normalizeRoomTypeLabel(value) {
             const norm = String(value || '').trim().toLowerCase();
@@ -924,11 +936,11 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     if (targetPerson) {
                         const seekerSig = targetPerson[17] || {
                             name: targetPerson[1],
-                            city: (currentProfile && currentProfile.city) || 'Bengaluru',
+                            city: (currentProfile && currentProfile.city) || targetL.city || '',
                             locality: targetPerson[3] || '',
                             localities: targetPerson[3] ? [targetPerson[3]] : [],
                             budget: (targetPerson[4] && targetPerson[4] !== 'Flexible') ? parseBudget(targetPerson[4])[1] : 35000,
-                            gender: targetPerson[11] || 'male',
+                            gender: targetPerson[11] || '',
                             onboardingComplete: true,
                         };
                         const roomSig = {
@@ -937,7 +949,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                             monthlyRent: targetL.rent,
                             partnerShare: targetL.rent,
                             locality: targetL.loc,
-                            city: (currentProfile && currentProfile.city) || 'Bengaluru',
+                            city: targetL.city || (currentProfile && currentProfile.city) || '',
                             roomType: targetL.type || 'Full flat',
                             preferredGender: 'Any',
                         };
@@ -2142,7 +2154,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         listingId: targetListingId || '',
                         listingTitle: matchedListing ? matchedListing[1] : ('Connection with ' + personName),
                         listingRent: matchedListing ? matchedListing[3] : 0,
-                        listingLocality: matchedListing ? matchedListing[2] : (targetPerson[3] || 'Bengaluru'),
+                        listingLocality: matchedListing ? matchedListing[2] : (targetPerson[3] || (currentProfile && currentProfile.city) || ''),
                         listingImage: (matchedListing && matchedListing[13] && matchedListing[13][0]) || '',
                         applicantId: authUser.uid,
                         ownerId: targetUid,
@@ -2454,7 +2466,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             const trustBanner = (ME && ME.ver)
                 ? '<div style="background:#e6fcf5;border:1px solid #c3fae8;border-radius:14px;padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;gap:12px"><span style="font-size:24px">🛡️</span><div><b style="color:#0ca678;font-size:14.5px">You are an ID Verified Seeker</b><div style="color:var(--ink2);font-size:13px;margin-top:2px">Your verified badge gives hosts confidence to shortlist and accept your applications faster.</div></div></div>'
-                : '<div style="background:#fff9db;border:1px solid #ffe066;border-radius:14px;padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px"><div style="display:flex;align-items:center;gap:12px"><span style="font-size:24px">⭐</span><div><b style="color:#d9480f;font-size:14.5px">Boost your acceptance rate by 3x</b><div style="color:var(--ink2);font-size:13px;margin-top:2px">Hosts prioritize verified seekers. Verify your Government ID in under 2 minutes.</div></div></div><button class="pill" data-n="profile" data-as="verify" style="background:#f59f00;color:#fff;border-color:#f59f00;cursor:pointer;font-weight:600;padding:0 18px;height:38px">Verify ID now</button></div>';
+                : '<div style="background:#fff9db;border:1px solid #ffe066;border-radius:14px;padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px"><div style="display:flex;align-items:center;gap:12px"><span style="font-size:24px">⭐</span><div><b style="color:#d9480f;font-size:14.5px">Stand out to hosts with Verified ID</b><div style="color:var(--ink2);font-size:13px;margin-top:2px">Hosts prioritize verified seekers. Verify your Government ID in under 2 minutes.</div></div></div><button class="pill" data-n="profile" data-as="verify" style="background:#f59f00;color:#fff;border-color:#f59f00;cursor:pointer;font-weight:600;padding:0 18px;height:38px">Verify ID now</button></div>';
 
             let cardsHtml = '';
             apps.forEach(function (app) {
@@ -2686,10 +2698,14 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '<button type="button" class="ghb" data-snooze-prefs="24" style="height:34px;padding:0 12px;font-size:12.5px">Later</button>' +
                         '</div></div>';
                 } else if (!isPureHost && isProfileCalibrated() && habitCount < 3 && !isPrefsSnoozed() && S.cat !== 2) {
+                    const remainingHabits = Math.max(1, 3 - habitCount);
+                    const habitMsg = habitCount > 0
+                        ? ('Match % is live · Add ' + remainingHabits + ' more living habit' + (remainingHabits === 1 ? '' : 's') + ' to sharpen lifestyle scores')
+                        : 'Match % is live · Add your living habits to sharpen lifestyle scores';
                     sub = '<div class="nm-complete-prefs-banner" role="region" aria-label="Refine lifestyle habits">' +
-                        '<span class="nm-complete-prefs-text">Match % is live · Add your living habits to sharpen lifestyle scores</span>' +
+                        '<span class="nm-complete-prefs-text">' + habitMsg + '</span>' +
                         '<div style="display:flex;align-items:center;gap:8px">' +
-                        '<button type="button" class="nm-complete-prefs-btn" data-go-prefs="1">Add habits</button>' +
+                        '<button type="button" class="nm-complete-prefs-btn" data-go-prefs="1">' + (habitCount > 0 ? 'Finish habits' : 'Add habits') + '</button>' +
                         '<button type="button" class="ghb" data-snooze-prefs="24" style="height:34px;padding:0 12px;font-size:12.5px">Later</button>' +
                         '</div></div>';
                 } else if (isDualReadyToHost && !isPrefsSnoozed() && S.cat !== 2) {
@@ -3225,9 +3241,16 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         };
         $("rs").onclick = reset;
         $("bud").oninput = function () { S.max = +this.value; render(); };
+        let qRenderTimer = null;
         $("q").oninput = function () {
-            S.q = this.value; if (S.nav != "saved")
-                S.nav = "explore"; render();
+            S.q = this.value;
+            if ($("sqc")) $("sqc").style.display = this.value ? "grid" : "none";
+            if (S.nav != "saved") S.nav = "explore";
+            if (qRenderTimer) clearTimeout(qRenderTimer);
+            qRenderTimer = setTimeout(function () {
+                qRenderTimer = null;
+                if (!disposed) render();
+            }, 110);
         };
         $("sort").onchange = function () { S.sort = this.value; render(); };
         if ($("hm")) {
@@ -4007,8 +4030,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (p.pub) {
                 const isUserVerified = (ME && (ME.ver || (USER_KYC && USER_KYC.status === 'approved')));
                 const isKycPending = (USER_KYC && USER_KYC.status === 'pending');
-                const placeLabel = esc(p.title || (p.bhk ? p.bhk + ' in ' + (p.loc || p.city || 'Bengaluru') : (p.loc || p.city || 'Your Listing')));
-                const cityTarget = esc(p.city || (currentProfile && currentProfile.city) || S.city || "Bengaluru");
+                const placeLabel = esc(p.title || (p.bhk && (p.loc || p.city) ? p.bhk + ' in ' + (p.loc || p.city) : (p.loc || p.city || 'Your Listing')));
+                const cityTarget = esc(p.city || (currentProfile && currentProfile.city) || S.city || "");
 
                 if (p.edit != null) {
                     h = '<div class="dn" style="text-align:center;padding:24px 16px">' +
@@ -4019,7 +4042,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '<p class="sub" style="margin:0 auto 20px;max-width:440px">Your updates for <b>' + placeLabel + '</b> are now active.</p>' +
                         '<div class="row2" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">' +
                         '<button type="button" class="pf-done-primary" data-p="view">View My Listings</button>' +
-                        '<button type="button" class="pf-done-sec" data-p="matches">Find Roommates in ' + cityTarget + '</button>' +
+                        '<button type="button" class="pf-done-sec" data-p="matches">' + (cityTarget ? ('Find Roommates in ' + cityTarget) : 'Find Roommates') + '</button>' +
                         '</div></div>';
                 } else if (!isUserVerified && !isKycPending) {
                     h = '<div class="dn" style="text-align:center;padding:24px 16px">' +
@@ -4048,7 +4071,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '<p class="sub" style="margin:0 auto 20px;max-width:460px">Your document is being reviewed by our moderation team. Your listing will automatically appear in discovery upon approval.</p>' +
                         '<div class="row2" style="margin-top:20px;gap:10px;justify-content:center;display:flex;flex-wrap:wrap">' +
                         '<button type="button" class="pf-done-primary" data-p="view">Track in My Listings</button>' +
-                        '<button type="button" class="pf-done-sec" data-p="matches">Browse Roommates in ' + cityTarget + '</button>' +
+                        '<button type="button" class="pf-done-sec" data-p="matches">' + (cityTarget ? ('Browse Roommates in ' + cityTarget) : 'Browse Roommates') + '</button>' +
                         '</div></div>';
                 } else if (p.savedStatus !== "active") {
                     const isDraft = p.savedStatus === "draft";
@@ -4061,7 +4084,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '<p class="sub" style="margin:0 auto 20px;max-width:460px">' + (isDraft ? 'You can continue editing it from My listings whenever you are ready.' : 'Your place will appear in discovery after the required review is complete.') + '</p>' +
                         '<div class="row2" style="margin-top:20px;gap:10px;justify-content:center;display:flex;flex-wrap:wrap">' +
                         '<button type="button" class="pf-done-primary" data-p="view">View My Listings</button>' +
-                        '<button type="button" class="pf-done-sec" data-p="matches">Browse Roommates in ' + cityTarget + '</button>' +
+                        '<button type="button" class="pf-done-sec" data-p="matches">' + (cityTarget ? ('Browse Roommates in ' + cityTarget) : 'Browse Roommates') + '</button>' +
                         '</div></div>';
                 } else {
                     h = '<div class="dn" style="text-align:center;padding:24px 16px">' +
@@ -4070,7 +4093,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '</div>' +
                         '<div style="display:inline-block;padding:4px 14px;border-radius:999px;background:rgba(76,199,155,.14);color:var(--ok);font-size:12.5px;font-weight:700;margin-bottom:8px">✨ Listing Published Live</div>' +
                         '<h2 style="font-size:26px;margin-bottom:6px">Your Space is Now Live!</h2>' +
-                        '<p class="sub" style="margin:0 auto 18px;max-width:480px;font-size:14.5px;color:var(--ink2)"><b>' + placeLabel + '</b> is now visible to active seekers in <b>' + cityTarget + '</b>. Inquiries will arrive directly in your Inbox.</p>' +
+                        '<p class="sub" style="margin:0 auto 18px;max-width:480px;font-size:14.5px;color:var(--ink2)"><b>' + placeLabel + '</b>' + (cityTarget ? (' is now visible to active seekers in <b>' + cityTarget + '</b>.') : ' is now visible to active seekers.') + ' Inquiries will arrive directly in your Inbox.</p>' +
                         '<div style="max-width:460px;margin:0 auto 24px;padding:14px 16px;border-radius:16px;background:var(--bs);border:1px solid rgba(240,84,30,.2);text-align:left;display:flex;align-items:center;gap:12px">' +
                         '<svg style="width:24px;height:24px;color:var(--brand);flex-shrink:0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>' +
                         '<div style="flex:1;min-width:0"><b style="font-size:13.5px;color:var(--ink);display:block">Never miss a serious inquiry</b><small style="color:var(--ink2);font-size:12px">Turn on browser alerts for instant tenant notifications.</small></div>' +
@@ -6473,6 +6496,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
         });
         function cl2(o) { return JSON.parse(JSON.stringify(o)); }
+        const initResolvedTraits = resolveProfileLifestyleTraits(currentProfile);
         let ME = {
             n: (currentProfile && currentProfile.name) || (authUser && (authUser.displayName || authUser.email?.split('@')[0])) || "My Account",
             job: (currentProfile && currentProfile.profession) || "",
@@ -6482,15 +6506,16 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             isLandlord: Boolean(currentProfile && (currentProfile.role === 'owner' || currentProfile.ownerType === 'landlord') && (!currentProfile.housingPreferences?.activeIntents || currentProfile.housingPreferences.activeIntents.length === 0)),
             discover: Boolean(currentProfile && currentProfile.roommateDiscoveryEnabled === true),
             bio: (currentProfile && currentProfile.bio) || "",
-            diet: (currentProfile && (currentProfile.householdExpectations?.dietPref || currentProfile.quizAnswers?.diet)) || "",
-            smoke: (currentProfile && (currentProfile.householdExpectations?.smokingPolicy === 'smoking_allowed' ? "Smoker" : currentProfile.householdExpectations?.smokingPolicy === 'no_smoking' ? "Non-smoker" : currentProfile.quizAnswers?.smoke)) || "",
-            sleep: (currentProfile && (currentProfile.householdExpectations?.quietHoursPolicy || currentProfile.quizAnswers?.sleep)) || "",
-            guests: (currentProfile && (currentProfile.householdExpectations?.guestPolicy || currentProfile.quizAnswers?.guests)) || "",
-            clean: (currentProfile && (currentProfile.householdExpectations?.cleanlinessPolicy || currentProfile.quizAnswers?.clean)) || "",
+            diet: initResolvedTraits.diet || "",
+            smoke: initResolvedTraits.smoke || "",
+            pets: initResolvedTraits.pets || "",
+            sleep: initResolvedTraits.sleep || "",
+            guests: initResolvedTraits.guests || "",
+            clean: initResolvedTraits.clean || "",
             ver: (currentProfile && currentProfile.isVerified) ? 1 : 0,
             ph: (currentProfile && currentProfile.avatar) || (authUser && authUser.photoURL) || "",
-            phone: (currentProfile && currentProfile.phone) ? 1 : 0,
-            email: (currentProfile && currentProfile.email) ? 1 : 0,
+            phone: ((currentProfile && currentProfile.phone) || (authUser && authUser.phoneNumber)) ? 1 : 0,
+            email: ((currentProfile && currentProfile.email) || (authUser && authUser.email)) ? 1 : 0,
             em: (currentProfile && currentProfile.email) || (authUser && authUser.email) || "",
             phn: (currentProfile && currentProfile.phone) || (authUser && authUser.phoneNumber) || ""
         };
@@ -6500,7 +6525,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         const initMaxRaw = (initHp.budgetMax !== undefined && initHp.budgetMax !== null) ? initHp.budgetMax : (currentProfile && currentProfile.budget);
         const defaultMinBudget = initMinRaw ? Number(initMinRaw) : 10000;
         const defaultMaxBudget = initMaxRaw ? Number(initMaxRaw) : (defaultMinBudget > 25000 ? defaultMinBudget + 15000 : 35000);
-        const initV2Ans = (currentProfile && currentProfile.personalLifestyle && currentProfile.personalLifestyle.answers) || (currentProfile && currentProfile.preferencesV2 && currentProfile.preferencesV2.answers) || null;
+        const initV2Ans = Object.assign({}, (currentProfile && currentProfile.preferencesV2 && currentProfile.preferencesV2.answers) || {}, (currentProfile && currentProfile.personalLifestyle && currentProfile.personalLifestyle.answers) || {});
         const initLocalities = Array.isArray(initHp.preferredLocalities) && initHp.preferredLocalities.length ? initHp.preferredLocalities : ((currentProfile && currentProfile.localities) || []);
         const initRoomTypes = Array.isArray(initHp.preferredRoomTypes) && initHp.preferredRoomTypes.length ? initHp.preferredRoomTypes : ((currentProfile && currentProfile.preferredRoomTypes) || []);
         let PR = {
@@ -7345,24 +7370,25 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     const hasActiveListing = MY && MY.some(function (l) { return l && (l.st === "Active" || l.st === "Pending verification"); });
                     const hasLiveInOwnedListing = MY && MY.some(function (l) { return l && l.st === "Active" && l.f && l.f.isLiveInRoom === true; });
                     const activeListing = MY && MY.find(function (l) { return l && (l.st === "Active" || l.st === "Pending verification"); });
-                    const cityName = S.city || (ME && (ME.city || ME.area)) || (activeListing && (activeListing.city || activeListing.loc)) || "Bengaluru";
+                    const cityName = (S.city && S.city !== "All Cities" ? S.city : "") || (ME && (ME.city || ME.area)) || (activeListing && (activeListing.city || activeListing.loc)) || "";
                     const allCitiesBtn = (S.city && S.city !== "All Cities" && S.city !== "All")
                         ? '<button class="nm-btn-outline" data-select-city=""><span>Browse All Cities</span></button>'
                         : '';
                     if (isSelfDiscoverable || hasActiveListing) {
+                        const inCitySuffix = cityName ? (' in ' + esc(cityName)) : '';
                         const statusTitle = hasLiveInOwnedListing
-                            ? 'Live-in Host Profile Active in ' + esc(cityName)
+                            ? ('Live-in Host Profile Active' + inCitySuffix)
                             : hasActiveListing
                                 ? 'Listing Active in Rooms & flats'
-                                : 'Roommate Profile Live in ' + esc(cityName);
+                                : ('Roommate Profile Live' + inCitySuffix);
                         const calloutTitle = hasActiveListing
                             ? (activeListing.t || 'Your Room Listing')
                             : ((ME && ME.n) || 'Your Roommate Profile');
                         const calloutDesc = hasLiveInOwnedListing
-                            ? 'Both your spare room (<strong>Rooms &amp; flats</strong>) and your host card (<strong>Roommates</strong>) are live in ' + esc(cityName) + '. Other Team-Up seekers and live-in hosts will appear here as they join.'
+                            ? ('Both your spare room (<strong>Rooms &amp; flats</strong>) and your host card (<strong>Roommates</strong>) are live' + inCitySuffix + '. Other Team-Up seekers and live-in hosts will appear here as they join.')
                             : hasActiveListing
                                 ? 'Currently published in <strong>Rooms &amp; flats</strong> only. Edit your listing and choose <strong>Yes, I live here (Resident Host)</strong> to also show your host card in <strong>Roommates</strong>.'
-                                : 'Your Team-Up profile is discoverable in ' + esc(cityName) + '. Roommates lists other Team-Up seekers and verified live-in hosts (your own card is hidden here; non-resident landlords stay in Rooms &amp; flats).';
+                                : ('Your Team-Up profile is discoverable' + inCitySuffix + '. Roommates lists other Team-Up seekers and verified live-in hosts (your own card is hidden here; non-resident landlords stay in Rooms &amp; flats).');
 
                         return '<div class="empty">' +
                             '<div class="nm-empty-card">' +
@@ -7556,8 +7582,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             el.classList.add("o");
         }
         function sgp() {
-            const activeCity = S.city || resolveSeekerCity(currentProfile) || "Bengaluru";
-            const cityLocs = localitiesByCity[activeCity] || LOC;
+            const activeCity = (S.city && S.city !== "All Cities") ? S.city : (resolveSeekerCity(currentProfile) || "");
+            const cityLocs = activeCity ? (localitiesByCity[activeCity] || LOC) : LOC;
             let q = ($("q").value || "").trim().toLowerCase(), el = $("ppq"), h = '<button class="pcl" data-pop="">Cancel</button>';
             if (!q) {
                 h += '<div class="pph">Popular localities</div><div class="ppc2">' + cityLocs.map(function (l) { return '<button data-sq="' + esc(l) + '">' + esc(l) + '</button>'; }).join("") + '</div>' + (RS.length ? '<div class="pph">Recent searches</div>' + RS.map(function (r) { return '<button class="sgr" data-sq="' + esc(r) + '">' + P('<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>') + esc(r) + '</button>'; }).join("") : '');
@@ -8587,7 +8613,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     '<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:16px;max-width:800px;margin:36px auto 0;text-align:left">' +
                     '<div style="padding:16px;border-radius:16px;background:var(--sunk);border:1px solid var(--line)">' +
                     '<b style="display:block;font-size:13.5px;color:var(--ink);margin-bottom:4px">📸 High-quality photos</b>' +
-                    '<span style="font-size:12.5px;color:var(--ink2)">Rooms with 3+ clear photos receive 3x more applicant responses.</span>' +
+                    '<span style="font-size:12.5px;color:var(--ink2)">Listings with 3+ clear photos help seekers evaluate your place faster and reply with confidence.</span>' +
                     '</div>' +
                     '<div style="padding:16px;border-radius:16px;background:var(--sunk);border:1px solid var(--line)">' +
                     '<b style="display:block;font-size:13.5px;color:var(--ink);margin-bottom:4px">🛡️ Verified Host badge</b>' +
@@ -8716,7 +8742,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     '<div class="ml-tip-icon">💡</div>' +
                     '<div class="ml-tip-body">' +
                     '<b class="ml-tip-title">Share your listing to get more applicants</b>' +
-                    '<p class="ml-tip-desc">Rooms shared on WhatsApp or social networks get 3x more responses from verified seekers.</p>' +
+                    '<p class="ml-tip-desc">Share your listing link directly with local groups and contacts so qualified seekers can apply.</p>' +
                     '</div>' +
                     '<button type="button" class="ml-tip-share-btn" data-la="shr" data-q="' + k + '">Share link</button>' +
                     '</div>' +
@@ -9172,7 +9198,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '<button class="msgb" data-go-prefs="1" style="height:40px;padding:0 20px;border-radius:999px;font-size:13.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%"><span>Set preferences to see match %</span></button></div></div></section>'
                 : '<section><div class="mh"><div class="ring" style="--m:' + pgFit.score + '"><b>' + pgFit.score + '%</b></div><div><h3 style="margin:0">Why this matches you</h3><span style="color:var(--ink2);font-size:14px">Based on your matching preferences</span></div></div><div class="bars">' + [['Budget', pgFit.budgetPct], ['Location', pgFit.locationPct], ['Lifestyle', pgFit.lifestylePct]].map(function (factor) { return '<div>' + factor[0] + '<u style="--w:' + (factor[1] == null ? 0 : factor[1]) + '%"></u><b>' + (factor[1] == null ? 'Not specified' : factor[1] + '%') + '</b></div>'; }).join('') + '</div><div style="margin-top:12px"><button type="button" class="ghb" data-why-match="pg_' + i + '">View 5-factor breakdown</button></div></section>';
             return '<div class="rd"><button class="ghb back" data-n="' + (S.back || "explore") + '">← Back</button>' + galHtml + '<div class="rl"><div class="mn">' +
-                '<section><div class="tgs"><span>' + esc(x[10]) + '</span>' + (x[8] ? '<span class="ok">✓ Verified</span>' : '') + '<span>' + esc(x[5]) + '</span></div><h2>' + esc(x[0]) + '</h2><div class="tl"><div class="loc">' + IC.pin + '<span>' + esc(x[1]) + ', ' + esc((x[18] && x[18].city) || S.city || 'Bengaluru') + '</span></div><span class="sp2"></span><div class="tl-actions"><button class="ghb tl-btn" data-shr2="1" aria-label="Share listing">' + IC.shr + '<span>Share</span></button><button class="ghb tl-btn sv" data-id="p' + i + '" aria-pressed="' + (isPgSaved(x, i) ? "true" : "false") + '" aria-label="Save listing">' + IC.heart + '<span>' + (isPgSaved(x, i) ? "Saved" : "Save") + '</span></button></div></div></section>' +
+                '<section><div class="tgs"><span>' + esc(x[10]) + '</span>' + (x[8] ? '<span class="ok">✓ Verified</span>' : '') + '<span>' + esc(x[5]) + '</span></div><h2>' + esc(x[0]) + '</h2><div class="tl"><div class="loc">' + IC.pin + '<span>' + esc([x[1], (x[18] && x[18].city) || S.city].filter(Boolean).join(', ')) + '</span></div><span class="sp2"></span><div class="tl-actions"><button class="ghb tl-btn" data-shr2="1" aria-label="Share listing">' + IC.shr + '<span>Share</span></button><button class="ghb tl-btn sv" data-id="p' + i + '" aria-pressed="' + (isPgSaved(x, i) ? "true" : "false") + '" aria-label="Save listing">' + IC.heart + '<span>' + (isPgSaved(x, i) ? "Saved" : "Save") + '</span></button></div></div></section>' +
                 '<section><div class="kf"><div><small>From</small><b>' + fmt(x[2]) + '</b><span>per bed / month</span></div><div><small>Deposit</small><b>' + fmt(x[6]) + '</b><span>refundable</span></div><div><small>Available</small><b>' + (x[7] == "Available now" ? "Now" : x[7].replace("From ", "")) + '</b><span>move-in</span></div><div><small>For</small><b>' + esc(x[5]) + '</b><span>residents</span></div></div></section>' +
                 '<section><h3>Room options</h3><table class="rtb"><thead><tr><th>Type</th><th>Per bed</th><th>Beds left</th></tr></thead><tbody>' + opts.map(function (o) { return '<tr><td><b>' + o[0] + '</b></td><td>' + fmt(o[1]) + '</td><td><span class="bds' + (o[2] < 2 ? " lo" : "") + '">' + o[2] + ' left</span></td></tr>'; }).join("") + '</tbody></table></section>' +
                 '<section><h3>Food and amenities</h3><div class="inc"><div><i>' + IC.chk + '</i>' + esc(x[4]) + '</div>' + am.map(function (a) { return '<div><i>' + IC.chk + '</i>' + a + '</div>'; }).join("") + '</div></section>' +
@@ -9692,6 +9718,17 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             ME.ph = profileObj.avatar || ME.ph;
             ME.em = profileObj.email || ME.em;
             ME.phn = profileObj.phone || ME.phn;
+            ME.email = (profileObj.email || ME.em) ? 1 : 0;
+            ME.phone = (profileObj.phone || ME.phn) ? 1 : 0;
+            const resolvedProfileTraits = resolveProfileLifestyleTraits(profileObj);
+            if (!(preserveDrafts && S.as === "edit")) {
+                ME.diet = resolvedProfileTraits.diet || ME.diet;
+                ME.smoke = resolvedProfileTraits.smoke || ME.smoke;
+                ME.pets = resolvedProfileTraits.pets || ME.pets;
+                ME.sleep = resolvedProfileTraits.sleep || ME.sleep;
+                ME.guests = resolvedProfileTraits.guests || ME.guests;
+                ME.clean = resolvedProfileTraits.clean || ME.clean;
+            }
             ME.activeIntents = resolveUserHousingIntent(profileObj).activeIntents;
             ME.isLandlord = Boolean((profileObj.role === 'owner' || profileObj.ownerType === 'landlord') && (!profileObj.housingPreferences?.activeIntents || profileObj.housingPreferences.activeIntents.length === 0));
             ME.discover = Boolean(profileObj.roommateDiscoveryEnabled === true);
@@ -9699,7 +9736,6 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             TG.broadcasts = profileObj.notificationPreferences?.broadcasts !== false;
             if (!preserveDrafts) {
                 const profHp = profileObj.housingPreferences || {};
-                const profV2Ans = (profileObj.personalLifestyle && profileObj.personalLifestyle.answers) || (profileObj.preferencesV2 && profileObj.preferencesV2.answers) || null;
                 if (profileObj.name) {
                     PR.name = profileObj.name;
                 }
@@ -9732,20 +9768,30 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (profileObj.gender) {
                     PR.ug = profileObj.gender;
                 }
-                if (profileObj.quizAnswers || profV2Ans) {
-                    PR.diet = mapExistingTrait("diet", profileObj.quizAnswers, profV2Ans);
-                    PR.smoke = mapExistingTrait("smoke", profileObj.quizAnswers, profV2Ans);
-                    PR.pets = mapExistingTrait("pets", profileObj.quizAnswers, profV2Ans);
-                    PR.sleep = mapExistingTrait("sleep", profileObj.quizAnswers, profV2Ans);
-                    PR.guests = mapExistingTrait("guests", profileObj.quizAnswers, profV2Ans) || (profileObj.householdExpectations && profileObj.householdExpectations.guestPolicy) || "";
-                    PR.clean = mapExistingTrait("clean", profileObj.quizAnswers, profV2Ans) || (profileObj.householdExpectations && profileObj.householdExpectations.cleanlinessPolicy) || "";
-                }
+                PR.diet = resolvedProfileTraits.diet || "";
+                PR.smoke = resolvedProfileTraits.smoke || "";
+                PR.pets = resolvedProfileTraits.pets || "";
+                PR.sleep = resolvedProfileTraits.sleep || "";
+                PR.guests = resolvedProfileTraits.guests || "";
+                PR.clean = resolvedProfileTraits.clean || "";
                 PR.teamUpVisibility = (searchParams.get('intent') === 'team_up' || (profileObj.roommateDiscoveryEnabled !== false && resolveUserHousingIntent(profileObj).activeIntents.indexOf("team_up") > -1)) ? "Show me in Roommates" : ((profileObj.roommateDiscoveryEnabled === false) ? "Rooms only (keep hidden)" : "");
             }
-            if (profileObj.savedRoomIds) {
+            if (Array.isArray(profileObj.savedRoomIds)) {
+                const roomIdSet = new Set(profileObj.savedRoomIds);
+                Object.keys(SV).forEach(function (svKey) {
+                    if (!svKey.startsWith('r') && !svKey.startsWith('p') && !/^d+$/.test(svKey) && !roomIdSet.has(svKey)) {
+                        delete SV[svKey];
+                    }
+                });
                 profileObj.savedRoomIds.forEach(function (id) { SV[id] = true; });
             }
-            if (profileObj.savedProfileIds) {
+            if (Array.isArray(profileObj.savedProfileIds)) {
+                const profKeySet = new Set(profileObj.savedProfileIds.map(function (id) { return 'r' + id; }));
+                Object.keys(SV).forEach(function (svKey) {
+                    if (svKey.startsWith('r') && !/^rd+$/.test(svKey) && !profKeySet.has(svKey)) {
+                        delete SV[svKey];
+                    }
+                });
                 profileObj.savedProfileIds.forEach(function (id) { SV['r' + id] = true; });
             }
             syn();

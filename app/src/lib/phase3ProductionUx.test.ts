@@ -249,6 +249,19 @@ describe('Phase 3 Production UX Suite', () => {
     expect(storageRules).toContain('function isChatAttachmentUpload()');
     expect(storageRules).toContain("pair.get('applicationId', '')");
     expect(backend).toContain('pollIntervalMs: 600000');
-    expect(gatewayClient).toContain('visibilityState !== \'hidden\'');
+    expect(gatewayClient).toContain("visibilityState !== 'hidden'");
+  });
+
+  it('26. unifies V2 and personalLifestyle trait syncing into ME/PR, syncs SV deletions, debounces search, and removes unverified 3x/hardcoded city claims', () => {
+    expect(engine).toContain('function unwrapPrefVal(raw)');
+    expect(engine).toContain('function resolveProfileLifestyleTraits(profileObj)');
+    expect(engine).toContain('ME.diet = resolvedProfileTraits.diet || ME.diet;');
+    expect(engine).toContain('ME.email = (profileObj.email || ME.em) ? 1 : 0;');
+    expect(engine).toContain('ME.phone = (profileObj.phone || ME.phn) ? 1 : 0;');
+    expect(engine).toContain('const roomIdSet = new Set(profileObj.savedRoomIds);');
+    expect(engine).toContain('const profKeySet = new Set(profileObj.savedProfileIds.map');
+    expect(engine).toContain('let qRenderTimer = null;');
+    expect(engine).not.toContain('by 3x');
+    expect(engine).not.toContain('3x more');
   });
 });
