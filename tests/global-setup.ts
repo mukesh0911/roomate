@@ -24,6 +24,11 @@ export default async function globalSetup(config: FullConfig) {
       await emailInput.fill(persona.email);
       await dialog.getByLabel('Password', { exact: true }).fill(persona.password);
       await dialog.getByRole('button', { name: 'Sign in with email', exact: true }).click();
+      const exploreFirst = dialog.getByRole('button', { name: /Explore first/i });
+      await Promise.race([
+        page.waitForURL(url => url.pathname === '/explore', { timeout: 20_000 }),
+        exploreFirst.waitFor({ state: 'visible', timeout: 20_000 }).then(() => exploreFirst.click()),
+      ]);
       await page.waitForURL(url => url.pathname === '/explore', { timeout: 20_000 });
 
       // Firebase Auth persists the real emulator session in IndexedDB. The
