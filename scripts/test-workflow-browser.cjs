@@ -95,11 +95,11 @@ module.exports=async function browserChecks(env,sdk){
    const card=a.locator('article.card').filter({hasText:'Browser Fixture Room'});
    await card.waitFor();await card.getByRole('button',{name:'Message host'}).waitFor();await card.locator('[data-msg]').click();
    await a.getByText(/request sent/i).waitFor();
-   await card.getByText('Inquiry Sent',{exact:true}).waitFor();
+   await card.getByRole('button',{name:'Withdraw',exact:true}).waitFor();
    await a.goto('http://127.0.0.1:4186/explore?tab=all',{waitUntil:'domcontentloaded'});
-   await a.locator('article.card').filter({hasText:'Browser Fixture Room'}).getByText('Inquiry Sent',{exact:true}).waitFor();
+   await a.locator('article.card').filter({hasText:'Browser Fixture Room'}).getByRole('button',{name:'Withdraw',exact:true}).waitFor();
    await a.goto('http://127.0.0.1:4186/saved',{waitUntil:'domcontentloaded'});
-   await a.locator('article.card').filter({hasText:'Browser Fixture Room'}).getByText('Inquiry Sent',{exact:true}).waitFor();
+   await a.locator('article.card').filter({hasText:'Browser Fixture Room'}).getByRole('button',{name:'Withdraw',exact:true}).waitFor();
    await a.goto('http://127.0.0.1:4186/explore?tab=roommates',{waitUntil:'domcontentloaded'});
    const pendingPeer=a.locator('article').filter({hasText:'Browser Host'}).first();
    await pendingPeer.getByText('Pending',{exact:true}).waitFor();
@@ -134,7 +134,7 @@ module.exports=async function browserChecks(env,sdk){
    await a.waitForFunction(()=>window.__draftRefreshObserved===true);
    if(await a.locator('#cin').inputValue()!=='Browser message from listing consent')throw Error('Realtime hydration discarded the unsent message draft');
    await a.locator('#csd').click();
-   await a.locator('.ms').getByText('Browser message from listing consent',{exact:false}).first().waitFor();
+   await a.locator('.ms .b2:not(.is-pending)').getByText('Browser message from listing consent',{exact:false}).first().waitFor();
    if(!new URL(a.url()).searchParams.get('chat'))throw Error('Selected conversation has no stable URL');
    await a.reload({waitUntil:'domcontentloaded'});
    await a.locator('#cin').waitFor();

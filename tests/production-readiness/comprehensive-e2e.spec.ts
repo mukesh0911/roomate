@@ -29,7 +29,14 @@ async function guardContext(context: BrowserContext) {
 
 async function signInAsPersona(page: Page, persona: { email: string; password: string }) {
   await page.goto('/');
-  await page.getByRole('link', { name: 'Sign In', exact: true }).filter({ visible: true }).click();
+  const visibleSignIn = page.getByRole('link', { name: 'Sign In', exact: true }).filter({ visible: true }).first();
+  if (!(await visibleSignIn.isVisible().catch(() => false))) {
+    const mobileMenuToggle = page.getByRole('button', { name: 'Toggle navigation menu' }).first();
+    if (await mobileMenuToggle.isVisible().catch(() => false)) {
+      await mobileMenuToggle.click();
+    }
+  }
+  await page.getByRole('link', { name: 'Sign In', exact: true }).filter({ visible: true }).first().click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   await dialog.getByLabel('Email', { exact: true }).fill(persona.email);
@@ -272,6 +279,9 @@ test.describe('NestMate Full Scenario, Probability & Real-Time E2E Suite', () =>
     await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
 
     // Navigate to Verifications section and review OWNER_PENDING KYC
+    if (await page.locator('.nm-admin-root .mb').isVisible().catch(() => false)) {
+      await page.locator('.nm-admin-root .mb').click();
+    }
     await page.locator('button.nv[data-n="verif"]').click();
     const pendingRow = page.getByRole('button', { name: `Inspect verification for ${P.OWNER_PENDING.name}` }).first();
     await expect(pendingRow).toBeVisible();
@@ -291,6 +301,9 @@ test.describe('NestMate Full Scenario, Probability & Real-Time E2E Suite', () =>
     await expect.poll(async () => (await db.doc(`users/${P.OWNER_PENDING.uid}`).get()).data()?.isVerified).toBe(true);
 
     // Resolve pending moderation report
+    if (await page.locator('.nm-admin-root .mb').isVisible().catch(() => false)) {
+      await page.locator('.nm-admin-root .mb').click();
+    }
     await page.locator('button.nv[data-n="reports"]').click();
     const reportRow = page.getByRole('button', { name: /Inspect report:.*harassment/i }).first();
     await expect(reportRow).toBeVisible();

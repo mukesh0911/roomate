@@ -10157,6 +10157,17 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const unsubConns = subscribeLiveConnections(authUser.uid, async function (liveConns) {
                 const version = ++connectionVersion;
                 LIVE_CONNS = liveConns || { accepted: [], received: [], sent: [], restricted: [] };
+                const acceptedPeers = new Set((LIVE_CONNS.accepted || []).map(function (c) {
+                    return c.fromUserId === authUser.uid ? c.toUserId : c.fromUserId;
+                }).filter(Boolean));
+                CH.forEach(function (chat) {
+                    if (!chat || !chat.p || !chat.authorized) return;
+                    const hasListingCtx = Boolean(chat.latestApplicationId || (chat.raw && chat.raw.listingId) || (chat.raw && Array.isArray(chat.raw.listingContexts) && chat.raw.listingContexts.length > 0));
+                    if (!hasListingCtx && !acceptedPeers.has(chat.p)) {
+                        chat.authorized = false;
+                        chat.unlocked = false;
+                    }
+                });
                 syncReceivedConnectionCompatibility();
                 // Permission state does not depend on loading display profiles.
                 ub();
