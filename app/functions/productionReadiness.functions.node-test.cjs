@@ -27,6 +27,7 @@ function harness() {
     './preferenceService': require('./preferenceService'),
     './identityService': require('./identityService'),
     './abuseService': require('./abuseService'),
+    './emailNotificationService': require('./emailNotificationService'),
     './discoverySignals': require('./discoverySignals'),
     'firebase-admin/app': { initializeApp(options) { initialization.push(options); } },
     'firebase-admin/auth': { getAuth: () => ({ deleteUser: async () => {} }) },

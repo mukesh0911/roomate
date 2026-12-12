@@ -1,4 +1,4 @@
-// Generated from src/lib/preferenceSchema.ts (ca3df753b2919f18f352fa7862695e7f856a413146e2b58abb1df7272a4e0ee8).
+// Generated from src/lib/preferenceSchema.ts (33fa612919ccda8df031cf52edbffe7c8a9ce626f6d0279557c47b68ebe996f6).
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -334,7 +334,8 @@ function preferenceAnswers(profile) {
   set("search.moveIn", h.moveInDate || p.moveInDate);
   set("search.roomTypes", normalizedRoomTypes);
   set("search.occupancy", p.occupancyPreference);
-  const genderPrefRaw = typeof (p.roommateGenderPreference ?? p.quizAnswers?.roommate_gender) === "string" ? String(p.roommateGenderPreference ?? p.quizAnswers?.roommate_gender).trim().toLowerCase() : "";
+  const rawGenderPref = p.roommateGenderPreference || p.quizAnswers?.roommate_gender;
+  const genderPrefRaw = typeof rawGenderPref === "string" ? rawGenderPref.trim().toLowerCase() : "";
   if (["any", "female", "male"].includes(genderPrefRaw)) set("desired.gender", genderPrefRaw);
   if (p.personalLifestyle?.version === 1) {
     for (const [key, v] of Object.entries(p.personalLifestyle.answers || {})) if (key !== "pets") set("personal." + key, v);

@@ -78,7 +78,7 @@ function createListingService({ getDb, fieldValue, HttpsError }) {
         if (data.action === 'submit' && (!changes.images.length || !changes.availableFrom)) fail('failed-precondition', 'Add at least one real photo and availability before submitting.');
         const version = crypto.createHash('sha256').update(JSON.stringify(changes)).digest('hex');
         tx.set(revision, { listingId, ownerId: uid, authorization: { declaredBy: uid, declaredAt: fieldValue.serverTimestamp() }, fields: changes, version, status: data.action === 'submit' ? 'pending' : 'draft', updatedAt: fieldValue.serverTimestamp() });
-        if (p.status === 'draft' || p.status === 'pending_verification') tx.update(source, { ...changes, status: data.action === 'submit' ? 'pending_verification' : 'draft', publicationVersion: 2, updatedAt: fieldValue.serverTimestamp() });
+        if (['draft', 'pending_verification', 'rejected'].includes(p.status)) tx.update(source, { ...changes, status: data.action === 'submit' ? 'pending_verification' : 'draft', publicationVersion: 2, updatedAt: fieldValue.serverTimestamp() });
         if (data.action === 'submit') {
           const h = account.housingPreferences || {};
           const nextIntents = [...new Set([...(h.activeIntents || []), 'have_room'])];
@@ -133,7 +133,8 @@ function createListingService({ getDb, fieldValue, HttpsError }) {
       tx.update(revision.ref, { status: data.approve === true ? 'approved' : 'rejected', ...audit });
       tx.set(db.doc(`listingReviewAudit/${listingId}_${r.version}`), audit);
       if (data.approve === true) tx.update(source.ref, { ...clean(r.fields, true, approvedGallery(p)), contentApprovedVersion: r.version, publicationVersion: 2, ownerVerified: true, isOwnerVerified: true,
-        status: ['paused', 'filled', 'closed'].includes(p.status) ? p.status : 'active', lastConfirmedAt: p.lastConfirmedAt || p.updatedAt || p.createdAt || fieldValue.serverTimestamp(), updatedAt: fieldValue.serverTimestamp() });
+        status: ['paused', 'filled', 'closed'].includes(p.status) ? p.status : 'active', lastConfirmedAt: p.lastConfirmedAt || fieldValue.serverTimestamp(), updatedAt: fieldValue.serverTimestamp() });
+      else if (p.status === 'pending_verification') tx.update(source.ref, { status: 'rejected', updatedAt: fieldValue.serverTimestamp() });
       tx.set(db.doc(`notifications/${listingId}_${r.version}_review`), { userId: p.ownerId, type: 'listing', title: data.approve ? 'Listing content approved' : 'Listing needs changes', description: audit.note, listingId, read: false, createdAt: fieldValue.serverTimestamp() });
       return { approved: data.approve === true };
     });

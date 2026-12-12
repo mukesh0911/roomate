@@ -104,7 +104,9 @@ describe('Phase 3 Production UX Suite', () => {
     expect(page).toContain('data-close-agreement="1" aria-label="Close dialog" title="Close dialog"');
 
     // Save buttons
-    expect(engine).toContain('aria-label="Save" title="Save"');
+    expect(engine).toContain('const label = saved ? "Remove from Saved" : isProfile ? "Save profile" : "Save listing"');
+    expect(engine).toContain('aria-label="\' + label');
+    expect(engine).toContain('title="\' + label');
   });
 
   it('9. verifies Post a Room disabled button explains why when required fields are missing', () => {
@@ -172,7 +174,7 @@ describe('Phase 3 Production UX Suite', () => {
     expect(engine).toContain('Quick Team-Up Setup (~30 sec)');
     expect(engine).toContain('Step 1 of 2');
     expect(engine).toContain('withdrawConnectionRequestBackend(connId)');
-    expect(engine).toContain('PAGINATION_STATE.roommatesPublicLoaded');
+    expect(engine).toContain('if (city !== roommatesCity) isInitial = true;');
     expect(engine).toContain('if (d.la === "profile")');
   });
 
@@ -238,10 +240,10 @@ describe('Phase 3 Production UX Suite', () => {
     const backend = fs.readFileSync(path.resolve(__dirname, 'nestmateBackend.ts'), 'utf8');
     const storageRules = fs.readFileSync(path.resolve(__dirname, '../../storage.rules'), 'utf8');
     const gatewayClient = fs.readFileSync(path.resolve(__dirname, 'discoveryGateway.ts'), 'utf8');
-    expect(engine).toContain('if (/^\\d+$/.test(cleanId))');
+    expect(engine).toContain('const ids = new Set(bookmarkIds(isProfile).filter(Boolean));');
     expect(engine).toContain('function uniqueConnPeerList(rawList, modeIdx)');
     expect(engine).toContain('function synthesizeConnectionTuple(uid, conn)');
-    expect(engine).toContain('const signature = String(S.city || \'\');');
+    expect(engine).toContain('return JSON.stringify([placeCategory(), S.city || "", placeFilters()]);');
     expect(engine).toContain('uploadChatAttachmentBackend(c.id, file)');
     expect(engine).toContain('accept="image/*,.pdf,.doc,.docx,.txt"');
     expect(backend).toContain('export async function uploadChatAttachmentBackend');
@@ -255,11 +257,11 @@ describe('Phase 3 Production UX Suite', () => {
   it('26. unifies V2 and personalLifestyle trait syncing into ME/PR, syncs SV deletions, debounces search, and removes unverified 3x/hardcoded city claims', () => {
     expect(engine).toContain('function unwrapPrefVal(raw)');
     expect(engine).toContain('function resolveProfileLifestyleTraits(profileObj)');
-    expect(engine).toContain('ME.diet = resolvedProfileTraits.diet || ME.diet;');
-    expect(engine).toContain('ME.email = (profileObj.email || ME.em) ? 1 : 0;');
-    expect(engine).toContain('ME.phone = (profileObj.phone || ME.phn) ? 1 : 0;');
-    expect(engine).toContain('const roomIdSet = new Set(profileObj.savedRoomIds);');
-    expect(engine).toContain('const profKeySet = new Set(profileObj.savedProfileIds.map');
+    expect(engine).toContain('ME.diet = resolvedProfileTraits.diet || "";');
+    expect(engine).toContain('ME.email = ME.em ? 1 : 0;');
+    expect(engine).toContain('ME.phone = ME.phn ? 1 : 0;');
+    expect(engine).toContain('function getSavedRoomCount() { return savedIds(false).size; }');
+    expect(engine).toContain('function getSavedProfileCount() { return savedIds(true).size; }');
     expect(engine).toContain('let qRenderTimer = null;');
     expect(engine).not.toContain('by 3x');
     expect(engine).not.toContain('3x more');

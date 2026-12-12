@@ -48,7 +48,8 @@ export function preferenceAnswers(profile: any): Record<string,PreferenceAnswer>
   const set=(key:string,v:unknown)=>{if(v!==undefined&&v!==null&&v!==''&&v!==0&&(!Array.isArray(v)||v.length))out[key]={state:'answered',value:v};};
   const normalizedRoomTypes = Array.isArray(p.preferredRoomTypes) ? p.preferredRoomTypes.map((t: unknown) => t === 'Full flat' ? 'Entire flat' : t) : p.preferredRoomTypes;
   set('search.cities',h.preferredCities);set('search.localities',h.preferredLocalities);set('search.budgetMin',h.budgetMin);set('search.budgetMax',h.budgetMax||p.budget);set('search.moveIn',h.moveInDate||p.moveInDate);set('search.roomTypes',normalizedRoomTypes);set('search.occupancy',p.occupancyPreference);
-  const genderPrefRaw = typeof (p.roommateGenderPreference ?? p.quizAnswers?.roommate_gender) === 'string' ? String(p.roommateGenderPreference ?? p.quizAnswers?.roommate_gender).trim().toLowerCase() : '';
+  const rawGenderPref = p.roommateGenderPreference || p.quizAnswers?.roommate_gender;
+  const genderPrefRaw = typeof rawGenderPref === 'string' ? rawGenderPref.trim().toLowerCase() : '';
   if (['any', 'female', 'male'].includes(genderPrefRaw)) set('desired.gender', genderPrefRaw);
   // Only versioned explicit personal declarations are retained. Ambiguous pet
   // labels and unproven quiz origins must be reconfirmed, never guessed.

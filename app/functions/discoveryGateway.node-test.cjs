@@ -128,6 +128,20 @@ test('people discovery includes active accounts that omit status and excludes su
  assert.equal(page1.cursor,'b');
  const page2=await h.read({auth:{uid:'a'},data:{action:'people',city:'Bengaluru',localities:['Koramangala'],cursor:page1.cursor,limit:5}});
  assert.deepEqual(page2.records.map(r=>r.uid),['c']);
+
+ // Boundary regression: if an inactive/suspended discoverable account sits at the exact page boundary,
+ // page 2 must advance cleanly past that cursor instead of throwing failed-precondition.
+ const hBoundary=harness({
+  'users/a':{name:'Viewer',status:'active',onboardingComplete:true,roommateDiscoveryEnabled:true,city:'Bengaluru',localities:['Koramangala']},
+  'users/b':{name:'First Active',status:'active',onboardingComplete:true,roommateDiscoveryEnabled:true,city:'Bengaluru',localities:['Koramangala'],housingPreferences:{activeIntents:['team_up']}},
+  'users/c':{name:'Suspended Boundary',status:'suspended',onboardingComplete:true,roommateDiscoveryEnabled:true,city:'Bengaluru',localities:['Koramangala'],housingPreferences:{activeIntents:['team_up']}},
+  'users/d':{name:'Active After Suspended',status:'active',onboardingComplete:true,roommateDiscoveryEnabled:true,city:'Bengaluru',localities:['Koramangala'],housingPreferences:{activeIntents:['team_up']}},
+ });
+ const bPage1=await hBoundary.read({auth:{uid:'a'},data:{action:'people',city:'Bengaluru',limit:3}});
+ assert.deepEqual(bPage1.records.map(r=>r.uid),['b']);
+ assert.equal(bPage1.cursor,'c');
+ const bPage2=await hBoundary.read({auth:{uid:'a'},data:{action:'people',city:'Bengaluru',cursor:bPage1.cursor,limit:2}});
+ assert.deepEqual(bPage2.records.map(r=>r.uid),['d']);
 });
 
 test('application-backed listingPairs unlock interaction when selected and respect revocation',async()=>{

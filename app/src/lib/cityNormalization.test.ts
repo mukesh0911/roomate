@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { areSameCityAlias, getCityAlias, getCityQueryValues } from './cityNormalization';
+import { areSameCityAlias, citiesMatch, getCityAlias, getCityQueryValues } from './cityNormalization';
 
 describe('cityNormalization', () => {
   it('correctly maps common Indian city aliases', () => {
@@ -40,5 +40,14 @@ describe('cityNormalization', () => {
     ]);
     expect(getCityQueryValues('DELHI')).toEqual(['DELHI', 'delhi', 'Delhi']);
     expect(getCityQueryValues('   ')).toEqual([]);
+  });
+
+  it('citiesMatch relates Delhi NCR with Delhi, Noida, Gurgaon, and Gurugram without mutating aliases', () => {
+    expect(citiesMatch('Delhi NCR', 'Delhi')).toBe(true);
+    expect(citiesMatch('Delhi NCR', 'Noida')).toBe(true);
+    expect(citiesMatch('Delhi NCR', 'Gurgaon')).toBe(true);
+    expect(citiesMatch('Delhi', 'Delhi NCR')).toBe(true);
+    expect(citiesMatch('Gurgaon', 'Gurugram')).toBe(true);
+    expect(citiesMatch('Mumbai', 'Delhi NCR')).toBe(false);
   });
 });

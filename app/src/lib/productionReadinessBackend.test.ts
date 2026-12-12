@@ -43,7 +43,7 @@ import {
   verifyUserGovernmentIdBackend, updateListingBackend,
   adminApproveVerificationBackend, adminRejectVerificationBackend, adminVerifyListingBackend, createNewListingBackend,
   submitManualKycBackend, getVerificationDocumentBlobBackend,
-  getOrCreateChatRoomBackend, subscribeLiveUserChats,
+  getOrCreateChatRoomBackend, subscribeLiveUserChats, subscribeActiveChatMessages, subscribeLiveNotifications,
   normalizeListingFilterType, normalizeReportReason, submitReportBackend,
 } from './nestmateBackend';
 
@@ -76,6 +76,24 @@ describe('production readiness backend behavior', () => {
     expect(update).toHaveBeenCalledWith('chatRooms/room', { unreadBy: { me: 0 } });
   });
 
+  it('keeps the last notifications available when the live listener fails', () => {
+    let emit!: (snapshot: ReturnType<typeof page>) => void;
+    let fail!: (error: unknown) => void;
+    fake.onSnapshot.mockImplementationOnce((_query, update, onError) => {
+      emit = update;
+      fail = onError;
+      return vi.fn();
+    });
+    const update = vi.fn(), error = vi.fn();
+    const close = subscribeLiveNotifications('me', update, error);
+    emit(page([{ id: 'notice', data: () => ({ type: 'listing', title: 'Listing reviewed' }) }]));
+    const unavailable = new Error('unavailable');
+    fail(unavailable);
+    expect(update).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({ id: 'notice' })]);
+    expect(error).toHaveBeenCalledExactlyOnceWith(unavailable);
+    close();
+  });
+
   it('reports a live chat subscription failure without replacing known conversations with an empty list', () => {
     let fail!: (error: unknown) => void;
     fake.onSnapshot.mockImplementation((_query, _callback, onError) => { fail = onError; return vi.fn(); });
@@ -93,6 +111,26 @@ describe('production readiness backend behavior', () => {
     await emit(page([{ id: 'room', data: () => ({ participants: ['me', 'peer'], unreadBy: { me: 3 } }) }]));
     const room = update.mock.calls[0][0][0];
     expect(room.historyError).toBe(true); expect(room.un).toBe(3); stop();
+  });
+
+  it('releases a closed thread without creating URLs from late attachment downloads', async () => {
+    let emit!: (snapshot: ReturnType<typeof page>) => Promise<void>;
+    let finish!: (blob: Blob) => void;
+    fake.onSnapshot.mockImplementationOnce((_query, callback) => { emit = callback; return vi.fn(); });
+    fake.getBlob.mockReturnValueOnce(new Promise<Blob>(resolve => { finish = resolve; }));
+    const createUrl = vi.spyOn(URL, 'createObjectURL');
+    try {
+      const update = vi.fn();
+      const close = subscribeActiveChatMessages('room', 'me', update);
+      const loading = emit(page([{ id: 'photo', data: () => ({ imagePath: 'attachment' }) }]));
+      close();
+      finish(new Blob([], { type: 'image/png' }));
+      await loading;
+      expect(update).not.toHaveBeenCalled();
+      expect(createUrl).not.toHaveBeenCalled();
+    } finally {
+      createUrl.mockRestore();
+    }
   });
 
   it('hydrates several conversations concurrently with bounded requests and stable order', async () => {
@@ -237,8 +275,8 @@ describe('production readiness backend behavior', () => {
 
   it('preserves stored room type and permits removing the last image via manageListingV2', async () => {
     expect(mapFirestoreListing({ flatType: '2BHK', roomType: 'Shared room' }).roomType).toBe('Shared room');
-    fake.getDoc.mockResolvedValueOnce({ exists: () => true, data: () => ({ ownerId: 'me' }) });
     fake.getDoc.mockResolvedValueOnce({ exists: () => true, data: () => ({ version: 'rev-0' }) });
+    fake.getDoc.mockResolvedValueOnce({ exists: () => true, data: () => ({ ownerId: 'me' }) });
     await updateListingBackend('r', { ph: [] });
     expect(fake.manageListing).toHaveBeenCalledWith(expect.objectContaining({
       listingId: 'r',
@@ -395,10 +433,10 @@ describe('production readiness backend behavior', () => {
   });
 
   it('editing listing photos uploads data URLs and saves via manageListingV2 without updating user quizAnswers', async () => {
-    fake.getDoc.mockResolvedValueOnce({ exists: () => true, data: () => ({ ownerId: 'me' }) });
+    fake.getDoc.mockResolvedValueOnce({ exists: () => true, data: () => ({ version: 'rev-1' }) });
     fake.upload.mockImplementation(async reference => ({ ref: reference }));
     fake.getDownloadURL.mockResolvedValue('https://storage.example/replacement.png');
-    fake.getDoc.mockResolvedValueOnce({ exists: () => true, data: () => ({ version: 'rev-1' }) });
+    fake.getDoc.mockResolvedValueOnce({ exists: () => true, data: () => ({ ownerId: 'me' }) });
     await updateListingBackend('owned-listing', { ph: ['https://storage.example/kept.png', 'data:image/png;base64,iVBORw0KGgo='] });
     expect(fake.manageListing).toHaveBeenCalledWith(expect.objectContaining({
       listingId: 'owned-listing',

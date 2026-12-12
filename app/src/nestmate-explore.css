@@ -1,5 +1,4 @@
 /* NestMate Modern Explore Design System - Scoped */
-@import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap');
 
 .nm-explore-root {
   min-height: 100vh;
@@ -2091,23 +2090,37 @@
   margin-bottom: 28px
 }
 
+.nm-explore-root .gal {
+  border-radius: 20px;
+  overflow: hidden;
+}
+.nm-explore-root .gallery-empty {
+  background: var(--bs);
+  color: var(--ink2);
+  border-radius: 16px;
+  padding: 28px;
+  text-align: center;
+  margin-bottom: 20px;
+}
 .nm-explore-root .gal .ph {
-  height: auto;
+  min-width: 0;
+  aspect-ratio: auto;
+  height: 100%;
   min-height: 0;
-  border-radius: 0
+  border-radius: 0;
+  padding: 0;
 }
-
-.nm-explore-root .gal .ph:first-child {
-  grid-row: 1/3;
-  border-radius: 22px 0 0 22px
+.nm-explore-root .gal .ph img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
-
-.nm-explore-root .gal .ph:nth-child(3) {
-  border-radius: 0 22px 0 0
-}
-
-.nm-explore-root .gal .ph:nth-child(5) {
-  border-radius: 0 0 22px 0
+@media (min-width:901px) {
+  .nm-explore-root .gallery-1 { grid-template: 360px / 1fr; }
+  .nm-explore-root .gallery-2 { grid-template: 360px / repeat(2, 1fr); }
+  .nm-explore-root .gallery-3 { grid-template-columns: 2fr 1fr; }
+  .nm-explore-root .gallery-4 { grid-template-columns: repeat(2, 1fr); }
+  .nm-explore-root :is(.gallery-3, .gallery-5) .ph:first-child { grid-row: span 2; }
 }
 
 .nm-explore-root .ga {
@@ -4463,7 +4476,7 @@ body.pf-open .nm-explore-root .toast,
   opacity: 0;
   pointer-events: none;
   transition: .25s;
-  z-index: 65
+  z-index: 150
 }
 
 .nm-explore-root .toast.o {
@@ -8377,15 +8390,23 @@ html.lock {
     position: fixed;
     inset: 0;
     background: rgba(0, 0, 0, .42);
-    z-index: 29
+    z-index: 55
+  }
+
+  .nm-explore-root .pp {
+    z-index: 56;
+    max-height: 82dvh;
+    overflow-y: auto
   }
 
   .nm-explore-root #ppc,
   .nm-explore-root #ppb {
+    position: fixed;
     top: auto !important;
     left: 0 !important;
     right: 0 !important;
-    bottom: 0 !important
+    bottom: 0 !important;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important
   }
 
   .nm-explore-root .cti {
@@ -8597,7 +8618,7 @@ html.lock {
   body.ppo .nm-explore-root .top,
   .nm-explore-root.ppo .top,
   body.ppo .top {
-    z-index: 32 !important
+    z-index: 60 !important
   }
 
   .nm-explore-root .phd.pho>div:not(.avb) {
@@ -15889,6 +15910,18 @@ html.lock {
   gap: 8px;
 }
 
+@media (max-width: 900px) {
+  .nm-offline-pill {
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-width: 1439px) {
+  .nm-explore-root [data-toggle-profile-panel] {
+    display: none !important;
+  }
+}
+
 .nm-match-hint-banner {
   grid-column: 1 / -1;
   background: var(--bs);
@@ -15926,8 +15959,13 @@ html.lock {
   font-size: 18px;
   color: var(--ink2);
   cursor: pointer;
-  padding: 4px 8px;
-  border-radius: 8px;
+  min-width: 38px;
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border-radius: 10px;
   line-height: 1;
 }
 
@@ -16332,4 +16370,73 @@ button.nm-teamup-row:active {
     background: var(--ok);
     border: 2px solid var(--sf);
   }
+}
+
+.nm-explore-root .nm-saved-notice {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--sf);
+  color: var(--ink2);
+}
+
+.nm-explore-root .room-side-actions :is(.nm-detail-save, .nm-room-apply) {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 14px;
+  justify-content: center;
+  margin-top: 0;
+}
+
+.nm-explore-root .nm-room-apply {
+  border-color: var(--brand);
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.nm-explore-root .nm-room-mobile-apply {
+  display: none;
+}
+
+.nm-explore-root .card:focus-visible,
+.nm-explore-root [data-nt]:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+
+@media (max-width: 900px) {
+  .nm-explore-root .nm-room-mobile-apply {
+    display: flex;
+    margin-top: 16px;
+  }
+
+  .nm-explore-root .nm-room-mobile-apply .nm-room-apply {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+}
+
+
+.nm-explore-root .nm-search-popup-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+}
+
+.nm-explore-root .nm-search-popup-actions .pcl {
+  margin-left: 0;
+  min-height: 44px;
+}
+
+
+.nm-explore-root[data-cat="2"] :is(.nm-room-type-filter, #opts [data-k="furn"]),
+.nm-explore-root[data-cat="3"] .nm-room-type-filter {
+  display: none;
 }

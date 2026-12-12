@@ -1,6 +1,6 @@
 // v2.4-owner-listings-placesloaded-sync-20261123
 import { useEffect, useRef } from 'react';
-import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useStore } from '@/store/useStore';
 import { mountExploreEngine } from '@/lib/exploreEngine';
@@ -18,7 +18,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { user, profile, logout, refreshProfile, isLoading: authLoading } = useAuth();
-  const { openAuthModal } = useStore();
+  const openAuthModal = useStore(state => state.openAuthModal);
   const controlsRef = useRef<{
     syncAuth: (next: { user: typeof user; profile: typeof profile }) => void;
     syncRoute: (pathname: string, search: URLSearchParams) => void;
@@ -27,7 +27,9 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
 
   const currentNav = location.pathname.replace(/^\//, '') || initialNav;
   const isPublicRoute = ['explore', 'rooms', 'roommates', 'pg'].includes(currentNav) || !currentNav;
-  const isPrivateAuthBlocked = authLoading && !isPublicRoute;
+  const requiresSession = !isPublicRoute || ['post', 'action', 'openPrefs', 'onboarding', 'person', 'autoApply', 'autoConnect']
+    .some(key => searchParams.has(key));
+  const isPrivateAuthBlocked = authLoading && requiresSession;
   const authUid = user?.uid || '';
 
   useEffect(() => {
@@ -71,34 +73,21 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
   }
 
   return (
-    <div className="nm-explore-root" ref={rootRef}>
-      <aside className="rail" id="rail"></aside>
+    <div id="nm-explore-root" className="nm-explore-root" ref={rootRef}>
+      <nav className="rail" id="rail" aria-label="Main"></nav>
       <div className="app">
         <header className="top">
-          <div
-            className="lgm"
-            role="button"
-            aria-label="NestMate Home"
-            tabIndex={0}
-            style={{ cursor: 'pointer' }}
-            onClick={() => navigate('/')}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                navigate('/');
-              }
-            }}
-          >
-            <svg viewBox="0 0 24 24"><path d="M12 2.500 2.500 11H5v9h5.500v-6h3v6H19v-9h2.500z"/></svg>
-          </div>
+          <Link to="/" className="lgm" aria-label="NestMate home">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500 2.500 11H5v9h5.500v-6h3v6H19v-9h2.500z"/></svg>
+          </Link>
           <div className="mtt" id="mtt"></div>
           <div className="search" role="search">
-            <button className="city" data-pop="c" aria-label="Change city" aria-haspopup="true">
+            <button className="city" data-pop="c" aria-label="Change city" aria-expanded="false" aria-controls="ppc">
               {(profile?.city) || 'All Cities'} <svg className="i" style={{ width: '16px', height: '16px' }} viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
             </button>
-            <input id="q" placeholder="Search locality or landmark" aria-label="Search" />
+            <input id="q" enterKeyHint="search" placeholder="Search" aria-label="Search by locality or landmark" />
             <button className="ib" id="sqc" data-sqc="1" style={{ display: 'none', width: '32px', height: '32px' }} aria-label="Clear search" title="Clear search">×</button>
-            <button className="go" aria-label="Search" title="Search">
+            <button type="button" className="go" data-submit-search="1" aria-label="Submit search" title="Search">
               <svg className="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/></svg>
             </button>
             <div className="pp" id="ppc"></div>
@@ -106,7 +95,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
           </div>
           <div className="tr2" style={{ position: 'relative' }}>
             <button className="post" data-n="post">Post a room</button>
-            <button className="ib" data-pop="b" aria-label="Notifications" title="Notifications" aria-haspopup="true">
+            <button className="ib" data-pop="b" aria-label="Notifications" title="Notifications" aria-expanded="false" aria-controls="ppb">
               <svg className="i" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 2h-15zM10 21h4"/></svg>
               <span className="dot" style={{ display: 'none' }}></span>
             </button>
@@ -162,6 +151,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
                   className="pill nm-rm-role-btn"
                   id="btn-rm-role-dd"
                   aria-haspopup="menu"
+                  aria-controls="rm-role-dd-menu"
                   aria-expanded="false"
                 >
                   <span id="rm-role-dd-label">All roommates</span>
@@ -266,12 +256,13 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
               <div className="sg" id="sort-opts">
                 <button type="button" data-sort-v="m" aria-pressed="true">Best match</button>
                 <button type="button" data-sort-v="recent" aria-pressed="false">Newest</button>
-                <button type="button" data-sort-v="a" aria-pressed="false">Rent: low to high</button>
+                <button type="button" data-sort-v="a" aria-pressed="false">Budget: low to high</button>
+                <button type="button" data-sort-v="d" aria-pressed="false">Budget: high to low</button>
               </div>
             </div>
-            <div className="sec"><h3>Monthly budget <span id="bv"></span></h3><input type="range" id="bud" min="5000" max="100000" step="1000" defaultValue="100000" /></div>
+            <div className="sec"><h3>Monthly budget <span id="bv"></span></h3><input type="range" id="bud" min="0" max="100000" step="1000" defaultValue="100000" aria-label="Maximum monthly budget" /></div>
             <div className="sec"><h3>Move-in</h3><div className="sg" data-g="move"><button data-v="999" aria-pressed="true">Any time</button><button data-v="7">Within 7 days</button><button data-v="15">Within 15 days</button><button data-v="30">Within 30 days</button></div></div>
-            <div className="sec" id="sec-place"><h3>Place</h3><div className="sg" id="types"><button data-v="Private room" aria-pressed="false">Private room</button><button data-v="Full flat" aria-pressed="false">Full flat</button></div></div>
+            <div className="sec nm-room-type-filter" id="sec-place"><h3>Place</h3><div className="sg" id="types"><button data-v="Private room" aria-pressed="false">Private room</button><button data-v="Shared room" aria-pressed="false">Shared room</button><button data-v="Full flat" aria-pressed="false">Full flat</button></div></div>
             <div className="sec"><h3>Roommate gender</h3><div className="sg" data-g="gender"><button data-v="Any" aria-pressed="true">Any</button><button data-v="Female">Female</button><button data-v="Male">Male</button></div></div>
             <div className="sec" id="sec-match-score"><h3>Match score</h3><div className="sg" id="match-opts"><button type="button" id="hm" data-k="himatch" aria-pressed="false">70%+ best matches</button></div></div>
             <div className="sec" id="sec-good-to-have"><h3>Good to have</h3><div className="sg" id="opts"><button data-k="furn" id="opt-furn" aria-pressed="false">Fully furnished</button><button data-k="ver" aria-pressed="false">Verified only</button></div></div>

@@ -9,7 +9,7 @@ export default function CommunityTestimonialSection() {
     {
       quote: '“I found not just a room, but people who feel like home.”',
       author: 'Riya S.',
-      location: 'Moved to Bangalore',
+      location: 'Moved to Bengaluru',
       avatar: LANDING_ASSETS.avatars.riya,
     },
     {
@@ -47,7 +47,7 @@ export default function CommunityTestimonialSection() {
               “
             </div>
 
-            <p className="text-xs font-semibold text-[#C94318] mb-2">Illustrative roommate stories — not customer testimonials</p>
+            <p className="text-xs font-semibold text-[#C94318] mb-2">Illustrative roommate stories (names and scenarios are illustrative)</p>
             {/* Main Testimonial Quote */}
             <blockquote className="text-xl sm:text-3xl lg:text-[32px] font-serif font-medium text-[#1E2229] leading-snug tracking-tight mb-5 sm:mb-8">
               {current.quote}
@@ -92,8 +92,6 @@ export default function CommunityTestimonialSection() {
                   </button>
                 </div>
               </div>
-
-              <p className="text-xs text-slate-600">Names and scenarios are illustrative.</p>
             </div>
           </div>
 
@@ -122,8 +120,8 @@ export default function CommunityTestimonialSection() {
             </div>
 
             {/* Handwritten Note pointing to polaroid */}
-            <div className="absolute top-1 right-2 sm:top-2 sm:right-8 pointer-events-none select-none z-20">
-              <div className="font-script text-base sm:text-2xl text-[#1E2229] leading-tight transform -rotate-6">
+            <div className="absolute top-1.5 right-2 sm:top-2 sm:right-8 pointer-events-none select-none z-20">
+              <div className="font-script text-sm sm:text-2xl text-[#1E2229] leading-tight transform -rotate-3 bg-white/90 backdrop-blur-xs px-3 py-1.5 rounded-2xl shadow-sm border border-black/5">
                 Different People<br />
                 Same Vibe <span className="text-[#FF5A36]">♡</span>
               </div>

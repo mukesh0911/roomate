@@ -18,9 +18,15 @@ export default function FinalCTASection() {
 
         {/* Warm Sunset/Peach Gradient Overlay */}
         <div
-          className="absolute inset-0 pointer-events-none"
+          className="hidden sm:block absolute inset-0 pointer-events-none"
           style={{
             background: `linear-gradient(90deg, #F9EBE0 0%, rgba(249, 235, 224, 0.95) 45%, rgba(249, 235, 224, 0.4) 75%, transparent 100%)`,
+          }}
+        />
+        <div
+          className="sm:hidden absolute inset-0 pointer-events-none"
+          style={{
+            background: `linear-gradient(180deg, rgba(249, 235, 224, 0.96) 0%, rgba(249, 235, 224, 0.9) 55%, rgba(249, 235, 224, 0.65) 100%)`,
           }}
         />
 
@@ -31,7 +37,7 @@ export default function FinalCTASection() {
           </h2>
 
           <p className="text-[13px] sm:text-base text-slate-700 mb-5 sm:mb-8 leading-relaxed max-w-xs sm:max-w-md">
-            Join thousands who are already living better with NestMate.
+            Connect with verified roommates and transparent homes across India.
           </p>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3.5 w-full sm:w-auto max-w-xs sm:max-w-none">
@@ -52,8 +58,8 @@ export default function FinalCTASection() {
           </div>
         </div>
 
-        {/* Right: Handwritten Script Sticker (Visible on mobile & desktop) */}
-        <div className="hidden min-[420px]:block absolute right-4 sm:right-12 top-5 sm:top-8 text-right select-none pointer-events-none z-10">
+        {/* Right: Handwritten Script Sticker (Desktop & tablet only so mobile layout remains clean) */}
+        <div className="hidden md:block absolute right-8 lg:right-12 top-6 lg:top-8 text-right select-none pointer-events-none z-10">
           <span className="font-script text-xs sm:text-2xl md:text-3xl text-slate-800 leading-tight block transform -rotate-3">
             New City
           </span>

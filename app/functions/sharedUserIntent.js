@@ -1,4 +1,4 @@
-// Generated from src/lib/userIntent.ts (a33d38bff474df3c8143db52203fef21d9d9a173fb64ff7effdd79305e95942c).
+// Generated from src/lib/userIntent.ts (6cf0ed847297dea0a97b4e98c7bd642a2b205e191ea9136ca459aa291fb2f92a).
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -373,10 +373,11 @@ function getUserIntent(profile, listing) {
   }
   const role = (profile.role || "seeker").toLowerCase();
   const ownerType = (profile.ownerType || "").toLowerCase();
-  const hasListing = Boolean(listing || profile._listing);
+  const effectiveListing = listing || profile._listing;
+  const hasListing = Boolean(effectiveListing);
   const housingIntent = profile.housingIntent;
   if (hasListing || role === "owner" && (ownerType === "owner_flatmate" || !ownerType) || housingIntent === "have_room") {
-    if (role === "owner" && ownerType === "landlord" && !listing) {
+    if (role === "owner" && ownerType === "landlord" && !effectiveListing?.isLiveInRoom) {
     } else {
       return {
         type: "roommate_seeker",

@@ -13,7 +13,7 @@ export default function TrustSection() {
   const features = [
     {
       title: 'Identity Verification',
-      desc: 'Real people, real profiles.',
+      desc: 'Check host verification badges.',
       icon: ShieldCheck,
       iconBg: 'bg-blue-50 text-blue-600',
     },
@@ -24,8 +24,8 @@ export default function TrustSection() {
       iconBg: 'bg-emerald-50 text-emerald-600',
     },
     {
-      title: 'Verified Listings',
-      desc: 'Quality spaces only.',
+      title: 'Listing Review',
+      desc: 'Hosts submit listings for review.',
       icon: CheckCircle2,
       iconBg: 'bg-amber-50 text-amber-600',
     },
@@ -79,7 +79,7 @@ export default function TrustSection() {
               </Link>
 
               <Link
-                to="/explore?tab=rooms"
+                to="/about"
                 className="inline-flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 sm:py-3 rounded-full border border-gray-200 hover:border-gray-300 bg-white text-xs sm:text-sm font-semibold text-[#1E2229] hover:bg-gray-50 transition-all shadow-xs text-center"
               >
                 <Play className="w-3 h-3 fill-[#1E2229] text-[#1E2229]" />

@@ -245,8 +245,9 @@ export function useListings() {
           const rawSnap = await getDocs(collection(db, 'listings'));
           fetchedResults = rawSnap.docs
             .map((d) => ({ id: d.id, ...d.data() } as Listing))
-            .filter((l) => l.status === 'active' || !l.status)
+            .filter((l) => l.status === 'active')
             .filter(isPubliclyVisibleListing);
+          setHasMore(false);
         } catch (err) {
           console.error('Fallback listings query failed:', err);
         }
@@ -389,13 +390,13 @@ export function useListings() {
         .map(d => ({ id: d.id, ...d.data() } as Listing))
         .filter(r => r.id !== actualExcludeId && isDiscoverable(r) && isPubliclyVisibleListing(r));
 
-      // If strict visibility returned fewer than maxResults, gracefully backfill with any other available listings
+      // If strict visibility returned fewer than maxResults, gracefully backfill with other discoverable & public listings
       if (candidates.length < maxResults) {
         try {
           const allSnap = await getDocs(query(collection(db, 'listings'), limit(50)));
           const moreCandidates = allSnap.docs
             .map(d => ({ id: d.id, ...d.data() } as Listing))
-            .filter(r => r.id !== actualExcludeId && (r.status === 'active' || !r.status));
+            .filter(r => r.id !== actualExcludeId && isDiscoverable(r) && isPubliclyVisibleListing(r));
           const existingIds = new Set(candidates.map(c => c.id));
           for (const item of moreCandidates) {
             if (!existingIds.has(item.id)) {
@@ -618,7 +619,6 @@ export function useListings() {
         if (window.sessionStorage.getItem(sessionKey)) {
           return; // Already counted in this session
         }
-        window.sessionStorage.setItem(sessionKey, '1');
       }
     } catch {
       // Ignore storage errors (private browsing quota/disabled)
@@ -650,6 +650,15 @@ export function useListings() {
         { merge: true }
       );
 
+      // Mark counted in sessionStorage only after writes succeed
+      try {
+        if (typeof window !== 'undefined' && window.sessionStorage) {
+          window.sessionStorage.setItem(sessionKey, '1');
+        }
+      } catch {
+        // Ignore storage errors
+      }
+
       // 5. Supply-side & marketplace analytics event
       logEvent({
         name: 'listing_viewed',
@@ -675,8 +684,7 @@ export function useListings() {
     const todayStr = getLocalDateString(today);
 
     for (let i = 6; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(today.getDate() - i);
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
       const dateStr = getLocalDateString(d);
       const label = dayLabels[d.getDay()];
       days.push({
@@ -716,8 +724,7 @@ export function useListings() {
 
     const baseDays: WeeklyViewItem[] = [];
     for (let i = 6; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(today.getDate() - i);
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
       const dateStr = getLocalDateString(d);
       baseDays.push({
         day: dayLabels[d.getDay()],

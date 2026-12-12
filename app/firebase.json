@@ -32,7 +32,7 @@
         ]
       },
       {
-        "source": "**/*.@(js|css)",
+        "source": "/assets/**/*.@(js|css)",
         "headers": [
           {
             "key": "Cache-Control",

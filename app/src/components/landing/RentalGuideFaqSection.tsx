@@ -7,31 +7,11 @@ interface FaqItem {
 }
 
 const FAQS: FaqItem[] = [
-  {
-    question: 'How do I find verified roommates without paying any brokerage fee?',
-    answer:
-      'NestMate is a 100% direct peer-to-peer and owner-to-tenant platform. All profiles and room listings undergo identity and phone verification. You can filter by lifestyle, food preferences, smoking/drinking habits, and workplace location to connect directly with roommates without intermediary broker commissions.',
-  },
-  {
-    question: 'How does NestMate ensure safety and privacy for female seekers?',
-    answer:
-      'We provide dedicated filters for "Female Flatmates Only", private contact hiding, and in-app secure chat. Users can chat and verify mutual compatibility before sharing phone numbers or scheduling physical visits. Only verified members can initiate connection requests.',
-  },
-  {
-    question: 'How does phone number privacy and direct messaging work?',
-    answer:
-      'You can chat safely inside NestMate without revealing your personal phone number. Only after both parties accept a connection request can mutual phone numbers be shared for site visits and calls.',
-  },
-  {
-    question: 'How does the lifestyle and habit compatibility matching work?',
-    answer:
-      'When onboarding, users select their daily habits across 12 criteria (cleanliness, sleep schedule, smoking, drinking, pet tolerance, work-from-home, guest frequency, food preferences). Our matching algorithm calculates a compatibility percentage score for each prospective flatmate.',
-  },
-  {
-    question: 'How do I post a room or shared flat if I have a vacancy?',
-    answer:
-      'Click the "+ Post Room" button in the navigation header. Provide details such as locality, monthly rent, security deposit, room photos, available amenities (Wi-Fi, AC, Geyser, Parking), and preferences for prospective flatmates. Your listing will go live within minutes.',
-  },
+  { question: 'How do I find a flatmate?', answer: 'Open Roommates in Explore. Choose a city and compare profiles, living preferences and available verification badges.' },
+  { question: 'How do I control who can contact me?', answer: 'Review communication requests in your Inbox. You choose which requests to accept and can block a member from contacting you.' },
+  { question: 'Will chatting reveal my phone number?', answer: 'You can message inside NestMate without sharing your number. Sharing contact details is a separate choice.' },
+  { question: 'What goes into a compatibility score?', answer: 'Add your housing preferences to compare them with a room or flatmate. Open the match breakdown to see which preferences contributed to the score.' },
+  { question: 'When will my listing appear?', answer: 'Sign in, choose List your space, and submit your listing for review. Track its status and any requested changes in My listings. Approved, active listings appear in Explore.' },
 ];
 
 export default function RentalGuideFaqSection() {
@@ -85,7 +65,7 @@ export default function RentalGuideFaqSection() {
               </button>
 
               {isOpen && (
-                <div className="px-5 pb-5 pt-0 text-xs sm:text-sm text-gray-600 leading-relaxed border-t border-gray-50 mt-1">
+                <div className="px-5 pb-5 pt-0 text-sm text-gray-600 leading-relaxed border-t border-gray-50 mt-1">
                   <div className="pt-3">{item.answer}</div>
                 </div>
               )}
@@ -100,7 +80,7 @@ export default function RentalGuideFaqSection() {
           <ShieldCheck className="w-5 h-5" />
         </div>
         <div>
-          <h4 className="text-xs font-bold text-[#1E2229]">100% Zero Brokerage Guarantee</h4>
+          <h4 className="text-xs font-bold text-[#1E2229]">Before a visit</h4>
           <p className="text-[11px] text-gray-600 mt-0.5">
             Never pay any commission or advance visit fees to anyone claiming to be an agent on NestMate.
           </p>

@@ -122,7 +122,7 @@ export function normalizeHabit(category: 'diet' | 'smoke' | 'sleep' | 'pets' | '
   if (!s || s === 'not provided' || s === 'none' || s === 'unknown') return '';
 
   if (category === 'smoke') {
-    if (s.includes('non') || s === 'never' || s === 'no') return 'non_smoker';
+    if (s.includes('non') || s === 'never' || s === 'no' || s === 'no smoking' || s.startsWith('no ')) return 'non_smoker';
     if (s.includes('outside')) return 'outside_only';
     if (s.includes('smoker') || s === 'yes' || s === 'regular') return 'smoker';
   }
@@ -172,8 +172,8 @@ export function computeMatch(viewer: any, candidate: any): MatchResult {
   const factors: MatchFactor[] = [];
   const chips: string[] = [];
 
-  const isCandidateListing = Boolean(candidate.rent || candidate.monthlyRent || candidate.partnerShare || candidate.price);
-  const isViewerListing = Boolean(viewer.rent || viewer.monthlyRent || viewer.partnerShare || viewer.price);
+  const isCandidateListing = Boolean(candidate.rent || candidate.monthlyRent || candidate.partnerShare || candidate.totalRent || candidate.price);
+  const isViewerListing = Boolean(viewer.rent || viewer.monthlyRent || viewer.partnerShare || viewer.totalRent || viewer.price);
 
   // ==========================================
   // Factor 1: Budget Overlap (25%)
@@ -535,7 +535,7 @@ export function computeMatch(viewer: any, candidate: any): MatchResult {
   if (vPets && cPets) {
     if (vPets === cPets || (vPets === 'pet_friendly' && cPets === 'has_pets') || (vPets === 'has_pets' && cPets === 'pet_friendly')) {
       lifestyleItems.push({ key: 'pets', score: 1.0, text: 'Pet policy matches' });
-    } else if (vPets === 'no_pets' && cPets === 'has_pets') {
+    } else if ((vPets === 'no_pets' && cPets === 'has_pets') || (vPets === 'has_pets' && cPets === 'no_pets')) {
       lifestyleItems.push({ key: 'pets', score: 0.0, text: 'Pet conflict (no pets vs has pets)' });
     } else {
       lifestyleItems.push({ key: 'pets', score: 0.5, text: 'Pet policy acceptable' });

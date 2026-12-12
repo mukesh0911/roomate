@@ -2,7 +2,21 @@ const crypto = require('node:crypto');
 const { projectPlace, isDemoRecord } = require('./discoveryGateway');
 const { resolveUserHousingIntent } = require('./sharedUserIntent');
 const { roomFit, teamUpFit } = require('./sharedCompatibilityV3');
-const canonical = v => String(v || '').trim().toLowerCase().replace(/^bangalore$/, 'bengaluru').replace(/^madras$/, 'chennai');
+const CITY_ALIAS_CANON = {
+  bangalore: 'bengaluru',
+  madras: 'chennai',
+  bombay: 'mumbai',
+  calcutta: 'kolkata',
+  poona: 'pune',
+  cochin: 'kochi',
+  trivandrum: 'thiruvananthapuram',
+  gurgaon: 'gurugram',
+  'new delhi': 'delhi',
+};
+const canonical = v => {
+  const s = String(v || '').trim().toLowerCase();
+  return CITY_ALIAS_CANON[s] || s;
+};
 const roomTypeKey = v => canonical(v).replace(/^full flat$/, 'entire flat');
 const slug = v => canonical(v).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const ms = v => v?.toMillis?.() || (v?.seconds ? v.seconds * 1000 : 0);
@@ -36,7 +50,7 @@ function createDiscoveryV2({ getDb, HttpsError, now = Date.now }) {
     await db.runTransaction(async tx => {
       const snap = await tx.get(source);
       if (!snap.exists) tx.delete(dest);
-      else tx.set(dest, collection === 'listings' ? normalizePlace(snap.data()) : normalizePerson(snap.data()));
+      else tx.set(dest, collection === 'listings' ? normalizePlace({ ...snap.data(), id: snap.id }) : normalizePerson(snap.data()));
     });
   }
   async function read(request) {

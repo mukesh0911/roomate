@@ -429,6 +429,10 @@ export function mapFirestoreUser(d: any, currentUserProfile?: any, userListings?
   };
 }
 
+function isManagedAccommodation(data: { flatType?: unknown; propertyType?: unknown }): boolean {
+  return /pg|coliving|hostel/i.test([data.flatType, data.propertyType].filter(Boolean).join(' '));
+}
+
 export function mapFirestorePG(docSnap: any, currentUserProfile?: any): PGItem {
   const data = (docSnap && docSnap.data) ? docSnap.data() : (docSnap || {});
   const isVerified = data.ownerVerified || data.isOwnerVerified ? 1 : 0;
@@ -442,7 +446,7 @@ export function mapFirestorePG(docSnap: any, currentUserProfile?: any): PGItem {
   } catch {
     matchPct = 0;
   }
-  const flatType = (data.flatType || '').toLowerCase();
+  const flatType = [data.flatType, data.propertyType].filter(Boolean).join(' ').toLowerCase();
   return {
     id: docSnap.id || data.id,
     ownerId: data.ownerId || '',
@@ -498,14 +502,17 @@ export async function fetchBoundedExploreListings(options: {
 
   try {
     while (totalDocsRead < maxReadBudget) {
-      const batchLimit = Math.min(targetPageSize, maxReadBudget - totalDocsRead);
+      const batchLimit = Math.min(targetPageSize - collectedAll.length, maxReadBudget - totalDocsRead);
       const snap = await gatewayPage('places', currentCursor, batchLimit, options.city);
-      if (snap.empty && (!snap.docs || snap.docs.length === 0)) {
+      totalDocsRead += snap.scanned ?? snap.docs.length;
+      if (!snap.docs.length) {
+        if (snap.hasMore && snap.cursor && snap.cursor !== currentCursor?.id && snap.scanned > 0) {
+          currentCursor = { id: snap.cursor };
+          continue;
+        }
         hasMore = false;
         break;
       }
-
-      totalDocsRead += snap.scanned ?? snap.docs.length;
 
       let consumed = 0;
       for (const docSnap of snap.docs) {
@@ -522,24 +529,23 @@ export async function fetchBoundedExploreListings(options: {
           const text = [data.title, data.locality, data.city].filter(Boolean).join(' ').toLowerCase();
           if (filters.q && !text.includes(filters.q.toLowerCase().trim())) continue;
           const upperMax = filters.max != null && filters.max > 0 && filters.max < 100000 ? filters.max : Infinity;
-          if (rent == null || rent < (filters.min || 0) || rent > upperMax) continue;
+          if (((filters.min || 0) > 0 || upperMax < Infinity) && (rent == null || rent < (filters.min || 0) || rent > upperMax)) continue;
           if (filters.ver && data.ownerVerified !== true && data.isOwnerVerified !== true) continue;
-          if (filters.furn && !/full|semi/i.test(data.furnishing || '')) continue;
+          if (filters.furn && !/^fully furnished$/i.test(String(data.furnishing || '').trim())) continue;
           if (filters.types?.length) {
             const wantedTypes = filters.types.map(normalizeListingFilterType);
             const listingRoomType = normalizeListingFilterType(data.roomType || '');
             if (!wantedTypes.includes(listingRoomType)) continue;
           }
-          if (filters.propertyType && !String(data.flatType || '').toLowerCase().includes(filters.propertyType)) continue;
-          const gender = data.preferredGender || data.genderPreference || 'Any';
-          if (filters.gender && filters.gender !== 'Any' && gender !== 'Any' && gender !== filters.gender) continue;
+          if (filters.propertyType && ![data.flatType, data.propertyType].filter(Boolean).join(' ').toLowerCase().includes(filters.propertyType)) continue;
+          const gender = String(data.preferredGender || data.genderPreference || 'Any').trim();
+          if (filters.gender && filters.gender !== 'Any' && gender.toLowerCase() !== 'any' && gender.toLowerCase() !== filters.gender.toLowerCase()) continue;
           if (filters.move != null && filters.move < 999) {
             const days = parseMoveInDays(data.availableFrom);
             if (days === null || days > filters.move) continue;
           }
         }
-        const flatType = (data.flatType || '').toLowerCase();
-        const isPg = flatType.includes('pg') || flatType.includes('coliving') || flatType.includes('hostel');
+        const isPg = isManagedAccommodation(data);
 
         if (isPg) {
           const pgItem = mapFirestorePG(docSnap, currentUserProfile);
@@ -627,25 +633,30 @@ export async function fetchBoundedExploreRoommates(options: {
   let hasMore = true;
 
   try {
-    const queryCity = (options.city && options.city.toLowerCase() !== 'all cities' && options.city.toLowerCase() !== 'all') ? options.city : undefined;
+    const trimmedCity = (options.city || '').trim();
+    const queryCity = (trimmedCity && !/^(all|all cities|all india)$/i.test(trimmedCity)) ? trimmedCity : undefined;
     while (accumulated.length < targetPageSize && totalDocsRead < maxReadBudget) {
-      const batchLimit = Math.min(targetPageSize, maxReadBudget - totalDocsRead);
+      const batchLimit = Math.min(targetPageSize - accumulated.length, maxReadBudget - totalDocsRead);
       const snap = queryCity
         ? await gatewayPage('people', currentCursor, batchLimit, queryCity)
         : await gatewayPage('people', currentCursor, batchLimit);
-      if (snap.empty && (!snap.docs || snap.docs.length === 0)) {
+      totalDocsRead += snap.scanned ?? snap.docs.length;
+      if (!snap.docs.length) {
+        if (snap.hasMore && snap.cursor && snap.cursor !== currentCursor?.id && snap.scanned > 0) {
+          currentCursor = { id: snap.cursor };
+          continue;
+        }
         hasMore = false;
         break;
       }
 
-      totalDocsRead += snap.scanned ?? snap.docs.length;
-
       const SEEDED_UIDS = new Set(['user_ananya_chennai', 'user_karthik_chennai', 'user_rohit_bengaluru']);
-      const listingsByOwner: Record<string, any[]> = {};
       let consumed = 0;
       for (const docSnap of snap.docs) {
-        consumed++;
         const data = docSnap.data() as any;
+        // Supplemental hosts use the listing query and have no people cursor.
+        if (data.discoverySource !== 'host_listing' && accumulated.length >= targetPageSize) break;
+        consumed++;
         if (data.discoverySource !== 'host_listing') {
           currentCursor = docSnap;
         }
@@ -655,17 +666,13 @@ export async function fetchBoundedExploreRoommates(options: {
         if (SEEDED_UIDS.has(uid) || uid.startsWith('demo_') || uid.startsWith('mock_')) continue;
         if (currentUid && (uid === currentUid || data.uid === currentUid)) continue;
         if (!data.name || typeof data.name !== 'string' || data.name.trim() === '') continue;
-        if (data.status !== 'active') continue;
+        if (data.status && data.status !== 'active') continue;
 
-        const userListings = listingsByOwner[uid] || [];
-        const mapped = mapFirestoreUser(docSnap, currentUserProfile, userListings);
+        const mapped = mapFirestoreUser(docSnap, currentUserProfile);
 
         if (mapped.resolvedIntent?.isDiscoveryEligible === true) {
           seenUids.add(uid);
           accumulated.push(mapped);
-          if (accumulated.length >= targetPageSize) {
-            break;
-          }
         }
       }
 
@@ -694,7 +701,7 @@ export async function fetchBoundedExploreRoommates(options: {
 export function subscribeBoundedListingsHead(onUpdate: (latest: RoomItem | PGItem | null) => void): () => void {
   return subscribeDiscovery(() => gatewayPage('places', null, 1), page => {
     const record = page.docs[0];
-    onUpdate(!record ? null : /pg|coliving|hostel/i.test(record.data().flatType || '') ? mapFirestorePG(record) : mapFirestoreListing(record));
+    onUpdate(!record ? null : isManagedAccommodation(record.data()) ? mapFirestorePG(record) : mapFirestoreListing(record));
   }, () => onUpdate(null), ['rooms_all'], { pollIntervalMs: 600000 });
 }
 
@@ -704,7 +711,7 @@ export function subscribeLiveListings(profileOrCb: any, maybeCb?: (rooms: RoomIt
   let lastRooms: RoomItem[] = [], lastPgs: PGItem[] = [];
   return subscribeDiscovery(() => gatewayPage('places', null, 24), page => {
     const rooms: RoomItem[] = [], pgs: PGItem[] = [];
-    page.docs.forEach((record: any) => { if (/pg|coliving|hostel/i.test(record.data().flatType || '')) pgs.push(mapFirestorePG(record, profile)); else rooms.push(mapFirestoreListing(record, profile)); });
+    page.docs.forEach((record: any) => { if (isManagedAccommodation(record.data())) pgs.push(mapFirestorePG(record, profile)); else rooms.push(mapFirestoreListing(record, profile)); });
     lastRooms = rooms; lastPgs = pgs;
     onUpdate(rooms, pgs);
   }, error => onUpdate(lastRooms, lastPgs, error), ['rooms_all']);
@@ -735,47 +742,44 @@ const ALLOWED_CHAT_FILE_TYPES = new Set([
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ]);
 const CHAT_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
-const chatAttachmentPromiseCache = new Map<string, Promise<{ url: string; type: string; isImage: boolean } | null>>();
+type ChatAttachment = { url: string; type: string; isImage: boolean };
 
-function loadChatAttachmentBlob(
-  imagePath: string,
-  imageCache: Map<string, string>,
-  objectUrls: Set<string>
-): Promise<{ url: string; type: string; isImage: boolean } | null> {
-  const existingUrl = imageCache.get(imagePath);
-  if (existingUrl) {
-    return Promise.resolve({ url: existingUrl, type: 'image/jpeg', isImage: true });
-  }
-  const inflight = chatAttachmentPromiseCache.get(imagePath);
-  if (inflight) return inflight;
-  const req = getBlob(ref(storage, imagePath), CHAT_ATTACHMENT_MAX_BYTES)
-    .then((blob) => {
-      const mime = String(blob?.type || '').toLowerCase();
-      const isImage = ALLOWED_CHAT_IMAGE_TYPES.has(mime);
-      if (isImage || ALLOWED_CHAT_FILE_TYPES.has(mime)) {
-        const url = URL.createObjectURL(blob);
-        objectUrls.add(url);
-        if (isImage) imageCache.set(imagePath, url);
-        return { url, type: mime, isImage };
-      }
-      return null;
-    })
-    .catch(() => null)
-    .finally(() => {
-      if (chatAttachmentPromiseCache.get(imagePath) === req) {
-        chatAttachmentPromiseCache.delete(imagePath);
-      }
+export class ChatAttachments {
+  readonly urls = new Set<string>();
+  private readonly loads = new Map<string, Promise<ChatAttachment | null>>();
+  private closed = false;
+
+  load(path: string): Promise<ChatAttachment | null> {
+    if (this.closed) return Promise.resolve(null);
+    const cached = this.loads.get(path);
+    if (cached) return cached;
+    const request = getBlob(ref(storage, path), CHAT_ATTACHMENT_MAX_BYTES).then(blob => {
+      const type = String(blob.type).toLowerCase();
+      const isImage = ALLOWED_CHAT_IMAGE_TYPES.has(type);
+      if (this.closed || (!isImage && !ALLOWED_CHAT_FILE_TYPES.has(type))) return null;
+      const url = URL.createObjectURL(blob);
+      this.urls.add(url);
+      return { url, type, isImage };
+    }).catch(() => null).then(result => {
+      if (!result) this.loads.delete(path);
+      return result;
     });
-  chatAttachmentPromiseCache.set(imagePath, req);
-  return req;
+    this.loads.set(path, request);
+    return request;
+  }
+
+  close() {
+    this.closed = true;
+    this.loads.clear();
+    this.urls.forEach(url => URL.revokeObjectURL(url));
+    this.urls.clear();
+  }
 }
 
 async function mapLiveChatMessage(
   docSnap: any,
   userId: string,
-  imageCache: Map<string, string>,
-  objectUrls: Set<string>,
-  resolvedFileCache?: Map<string, { url: string; type: string; isImage: boolean }>
+  attachments: ChatAttachments
 ): Promise<any[]> {
   const md = docSnap.data() || {};
   const isSystem = md.kind === 'system_event' || md.senderId === 'system';
@@ -787,30 +791,12 @@ async function mapLiveChatMessage(
   let kind = md.kind || 'text';
   let payload = md.payload || null;
   if (md.imagePath) {
-    const cachedFile = resolvedFileCache?.get(md.imagePath) || null;
-    const cachedUrl = imageCache.get(md.imagePath);
-    if (cachedUrl) {
-      image = cachedUrl;
-    } else if (cachedFile) {
-      if (cachedFile.isImage) image = cachedFile.url;
-      else {
-        kind = 'file';
-        payload = { ...(payload || {}), fileUrl: cachedFile.url, fileType: cachedFile.type, fileName: payload?.fileName || md.content || 'Attachment' };
-      }
-    } else {
-      const loaded = await loadChatAttachmentBlob(md.imagePath, imageCache, objectUrls);
-      if (loaded) {
-        resolvedFileCache?.set(md.imagePath, loaded);
-        if (loaded.isImage) {
-          image = loaded.url;
-        } else {
-          kind = 'file';
-          payload = { ...(payload || {}), fileUrl: loaded.url, fileType: loaded.type, fileName: payload?.fileName || md.content || 'Attachment' };
-        }
-      } else {
-        image = '';
-      }
-    }
+    const loaded = await attachments.load(md.imagePath);
+    if (loaded?.isImage) image = loaded.url;
+    else if (loaded) {
+      kind = 'file';
+      payload = { ...(payload || {}), fileUrl: loaded.url, fileType: loaded.type, fileName: payload?.fileName || md.content || 'Attachment' };
+    } else image = '';
   }
   const hasResolvedAttachment = Boolean(image || (payload && payload.fileUrl));
   const who = isSystem ? 'sys' : isMe ? 'me' : 't';
@@ -831,13 +817,12 @@ export function subscribeActiveChatMessages(
   roomId: string,
   userId: string,
   onUpdate: (result: { messages: any[]; historyCursor: any; hasOlder: boolean }) => void,
-  onError: (error: unknown) => void = () => { }
+  onError: (error: unknown) => void = () => { },
+  attachmentScope?: ChatAttachments
 ): () => void {
   let disposed = false;
   let generation = 0;
-  const objectUrls = new Set<string>();
-  const imageCache = new Map<string, string>();
-  const resolvedFileCache = new Map<string, { url: string; type: string; isImage: boolean }>();
+  const attachments = attachmentScope ?? new ChatAttachments();
   try {
     const q = query(
       collection(db, 'chatRooms', roomId, 'messages'),
@@ -852,7 +837,7 @@ export function subscribeActiveChatMessages(
           const historyCursor = msgSnap.docs[msgSnap.docs.length - 1] || null;
           const hasOlder = msgSnap.docs.length === 50;
           const messages = await mapConcurrent([...msgSnap.docs].reverse(), 3, (m) =>
-            mapLiveChatMessage(m, userId, imageCache, objectUrls, resolvedFileCache)
+            mapLiveChatMessage(m, userId, attachments)
           );
           if (!disposed && version === generation) {
             onUpdate({ messages, historyCursor, hasOlder });
@@ -870,7 +855,7 @@ export function subscribeActiveChatMessages(
       disposed = true;
       generation++;
       unsubscribe();
-      objectUrls.forEach((url) => URL.revokeObjectURL(url));
+      if (!attachmentScope) attachments.close();
     };
   } catch (err) {
     onError(err);
@@ -881,13 +866,12 @@ export function subscribeActiveChatMessages(
 export function subscribeLiveUserChats(
   userId: string,
   onUpdate: (chats: any[]) => void,
-  onError: (error: unknown) => void = () => { }
+  onError: (error: unknown) => void = () => { },
+  attachmentScope?: ChatAttachments
 ): () => void {
   let disposed = false;
   let generation = 0;
-  const objectUrls = new Set<string>();
-  const imageCache = new Map<string, string>();
-  const resolvedFileCache = new Map<string, { url: string; type: string; isImage: boolean }>();
+  const attachments = attachmentScope ?? new ChatAttachments();
   const roomCache = new Map<string, { fingerprint: string; room: any }>();
   const roomMessagesCache = new Map<string, { sig: string; msgs: any[]; historyCursor: any; hasOlder: boolean }>();
   const contextCache = new Map<string, any>();
@@ -1008,7 +992,7 @@ export function subscribeLiveUserChats(
               if (disposed || snapshotGeneration !== generation) return null;
               historyCursor = msgSnap.docs[msgSnap.docs.length - 1] || null; hasOlder = msgSnap.docs.length === 50;
               msgs = await mapConcurrent([...msgSnap.docs].reverse(), 3, m =>
-                mapLiveChatMessage(m, userId, imageCache, objectUrls, resolvedFileCache)
+                mapLiveChatMessage(m, userId, attachments)
               );
               if (liveMatchScore !== null) {
                 msgs = msgs.map((m) => {
@@ -1053,7 +1037,7 @@ export function subscribeLiveUserChats(
             liveMatchReasons,
             liveMatchBreakdown,
             liveApplicantBudget,
-            unlocked: data.unlocked === true || authorized,
+            unlocked: authorized,
             inboxBucketByUser: data.inboxBucketByUser || null,
             lastMessageText: data.lastMessage || '',
             lastMessageAtMs: data.lastMessageAt?.toMillis?.() || 0,
@@ -1072,7 +1056,7 @@ export function subscribeLiveUserChats(
         if (!disposed) onError(err);
       }
     );
-    return () => { disposed = true; generation++; unsubscribe(); objectUrls.forEach(url => URL.revokeObjectURL(url)); };
+    return () => { disposed = true; generation++; unsubscribe(); if (!attachmentScope) attachments.close(); };
   } catch (err) {
     onError(err);
     return () => { };
@@ -1084,7 +1068,8 @@ export function subscribeLiveUserChats(
  */
 export function subscribeLiveNotifications(
   userId: string,
-  onUpdate: (notifs: any[]) => void
+  onUpdate: (notifs: any[]) => void,
+  onError: (error: unknown) => void = () => {}
 ): () => void {
   try {
     const q = query(
@@ -1098,17 +1083,25 @@ export function subscribeLiveNotifications(
       (snap) => {
         const notifs = snap.docs.map((d) => {
           const data = d.data();
-          const timeAgo = data.createdAt?.toDate ? data.createdAt.toDate().toLocaleDateString() : 'Today';
+          const created = data.createdAt?.toDate?.();
+          const timeAgo = created?.toDateString() === new Date().toDateString()
+            ? 'Today'
+            : created?.toLocaleDateString('en-IN') || 'Date unavailable';
+          const notificationTypes: Record<string, string> = {
+            application: 'app', message: 'msg', connect: 'req', verification: 'ver',
+            listing: 'listing', match: 'match', safety: 'safe',
+          };
           return {
             id: d.id,
-            ty: data.type === 'application' ? 'app' : data.type === 'message' ? 'msg' : data.type === 'connect' ? 'req' : data.type === 'verification' ? 'ver' : 'match',
+            ty: notificationTypes[data.type] || 'info',
             x: `<b>${escapeDisplayText(data.title || 'Notification')}</b>: ${escapeDisplayText(data.description || '')}`,
             t: timeAgo,
             r: data.read ? 1 : 0,
-            g: data.createdAt?.toDate?.().toDateString() === new Date().toDateString() ? 'Today' : 'Earlier',
+            g: timeAgo === 'Today' ? 'Today' : 'Earlier',
+            fromUserId: data.fromUserId || data.actorId || '',
             roomId: data.roomId || '', listingId: data.listingId || '',
             applicationId: data.applicationId || '', inboxBox: data.inboxBox || '',
-            actionable: data.type === 'connect' && Boolean(data.connectionId) && (String(data.title || '').includes('Request') || String(data.description || '').toLowerCase().includes('requested')),
+            actionable: data.type === 'connect' && Boolean(data.connectionId) && (String(data.title || '').toLowerCase().includes('request') || String(data.description || '').toLowerCase().includes('requested')),
             connectionId: data.connectionId || '',
             actionUrl: data.actionUrl || '',
             raw: data,
@@ -1118,11 +1111,11 @@ export function subscribeLiveNotifications(
       },
       (err) => {
         console.warn('Live notifications note:', err?.message);
-        onUpdate([]);
+        onError(err);
       }
     );
   } catch (err) {
-    onUpdate([]);
+    onError(err);
     return () => { };
   }
 }
@@ -1130,7 +1123,11 @@ export function subscribeLiveNotifications(
 /**
  * Realtime subscription to owner listings
  */
-export function subscribeOwnerListings(ownerId: string, onUpdate: (items: any[]) => void): () => void {
+export function subscribeOwnerListings(
+  ownerId: string,
+  onUpdate: (items: any[]) => void,
+  onError?: (error: unknown) => void,
+): () => void {
   let places: any[] = [], applications: any[] = [], legacy: any[] = [], generation = 0, disposed = false;
   let placesLoaded = false;
   const personRecordCache = new Map<string, any>();
@@ -1156,8 +1153,9 @@ export function subscribeOwnerListings(ownerId: string, onUpdate: (items: any[])
         // Safely match legacy connections to this listing
         const old = legacy.filter(c => {
           const cListingId = String(c.listingId || c.placeId || c.contextListingId || c.roomId || '').trim();
-          return (cListingId === listingId || (!cListingId && isSingleOwnerListing))
-            && !related.some(a => a.fromUserId === (c.fromUserId || c.userId || c.applicantId));
+          const legacyApplication = c.schemaVersion !== 2 &&
+            (cListingId === listingId || (!cListingId && isSingleOwnerListing && Boolean(c.applicantStage)));
+          return legacyApplication && !related.some(a => a.fromUserId === (c.fromUserId || c.userId || c.applicantId));
         }).map(c => ({
           ...c,
           fromUserId: c.fromUserId || c.userId || c.applicantId,
@@ -1204,7 +1202,7 @@ export function subscribeOwnerListings(ownerId: string, onUpdate: (items: any[])
             try {
               const rawSeeker = (user && user.raw) || (user ? {
                 name: user.name,
-                city: user.city || 'Bengaluru',
+                city: user.city || '',
                 locality: user.locality || '',
                 localities: user.locality ? [user.locality] : [],
                 budget: Number(user.budget || (user.budgetStr ? parseInt(user.budgetStr.replace(/\D/g, ''), 10) : 0)),
@@ -1220,7 +1218,7 @@ export function subscribeOwnerListings(ownerId: string, onUpdate: (items: any[])
                 partnerShare: rentVal,
                 rent: rentVal,
                 locality: placeData.locality || placeData.loc || '',
-                city: placeData.city || 'Bengaluru',
+                city: placeData.city || '',
                 roomType: placeData.roomType || placeData.type || 'Full flat',
                 preferredGender: placeData.preferredGender || placeData.genderPreference || 'Any',
               };
@@ -1244,14 +1242,16 @@ export function subscribeOwnerListings(ownerId: string, onUpdate: (items: any[])
           if (!user && summary) {
             user = mapFirestoreUser({ id: a.fromUserId, data: () => ({ ...summary, uid: a.fromUserId, compatibilityScore: canonicalScore }) });
           } else if (user) {
-            const nextBudgetStr = (!user.budgetStr || user.budgetStr === 'Flexible') && summary?.budget > 0
+            const missingBudget = !user.budgetStr || user.budgetStr === 'Flexible' || user.budgetStr === 'Not provided';
+            const missingMoveIn = !user.moveInStr || user.moveInStr === 'Flexible' || user.moveInStr === 'Not provided';
+            const nextBudgetStr = missingBudget && summary?.budget > 0
               ? `₹${Number(summary.budget).toLocaleString('en-IN')}`
               : user.budgetStr;
             const nextLocality = user.locality || summary?.locality || summary?.city || '';
             const nextProfession = user.profession || summary?.occupation || '';
-            const nextMoveIn = (a.moveIn && (!user.moveInStr || user.moveInStr === 'Flexible'))
+            const nextMoveIn = (a.moveIn && missingMoveIn)
               ? a.moveIn
-              : ((!user.moveInStr || user.moveInStr === 'Flexible') && summary?.moveInDate ? summary.moveInDate : user.moveInStr);
+              : (missingMoveIn && summary?.moveInDate ? summary.moveInDate : user.moveInStr);
             user = {
               ...user,
               locality: nextLocality,
@@ -1279,43 +1279,32 @@ export function subscribeOwnerListings(ownerId: string, onUpdate: (items: any[])
       if (!disposed && version === generation) onUpdate(items);
     } catch (publishErr) {
       console.warn('[NestMate Backend] Error during owner listings publish:', publishErr);
-      if (!disposed && version === generation) {
-        onUpdate([]);
-      }
+      if (!disposed && version === generation) onError?.(publishErr);
     }
   };
   const fail = (error: unknown) => {
     const msg = (error as any)?.message || String(error);
-    if (!placesLoaded) {
-      placesLoaded = true;
-      if (!disposed) onUpdate([]);
-    }
+    if (!disposed) onError?.(error);
     if (!msg.includes('permission-denied') && !msg.includes('Missing or insufficient permissions')) {
       console.warn('Owner records note:', msg);
     }
   };
   const safetyTimer = setTimeout(() => {
-    if (!placesLoaded && !disposed) {
-      placesLoaded = true;
-      onUpdate([]);
-    }
-  }, 2000);
+    if (!placesLoaded && !disposed) onError?.(new Error('Listings did not load. Check your connection and retry.'));
+  }, 6000);
   const stops = [
     onSnapshot(query(collection(db, 'listings'), where('ownerId', '==', ownerId)), snap => {
       clearTimeout(safetyTimer);
       places = snap.docs;
       placesLoaded = true;
-      console.log('[NestMate Backend] Owner listings snapshot docs count:', snap.docs.length, 'for ownerId:', ownerId);
       void publish().catch(fail);
     }, fail),
     onSnapshot(query(collection(db, 'applications'), where('ownerId', '==', ownerId)), snap => {
       applications = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      console.log('[NestMate Backend] Owner applications snapshot docs count:', snap.docs.length, 'for ownerId:', ownerId);
       void publish().catch(fail);
     }, fail),
     onSnapshot(query(collection(db, 'connections'), where('toUserId', '==', ownerId)), snap => {
       legacy = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      console.log('[NestMate Backend] Owner legacy connections snapshot docs count:', snap.docs.length, 'for ownerId:', ownerId);
       void publish().catch(fail);
     }, fail),
   ];
@@ -1431,7 +1420,7 @@ export async function fetchListingApplicantsBackend(listingId: string): Promise<
     const related = appSnap.docs.map(d => ({ id: d.id, ...d.data(), fromUserId: d.data().applicantId, applicationId: d.id }));
     const old = connSnap.docs
       .map(d => ({ id: d.id, ...d.data() }))
-      .filter((c: any) => !related.some(a => a.fromUserId === c.fromUserId));
+      .filter((c: any) => c.schemaVersion !== 2 && !related.some(a => a.fromUserId === c.fromUserId));
     const all = [...related, ...old].sort((a: any, b: any) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
     const latest = new Map(all.map((a: any) => [a.fromUserId, a]));
 
@@ -1448,6 +1437,15 @@ export async function fetchListingApplicantsBackend(listingId: string): Promise<
     }
 
     const listingData = placeSnap?.exists() ? placeSnap.data() : null;
+    let ownerProfileData: any = {};
+    if (listingData?.ownerId) {
+      try {
+        const ownerRec = gatewayDocument((await readDiscovery({ action: 'person', id: listingData.ownerId })).record);
+        if (ownerRec.exists()) ownerProfileData = ownerRec.data() || {};
+      } catch {
+        ownerProfileData = {};
+      }
+    }
     const applicants: any[] = [];
     for (const item of latest.values()) {
       const userSnap = gatewayDocument((await readDiscovery({ action: 'person', id: item.fromUserId })).record);
@@ -1459,7 +1457,7 @@ export async function fetchListingApplicantsBackend(listingId: string): Promise<
       let dynamicRoomReasons: string[] = [];
       if (listingData && userSnap.exists()) {
         try {
-          const fit = calculateCanonicalRoomCompatibility(userSnap.data(), { ...listingData, id: listingId }, auth.currentUser || {});
+          const fit = calculateCanonicalRoomCompatibility(userSnap.data(), { ...listingData, id: listingId }, ownerProfileData);
           if (typeof fit?.score === 'number' && Number.isFinite(fit.score) && fit.score > 0) {
             dynamicRoomScore = fit.score;
             dynamicRoomReasons = fit.reasons || [];
@@ -1586,15 +1584,13 @@ export async function createNewListingBackend(listingData: any, currentUser: any
   const photos: unknown[] = Array.isArray(listingData.ph) ? listingData.ph : [];
   if (photos.length > 10) throw new Error('Choose up to 10 listing photos.');
   const rentNum = Number(listingData.rent || 0);
-  if (listingData.status !== 'draft' && rentNum <= 0) {
+  if (listingData.status !== 'draft' && (!Number.isFinite(rentNum) || rentNum <= 0)) {
     throw new Error('Please enter a monthly rent greater than ₹0 before posting.');
   }
 
   const listingId = listingData.draftId || doc(collection(db, 'listings')).id;
   const createFields = buildManageListingFields({
     ...listingData,
-    city: listingData.city || 'Bengaluru',
-    loc: listingData.loc || 'Bengaluru',
     isLiveInRoom: listingData.isLiveInRoom === true,
   }, []);
   const result = await manageListingV2({ listingId, action: 'create', authority: true, fields: createFields });
@@ -1604,12 +1600,6 @@ export async function createNewListingBackend(listingData: any, currentUser: any
     if (wantSubmit || images.length) {
       const nextFields = buildManageListingFields({
         ...listingData,
-        city: listingData.city || 'Bengaluru',
-        loc: listingData.loc || 'Bengaluru',
-        av: listingData.av || 'Now',
-        furn: listingData.furn || 'Furnished',
-        gd: listingData.gd || 'Any',
-        dep: listingData.dep === '' || listingData.dep == null ? 0 : listingData.dep,
         isLiveInRoom: listingData.isLiveInRoom === true,
         submitForReview: wantSubmit,
       }, images);
@@ -1697,17 +1687,31 @@ export async function updateListingStatusBackend(listingId: string, newStatus: s
   }
 }
 
+export async function readListingRevisionBackend(listingId: string) {
+  try {
+    const snapshot = await getDoc(doc(db, 'listingRevisions', listingId));
+    const revision = snapshot.data();
+    return revision ? { version: String(revision.version || ''), fields: revision.fields || {} } : null;
+  } catch (error: any) {
+    // A missing revision has no resource.ownerId for legacy records.
+    if (error?.code !== 'permission-denied' || !auth.currentUser) throw error;
+    const source = await getDoc(doc(db, 'listings', listingId));
+    if (!source.exists() || source.data().ownerId !== auth.currentUser.uid) throw error;
+    return null;
+  }
+}
+
 export async function updateListingBackend(listingId: string, updatedData: any): Promise<void> {
+  const revision = await readListingRevisionBackend(listingId);
+  const expectedVersion = typeof updatedData.revisionVersion === 'string'
+    ? updatedData.revisionVersion
+    : revision?.version || '';
+  if (expectedVersion !== (revision?.version || '')) {
+    throw new Error('This listing changed in another session. Reopen it before saving.');
+  }
   const stagedImages = Array.isArray(updatedData.ph)
     ? await stageListingPhotosBackend(listingId, updatedData.ph)
     : undefined;
-  let expectedVersion = typeof updatedData.revisionVersion === 'string' ? updatedData.revisionVersion : '';
-  if (!expectedVersion) {
-    try {
-      const revSnap = await getDoc(doc(db, 'listingRevisions', listingId));
-      if (revSnap.exists()) expectedVersion = String(revSnap.data()?.version || '');
-    } catch (_) { }
-  }
   const fields = buildManageListingFields(updatedData, stagedImages);
   await manageListingV2({
     listingId,
@@ -2126,7 +2130,7 @@ export async function updateUserProfileBackend(profileData: Record<string, any>)
       return;
     }
 
-    const governed = ['name', 'city', 'localities', 'bio', 'profession', 'gender', 'avatar', 'roommateDiscoveryEnabled', 'housingPreferences', 'housingIntent', 'budget', 'budgetMin', 'moveInDate', 'preferredRoomTypes', 'occupancyPreference', 'roommateGenderPreference', 'personalLifestyle', 'desiredRoommatePreferences'];
+    const governed = ['name', 'city', 'localities', 'bio', 'profession', 'gender', 'avatar', 'roommateDiscoveryEnabled', 'housingPreferences', 'housingIntent', 'budget', 'budgetMin', 'budgetMax', 'moveInDate', 'preferredRoomTypes', 'occupancyPreference', 'roommateGenderPreference', 'personalLifestyle', 'desiredRoommatePreferences'];
     if (governed.some(k => Object.hasOwn(profileData, k))) {
       const current = snap.data() || {};
       const normalizedRoomTypes = Array.isArray(profileData.preferredRoomTypes)
@@ -2160,6 +2164,7 @@ export async function updateUserProfileBackend(profileData: Record<string, any>)
       const ALL_DESIRED_KEYS = ['diet', 'smoking', 'drinking', 'sleep', 'cleanliness', 'privacy', 'guests', 'workFromHome', 'pets', 'noise', 'gender'];
       const mapped: Record<string, string[]> = {
         budget: ['search.budgetMax'],
+        budgetMax: ['search.budgetMax'],
         budgetMin: ['search.budgetMin'],
         moveInDate: ['search.moveIn'],
         preferredRoomTypes: ['search.roomTypes'],
@@ -2180,12 +2185,17 @@ export async function updateUserProfileBackend(profileData: Record<string, any>)
           .filter(k => !(k === 'avatar' && typeof profileData[k] === 'string' && profileData[k].length > 4096))
           .map(k => [k, profileData[k]])
       );
+      const fallbackIntents = Array.isArray(profileData.housingPreferences?.activeIntents)
+        ? profileData.housingPreferences.activeIntents
+        : (typeof profileData.housingIntent === 'string' && ['find_room', 'team_up', 'have_room'].includes(profileData.housingIntent)
+          ? [profileData.housingIntent]
+          : undefined);
       await updatePreferencesV2({
         schemaVersion: 2,
         expectedRevision: current.preferencesV2?.revision || 0,
         profilePatch,
         patch,
-        ...(profileData.housingPreferences?.activeIntents ? { intents: profileData.housingPreferences.activeIntents } : {}),
+        ...(fallbackIntents ? { intents: fallbackIntents } : {}),
       });
       const remaining = Object.fromEntries(
         Object.entries(profileData).filter(([k]) => !governed.includes(k) && !['preferencesComplete', 'onboardingComplete', 'budgetMax'].includes(k))
@@ -2194,8 +2204,14 @@ export async function updateUserProfileBackend(profileData: Record<string, any>)
         remaining.moveInTimeline = moveInTimeline;
       }
       if (profileData.onboardingComplete === true && current.onboardingComplete !== true) {
-        const effCity = String(profilePatch.city ?? current.city ?? '').trim();
-        const effLocs = Array.isArray(profilePatch.localities) ? profilePatch.localities : current.localities;
+        const effCity = String(profilePatch.city ?? current.city ?? profileData.housingPreferences?.preferredCities?.[0] ?? current.housingPreferences?.preferredCities?.[0] ?? '').trim();
+        const effLocs = Array.isArray(profilePatch.localities)
+          ? profilePatch.localities
+          : (Array.isArray(current.localities) && current.localities.length > 0
+            ? current.localities
+            : (Array.isArray(profileData.housingPreferences?.preferredLocalities)
+              ? profileData.housingPreferences.preferredLocalities
+              : current.housingPreferences?.preferredLocalities));
         const effName = String(profilePatch.name ?? current.name ?? '').trim();
         if (effName && effCity && Array.isArray(effLocs) && effLocs.length > 0 && effLocs.length <= 3) {
           remaining.onboardingComplete = true;
@@ -2318,7 +2334,7 @@ export async function submitManualKycBackend(
   batch.set(doc(db, 'ownerVerifications', user.uid), {
     userId: user.uid,
     status: 'SUBMITTED',
-    documentType: documentType.toLowerCase().replace(/\s+/g, '_'),
+    documentType: normalizedDocType,
     documentPath,
     documentUrl: deleteField(),
     declaredName: declaredName.trim(),
@@ -2495,8 +2511,13 @@ export async function markNotificationReadBackend(notificationId: string): Promi
 export async function markAllNotificationsReadBackend(userId: string): Promise<void> {
   const q = query(collection(db, 'notifications'), where('userId', '==', userId), where('read', '==', false));
   const snap = await getDocs(q);
-  const promises = snap.docs.map((d) => updateDoc(d.ref, { read: true, readAt: serverTimestamp() }));
-  await Promise.all(promises);
+  for (let offset = 0; offset < snap.docs.length; offset += 400) {
+    const batch = writeBatch(db);
+    for (const notification of snap.docs.slice(offset, offset + 400)) {
+      batch.update(notification.ref, { read: true, readAt: serverTimestamp() });
+    }
+    await batch.commit();
+  }
 }
 
 /**
@@ -2523,7 +2544,11 @@ export async function fetchAdminDataBackend(): Promise<{ users: any[]; listings:
   }
 }
 
-export async function adminVerifyListingBackend(listingId: string, isVerified: boolean, note?: string): Promise<void> {
+export async function adminVerifyListingBackend(listingId: string, isVerified: boolean, note?: string, reviewedVersion?: string): Promise<void> {
+  if (reviewedVersion) {
+    await reviewListingV2({ listingId, version: reviewedVersion, approve: isVerified, note: note || '' });
+    return;
+  }
   const revSnap = await getDoc(doc(db, 'listingRevisions', listingId));
   if (!revSnap.exists()) {
     throw new Error('No pending listing submission found. Ask the host to save and re-submit the listing for V2 content review.');
@@ -2546,9 +2571,14 @@ export async function adminUpdateUserStatusBackend(userId: string, status: strin
   await updateDoc(ref, { status, updatedAt: serverTimestamp() });
 }
 
-export async function adminResolveReportBackend(reportId: string, action: string, outcome?: string): Promise<void> {
+export async function adminResolveReportBackend(reportId: string, action: string, outcome?: string, internalNote?: string): Promise<void> {
   const ref = doc(db, 'reports', reportId);
-  await updateDoc(ref, { status: action, ...(outcome ? { outcome } : {}), resolvedAt: serverTimestamp() });
+  await updateDoc(ref, {
+    status: action,
+    ...(outcome ? { outcome } : {}),
+    ...(internalNote ? { internalNote: internalNote.slice(0, 2000) } : {}),
+    ...(action === 'resolved' || action === 'dismissed' ? { resolvedAt: serverTimestamp() } : {}),
+  });
 }
 
 async function hasFirebaseFunctions(): Promise<boolean> {
@@ -2844,17 +2874,17 @@ export async function fetchPlaceByIdBackend(id: string, profile?: any): Promise<
   try { snap = gatewayDocument((await readDiscovery({ action: 'place', id })).record); }
   catch (error) {
     if (!auth.currentUser) throw error;
-    snap = await getDoc(doc(db, 'listings', id));
-    if (!snap.exists() || snap.data().ownerId !== auth.currentUser.uid) throw error;
+    snap = await getDoc(doc(db, 'listings', id)).catch(() => null);
+    if (!snap?.exists() || snap.data().ownerId !== auth.currentUser.uid) throw error;
   }
-  return /pg|coliving|hostel/i.test(snap.data().flatType || '') ? mapFirestorePG(snap, profile) : mapFirestoreListing(snap, profile);
+  return isManagedAccommodation(snap.data()) ? mapFirestorePG(snap, profile) : mapFirestoreListing(snap, profile);
 }
 
 export async function loadOlderMessagesBackend(roomId: string, cursor: QueryDocumentSnapshot): Promise<{ messages: any[]; cursor: any; hasOlder: boolean; objectUrls: string[] }> {
   const user = auth.currentUser;
   if (!user) throw new Error('Sign in required.');
   const page = await getDocs(query(collection(db, 'chatRooms', roomId, 'messages'), orderBy('createdAt', 'desc'), startAfter(cursor), limit(50)));
-  const objectUrls = new Set<string>(), imageCache = new Map<string, string>();
-  const messages = await mapConcurrent([...page.docs].reverse(), 3, snap => mapLiveChatMessage(snap, user.uid, imageCache, objectUrls));
-  return { messages, cursor: page.docs[page.docs.length - 1] || null, hasOlder: page.docs.length === 50, objectUrls: [...objectUrls] };
+  const attachments = new ChatAttachments();
+  const messages = await mapConcurrent([...page.docs].reverse(), 3, snap => mapLiveChatMessage(snap, user.uid, attachments));
+  return { messages, cursor: page.docs[page.docs.length - 1] || null, hasOlder: page.docs.length === 50, objectUrls: [...attachments.urls] };
 }

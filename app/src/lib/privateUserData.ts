@@ -14,10 +14,18 @@ export function privateUserDataRef(userId: string) {
   return doc(db, 'privateUserData', userId);
 }
 
+const pendingReads = new Map<string, Promise<PrivateUserData>>();
+
 export async function getPrivateUserData(userId: string): Promise<PrivateUserData> {
-  const snap = await getDoc(privateUserDataRef(userId));
-  if (!snap.exists()) return {};
-  return snap.data() as PrivateUserData;
+  const existing = pendingReads.get(userId);
+  if (existing) return existing;
+  const request = getDoc(privateUserDataRef(userId))
+    .then(snap => snap.exists() ? snap.data() as PrivateUserData : {})
+    .finally(() => {
+      if (pendingReads.get(userId) === request) pendingReads.delete(userId);
+    });
+  pendingReads.set(userId, request);
+  return request;
 }
 
 export async function savePrivateUserData(
@@ -30,6 +38,7 @@ export async function savePrivateUserData(
   if (data.workEmail !== undefined) cleaned.workEmail = data.workEmail;
   if (data.whatsappNumber !== undefined) cleaned.whatsappNumber = data.whatsappNumber;
   await setDoc(privateUserDataRef(userId), cleaned, { merge: true });
+  pendingReads.delete(userId);
 }
 
 /**

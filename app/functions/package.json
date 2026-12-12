@@ -6,7 +6,7 @@
   },
   "main": "index.js",
   "scripts": {
-    "check": "node --check discoverySignals.js && node --check preferenceService.js && node --check identityService.js && node --check abuseService.js && node --check releasePolicy.js && node --check observability.js && node --check index.js && node --check discoveryGateway.js && node --check discoveryV2.js && node --check connectionService.js && node --check listingService.js && node --check staffService.js && node --check applicationChatService.js && node --check accountJobs.js && node ../../scripts/build-functions-shared.cjs --check"
+    "check": "node --check emailNotificationService.js && node --check discoverySignals.js && node --check preferenceService.js && node --check identityService.js && node --check abuseService.js && node --check releasePolicy.js && node --check observability.js && node --check index.js && node --check discoveryGateway.js && node --check discoveryV2.js && node --check connectionService.js && node --check listingService.js && node --check staffService.js && node --check applicationChatService.js && node --check accountJobs.js && node ../../scripts/build-functions-shared.cjs --check"
   },
   "dependencies": {
     "firebase-admin": "^14.0.0",

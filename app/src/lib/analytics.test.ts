@@ -200,6 +200,16 @@ describe('computeMarketplaceMetrics', () => {
         expect(m.acceptRate).toBeNull();
         expect(m.topCities).toEqual([]);
     });
+
+    it('filters expired createdAt events outside windowDays', () => {
+        const DAY = 24 * 60 * 60 * 1000;
+        const events = [
+            { name: 'search_performed', actorId: 'u1', createdAt: NOW - 2 * DAY },
+            { name: 'search_performed', actorId: 'u2', createdAt: NOW - 45 * DAY },
+        ] as AnalyticsEventDoc[];
+        const m = computeMarketplaceMetrics(events, NOW, 30);
+        expect(m.searches).toBe(1);
+    });
 });
 
 describe('idempotency (duplicate protection)', () => {

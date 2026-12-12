@@ -1,4 +1,5 @@
 import type { PreferenceAnswer } from '@/lib/preferenceSchema';
+import { getSafeReturnDestination } from '@/lib/roleNavigation';
 import { useState, useEffect, useCallback, useSyncExternalStore } from 'react';
 import {
   signOut,
@@ -194,11 +195,10 @@ function initSharedAuthListener() {
   resetSafetyTimer();
 
   void readPendingGoogleRedirect(auth).then((redirectResult) => {
-    if (redirectResult?.user && typeof window !== 'undefined') {
-      const returnTo = consumeGoogleRedirectReturnTo();
-      if (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')) {
-        window.history.replaceState(window.history.state, '', returnTo);
-      }
+    const returnTo = getSafeReturnDestination(consumeGoogleRedirectReturnTo());
+    if (redirectResult?.user && returnTo && typeof window !== 'undefined') {
+      const location = window.location;
+      if (returnTo !== location.pathname + location.search + location.hash) location.replace(returnTo);
     }
   });
 
@@ -356,7 +356,10 @@ function initSharedAuthListener() {
               if (version === 1 && baselineProfileSig && snapSig === baselineProfileSig && authSingleton.profile?.uid === firebaseUser.uid) {
                 return;
               }
-              const data = await hydrateOwnProfile({ ...rawSnapData, uid: firebaseUser.uid } as UserProfile).catch(() => ({ ...rawSnapData, uid: firebaseUser.uid } as UserProfile));
+              const profile = { ...rawSnapData, uid: firebaseUser.uid } as UserProfile;
+              const googlePhoto = extractGooglePhoto(firebaseUser);
+              if (googlePhoto && (!profile.avatar?.trim() || profile.avatar.includes('dicebear'))) profile.avatar = googlePhoto;
+              const data = await hydrateOwnProfile(profile);
               if (isCurrent() && version === snapshotVersion) setAuthSingleton({ profile: data, error: null, isLoading: false });
             }, error => {
               if (isCurrent()) setAuthSingleton({ ...(['permission-denied', 'unauthenticated'].includes(error.code) ? { profile: null } : {}), error: 'Account updates could not refresh. Retry or contact support.' });
@@ -380,7 +383,7 @@ function initSharedAuthListener() {
 
 
 export function useAuth() {
-  initSharedAuthListener();
+  useEffect(initSharedAuthListener, []);
   const state = useSyncExternalStore(subscribeAuth, getAuthSnapshot, getAuthSnapshot);
   const { user, profile, isLoading, error } = state;
 
@@ -399,15 +402,16 @@ export function useAuth() {
   }, []);
 
   const refreshProfile = useCallback(async (uid?: string): Promise<UserProfile | null> => {
-    const profileUid = uid || auth.currentUser?.uid || user?.uid;
-    if (!profileUid || profileUid !== auth.currentUser?.uid) return null;
+    const currentUser = auth.currentUser;
+    const profileUid = uid || currentUser?.uid;
+    if (!profileUid || profileUid !== currentUser?.uid) return null;
     const generation = authLoadGeneration;
 
     try {
       const profileSnap = await getDoc(doc(db, 'users', profileUid));
       if (profileSnap.exists()) {
         const rawData = profileSnap.data() as UserProfile;
-        const googlePhoto = extractGooglePhoto(auth.currentUser || user);
+        const googlePhoto = extractGooglePhoto(currentUser);
         if (googlePhoto && (!rawData.avatar || rawData.avatar.trim() === '' || rawData.avatar.includes('dicebear'))) {
           rawData.avatar = googlePhoto;
         }
@@ -420,7 +424,7 @@ export function useAuth() {
       console.error('Unable to refresh profile:', err);
     }
     return null;
-  }, [setProfile, user]);
+  }, [setProfile]);
 
   /**
    * Sign in with email + password.

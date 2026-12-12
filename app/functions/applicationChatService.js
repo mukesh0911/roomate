@@ -314,8 +314,12 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
         };
       }
 
+      const rawValues = questions.map((q) => String(rawAnswers[q] ?? '').trim());
+      if (rawValues.some((v) => !v || v.length > 2000)) {
+        fail('invalid-argument', 'Answer every screening question (up to 2000 characters each).');
+      }
       const submittedAnswers = Object.fromEntries(questions.map((q) => [q, cleanText(rawAnswers[q] || '', 2000)]));
-      if (questions.some((q) => !submittedAnswers[q] || submittedAnswers[q].length > 2000)) {
+      if (questions.some((q) => !submittedAnswers[q])) {
         fail('invalid-argument', 'Answer every screening question (up to 2000 characters each).');
       }
 

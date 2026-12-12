@@ -21,7 +21,7 @@ import LandingFooter from '@/components/landing/LandingFooter';
 export default function LandingPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { openAuthModal } = useStore();
+  const openAuthModal = useStore(state => state.openAuthModal);
 
   useEffect(() => {
     // Scroll to top upon landing page mount
@@ -43,7 +43,7 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen text-[#1E2229] font-sans selection:bg-[#FF5A36]/20 selection:text-[#FF5A36] overflow-x-hidden w-full max-w-full bg-[#FBFBFC]">
+    <div className="nm-landing min-h-screen text-[#1E2229] font-sans selection:bg-[#FF5A36]/20 selection:text-[#FF5A36] overflow-x-hidden w-full max-w-full bg-[#FBFBFC]">
       {/* 1. Premium Navigation */}
       <LandingNavbar onListSpace={handleListSpace} />
 

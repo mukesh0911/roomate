@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Heart, ChevronLeft, ChevronRight, ShieldCheck, ArrowRight, Home } from 'lucide-react';
 import { getListingPhotos } from '@/lib/displayTruth';
 import { listingRent } from '@/lib/listingTruth';
@@ -33,25 +33,42 @@ function ListingPhoto({ image, title, imageClassName = '' }: { image?: string; t
 
 export default function FeaturedListingsSection() {
   const navigate = useNavigate();
+  const { search } = useLocation();
   const carouselRef = useRef<HTMLDivElement>(null);
   const { user, profile, refreshProfile } = useAuth();
   const openAuthModal = useStore(state => state.openAuthModal);
   const [saving, setSaving] = useState<Record<string, boolean>>({});
   const savesInFlight = useRef(new Set<string>());
   const favorites = Object.fromEntries((profile?.savedRoomIds || []).map(id => [id, true]));
-  const [realListings, setRealListings] = useState<any[]>([]);
+  const [realListings, setRealListings] = useState<{
+    id: string;
+    title: string;
+    price: string;
+    period: string;
+    image?: string;
+    tags: string[];
+    verified: boolean;
+    distance: string;
+  }[]>([]);
   const [fetchState, setFetchState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [retry, setRetry] = useState(0);
+  const [canScroll, setCanScroll] = useState({ left: false, right: false });
 
   useEffect(() => {
     if (!user?.uid || typeof window === 'undefined') return;
+    const requestedId = new URLSearchParams(search).get('savePlace');
+    if (!requestedId) return;
     let listingId = '';
     try {
       listingId = window.sessionStorage.getItem('nm_pending_featured_save') || '';
-      if (listingId) window.sessionStorage.removeItem('nm_pending_featured_save');
+      if (listingId !== requestedId) return;
+      window.sessionStorage.removeItem('nm_pending_featured_save');
     } catch { return; }
     if (!listingId || savesInFlight.current.has(listingId)) return;
 
+    const destination = new URL(window.location.href);
+    destination.searchParams.delete('savePlace');
+    navigate(destination.pathname + destination.search + destination.hash, { replace: true });
     savesInFlight.current.add(listingId);
     setSaving(previous => ({ ...previous, [listingId]: true }));
     saveUserBookmarkBackend(listingId, true, true)
@@ -61,7 +78,7 @@ export default function FeaturedListingsSection() {
         savesInFlight.current.delete(listingId);
         setSaving(previous => ({ ...previous, [listingId]: false }));
       });
-  }, [user?.uid, refreshProfile]);
+  }, [user?.uid, refreshProfile, search, navigate]);
 
   useEffect(() => {
     let mounted = true;
@@ -83,7 +100,6 @@ export default function FeaturedListingsSection() {
             image: hasRealPhotos && photos[0] ? photos[0] : undefined,
             tags,
             verified: data.ownerVerified === true,
-            city: data.city || '',
             distance: [data.locality, data.city].filter(Boolean).join(', '),
           };
         });
@@ -95,35 +111,38 @@ export default function FeaturedListingsSection() {
         console.warn('Could not load featured places:', e);
       }
     }
-    const handle = typeof window !== 'undefined' && 'requestIdleCallback' in window
-      ? (window as any).requestIdleCallback(() => loadFeatured(), { timeout: 2500 })
-      : setTimeout(loadFeatured, 1500);
-
-    return () => {
-      mounted = false;
-      if (typeof window !== 'undefined' && 'cancelIdleCallback' in window && typeof handle === 'number') {
-        (window as any).cancelIdleCallback(handle);
-      } else {
-        clearTimeout(handle);
-      }
-    };
+    void loadFeatured();
+    return () => { mounted = false; };
   }, [user?.uid, retry]);
 
-  const prefetchRoomDetail = () => {
-    // prefetch no-op
-  };
-
-  const listings = realListings;
-
+  useEffect(() => {
+    const carousel = carouselRef.current;
+    if (!carousel) return;
+    const updateControls = () => {
+      const left = carousel.scrollLeft > 1;
+      const right = carousel.scrollLeft + carousel.clientWidth < carousel.scrollWidth - 1;
+      setCanScroll(previous => previous.left === left && previous.right === right ? previous : { left, right });
+    };
+    const observer = new ResizeObserver(updateControls);
+    observer.observe(carousel);
+    carousel.addEventListener('scroll', updateControls, { passive: true });
+    updateControls();
+    return () => {
+      observer.disconnect();
+      carousel.removeEventListener('scroll', updateControls);
+    };
+  }, [realListings]);
 
   const toggleFavorite = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
     if (!user) {
       try { window.sessionStorage.setItem('nm_pending_featured_save', id); } catch {}
+      const destination = new URL(window.location.href);
+      destination.searchParams.set('savePlace', id);
       openAuthModal({
         title: 'Sign in to save this listing',
         subtitle: 'We’ll save this place and return you to the page after sign-in.',
-        redirect: window.location.pathname + window.location.search + window.location.hash,
+        redirect: destination.pathname + destination.search + destination.hash,
       });
       return;
     }
@@ -138,10 +157,10 @@ export default function FeaturedListingsSection() {
 
   const scroll = (direction: 'left' | 'right') => {
     if (carouselRef.current) {
-      const scrollAmount = 320;
+      const scrollAmount = carouselRef.current.clientWidth;
       carouselRef.current.scrollBy({
         left: direction === 'left' ? -scrollAmount : scrollAmount,
-        behavior: 'smooth',
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
       });
     }
   };
@@ -149,7 +168,7 @@ export default function FeaturedListingsSection() {
   return (
     <section className="py-10 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-[1280px] mx-auto">
       {fetchState === 'loading' && !realListings.length && <p role="status" className="mb-4 text-slate-600">Loading featured places...</p>}
-      {fetchState === 'error' && <div role="alert" className="mb-4 rounded-xl border p-4 text-slate-700">Featured places could not refresh. <button className="underline" onClick={() => setRetry(value => value + 1)}>Try again</button></div>}
+      {fetchState === 'error' && <div role="alert" className="mb-4 rounded-xl border p-4 text-slate-700">Featured places could not refresh. <button type="button" className="underline font-semibold ml-1 inline-flex items-center min-h-[44px] px-1 cursor-pointer" onClick={() => setRetry(value => value + 1)}>Try again</button></div>}
       {fetchState === 'ready' && !realListings.length && <p role="status" className="mb-4 text-slate-600">No featured places are available right now. <Link className="underline" to="/explore">Explore places</Link></p>}
       {/* ─── MOBILE VIEW (< md): Matches Reference Mockup Exactly ─── */}
       <div className="md:hidden text-left mb-6">
@@ -165,27 +184,12 @@ export default function FeaturedListingsSection() {
 
         {/* 2 Mobile Cards Stacked/Presented cleanly matching reference */}
         <div className="flex flex-col gap-4">
-          {listings.slice(0, 2).map((item) => {
+          {realListings.slice(0, 2).map((item) => {
             const isFav = !!favorites[item.id];
             return (
               <div
                 key={item.id}
-                role="link"
-                tabIndex={0}
-                onClick={() => {
-                  navigate('/explore?room=' + encodeURIComponent(item.id));
-                }}
-                onKeyDown={(e) => {
-                  if (e.target !== e.currentTarget) return;
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    navigate('/explore?room=' + encodeURIComponent(item.id));
-                  }
-                }}
-                className="bg-white rounded-2xl overflow-hidden border border-gray-100 shadow-xs cursor-pointer flex flex-col"
-                onMouseEnter={prefetchRoomDetail}
-                onTouchStart={prefetchRoomDetail}
-                onPointerDown={prefetchRoomDetail}
+                className="relative bg-white rounded-2xl overflow-hidden border border-gray-100 shadow-xs cursor-pointer flex flex-col"
               >
                 {/* Photo container */}
                 <div className="relative aspect-[16/10] overflow-hidden bg-slate-100">
@@ -198,7 +202,7 @@ export default function FeaturedListingsSection() {
                     aria-label={(isFav ? 'Unsave ' : 'Save ') + item.title}
                     aria-pressed={isFav}
                     disabled={saving[item.id]}
-                    className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/90 backdrop-blur-md flex items-center justify-center text-slate-700 shadow-xs cursor-pointer"
+                    className="absolute z-10 top-2.5 right-2.5 w-11 h-11 rounded-full bg-white/90 backdrop-blur-md flex items-center justify-center text-slate-700 shadow-xs cursor-pointer"
                   >
                     <Heart
                       className={`w-4 h-4 ${
@@ -221,7 +225,7 @@ export default function FeaturedListingsSection() {
                   {/* Title & Arrow button row */}
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <h3 className="text-sm font-bold text-[#1E2229] leading-snug line-clamp-2 min-h-[1.25rem]">
-                      <Link to={'/explore?room=' + encodeURIComponent(item.id)} onClick={(event) => event.stopPropagation()}>{item.title}</Link>
+                      <Link to={'/explore?room=' + encodeURIComponent(item.id)} className="after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[#FF5A36]">{item.title}</Link>
                     </h3>
                     <div className="w-6 h-6 rounded-full bg-gray-50 border border-gray-200 flex items-center justify-center text-gray-600 shrink-0">
                       <ArrowRight className="w-3 h-3" />
@@ -256,7 +260,7 @@ export default function FeaturedListingsSection() {
         </div>
 
         {/* View all listings centered pill button */}
-        <div className="flex justify-center">
+        <div className="mt-5 flex justify-center">
           <button
             type="button"
             onClick={() => navigate('/explore?tab=rooms')}
@@ -299,7 +303,8 @@ export default function FeaturedListingsSection() {
           <button
             type="button"
             onClick={() => scroll('left')}
-            className="hidden md:flex absolute -left-5 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white shadow-lg border border-border/80 items-center justify-center text-slate-700 hover:text-[#FF5A36] hover:scale-105 transition-all cursor-pointer"
+            disabled={!canScroll.left}
+            className="hidden md:flex disabled:invisible absolute -left-5 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white shadow-lg border border-border/80 items-center justify-center text-slate-700 hover:text-[#FF5A36] hover:scale-105 transition-all cursor-pointer"
             aria-label="Previous listings"
           >
             <ChevronLeft className="w-5 h-5" />
@@ -308,7 +313,8 @@ export default function FeaturedListingsSection() {
           <button
             type="button"
             onClick={() => scroll('right')}
-            className="hidden md:flex absolute -right-5 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white shadow-lg border border-border/80 items-center justify-center text-slate-700 hover:text-[#FF5A36] hover:scale-105 transition-all cursor-pointer"
+            disabled={!canScroll.right}
+            className="hidden md:flex disabled:invisible absolute -right-5 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white shadow-lg border border-border/80 items-center justify-center text-slate-700 hover:text-[#FF5A36] hover:scale-105 transition-all cursor-pointer"
             aria-label="Next listings"
           >
             <ChevronRight className="w-5 h-5" />
@@ -317,29 +323,14 @@ export default function FeaturedListingsSection() {
           {/* Listings Grid / Carousel */}
           <div
             ref={carouselRef}
-            className="flex md:grid md:grid-cols-4 gap-5 sm:gap-6 overflow-x-auto md:overflow-x-visible pb-4 md:pb-0 scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+            className="grid grid-flow-col auto-cols-[calc((100%-3rem)/3)] lg:auto-cols-[calc((100%-4.5rem)/4)] gap-6 overflow-x-auto snap-x snap-mandatory [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
           >
-            {listings.map((item) => {
+            {realListings.map((item) => {
               const isFav = !!favorites[item.id];
               return (
                 <div
                   key={item.id}
-                  role="link"
-                  tabIndex={0}
-                  onClick={() => {
-                    navigate('/explore?room=' + encodeURIComponent(item.id));
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.target !== e.currentTarget) return;
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      navigate('/explore?room=' + encodeURIComponent(item.id));
-                    }
-                  }}
-                  className="group/card min-w-[270px] sm:min-w-[290px] md:min-w-0 flex-1 bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-border/60 shadow-xs hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col snap-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A36]"
-                  onMouseEnter={prefetchRoomDetail}
-                  onTouchStart={prefetchRoomDetail}
-                  onPointerDown={prefetchRoomDetail}
+                  className="relative group/card min-w-0 bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-border/60 shadow-xs hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col snap-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A36]"
                 >
                   {/* Image Container (4:3 aspect ratio) */}
                   <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
@@ -352,7 +343,7 @@ export default function FeaturedListingsSection() {
                       aria-label={(isFav ? 'Unsave ' : 'Save ') + item.title}
                       aria-pressed={isFav}
                       disabled={saving[item.id]}
-                      className="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/80 backdrop-blur-md flex items-center justify-center text-slate-700 hover:bg-white hover:scale-110 transition-all shadow-xs cursor-pointer"
+                      className="absolute z-10 top-3 right-3 w-11 h-11 rounded-full bg-white/80 backdrop-blur-md flex items-center justify-center text-slate-700 hover:bg-white hover:scale-110 transition-all shadow-xs cursor-pointer"
                     >
                       <Heart
                         className={`w-4.5 h-4.5 ${
@@ -373,11 +364,11 @@ export default function FeaturedListingsSection() {
                   {/* Details Section */}
                   <div className="p-4 sm:p-5 flex flex-col flex-1 text-left justify-between">
                     <div>
-                      <h3 className="text-base font-bold text-[#1E2229] mb-1 group-hover/card:text-[#FF5A36] transition-colors truncate">
-                        <Link to={'/explore?room=' + encodeURIComponent(item.id)} onClick={(event) => event.stopPropagation()}>{item.title}</Link>
+                      <h3 className="text-base font-bold text-[#1E2229] mb-1 group-hover/card:text-[#FF5A36] transition-colors line-clamp-2 break-words">
+                        <Link to={'/explore?room=' + encodeURIComponent(item.id)} className="after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[#FF5A36]">{item.title}</Link>
                       </h3>
 
-                      <div className="flex items-baseline gap-1 mb-3">
+                      <div className="flex flex-wrap items-baseline gap-1 mb-3">
                         <span className="text-base sm:text-lg font-extrabold text-[#1E2229]">
                           {item.price}
                         </span>

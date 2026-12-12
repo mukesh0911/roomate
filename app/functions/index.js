@@ -130,3 +130,13 @@ exports.reviewPublisherIdentityV2 = onCall({...CALLABLE_SECURITY,region:'us-cent
 exports.propagatePublisherIdentity = onDocumentWritten({document:'identityReviewJobs/{uid}',region:'us-central1',retry:true},event=>identityService.process(event.params.uid));
 const abuseService = require('./abuseService').createAbuseService({getDb:getFirestore,HttpsError,fieldValue:FieldValue});
 exports.submitSupportTicketV2 = onCall({...CALLABLE_SECURITY,region:'us-central1'},observed('support_submit',abuseService.support));
+
+const emailNotificationService = require('./emailNotificationService').createEmailNotificationService({
+  getDb: getFirestore,
+  getAuth,
+  fieldValue: FieldValue,
+});
+exports.deliverNotificationEmail = onDocumentCreated(
+  { document: 'notifications/{id}', region: 'us-central1', retry: true },
+  event => emailNotificationService.deliver(event.params.id, event.data?.data?.())
+);

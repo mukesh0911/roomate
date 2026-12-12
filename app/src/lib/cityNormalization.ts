@@ -45,6 +45,31 @@ export function areSameCityAlias(a: string, b: string): boolean {
   return CITY_ALIASES.get(a) === b;
 }
 
+const NCR_SUBCITIES = new Set([
+  'delhi',
+  'new delhi',
+  'noida',
+  'greater noida',
+  'gurgaon',
+  'gurugram',
+  'faridabad',
+  'ghaziabad',
+]);
+
+/**
+ * Broad city match for discovery and filters: handles exact/alias matches AND
+ * relates Delhi NCR with its NCR constituent cities (Delhi, Noida, Gurgaon/Gurugram, etc.).
+ */
+export function citiesMatch(cityA: string, cityB: string): boolean {
+  const a = cityA.trim().toLowerCase();
+  const b = cityB.trim().toLowerCase();
+  if (!a || !b) return false;
+  if (areSameCityAlias(a, b)) return true;
+  if (a === 'delhi ncr' && (NCR_SUBCITIES.has(b) || b === 'delhi ncr')) return true;
+  if (b === 'delhi ncr' && (NCR_SUBCITIES.has(a) || a === 'delhi ncr')) return true;
+  return false;
+}
+
 /** Exact Firestore values worth querying for a user-entered city name. */
 export function getCityQueryValues(city: string): string[] {
   const trimmed = city.trim();

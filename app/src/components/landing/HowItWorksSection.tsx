@@ -5,7 +5,7 @@ export default function HowItWorksSection() {
     {
       num: '1',
       title: 'Create Your Profile',
-      desc: 'Sign up and verify your identity.',
+      desc: 'Add your city and housing preferences.',
       illustration: LANDING_ASSETS.illustrations.createProfile,
     },
     {
