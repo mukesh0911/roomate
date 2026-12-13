@@ -6,7 +6,7 @@ export interface DiscoveryFilters {
 export type InboxBoxFilter = 'chats' | 'requests' | 'closed' | '';
 export interface ExploreRouteState extends DiscoveryFilters {
   nav: string; cat: number; roomId?: string; personId?: string; chatId?: string;
-  section?: string; settingsTab?: number; requests?: number;
+  section?: string; settingsTab?: number; requests?: number; savedSub?: number;
   inboxBox?: InboxBoxFilter; appId?: string;
 }
 const routes = new Set(['explore','saved','messages','connections','listings','profile','notifications']);
@@ -16,11 +16,13 @@ const number = (value: string | null, fallback: number) => value !== null && val
 export function readExploreLocation(pathname: string, params: URLSearchParams) {
   const nav = pathname.replace(/^\//, '');
   const rawBox = params.get('box') || '';
+  const city = params.get('city')?.trim() || '';
+  const section = params.get('section') || '';
   return {
     nav: routes.has(nav) ? nav : 'explore',
     cat: Math.max(0, ['all','rooms','roommates','pg'].indexOf(params.get('tab') || 'all')),
     filters: {
-      q: params.get('q') || '', city: params.get('city') || '',
+      q: params.get('q') || '', city: /^(all|all cities|all india)$/i.test(city) ? '' : city,
       min: number(params.get('min'), 0), max: number(params.get('max'), 100000),
       move: days[params.get('move') || ''] ?? number(params.get('move'), 999),
       types: params.getAll('type').filter(t => ['Private room','Shared room','Entire flat','Full flat'].includes(t)),
@@ -32,8 +34,11 @@ export function readExploreLocation(pathname: string, params: URLSearchParams) {
       hiMatch: params.get('hiMatch') === '1' ? 1 : 0,
     } satisfies DiscoveryFilters,
     personId: params.get('person'), chatId: params.get('chat'),
-    section: params.get('section'), settingsTab: number(params.get('settingsTab'), 0),
-    requests: Math.min(3, number(params.get('requests'), 0)),
+    roomId: params.get('room') || '',
+    section: ['profile', 'edit', 'prefs', 'verify', 'settings', 'menu'].includes(section) ? section : '',
+    settingsTab: Math.min(2, Math.floor(number(params.get('settingsTab'), 0))),
+    savedSub: params.get('sub') === '1' ? 1 : 0,
+    requests: Math.min(3, Math.floor(number(params.get('requests'), 0))),
     inboxBox: (inboxBoxes.has(rawBox) ? rawBox : '') as InboxBoxFilter,
     appId: params.get('app') || '',
   };
@@ -59,7 +64,8 @@ export function buildExploreLocation(state: ExploreRouteState): string {
     set('app', state.appId, '');
   }
   if (nav === 'profile') { set('section', state.section, 'profile'); set('settingsTab', state.settingsTab, 0); }
-  if (nav === 'connections') set('requests', state.requests, 0);
+  if (nav === 'connections') set('requests', state.requests ?? 0);
+  if (nav === 'saved') set('sub', state.savedSub, 0);
   if (['compare','applicants'].includes(state.nav)) nav = 'listings';
   return '/' + nav + (params.size ? '?' + params.toString() : '');
 }

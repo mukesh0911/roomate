@@ -49,8 +49,13 @@ function image(value) {
   const match = /^data:image\/(?:avif|jpeg|png|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
   return match && match[1].length % 4 === 0 ? value : '';
 }
+const { isPgFull, isPgListing, pgOccupants } = require('./pgInventory');
+
 function projectPlace(id, data, authenticated) {
   const record = { id, status: 'active', schemaVersion: 1 };
+  if (isPgListing(data) && Number.isInteger(data.bedCapacity)) {
+    record.availableBeds = Math.max(0, data.bedCapacity - pgOccupants(data).length);
+  }
   for (const key of PLACE_TEXT) if (typeof data[key] === 'string') record[key] = text(data[key], key === 'description' ? 10000 : 500);
   for (const key of PLACE_NUMBERS) if (data[key] !== '' && data[key] != null && Number.isFinite(Number(data[key])) && Number(data[key]) >= 0) record[key] = Number(data[key]);
   for (const key of PLACE_FLAGS) if (typeof data[key] === 'boolean') record[key] = data[key];
@@ -157,7 +162,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
   async function visiblePlace(db, snap, accounts) {
     if (!snap.exists) return null;
     const data = snap.data();
-    if (data.status !== 'active' || isDemoRecord(data, snap.id) || data.isDeleted === true || (millis(data.expiresAt) && millis(data.expiresAt) < Date.now()) || !data.ownerId) return null;
+    if (data.status !== 'active' || isPgFull(data) || isDemoRecord(data, snap.id) || data.isDeleted === true || (millis(data.expiresAt) && millis(data.expiresAt) < Date.now()) || !data.ownerId) return null;
     const owner = await account(db, data.ownerId, accounts);
     if (!active(owner) || isDemoRecord(owner, data.ownerId) || (data.publicationVersion === 2 && (owner.isVerified !== true || data.ownerVerified === false || !data.contentApprovedVersion))) return null;
     return data;
@@ -245,7 +250,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
     const record = projectPlace(snap.id, place, disclose);
     if (disclose) {
       const publisher = await account(db, place.ownerId, accounts);
-      if (!blocked(own, publisher, auth.uid, place.ownerId)) {
+      if (publisher && !blocked(own, publisher, auth.uid, place.ownerId)) {
         record.ownerName = text(publisher.name, 80);
         record.ownerAvatar = image(publisher.avatar);
         const compat = calculateCanonicalRoomCompatibility(own, { ...place, id: snap.id }, publisher || {});
@@ -430,14 +435,16 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
     const collection = isPeople ? 'users' : 'listings';
     let baseQuery = isPeople ? db.collection('users').where('roommateDiscoveryEnabled','==',true) : db.collection('listings').where('status','==','active');
     // Status eligibility for users is enforced via active()/eligiblePerson() because legacy signups may omit status.
-    const hasCityFilter = typeof data.city === 'string' && data.city.trim() && data.city.trim().toLowerCase() !== 'all cities' && data.city.trim().toLowerCase() !== 'all';
-    if (hasCityFilter) baseQuery = baseQuery.where('city','==',text(data.city.trim(),64));
+    const rawCity = typeof data.city === 'string' ? data.city.trim() : '';
+    const trimmedCity = text(rawCity, 64);
+    const hasCityFilter = Boolean(trimmedCity) && !/^(all|all cities|all india)$/i.test(trimmedCity);
+    if (hasCityFilter) baseQuery = baseQuery.where('city','==',trimmedCity);
     baseQuery = isPeople ? baseQuery.orderBy('__name__') : baseQuery.orderBy('createdAt','desc');
     let startCursor = null;
     if (data.cursor) {
       const cursor = await db.doc(`${collection}/${id(data.cursor,'cursor')}`).get();
-      // A guessed private/draft cursor must not become a private-record oracle.
-      if (!cursor.exists || (isPeople ? !active(cursor.data()) : cursor.data().status !== 'active') || (isPeople && cursor.data().roommateDiscoveryEnabled !== true) || (hasCityFilter && cursor.data().city !== data.city)) fail('failed-precondition','Refresh discovery to continue.');
+      // A guessed private/draft cursor must not become a private-record or account-status oracle.
+      if (!cursor.exists || (!isPeople && cursor.data().status !== 'active') || (isPeople && cursor.data().roommateDiscoveryEnabled !== true) || (hasCityFilter && cursor.data().city !== trimmedCity)) fail('failed-precondition','Refresh discovery to continue.');
       startCursor = cursor;
     }
     let records = [];
@@ -484,7 +491,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
 
       try {
         let hostListingQuery = db.collection('listings').where('status', '==', 'active');
-        if (hasCityFilter) hostListingQuery = hostListingQuery.where('city', '==', text(data.city.trim(), 64));
+        if (hasCityFilter) hostListingQuery = hostListingQuery.where('city', '==', trimmedCity);
         const hostListingsSnap = await hostListingQuery.limit(48).get();
         for (const lDoc of hostListingsSnap.docs) {
           const lData = lDoc.data();

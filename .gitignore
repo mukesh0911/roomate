@@ -36,12 +36,15 @@ tests/.auth/
 playwright-screenshots/
 
 # Local audits and generated verification output (not application assets)
+/.artifacts/
 /.capture-runtime/
+/.emulator-data/
 /artifacts/
 /screenshots/
 /*.png
 /*.jpg
 /app/.workflow-tests/
+/docs/production-readiness/evidence/
 /docs/workflow-correction/*.png
 /docs/workflow-correction/*-progress.json
 /docs/workflow-correction/build-output.txt

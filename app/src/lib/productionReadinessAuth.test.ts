@@ -8,7 +8,7 @@ const state = vi.hoisted(() => ({
   setDoc: vi.fn(),
 }));
 vi.mock('react', () => ({
-  useState: vi.fn(), useEffect: vi.fn(),
+  useState: vi.fn(), useEffect: (effect: () => void) => effect(),
   useCallback: (callback: unknown) => callback,
   useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot(),
 }));
@@ -19,7 +19,7 @@ vi.mock('firebase/auth', () => ({
   onAuthStateChanged: (_auth: unknown, callback: typeof state.listener) => { state.listener = callback; },
 }));
 vi.mock('firebase/firestore', () => ({
-  doc: vi.fn(), setDoc: state.setDoc, updateDoc: vi.fn(), serverTimestamp: vi.fn(),
+  doc: vi.fn(), onSnapshot: vi.fn(() => () => {}), setDoc: state.setDoc, updateDoc: vi.fn(), serverTimestamp: vi.fn(),
   getDoc: state.getDoc,
   runTransaction: async (_db: unknown, callback: (tx: unknown) => Promise<void>) => callback({
     get: async () => ({ exists: () => false }), set: state.setDoc,

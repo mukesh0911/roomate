@@ -16,3 +16,5 @@ Put development Firebase configuration in the ignored `app/.env.local`. Required
 The Vite server runs on port 3000. The workflow runner supplies its own demo configuration and dedicated emulator ports; it does not require production access. See [testing](../testing/README.md). Do not run live reset or migration commands for local setup.
 
 Account exports and staff broadcasts are disabled by default. Enable `VITE_ACCOUNT_EXPORT_ENABLED=true` or `VITE_BROADCASTS_ENABLED=true` only after the corresponding callable, background worker, scheduler and private Storage lifecycle have been deployed and accepted in that environment. These are build-time Vite flags; rebuild after changing them. A flag does not deploy a service or grant access. The isolated workflow runner enables both explicitly to test the real local implementations.
+
+Use the [release guide](DEPLOYMENT_GUIDE.md) for App Check, email delivery, monitoring, cloud job verification, and the per-environment deletion flag. The staging Firebase project needs Blaze billing and a provisioned default bucket before it can deploy Functions and verify exports, deletion, and uploads in the hosted browser.

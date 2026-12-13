@@ -1,7 +1,8 @@
 const { assertOperation } = require('./releasePolicy');
 const crypto = require('node:crypto');
 const {isCalendarDay}=require('./sharedPreferenceSchema');
-const MATERIAL_FIELDS = ['title', 'description', 'city', 'locality', 'roomType', 'flatType', 'furnishing', 'monthlyRent', 'partnerShare', 'totalRent', 'deposit', 'availableFrom', 'preferredGender', 'genderPreference', 'houseRules', 'amenities', 'images', 'screeningQuestions', 'isLiveInRoom', 'householdLifestyle', 'priceUnit', 'occupancy', 'partnersNeeded'];
+const { isPgListing, pgOccupants } = require('./pgInventory');
+const MATERIAL_FIELDS = ['title', 'description', 'city', 'locality', 'roomType', 'flatType', 'furnishing', 'monthlyRent', 'partnerShare', 'totalRent', 'deposit', 'availableFrom', 'preferredGender', 'genderPreference', 'houseRules', 'amenities', 'images', 'screeningQuestions', 'isLiveInRoom', 'householdLifestyle', 'priceUnit', 'occupancy', 'partnersNeeded', 'bedCapacity'];
 function createListingService({ getDb, fieldValue, HttpsError }) {
   const fail = (code, message) => { throw new HttpsError(code, message); };
   const id = value => { if (typeof value !== 'string' || !/^[^/\s]{1,128}$/.test(value) || value === '.' || value === '..') fail('invalid-argument', 'Invalid listing ID.'); return value; };
@@ -31,7 +32,20 @@ function createListingService({ getDb, fieldValue, HttpsError }) {
       const preservedPhotos=key==='images'&&Array.isArray(existingImages)&&existingImages.length>10&&Array.isArray(value[key])&&value[key].length<=existingImages.length&&value[key].every(url=>existingImages.includes(url));
       if(!Array.isArray(value[key])||(!preservedPhotos&&value[key].length>(key==='images'||key==='screeningQuestions'?10:key==='houseRules'?20:30))||value[key].some(v=>typeof v!=='string'||v.length>(key==='images'?4096:2000)))fail('invalid-argument','Check photos, amenities, rules and questions.');
     }
-    if(value.roomType&&!['Private room','Shared room','Entire flat'].includes(value.roomType)||/pg|coliving|hostel/i.test(value.flatType))fail('invalid-argument','Only rooms and whole homes can be submitted.');
+    const pg = value.roomType === 'PG / Coliving';
+    if (value.roomType && !['Private room', 'Shared room', 'Entire flat', 'PG / Coliving'].includes(value.roomType) || !pg && isPgListing(value)) fail('invalid-argument', 'Choose a supported listing type.');
+    if (pg) {
+      value.flatType = 'PG / Coliving';
+      value.priceUnit = 'bed';
+      delete value.partnersNeeded;
+      value.bedCapacity ??= null;
+      if ((submit || value.bedCapacity !== null) && (!Number.isInteger(value.bedCapacity) || value.bedCapacity < 1 || value.bedCapacity > 500)) {
+        fail('invalid-argument', 'Enter 1 to 500 beds for this PG listing.');
+      }
+    } else {
+      value.bedCapacity = null;
+      if (value.priceUnit && !['room', 'property'].includes(value.priceUnit)) fail('invalid-argument', 'Choose rent per room or property.');
+    }
     if(value.preferredGender&&!['Any','Female','Male'].includes(value.preferredGender))fail('invalid-argument','Check declared eligibility.');
     if(value.isLiveInRoom!==null&&value.isLiveInRoom!==undefined&&typeof value.isLiveInRoom!=='boolean')fail('invalid-argument','Check the residence declaration.');
     value.isLiveInRoom ??= null;
@@ -40,7 +54,6 @@ function createListingService({ getDb, fieldValue, HttpsError }) {
     const household=value.householdLifestyle?.answers||{},answers={};
     for(const [key,allowed]of Object.entries({diet:['veg','non_veg','egg','flexible'],smoking:['never','outside','regular'],sleep:['early','late','flexible'],cleanliness:['high','regular','relaxed'],guests:['often','sometimes','rarely'],pets:['none','has_pets','no_pets','pet_friendly']}))if(household[key]){if(!allowed.includes(household[key]))fail('invalid-argument','Check household routines.');answers[key]=household[key];}
     value.householdLifestyle={answers};
-    if(value.priceUnit&&!['room','property'].includes(value.priceUnit))fail('invalid-argument','New bed/PG allocation is outside this release.');
     if(submit && (value.title.length<3||!value.description||!value.city||!value.locality||!value.roomType||!value.furnishing||!value.monthlyRent||value.deposit===null||!value.availableFrom||!value.preferredGender||typeof value.isLiveInRoom!=='boolean'||!value.priceUnit||!value.images.length))fail('failed-precondition','Add the actual listing facts, explicit deposit, residence declaration, eligibility, availability and at least one photo before submitting.');
     return value;
   }
@@ -68,17 +81,39 @@ function createListingService({ getDb, fieldValue, HttpsError }) {
         }
         return {listingId,version,status:'draft'};
       }
-      if (!p || p.ownerId !== uid || (account?.status || 'active') !== 'active') fail('permission-denied', 'You cannot manage this listing.');
+      if (!p || p.ownerId !== uid || !account || (account.status || 'active') !== 'active') fail('permission-denied', 'You cannot manage this listing.');
       if (p.isDeleted && data.action !== 'remove') fail('failed-precondition', 'This listing was removed.');
+      if (data.action === 'allocateBed' || data.action === 'releaseBed') {
+        if (!isPgListing(p) || !Number.isInteger(p.bedCapacity) || !p.contentApprovedVersion) fail('failed-precondition', 'Approved PG bed inventory is required.');
+        const application = await tx.get(db.doc(`applications/${id(data.applicationId)}`));
+        const app = application.data();
+        if (!app || app.listingId !== listingId || app.ownerId !== uid) fail('permission-denied', 'This application is not for your listing.');
+        const occupantId = id(app.applicantId);
+        const occupants = pgOccupants(p);
+        const allocated = occupants.includes(occupantId);
+        if (data.action === 'allocateBed') {
+          if (allocated) return { allocated: true, occupied: occupants.length };
+          const applicant = (await tx.get(db.doc(`users/${occupantId}`))).data();
+          if (p.status !== 'active' || p.ownerVerified !== true || app.status !== 'selected' || !applicant || (applicant.status || 'active') !== 'active') {
+            fail('failed-precondition', 'An active listing and selected applicant are required to record a move-in.');
+          }
+          if ((account.blockedUserIds || []).includes(occupantId) || (applicant.blockedUserIds || []).includes(uid)) fail('permission-denied', 'This applicant is unavailable.');
+          if (occupants.length >= p.bedCapacity) fail('failed-precondition', 'All beds are occupied.');
+          tx.update(source, { pgOccupants: [...occupants, occupantId], updatedAt: fieldValue.serverTimestamp() });
+          return { allocated: true, occupied: occupants.length + 1 };
+        }
+        if (allocated) tx.update(source, { pgOccupants: occupants.filter(value => value !== occupantId), updatedAt: fieldValue.serverTimestamp() });
+        return { allocated: false, occupied: occupants.length - Number(allocated) };
+      }
       if (data.action === 'save' || data.action === 'submit') {
-        if (/pg|coliving|hostel/i.test(`${p.flatType || ''} ${p.propertyType || ''}`)) fail('failed-precondition', 'Existing PG records are retained. Only availability management is supported in this release.');
         if (data.authority !== true) fail('failed-precondition', 'Confirm you are authorised to advertise this accommodation.');
         if ((data.expectedVersion || '') !== (rev.data()?.version || '')) fail('failed-precondition', 'This draft changed in another session. Reopen it before saving.');
         const changes = clean({ ...p, ...(rev.exists ? rev.data().fields : {}), ...(data.fields || {}) }, data.action==='submit', approvedGallery(p));
+        if (pgOccupants(p).length > (changes.bedCapacity || 0)) fail('failed-precondition', 'Capacity must cover the recorded occupants.');
         if (data.action === 'submit' && (!changes.images.length || !changes.availableFrom)) fail('failed-precondition', 'Add at least one real photo and availability before submitting.');
         const version = crypto.createHash('sha256').update(JSON.stringify(changes)).digest('hex');
         tx.set(revision, { listingId, ownerId: uid, authorization: { declaredBy: uid, declaredAt: fieldValue.serverTimestamp() }, fields: changes, version, status: data.action === 'submit' ? 'pending' : 'draft', updatedAt: fieldValue.serverTimestamp() });
-        if (p.status === 'draft' || p.status === 'pending_verification') tx.update(source, { ...changes, status: data.action === 'submit' ? 'pending_verification' : 'draft', publicationVersion: 2, updatedAt: fieldValue.serverTimestamp() });
+        if (['draft', 'pending_verification', 'rejected'].includes(p.status)) tx.update(source, { ...changes, status: data.action === 'submit' ? 'pending_verification' : 'draft', publicationVersion: 2, updatedAt: fieldValue.serverTimestamp() });
         if (data.action === 'submit') {
           const h = account.housingPreferences || {};
           const nextIntents = [...new Set([...(h.activeIntents || []), 'have_room'])];
@@ -132,8 +167,11 @@ function createListingService({ getDb, fieldValue, HttpsError }) {
       const audit = { listingId, version: r.version, actorId: uid, approve: data.approve === true, note: String(data.note || '').slice(0, 2000), reviewedAt: fieldValue.serverTimestamp() };
       tx.update(revision.ref, { status: data.approve === true ? 'approved' : 'rejected', ...audit });
       tx.set(db.doc(`listingReviewAudit/${listingId}_${r.version}`), audit);
-      if (data.approve === true) tx.update(source.ref, { ...clean(r.fields, true, approvedGallery(p)), contentApprovedVersion: r.version, publicationVersion: 2, ownerVerified: true, isOwnerVerified: true,
-        status: ['paused', 'filled', 'closed'].includes(p.status) ? p.status : 'active', lastConfirmedAt: p.lastConfirmedAt || p.updatedAt || p.createdAt || fieldValue.serverTimestamp(), updatedAt: fieldValue.serverTimestamp() });
+      const changes = data.approve === true ? clean(r.fields, true, approvedGallery(p)) : null;
+      if (changes && pgOccupants(p).length > (changes.bedCapacity || 0)) fail('failed-precondition', 'Capacity must cover the recorded occupants.');
+      if (changes) tx.update(source.ref, { ...changes, contentApprovedVersion: r.version, publicationVersion: 2, ownerVerified: true, isOwnerVerified: true,
+        status: ['paused', 'filled', 'closed'].includes(p.status) ? p.status : 'active', lastConfirmedAt: p.lastConfirmedAt || fieldValue.serverTimestamp(), updatedAt: fieldValue.serverTimestamp() });
+      else if (p.status === 'pending_verification') tx.update(source.ref, { status: 'rejected', updatedAt: fieldValue.serverTimestamp() });
       tx.set(db.doc(`notifications/${listingId}_${r.version}_review`), { userId: p.ownerId, type: 'listing', title: data.approve ? 'Listing content approved' : 'Listing needs changes', description: audit.note, listingId, read: false, createdAt: fieldValue.serverTimestamp() });
       return { approved: data.approve === true };
     });

@@ -9,6 +9,9 @@ function createAccountDeletionService({ available, getDb, getBucket, getAuth, fi
     if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in before deleting your account.');
     if (request.data?.action === 'capabilities') return capabilities();
     if (request.data?.confirmation !== 'DELETE') throw new HttpsError('invalid-argument', 'Type DELETE to confirm permanent account deletion.');
+    if (request.data?.expectedAccountId !== undefined && request.data.expectedAccountId !== request.auth.uid) {
+      throw new HttpsError('failed-precondition', 'Your signed-in account changed. Review the current account before deleting it.');
+    }
     const authTime = Number(request.auth.token.auth_time || 0), seconds = Math.floor(now() / 1000);
     if (!Number.isFinite(authTime) || authTime <= 0 || authTime > seconds + 60 || seconds - authTime > 15 * 60) {
       throw new HttpsError('failed-precondition', 'Please sign out and sign in again before deleting your account.');

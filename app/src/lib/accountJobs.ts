@@ -20,5 +20,23 @@ export async function prepareAccountExportBackend(): Promise<{ blob: Blob; fileN
 }
 // Enable a control only after its callable AND worker/storage lifecycle have
 // been deployed and accepted in the target environment.
-export const ACCOUNT_EXPORT_AVAILABLE = import.meta.env.VITE_ACCOUNT_EXPORT_ENABLED === 'true';
-export const BROADCAST_DELIVERY_AVAILABLE = import.meta.env.VITE_BROADCASTS_ENABLED === 'true';
+const useEmulators = import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATORS === 'true';
+const available = (flag: string | undefined) => flag === 'true' || (flag === undefined && useEmulators);
+export const ACCOUNT_EXPORT_AVAILABLE = available(import.meta.env.VITE_ACCOUNT_EXPORT_ENABLED);
+export const BROADCAST_DELIVERY_AVAILABLE = available(import.meta.env.VITE_BROADCASTS_ENABLED);
+
+export async function accountDeletionAvailable(): Promise<boolean> {
+  return (await jobCall('requestAccountDeletion', { action: 'capabilities' })).available === true;
+}
+
+export async function requestAccountDeletion(confirmation: string, expectedAccountId: string): Promise<void> {
+  const result = await jobCall('requestAccountDeletion', { confirmation, expectedAccountId });
+  if (!['queued', 'processing', 'failed', 'complete'].includes(result.status)) {
+    throw new Error('Could not confirm your deletion request. Try again.');
+  }
+}
+
+export async function setNewsletterSubscription(subscribed?: boolean): Promise<boolean> {
+  const state = await jobCall('manageNewsletterSubscription', subscribed === undefined ? {} : { subscribed });
+  return state.subscribed === true;
+}

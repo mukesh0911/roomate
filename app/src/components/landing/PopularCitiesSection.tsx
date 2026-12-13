@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useStore } from '@/store/useStore';
 import { MapPin } from 'lucide-react';
 
@@ -85,13 +85,7 @@ const POPULAR_CITIES: CityItem[] = [
 ];
 
 export default function PopularCitiesSection() {
-  const navigate = useNavigate();
-  const { updateFilters } = useStore();
-
-  const handleCitySelect = (cityName: string) => {
-    updateFilters({ city: cityName });
-    navigate(`/explore?city=${encodeURIComponent(cityName)}&tab=rooms`);
-  };
+  const updateFilters = useStore(state => state.updateFilters);
 
   return (
     <section className="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-[1280px] mx-auto">
@@ -108,30 +102,27 @@ export default function PopularCitiesSection() {
             Explore rooms, flats, and roommates by city.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate('/explore?tab=rooms')}
-          className="mt-3 sm:mt-0 text-xs font-semibold text-[#FF5A36] hover:text-[#E54E2B] hover:underline flex items-center gap-1 cursor-pointer self-start sm:self-auto"
+        <Link
+          to="/explore?tab=rooms"
+          className="mt-3 sm:mt-0 text-xs font-semibold text-[#FF5A36] hover:text-[#E54E2B] hover:underline inline-flex items-center gap-1 cursor-pointer self-start sm:self-auto min-h-[36px]"
         >
           View all cities →
-        </button>
+        </Link>
       </div>
 
       {/* Grid of 12 Cities matching FlatMate (1).png */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
-        {POPULAR_CITIES.map((city) => (
-          <div
+        {POPULAR_CITIES.map((city) => {
+          const isNcr = city.name === 'Delhi' || city.name === 'Gurgaon' || city.name === 'Noida';
+          const targetCity = isNcr ? 'Delhi NCR' : city.name;
+          const targetQ = city.name === 'Gurgaon' || city.name === 'Noida' ? city.name : '';
+          const cityHref = `/explore?city=${encodeURIComponent(targetCity)}${targetQ ? `&q=${encodeURIComponent(targetQ)}` : ''}&tab=rooms`;
+          return (
+          <Link
             key={city.name}
-            role="link"
-            tabIndex={0}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                handleCitySelect(city.name);
-              }
-            }}
-            onClick={() => handleCitySelect(city.name)}
-            className="group relative rounded-2xl overflow-hidden aspect-[4/5] bg-gray-100 cursor-pointer shadow-xs hover:shadow-lg transition-all duration-300 border border-black/5"
+            to={cityHref}
+            onClick={() => updateFilters({ city: targetCity, ...(targetQ ? { localities: [targetQ] } : {}) })}
+            className="group relative block rounded-2xl overflow-hidden aspect-[4/5] bg-gray-100 cursor-pointer shadow-xs hover:shadow-lg transition-all duration-300 border border-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A36]"
           >
             {/* Background Image */}
             <img
@@ -158,8 +149,9 @@ export default function PopularCitiesSection() {
                 {city.count}
               </p>
             </div>
-          </div>
-        ))}
+          </Link>
+          );
+        })}
       </div>
     </section>
   );

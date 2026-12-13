@@ -640,7 +640,8 @@ export function getUserIntent(
 
   const role = (profile.role || 'seeker').toLowerCase();
   const ownerType = ((profile as any).ownerType || '').toLowerCase();
-  const hasListing = Boolean(listing || (profile as any)._listing);
+  const effectiveListing = listing || (profile as any)._listing;
+  const hasListing = Boolean(effectiveListing);
   const housingIntent = (profile as any).housingIntent;
 
   // Case 1: Live-in Host or user offering an existing room (including any profile with an attached listing)
@@ -649,7 +650,7 @@ export function getUserIntent(
     (role === 'owner' && (ownerType === 'owner_flatmate' || !ownerType)) ||
     housingIntent === 'have_room'
   ) {
-    if (role === 'owner' && ownerType === 'landlord' && !listing) {
+    if (role === 'owner' && ownerType === 'landlord' && !effectiveListing?.isLiveInRoom) {
       // Handled in Case 2
     } else {
       return {

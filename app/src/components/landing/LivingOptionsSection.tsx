@@ -1,10 +1,9 @@
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { LANDING_ASSETS } from '@/lib/landingAssets';
 import { useStore } from '@/store/useStore';
 
 export default function LivingOptionsSection() {
-  const navigate = useNavigate();
-  const { updateFilters } = useStore();
+  const updateFilters = useStore(state => state.updateFilters);
 
   const options = [
     {
@@ -37,11 +36,6 @@ export default function LivingOptionsSection() {
     },
   ];
 
-  const handleCardClick = (option: typeof options[0]) => {
-    updateFilters(option.filter);
-    navigate(option.destination);
-  };
-
   return (
     <section className="py-8 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-[1280px] mx-auto">
       {/* Mobile Section Header (matches reference mockup) */}
@@ -54,29 +48,21 @@ export default function LivingOptionsSection() {
             Explore by category
           </h2>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate('/explore?tab=rooms')}
-          className="text-xs font-semibold text-[#FF5A36] hover:underline cursor-pointer pb-0.5 shrink-0"
+        <Link
+          to="/explore?tab=rooms"
+          className="text-xs font-semibold text-[#FF5A36] hover:underline cursor-pointer pb-0.5 shrink-0 inline-flex items-center min-h-[36px]"
         >
           See all →
-        </button>
+        </Link>
       </div>
 
       {/* MOBILE: 2x2 Grid of Category Cards (Exact match to reference mockup) */}
       <div className="grid grid-cols-2 gap-2.5 md:hidden">
         {options.map((opt, idx) => (
-          <div
+          <Link
             key={idx}
-            role="link"
-            tabIndex={0}
-            onClick={() => handleCardClick(opt)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                handleCardClick(opt);
-              }
-            }}
+            to={opt.destination}
+            onClick={() => updateFilters(opt.filter)}
             className="group bg-white rounded-2xl p-2 shadow-xs border border-gray-100 transition-all duration-300 cursor-pointer flex flex-col text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A36]"
           >
             {/* Image container */}
@@ -108,24 +94,17 @@ export default function LivingOptionsSection() {
                 <span className="text-[10px] leading-none">↗</span>
               </div>
             </div>
-          </div>
+          </Link>
         ))}
       </div>
 
       {/* DESKTOP (>= md): Original 4-col grid untouched */}
       <div className="hidden md:grid md:grid-cols-4 gap-5">
         {options.map((opt, idx) => (
-          <div
+          <Link
             key={idx}
-            role="link"
-            tabIndex={0}
-            onClick={() => handleCardClick(opt)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                handleCardClick(opt);
-              }
-            }}
+            to={opt.destination}
+            onClick={() => updateFilters(opt.filter)}
             className="group bg-white rounded-2xl p-2.5 shadow-sm hover:shadow-md border border-gray-100 transition-all duration-300 cursor-pointer flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A36]"
           >
             {/* Image container */}
@@ -157,7 +136,7 @@ export default function LivingOptionsSection() {
                 <span className="text-sm leading-none">→</span>
               </div>
             </div>
-          </div>
+          </Link>
         ))}
       </div>
     </section>

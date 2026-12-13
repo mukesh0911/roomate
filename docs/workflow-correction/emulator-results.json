@@ -10,6 +10,10 @@
       "status": "PASS"
     },
     {
+      "name": "PG review, independent selection, concurrent last-bed allocation and release",
+      "status": "PASS"
+    },
+    {
       "name": "New connect, duplicate reuse and exactly one quota charge",
       "status": "PASS"
     },
@@ -102,7 +106,15 @@
       "status": "PASS"
     },
     {
+      "name": "Message notification opens the correct thread and pages earlier messages",
+      "status": "PASS"
+    },
+    {
       "name": "Apply is independent; owner receives the actual questionnaire response",
+      "status": "PASS"
+    },
+    {
+      "name": "A PG applicant can apply and the host can record a move-in and move-out",
       "status": "PASS"
     },
     {
@@ -115,6 +127,10 @@
     },
     {
       "name": "Privacy and announcement settings persist and enforce discovery opt-in",
+      "status": "PASS"
+    },
+    {
+      "name": "Discarding a profile photo draft does not upload or publish the file",
       "status": "PASS"
     },
     {
@@ -136,36 +152,44 @@
     {
       "name": "Actual detail layout at 1440",
       "status": "PASS"
+    },
+    {
+      "name": "Newsletter opt-in persists and can be withdrawn with the keyboard",
+      "status": "PASS"
+    },
+    {
+      "name": "Account deletion confirmation queues cleanup and preserves anonymized peer history",
+      "status": "PASS"
     }
   ],
   "sourceChangedDuringRun": false,
   "sourceHashes": {
-    "app/src/lib/exploreNavigation.ts": "3222627730558ba4e8088e4bf6d5b4d55152b9262dd6e20ff54e94fa39c4393d",
-    "app/src/App.tsx": "d652bf4757585a7da99f517ef45882f96a6ca90205a075278222b50de8b2d1f3",
-    "app/src/pages/HelpPage.tsx": "f025ceac979214b8f8ab060ccd88a359a3a63ff4aa38b5132b7bb6d445e9391b",
+    "app/src/lib/exploreNavigation.ts": "79a7d988ad9160e6345ae135bc17992b53d3991846ebe8f6d8088d40450db25e",
+    "app/src/App.tsx": "cd8609e4092e746d39444870014d1ba7953240f9d5ca80ac075014ab474a410d",
+    "app/src/pages/HelpPage.tsx": "abddfe8b98975355c05bef8953ddc8c4fb557257f4af5ad3b5d106bd59ed7776",
     "app/src/lib/support.ts": "2ab90cbd4a22a33cd412b28ef07974e1055942ca7f32ee1c6b930a6cc2f18f7e",
-    "app/src/components/landing/LandingFooter.tsx": "c997b0fdd9b3099cc24334d339409d7adaeb27c525f26959f55c51c015f8604d",
-    "app/src/lib/exploreEngine.js": "c7f15ab688b559892f2bed25c4326d14a12f46ea3a9e04cda4cdcb1a4072486b",
-    "app/src/lib/nestmateBackend.ts": "4e16daa01da52e5497255488bcdf95ed40d3fb9d8473613b2cf282c891620148",
-    "app/src/pages/ExplorePage.tsx": "cfd705ba32197a80332a46fb5c72a90843cad111a25d1dd080d92ef8853e5f3e",
-    "app/src/nestmate-explore.css": "cd4b720dd6a4429230c017fe6ec5d69625116ec90744f871ce37f173b67fed64",
-    "app/src/pages/AdminPage.tsx": "f551e5055eb15db2eca65213885e57fe2ddd9f3a4c25f61bbeb9823090e9ecc5",
-    "app/src/components/landing/FeaturedListingsSection.tsx": "31bf0836362b4dba4f7e6e3b5c2951eaf8fe84a38aca33c733e9bf5bc72e0733",
-    "app/src/components/landing/LivingOptionsSection.tsx": "f4905e6a4891261ffba8059e9c85155986695f17aaa33d9eda80f2bb889ddae8",
-    "app/src/components/landing/HeroSearchModule.tsx": "092499b75444a7ec1d1bd16811a26fee065adcf64cfc55da80e70e45e342ec59",
-    "app/src/lib/listingTruth.ts": "2765ac903efc67482913293fd356b9fc864abdbc57da87ee256e8d958203568f",
+    "app/src/components/landing/LandingFooter.tsx": "0932a94e96285c64556af9e630d17e5448057f7552836f3881fd91df72046b31",
+    "app/src/lib/exploreEngine.js": "e6a7601bfa5e6abd8ad479bca8501435d7974be40fad915e8267a31239c32021",
+    "app/src/lib/nestmateBackend.ts": "b9a43c9af690e34efd75de1d65f51ace44b406591c246499260eaa1f8f2eef97",
+    "app/src/pages/ExplorePage.tsx": "20f68bf026a3444d73ac93aeeeb77d5525e8d7eeafd13f4efbe50ab34d3c5811",
+    "app/src/nestmate-explore.css": "191b0766098325bbdc1f0828be2ca56154413653f01f64c0812cdeed479ba731",
+    "app/src/pages/AdminPage.tsx": "173afb4e1905e3b6b1a7ac70b38444a2432de9b36e67285744327a0078914162",
+    "app/src/components/landing/FeaturedListingsSection.tsx": "5b7ced3dc7119b2f920ea55a7f8cd302cdca750fec8bc093c6b1756f84a40c43",
+    "app/src/components/landing/LivingOptionsSection.tsx": "184b4e0febb176f0cd75939c8b10e5465f6fadc4152bbf58ed6c33cb21d4f702",
+    "app/src/components/landing/HeroSearchModule.tsx": "d5346925c627535f9138d3f84c7bddf39b88aa37191eb46b2a386b9629db501f",
+    "app/src/lib/listingTruth.ts": "13e7f3b6eb00940793a92b04a74a99a814b8d5d081012542aae2cb11e2cdc743",
     "app/src/lib/sanitizeRenderedHtml.ts": "964a8b8bdf49a7465953aa50584baeb5f9d013516c9741ce9e31dfe748d3caf1",
-    "app/functions/discoveryGateway.js": "27192f590f68365952dd80d1c600b6730e8ccd62008e6c85cd5f387c4a2d6cb5",
-    "app/functions/sharedUserIntent.js": "2b5ab5e494c47dcc4e1846fce91fd6c62feaf1962ab4262ad04fe96f3d231a4b",
+    "app/functions/discoveryGateway.js": "b7f96c05371179e39f5be0fc6148bbb9c1e55dcedb48ad09cd99b76bde12ec7f",
+    "app/functions/sharedUserIntent.js": "fedaa9c1b6ede26da51ea0d7f9c50c2e5ac0a2fcaabd9ee215cf7f98c95370f2",
     "app/functions/sharedMatching.js": "9a5c406de6f3b23aebd08bf54a468712f83f5c499fd633740b5af67eec5a7984",
-    "app/src/lib/discoveryGateway.ts": "c8b6e436ec080efa60bf80a7a3d0ecdcc9559bca1d08eb6f7876f3129d354b9a",
-    "app/src/lib/accountJobs.ts": "9db10e0626b3e558084716c3e4a3552691c00ac83581aa7cf5b38d6455b5fa8c",
-    "app/functions/accountJobs.js": "2c4b297cc5462f21a458b7b3ad6c4da991fac5a16a28d411ba7cec78d02ab266",
-    "app/functions/index.js": "592aaa64bc40d8f8784ce328a54e619e678a743b5147cfa43bbfa8c09b1ec6af",
-    "app/functions/accountDeletion.js": "2286d1d4a610e81d60976a1c6117e8903f10f3b1afd5b13ef6336629323c53fe",
-    "app/functions/accountDeletionService.js": "ed310e36ff12b3c7c16bdcee7bddcc2adabcc6d4ccdf7b657c1d33adcdfe5a84",
-    "app/firestore.rules": "7d79126d7c062a766132baa42ffc738ac64e051101a80a489ebb2bcd37f85f0f",
-    "app/storage.rules": "34728a5f039df748bd42793d9bfcee0bb1936b9fa1278981b193d9821bb62d20",
-    "app/package-lock.json": "ce26736155e656d8916dadacd920dbb0a3d226a296c87a2e7c90b6d0c15232bc"
+    "app/src/lib/discoveryGateway.ts": "f57f977a54af42c19b505ef761922fe66ba019faf407af136ce776ea9440d0be",
+    "app/src/lib/accountJobs.ts": "135a6bb6388671090fc1fbdabbc676ea1c32ebf32040c66e8710a2dded6ff4dd",
+    "app/functions/accountJobs.js": "f52c39fbe484a576405805f89a446d0a366e49ebf3f61da8032151191d4c1eec",
+    "app/functions/index.js": "42c07ab4f810baf0fdb6eb370ae20fa68518db61d439d9c3af4226a587a81997",
+    "app/functions/accountDeletion.js": "92eb54ff83f7cdc132d6635f400b391200dbd2d453fadc056ba3e439de83e5b2",
+    "app/functions/accountDeletionService.js": "4367c8ad405abdb87c20606e0563cdfd72ff630cb89ae43edae2cb4f1e145db6",
+    "app/firestore.rules": "6b8020b7a1987893d894dcf57673df1f2c9eccb318f8a49ad9b6fe18dd91b1c6",
+    "app/storage.rules": "93d634a342c46343f926dbee6f5c1b4c214e9e670f70a018c16604aa0a4eda44",
+    "app/package-lock.json": "9883d578e0f087ad8f5c0ed760d1bd19f5509ec45e0d0ad607c2ad1df4cc827d"
   }
 }

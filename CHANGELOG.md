@@ -1,5 +1,21 @@
 # NestMate — Changelog
 
+## Mobile and workflow review, 10 December 2026
+
+See the [issue register](docs/production-readiness/UI_AND_FLOW_REVIEW.md) for the responsive search and photo gallery changes, account and staff flow fixes, verification results, and outstanding launch checks.
+
+
+## Product refinement — 9 December 2026
+
+- Explore synchronizes search controls with the URL, restarts bounded listing searches when filters change, and keeps late detail responses from overriding navigation. Saved and Connections retain their selected tabs across reloads.
+- Cards and detail views share one bookmark handler keyed by record ID. Saved shows loading, retry, and unavailable states. Missing records can be removed from Saved.
+- Mobile room details expose Apply, and Roommates supports keyboard navigation in the role dropdown. The landing carousel, footer links, mobile menu, and search controls work with their existing layouts.
+- My Listings surfaces read failures with Retry. Listing edits open the stored revision and submit it for review. Staff see the submitted fields and approve the version they reviewed. Declined first submissions display their rejected status.
+- Current listing chat requests stay in Inbox. Owner and roommate updates retain the identity of the selected listing, applicant, or profile. Listing review and verification notifications open their relevant account views.
+- Inbox follows the server's communication permission. Selecting an applicant updates their application, and an independently authorized chat stays open when the application closes.
+- Authentication resumes the requested section, account reads and Saved lookups share work already in progress, and support retries reuse the same request ID.
+- Public counts and publication messages reflect available records and actual workflow state. PG publishing and browser push remain outside the configured product capabilities.
+
 ## Repository maintenance - 8 November 2026
 
 - Archived obsolete audit reports, generated screenshots, one-off scripts and unreachable legacy scaffolding outside the repository with a recovery manifest.

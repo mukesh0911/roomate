@@ -117,6 +117,21 @@ describe('discovery request isolation and recovery', () => {
     expect(read).toHaveBeenCalledTimes(2);
   });
 
+  it('recovers from a temporary callable internal error on the next poll', async () => {
+    vi.useFakeTimers();
+    const temporaryError = Object.assign(new Error('Temporary Firestore error'), { code: 'functions/internal' });
+    const read = vi.fn().mockRejectedValueOnce(temporaryError).mockResolvedValue(['current']);
+    const update = vi.fn(), fail = vi.fn();
+    const stop = subscribeDiscovery(read, update, fail);
+    try {
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(fail).toHaveBeenCalledExactlyOnceWith(temporaryError);
+      expect(update).toHaveBeenCalledWith(['current']);
+    } finally {
+      stop();
+    }
+  });
+
   it('does not publish a read that finishes after the view is disposed', async () => {
     let finish!: (value: unknown) => void;
     fake.listen.mockReturnValue(vi.fn());

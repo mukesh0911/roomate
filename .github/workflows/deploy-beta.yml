@@ -1,55 +1,88 @@
-name: NestMate Beta CI/CD Deployment
+name: NestMate Firebase release
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
+  workflow_dispatch: {}
 
 permissions:
-  checks: write
   contents: read
-  deployments: write
+
+concurrency:
+  group: firebase-release-production
+  cancel-in-progress: false
 
 jobs:
   validation:
     uses: ./.github/workflows/rules-tests.yml
 
-  build_and_deploy:
-    name: Build & Deploy to Firebase Hosting (Beta)
+  deploy:
+    if: github.ref == 'refs/heads/main'
     needs: validation
     runs-on: ubuntu-latest
-
+    environment: production
+    defaults:
+      run:
+        working-directory: app
+    env:
+      FIREBASE_PROJECT: ${{ vars.FIREBASE_PROJECT_ID || 'nestmate-eb562' }}
+      FIREBASE_WEB_APP_ID: ${{ vars.FIREBASE_WEB_APP_ID || '1:647447840013:web:7b3952e07060ab3f5d5c44' }}
+      VITE_RELEASE_ENVIRONMENT: production
+      VITE_RELEASE_SHA: ${{ github.sha }}
+      VITE_FIREBASE_APP_CHECK_SITE_KEY: ${{ vars.VITE_FIREBASE_APP_CHECK_SITE_KEY }}
+      VITE_FIREBASE_APP_CHECK_PROVIDER: ${{ vars.VITE_FIREBASE_APP_CHECK_PROVIDER || 'enterprise' }}
+      VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+      VITE_ACCOUNT_EXPORT_ENABLED: ${{ vars.VITE_ACCOUNT_EXPORT_ENABLED || 'false' }}
+      VITE_BROADCASTS_ENABLED: ${{ vars.VITE_BROADCASTS_ENABLED || 'false' }}
+      NESTMATE_ACCOUNT_DELETION_ENABLED: ${{ vars.NESTMATE_ACCOUNT_DELETION_ENABLED || 'false' }}
+      NESTMATE_ENFORCE_APP_CHECK: ${{ vars.NESTMATE_ENFORCE_APP_CHECK || 'false' }}
+      NESTMATE_RESEND_ENABLED: ${{ vars.NESTMATE_RESEND_ENABLED || 'false' }}
+      NESTMATE_EMAIL_FROM: ${{ vars.NESTMATE_EMAIL_FROM }}
+      NESTMATE_EMAIL_WEBHOOK_URL: ${{ vars.NESTMATE_EMAIL_WEBHOOK_URL }}
+      NESTMATE_EMAIL_WEBHOOK_SECRET_ENABLED: ${{ vars.NESTMATE_EMAIL_WEBHOOK_SECRET_ENABLED || 'false' }}
+      NESTMATE_MAIL_COLLECTION_ENABLED: ${{ vars.NESTMATE_MAIL_COLLECTION_ENABLED || 'false' }}
+      NESTMATE_APP_URL: ${{ vars.NESTMATE_APP_URL }}
+      FIREBASE_STORAGE_CORS_ORIGINS: ${{ vars.FIREBASE_STORAGE_CORS_ORIGINS }}
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: 'npm'
-          cache-dependency-path: app/package-lock.json
-
-      - name: Install Dependencies
-        working-directory: ./app
-        run: npm ci
-
-      - name: Build Production Frontend
-        working-directory: ./app
-        env:
-          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY || 'AIzaSyAbOt1hpqV056G_TkCRt916WbvIJzV7QlA' }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN || 'nestmate-eb562.firebaseapp.com' }}
-          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID || 'nestmate-eb562' }}
-          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET || 'nestmate-eb562.firebasestorage.app' }}
-          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID || '647447840013' }}
-          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID || '1:647447840013:web:7b3952e07060ab3f5d5c44' }}
-        run: npm run build
-
-      - name: Deploy to Firebase Hosting
-        uses: FirebaseExtended/action-hosting-deploy@v0
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            app/functions/package-lock.json
+      - uses: google-github-actions/auth@v3
         with:
-          repoToken: '${{ secrets.GITHUB_TOKEN }}'
-          firebaseServiceAccount: '${{ secrets.FIREBASE_SERVICE_ACCOUNT_NESTMATE_EB562 || secrets.FIREBASE_SERVICE_ACCOUNT }}'
-          channelId: live
-          projectId: nestmate-eb562
-          entryPoint: ./app
+          credentials_json: ${{ secrets.FIREBASE_RELEASE_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Install release dependencies
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --prefix functions --no-audit --no-fund
+          npm install --global firebase-tools@15.15.0 --no-audit --no-fund
+      - name: Configure and build web release
+        run: |
+          firebase apps:sdkconfig WEB "$FIREBASE_WEB_APP_ID" --project "$FIREBASE_PROJECT" --json | node ../scripts/configure-firebase-release.cjs
+          node node_modules/vite/bin/vite.js build --mode release
+      - name: Configure Storage and deploy Firebase resources
+        run: |
+          bucket="$(node -p 'require("./.firebase/release.json").storageBucket')"
+          gcloud storage buckets update "gs://$bucket" --cors-file=.firebase/release-cors.json --project="$FIREBASE_PROJECT" --quiet
+          firebase deploy --only firestore:indexes --project "$FIREBASE_PROJECT" --non-interactive
+          while IFS= read -r targets; do
+            if ! firebase deploy --only "$targets" --project "$FIREBASE_PROJECT" --non-interactive; then
+              firebase functions:artifacts:setpolicy --location us-central1 --days 14 --force --project "$FIREBASE_PROJECT" --non-interactive
+              firebase deploy --only "$targets" --project "$FIREBASE_PROJECT" --non-interactive
+            fi
+          done < <(node -e 'const source = require("node:fs").readFileSync("functions/index.js", "utf8"); const ids = [...source.matchAll(/^exports\.(\w+)\s*=/gm)].map(([, name]) => "functions:" + name); for (let i = 0; i < ids.length; i += 8) console.log(ids.slice(i, i + 8).join(","));')
+          firebase functions:artifacts:setpolicy --location us-central1 --days 14 --force --project "$FIREBASE_PROJECT" --non-interactive
+          firebase deploy --only firestore:rules,storage --project "$FIREBASE_PROJECT" --non-interactive
+          firebase deploy --only hosting --project "$FIREBASE_PROJECT" --non-interactive
+      - name: Verify public entry points
+        run: |
+          curl --fail --silent --show-error --retry 4 "https://$FIREBASE_PROJECT.web.app/" >/dev/null
+          curl --fail --silent --show-error --retry 4 --request OPTIONS \
+            --header "Origin: https://$FIREBASE_PROJECT.web.app" \
+            --header "Access-Control-Request-Method: POST" \
+            "https://us-central1-$FIREBASE_PROJECT.cloudfunctions.net/readDiscovery" >/dev/null

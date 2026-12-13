@@ -388,9 +388,10 @@ export function useMatches() {
                 const lsnap = await getDocs(lq);
                 if (!lsnap.empty) {
                   const activeDoc = lsnap.docs.find(d => isPubliclyVisibleListing({ id: d.id, ...d.data() }));
-                  if (!activeDoc) return null;
-                  listingId = activeDoc.id;
-                  listingData = { id: listingId, ...activeDoc.data() };
+                  if (activeDoc) {
+                    listingId = activeDoc.id;
+                    listingData = { id: listingId, ...activeDoc.data() };
+                  }
                 }
               } catch (e) {
                 console.warn('Could not query listings for owner', user.uid, e);

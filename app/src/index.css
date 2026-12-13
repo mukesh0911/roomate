@@ -313,3 +313,11 @@
     opacity: 0.6;
   }
 }
+
+body.nm-landing-menu-open {
+  overflow: hidden;
+}
+
+.nm-landing section[id] {
+  scroll-margin-top: 5rem;
+}

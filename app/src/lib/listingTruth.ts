@@ -11,7 +11,7 @@ export function listingRent(data: Record<string, unknown>): number | null {
 
 export function listingStatusLabel(status: unknown): string {
   const labels: Record<string, string> = {
-    active: 'Active', draft: 'Draft', pending: 'Pending', pending_verification: 'Pending verification',
+    active: 'Active', closed: 'Closed', draft: 'Draft', pending: 'Pending', pending_verification: 'Pending verification',
     rejected: 'Rejected', paused: 'Paused', filled: 'Filled', expired: 'Expired',
     flagged: 'Flagged', removed: 'Removed', deleted: 'Deleted',
   };

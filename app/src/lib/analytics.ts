@@ -213,6 +213,7 @@ export interface AnalyticsEventDoc {
     city?: string;
     resultCount?: number;
     at?: { toMillis?: () => number } | number | null;
+    createdAt?: { toMillis?: () => number } | number | null;
 }
 
 export interface MarketplaceMetrics {
@@ -232,8 +233,9 @@ export interface MarketplaceMetrics {
 }
 
 function eventTimeMs(e: AnalyticsEventDoc): number | null {
-    if (typeof e.at === 'number') return e.at;
-    return e.at?.toMillis?.() ?? null;
+    const raw = e.at ?? e.createdAt;
+    if (typeof raw === 'number') return raw;
+    return raw?.toMillis?.() ?? null;
 }
 
 /**

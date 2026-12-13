@@ -818,6 +818,126 @@ d('Firestore security rules (emulator)', () => {
         await assertSucceeds(batch.commit());
     });
 
+    it('non-sender participant CAN confirm a tour_proposal message', async () => {
+        const basePayload = {
+            type: 'in_person',
+            date: '2026-12-20',
+            dateFormatted: 'Sun, Dec 20',
+            timeSlot: 'Afternoon (2:00 PM - 4:00 PM)',
+            note: 'Looking forward to visiting',
+            status: 'proposed',
+        };
+        await seedDisabled(async (db) => {
+            await setDoc(doc(db, 'chatRooms', 'tour-room'), { participants: [SEEKER, OWNER] });
+            await setDoc(doc(db, 'connections', 'tour-accepted'), { fromUserId: SEEKER, toUserId: OWNER, status: 'accepted' });
+            await setDoc(doc(db, 'acceptedPairs', `${SEEKER}_${OWNER}`), { user1: SEEKER, user2: OWNER, connectionId: 'tour-accepted' });
+            await setDoc(doc(db, 'chatRooms', 'tour-room', 'messages', 'tour-msg-1'), {
+                senderId: SEEKER,
+                content: 'Proposed a Room Visit',
+                kind: 'tour_proposal',
+                payload: basePayload,
+                read: false,
+                createdAt: serverTimestamp(),
+            });
+        });
+
+        await assertSucceeds(updateDoc(doc(ownerDb(), 'chatRooms', 'tour-room', 'messages', 'tour-msg-1'), {
+            payload: {
+                ...basePayload,
+                status: 'confirmed',
+                updatedBy: OWNER,
+                updatedAt: Date.now(),
+            },
+        }));
+    });
+
+    it('proposer CANNOT self-confirm their own tour_proposal', async () => {
+        const basePayload = {
+            type: 'in_person',
+            date: '2026-12-20',
+            timeSlot: 'Afternoon (2:00 PM - 4:00 PM)',
+            status: 'proposed',
+        };
+        await seedDisabled(async (db) => {
+            await setDoc(doc(db, 'chatRooms', 'tour-room-self'), { participants: [SEEKER, OWNER] });
+            await setDoc(doc(db, 'connections', 'tour-self-accepted'), { fromUserId: SEEKER, toUserId: OWNER, status: 'accepted' });
+            await setDoc(doc(db, 'acceptedPairs', `${SEEKER}_${OWNER}`), { user1: SEEKER, user2: OWNER, connectionId: 'tour-self-accepted' });
+            await setDoc(doc(db, 'chatRooms', 'tour-room-self', 'messages', 'tour-msg-self'), {
+                senderId: SEEKER,
+                content: 'Proposed a Room Visit',
+                kind: 'tour_proposal',
+                payload: basePayload,
+                read: false,
+                createdAt: serverTimestamp(),
+            });
+        });
+
+        await assertFails(updateDoc(doc(seekerDb(), 'chatRooms', 'tour-room-self', 'messages', 'tour-msg-self'), {
+            payload: {
+                ...basePayload,
+                status: 'confirmed',
+                updatedBy: SEEKER,
+                updatedAt: Date.now(),
+            },
+        }));
+    });
+
+    it('participant CANNOT mutate payload on a non-tour_proposal text message', async () => {
+        await seedDisabled(async (db) => {
+            await setDoc(doc(db, 'chatRooms', 'tour-room-text'), { participants: [SEEKER, OWNER] });
+            await setDoc(doc(db, 'connections', 'tour-text-accepted'), { fromUserId: SEEKER, toUserId: OWNER, status: 'accepted' });
+            await setDoc(doc(db, 'acceptedPairs', `${SEEKER}_${OWNER}`), { user1: SEEKER, user2: OWNER, connectionId: 'tour-text-accepted' });
+            await setDoc(doc(db, 'chatRooms', 'tour-room-text', 'messages', 'text-msg-1'), {
+                senderId: SEEKER,
+                content: 'Hello there',
+                kind: 'text',
+                read: false,
+                createdAt: serverTimestamp(),
+            });
+        });
+
+        await assertFails(updateDoc(doc(ownerDb(), 'chatRooms', 'tour-room-text', 'messages', 'text-msg-1'), {
+            payload: {
+                type: 'in_person',
+                date: '2026-12-20',
+                status: 'confirmed',
+                updatedBy: OWNER,
+                updatedAt: Date.now(),
+            },
+        }));
+    });
+
+    it('non-participant CANNOT update tour_proposal payload', async () => {
+        const basePayload = {
+            type: 'in_person',
+            date: '2026-12-20',
+            timeSlot: 'Afternoon (2:00 PM - 4:00 PM)',
+            status: 'proposed',
+        };
+        await seedDisabled(async (db) => {
+            await setDoc(doc(db, 'chatRooms', 'tour-room-nonpart'), { participants: [SEEKER, OWNER] });
+            await setDoc(doc(db, 'connections', 'tour-nonpart-accepted'), { fromUserId: SEEKER, toUserId: OWNER, status: 'accepted' });
+            await setDoc(doc(db, 'acceptedPairs', `${SEEKER}_${OWNER}`), { user1: SEEKER, user2: OWNER, connectionId: 'tour-nonpart-accepted' });
+            await setDoc(doc(db, 'chatRooms', 'tour-room-nonpart', 'messages', 'tour-msg-nonpart'), {
+                senderId: SEEKER,
+                content: 'Proposed a Room Visit',
+                kind: 'tour_proposal',
+                payload: basePayload,
+                read: false,
+                createdAt: serverTimestamp(),
+            });
+        });
+
+        await assertFails(updateDoc(doc(attackerDb(), 'chatRooms', 'tour-room-nonpart', 'messages', 'tour-msg-nonpart'), {
+            payload: {
+                ...basePayload,
+                status: 'confirmed',
+                updatedBy: ATTACKER,
+                updatedAt: Date.now(),
+            },
+        }));
+    });
+
     it('owner and applicant can query their applications; unrelated principals cannot', async () => {
         await seedDisabled(async database => {
             await setDoc(doc(database, 'applications', 'query-fixture'), {

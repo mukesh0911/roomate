@@ -9,7 +9,9 @@ import {
   getDocs,
   getDoc,
   query,
+  where,
   limit,
+  updateDoc,
   serverTimestamp,
 } from 'firebase/firestore';
 import {
@@ -20,6 +22,7 @@ import {
 import { db, auth } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
 import { adminEmailKey } from '@/lib/adminKeys';
+import { resolveUserHousingIntent } from '@/lib/userIntent';
 import {
   getVerificationDocumentBlobBackend,
   adminVerifyListingBackend,
@@ -27,9 +30,9 @@ import {
   adminRejectVerificationBackend,
   adminUpdateUserStatusBackend,
   adminResolveReportBackend,
-  updateListingStatusBackend,
 } from '@/lib/nestmateBackend';
 import { manageStaffV2 } from '@/lib/discoveryGateway';
+import AdminSupportQueue from '@/components/AdminSupportQueue';
 import '@/nestmate-admin.css';
 
 // Escape all external text before the legacy HTML drawer renderers interpolate it.
@@ -69,6 +72,7 @@ export default function AdminPage() {
   const [adminsList, setAdminsList] = useState<any[]>([]);
   const [dataLoaded, setDataLoaded] = useState(false);
   const [dataError, setDataError] = useState('');
+  const dataLoadVersion = useRef(0);
 
   // UI Navigation & Filters state
   const [nav, setNav] = useState<string>('dash');
@@ -115,13 +119,19 @@ export default function AdminPage() {
   });
 
   const privatePreviewUrlRef = useRef<string>('');
+  const previewVersion = useRef(0);
+  const clearPrivatePreview = useCallback(() => {
+    previewVersion.current++;
+    if (privatePreviewUrlRef.current) URL.revokeObjectURL(privatePreviewUrlRef.current);
+    privatePreviewUrlRef.current = '';
+  }, []);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   // Toast timer ref
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
-    if (privatePreviewUrlRef.current) URL.revokeObjectURL(privatePreviewUrlRef.current);
+    clearPrivatePreview();
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-  }, []);
+  }, [clearPrivatePreview]);
 
   // Trigger Toast
   const showToast = useCallback((msg: string) => {
@@ -138,6 +148,12 @@ export default function AdminPage() {
     let cancelled = false;
     setIsAdmin(false);
     setCheckingAuth(true);
+    clearPrivatePreview();
+    setIsMobileMenuOpen(false);
+    dataLoadVersion.current++;
+    setNav('dash');
+    setIsDrawerOpen(false);
+    setCfmOpen(false);
     setUsersList([]); setListingsList([]); setReportsList([]);
     setVerificationsList([]); setBroadcastsList([]); setAdminsList([]);
     setDataLoaded(false);
@@ -180,21 +196,25 @@ export default function AdminPage() {
 
     verifyAdminStatus();
     return () => { cancelled = true; };
-  }, [user, authLoading]);
+  }, [user, authLoading, clearPrivatePreview]);
 
   // 2. Fetch Live Application Data from Real Collections
   const loadAdminData = useCallback(async () => {
     const requestedUid = user?.uid;
     if (!requestedUid) return;
+    const version = ++dataLoadVersion.current;
     setDataError('');
     try {
-      const [uSnap, lSnap, rSnap, vSnap, bSnap, aSnap] = await Promise.all([
+      const [uSnap, lSnap, rSnap, vSnap, bSnap, aSnap, revisionSnap] = await Promise.all([
         adminRole === 'Admin' ? getDocs(query(collection(db, 'users'), limit(100))) : Promise.resolve({ docs: [] }),
         adminRole === 'Admin' ? getDocs(query(collection(db, 'listings'), limit(100))) : Promise.resolve({ docs: [] }),
         getDocs(query(collection(db, 'reports'), limit(100))),
         adminRole === 'Admin' ? getDocs(query(collection(db, 'verifications'), limit(100))) : Promise.resolve({ docs: [] }),
         adminRole === 'Admin' ? getDocs(query(collection(db, 'broadcasts'), limit(50))) : Promise.resolve({ docs: [] }),
         adminRole === 'Admin' ? getDocs(collection(db, 'admins')) : Promise.resolve({ docs: [] }),
+        adminRole === 'Admin'
+          ? getDocs(query(collection(db, 'listingRevisions'), where('status', '==', 'pending'), limit(100)))
+          : Promise.resolve({ docs: [] }),
       ]);
 
       // Normalize Users
@@ -212,20 +232,32 @@ export default function AdminPage() {
           uid: d.id,
           name: data.name || data.displayName || 'NestMate User',
           email: data.email || data.contactEmail || 'Not provided',
-          role: data.role === 'owner' ? 'Owner' : data.role === 'seeker' ? 'Seeker' : 'Both',
-          status: data.status === 'banned' ? 'Banned' : data.status === 'suspended' ? 'Suspended' : 'Active',
+          role: (() => {
+            const { activeIntents } = resolveUserHousingIntent(data);
+            const hosting = activeIntents.includes('have_room');
+            const seeking = activeIntents.includes('find_room') || activeIntents.includes('team_up');
+            if (hosting && seeking) return 'Both';
+            if (hosting || data.role === 'owner') return 'Owner';
+            if (seeking || data.role === 'seeker') return 'Seeker';
+            return 'Unspecified';
+          })(),
+          status: ({ banned: 'Banned', suspended: 'Suspended', deleting: 'Deleting', deleted: 'Deleted', active: 'Active' } as Record<string, string>)[data.status || 'active'] || 'Unknown',
           isVerified: !!data.isVerified,
           joined,
           listingsCount: 0,
           reportsCount: 0,
           preferredLocalities: data.preferredLocalities || (data.locality ? [data.locality] : []),
-          budget: Number(data.budget) || 15000,
           rawCreatedAt: data.createdAt,
         };
       });
 
-      // Normalize Listings
-      const rawListings = lSnap.docs.map((d: any) => {
+      // Published listings can have a newer revision awaiting review.
+      const revisions = new Map(revisionSnap.docs.map(d => [d.id, d.data()]));
+      const loadedListingIds = new Set(lSnap.docs.map(d => d.id));
+      const missing = await Promise.all([...revisions.keys()].filter(id => !loadedListingIds.has(id))
+        .map(id => getDoc(doc(db, 'listings', id))));
+      const listingDocs = [...lSnap.docs, ...missing.filter(snapshot => snapshot.exists())];
+      const rawListings = listingDocs.map(d => {
         const data = d.data();
         let posted = 'Recently';
         if (data.createdAt) {
@@ -241,6 +273,7 @@ export default function AdminPage() {
           ownerName: data.ownerName || 'Host',
           locality: data.locality || data.city || 'Not provided',
           rent: listingRent(data),
+          review: revisions.get(d.id),
           status: listingStatusLabel(data.status),
           posted,
           reportsCount: 0,
@@ -341,19 +374,7 @@ export default function AdminPage() {
         };
       });
 
-      // If admins collection is empty (e.g. fresh bootstrap), include current user
-      const effectiveUser = user;
-      if (rawAdmins.length === 0 && effectiveUser?.email) {
-        rawAdmins.push({
-          id: effectiveUser.email.toLowerCase(),
-          name: effectiveUser.displayName || effectiveUser.email.split('@')[0],
-          email: effectiveUser.email,
-          role: 'Admin',
-          revision: 0,
-        });
-      }
-
-      if (auth.currentUser?.uid !== requestedUid) return;
+      if (auth.currentUser?.uid !== requestedUid || version !== dataLoadVersion.current) return;
       setUsersList(rawUsers);
       setListingsList(rawListings);
       setReportsList(rawReports);
@@ -362,7 +383,7 @@ export default function AdminPage() {
       setAdminsList(rawAdmins);
       setDataLoaded(true);
     } catch (err) {
-      if (auth.currentUser?.uid !== requestedUid) return;
+      if (auth.currentUser?.uid !== requestedUid || version !== dataLoadVersion.current) return;
       console.warn('Error loading admin portal data:', err);
       setDataError('Could not load administration data. Please retry.');
       setDataLoaded(true);
@@ -378,6 +399,7 @@ export default function AdminPage() {
   // Handle Unauthenticated Gate Login
   const handleEmailPasswordLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoggingIn) return;
     setLoginError('');
     setIsLoggingIn(true);
     try {
@@ -390,6 +412,7 @@ export default function AdminPage() {
   };
 
   const handleGoogleLogin = async () => {
+    if (isLoggingIn) return;
     setLoginError('');
     setIsLoggingIn(true);
     try {
@@ -445,8 +468,9 @@ export default function AdminPage() {
   };
 
   const closeConfirmModal = () => {
+    cfmActionRef.current = null;
     setCfmOpen(false);
-    restoreFocus();
+    if (!isDrawerOpen) restoreFocus();
   };
 
   const openConfirmation = (
@@ -470,7 +494,7 @@ export default function AdminPage() {
 
   const closeDrawer = () => {
     setIsDrawerOpen(false);
-    if (privatePreviewUrlRef.current) { URL.revokeObjectURL(privatePreviewUrlRef.current); privatePreviewUrlRef.current = ''; }
+    clearPrivatePreview();
     restoreFocus();
   };
 
@@ -530,6 +554,29 @@ export default function AdminPage() {
     if (!l) return;
     rememberFocus();
     setDrawerTitle('Listing');
+    setFormFields(previous => ({ ...previous, listingReviewNote: '' }));
+    const fields = l.review?.fields;
+    const fieldsHtml = fields ? `
+      <h3>Submitted changes</h3>
+      <dl class="dl">
+        <dt>Title</dt><dd>${fields.title || 'Not provided'}</dd>
+        <dt>Location</dt><dd>${[fields.locality, fields.city].filter(Boolean).join(', ')}</dd>
+        <dt>Type</dt><dd>${[fields.roomType, fields.flatType].filter(Boolean).join(' · ')}</dd>
+        <dt>Rent</dt><dd>${fmt(fields.monthlyRent)}</dd>
+        <dt>Deposit</dt><dd>${fmt(fields.deposit)}</dd>
+        <dt>Availability</dt><dd>${fields.availableFrom || 'Not provided'}</dd>
+        <dt>Furnishing</dt><dd>${fields.furnishing || 'Not provided'}</dd>
+        <dt>Resident host</dt><dd>${fields.isLiveInRoom ? 'Yes' : 'No'}</dd>
+        <dt>Eligibility</dt><dd>${fields.preferredGender || 'Not provided'}</dd>
+        <dt>Amenities</dt><dd>${(fields.amenities || []).join(', ') || 'Not provided'}</dd>
+        <dt>House rules</dt><dd>${(fields.houseRules || []).join(', ') || 'Not provided'}</dd>
+        <dt>Screening</dt><dd>${(fields.screeningQuestions || []).join(', ') || 'Not provided'}</dd>
+      </dl>
+      <label for="listing-review-note">Changes requested</label>
+      <textarea class="in" id="listing-review-note" data-f="listingReviewNote" maxlength="2000" placeholder="Explain what the host should change"></textarea>
+      <p class="listing-review-description">${fields.description || 'No description'}</p>
+      <div class="listing-review-photos">${(fields.images || []).map((url: string) => `<a href="${url}" target="_blank" rel="noopener"><img src="${url}" loading="lazy" alt="Open listing photo"></a>`).join('')}</div>
+    ` : '';
     const listingReports = reportsList.filter((r) => r.targetId === l.id);
     const bodyHtml = `
       <h3 style="font-size:19px;line-height:1.3;margin-bottom:10px">${l.title}</h3>
@@ -537,10 +584,11 @@ export default function AdminPage() {
       <dl class="dl">
         <dt>Owner</dt><dd><a href="#" data-i="u:${l.ownerId}" style="color:var(--brandt);font-weight:600">${l.ownerName}</a></dd>
         <dt>Locality</dt><dd>${l.locality}</dd>
-        <dt>Rent</dt><dd>${fmt(l.rent)} / month</dd>
+        <dt>Rent</dt><dd>${fmt(l.rent)}</dd>
         <dt>Posted</dt><dd>${l.posted}</dd>
         <dt>Reports</dt><dd>${l.reportsCount || 'None'}</dd>
       </dl>
+      ${fieldsHtml}
       ${
         listingReports.length > 0
           ? '<h3 style="margin-bottom:6px">Reports</h3>' +
@@ -554,18 +602,16 @@ export default function AdminPage() {
       }
     `;
 
-    let footerHtml = '';
-    if (l.status === 'Flagged') {
-      footerHtml = `<button class="btn pri" data-a="clear" data-q="${l.id}">Clear flag</button><button class="btn dg" data-a="rml" data-q="${l.id}">Remove listing</button>`;
-    } else if (l.status === 'Active') {
-      footerHtml = `<button class="btn gho" data-a="flag" data-q="${l.id}">Flag for review</button><button class="btn dg" data-a="rml" data-q="${l.id}">Remove listing</button>`;
-    } else if (l.status === 'Pending verification') {
-      footerHtml = `<button class="btn pri" data-a="act" data-q="${l.id}">Approve & Activate</button><button class="btn dg" data-a="rml" data-q="${l.id}">Remove listing</button>`;
-    } else if (l.status === 'Paused') {
-      footerHtml = `<button class="btn pri" data-a="act" data-q="${l.id}">Resume listing</button><button class="btn dg" data-a="rml" data-q="${l.id}">Remove listing</button>`;
-    } else {
-      footerHtml = `<button class="btn dg" data-a="rml" data-q="${l.id}">Remove listing</button>`;
-    }
+    const reviewButtons = l.review?.version ? `
+      <button class="btn pri" data-a="act" data-q="${l.id}" data-revision="${l.review.version}">Approve revision</button>
+      <button class="btn gho" data-a="changes" data-q="${l.id}" data-revision="${l.review.version}">Request changes</button>` : '';
+    const pauseButton = l.status === 'Active'
+      ? `<button class="btn gho" data-a="flag" data-q="${l.id}">Pause listing</button>`
+      : '';
+    const removalButton = !['Closed', 'Deleted', 'Removed'].includes(l.status)
+      ? `<button class="btn dg" data-a="rml" data-q="${l.id}">Close listing</button>`
+      : '';
+    const footerHtml = reviewButtons + pauseButton + removalButton;
 
     setDrawerBody(bodyHtml);
     setDrawerFooter(footerHtml);
@@ -577,6 +623,8 @@ export default function AdminPage() {
     if (!r) return;
     rememberFocus();
     setDrawerTitle('Report');
+    setChipsState(previous => ({ ...previous, oc: 'No action' }));
+    setFormFields(previous => ({ ...previous, on: '' }));
     const isClosed = r.status === 'Resolved' || r.status === 'Dismissed';
     let targetName = 'Target';
     if (r.typeCode === 'u') {
@@ -596,7 +644,9 @@ export default function AdminPage() {
       </div>
       <p style="font-size:16px;margin-bottom:6px"><b>“${r.reason}”</b></p>
       <dl class="dl">
-        <dt>Target</dt><dd><a href="#" data-i="${r.typeCode}:${r.targetId}" style="color:var(--brandt);font-weight:600">${targetName}</a></dd>
+        <dt>Target</dt><dd>${adminRole === 'Moderator'
+          ? `<span style="color:var(--ink2);font-weight:600">${targetName} (${r.targetType} ID: ${r.targetId})</span>`
+          : `<a href="#" data-i="${r.typeCode}:${r.targetId}" style="color:var(--brandt);font-weight:600">${targetName}</a>`}</dd>
         <dt>Reported by</dt><dd>${reporterName}</dd>
         <dt>When</dt><dd>${r.when}</dd>
       </dl>
@@ -607,7 +657,7 @@ export default function AdminPage() {
             <div class="f">
               <label>Outcome</label>
               <div class="chs">
-                ${['No action', 'Warn', 'Suspend user', 'Remove content']
+                ${['No action', ...(r.targetType === 'Person' ? ['Suspend user'] : r.targetType === 'Listing' ? ['Remove content'] : [])]
                   .map(
                     (oc) =>
                       `<button class="chip" data-c="oc" data-v="${oc}" aria-pressed="${(chipsState.oc || 'No action') === oc}">${oc}</button>`
@@ -616,8 +666,8 @@ export default function AdminPage() {
               </div>
             </div>
             <div class="f">
-              <label>Internal note</label>
-              <textarea class="in" data-f="on" placeholder="Optional note for the moderation team">${escapeDrawerData(formFields.on || '')}</textarea>
+              <label for="report-note">Internal note</label>
+              <textarea class="in" id="report-note" data-f="on" placeholder="Optional note for the moderation team"></textarea>
             </div>
           `
       }
@@ -758,79 +808,67 @@ export default function AdminPage() {
         const record = verificationsList.find((item) => item.id === d.previewDoc);
         if (!record?.documentPath) { showToast('No private document is available.'); return; }
         const container = document.getElementById('doc-preview-container');
-        if (container) {
-          const loadingBox = document.createElement('div');
-          loadingBox.style.cssText = 'padding:14px;text-align:center;color:var(--ink2);font-size:13px;background:var(--sf);border-radius:8px';
-          loadingBox.textContent = 'Loading private document...';
-          container.replaceChildren(loadingBox);
-        }
+        if (!container) return;
+        const loadingBox = document.createElement('div');
+        loadingBox.style.cssText = 'padding:14px;text-align:center;color:var(--ink2);font-size:13px;background:var(--sf);border-radius:8px';
+        loadingBox.textContent = 'Loading private document...';
+        container.replaceChildren(loadingBox);
+        const version = ++previewVersion.current;
+        const isCurrent = () => version === previewVersion.current && container.isConnected;
         getVerificationDocumentBlobBackend(record.documentPath).then((blob) => {
+          if (!isCurrent()) return;
           if (privatePreviewUrlRef.current) URL.revokeObjectURL(privatePreviewUrlRef.current);
           const url = URL.createObjectURL(blob);
           privatePreviewUrlRef.current = url;
           const isPdf = blob.type === 'application/pdf';
-          if (container) {
-            const box = document.createElement('div');
-            box.style.cssText = isPdf ? '' : 'text-align:center;background:var(--sunk);padding:8px;border-radius:10px;border:1px solid var(--line)';
-            if (isPdf) {
-              const frame = document.createElement('iframe');
-              frame.src = url;
-              frame.title = 'Identity document preview';
-              frame.style.cssText = 'width:100%;height:380px;border:1px solid var(--line);border-radius:10px';
-              box.appendChild(frame);
-            } else {
-              const img = document.createElement('img');
-              img.alt = 'Identity document submitted for review';
-              img.src = url;
-              img.style.cssText = 'max-width:100%;max-height:360px;object-fit:contain;border-radius:6px;display:block;margin:0 auto';
-              const linkWrap = document.createElement('div');
-              linkWrap.style.marginTop = '8px';
-              const link = document.createElement('a');
-              link.href = url;
-              link.target = '_blank';
-              link.rel = 'noopener noreferrer';
-              link.style.cssText = 'font-size:12.5px;color:var(--brand);font-weight:600';
-              link.textContent = 'Open full size in new tab ↗';
-              linkWrap.appendChild(link);
-              box.append(img, linkWrap);
-            }
-            container.replaceChildren(box);
+          const box = document.createElement('div');
+          box.style.cssText = isPdf ? '' : 'text-align:center;background:var(--sunk);padding:8px;border-radius:10px;border:1px solid var(--line)';
+          if (isPdf) {
+            const frame = document.createElement('iframe');
+            frame.src = url;
+            frame.title = 'Identity document preview';
+            frame.style.cssText = 'width:100%;height:380px;border:1px solid var(--line);border-radius:10px';
+            box.appendChild(frame);
           } else {
-            const safeUrl = escapeDrawerData(url);
-            setDrawerBody(
-              '<p>Private identity document preview:</p>' +
-              `<div style="text-align:center;background:var(--sunk);padding:12px;border-radius:10px;border:1px solid var(--line)">` +
-              (isPdf
-                ? `<p style="font-size:13px;color:var(--ink2)">PDF document ready to view.</p>`
-                : `<img alt="Identity document submitted for review" src="${safeUrl}" style="max-width:100%;max-height:360px;object-fit:contain;border-radius:6px;display:block;margin:0 auto">`) +
-              `<div style="margin-top:8px"><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="font-size:12.5px;color:var(--brand);font-weight:600">Open full size in new tab ↗</a></div></div>`
-            );
-            setIsDrawerOpen(true);
+            const img = document.createElement('img');
+            img.alt = 'Identity document submitted for review';
+            img.src = url;
+            img.style.cssText = 'max-width:100%;max-height:360px;object-fit:contain;border-radius:6px;display:block;margin:0 auto';
+            const linkWrap = document.createElement('div');
+            linkWrap.style.marginTop = '8px';
+            const link = document.createElement('a');
+            link.href = url;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.style.cssText = 'font-size:12.5px;color:var(--brand);font-weight:600';
+            link.textContent = 'Open full size in new tab ↗';
+            linkWrap.appendChild(link);
+            box.append(img, linkWrap);
           }
+          container.replaceChildren(box);
         }).catch((error: any) => {
+          if (!isCurrent()) return;
           const msg = error?.message || 'Could not load private document.';
           showToast(msg);
-          if (container) {
-            const errBox = document.createElement('div');
-            errBox.style.cssText = 'color:var(--err);font-size:13px;padding:8px';
-            errBox.textContent = 'Could not load document: ' + msg;
-            container.replaceChildren(errBox);
-          }
+          const errBox = document.createElement('div');
+          errBox.style.cssText = 'color:var(--err);font-size:13px;padding:8px';
+          errBox.textContent = 'Could not load document: ' + msg;
+          container.replaceChildren(errBox, el);
         });
         return;
       }
       // Modal Confirmation Cancel / OK
       if (d.cf) {
+        const action = cfmActionRef.current;
         closeConfirmModal();
-        if (d.cf === 'ok' && cfmActionRef.current) {
-          cfmActionRef.current();
-        }
+        if (d.cf === 'ok') action?.();
         return;
       }
 
       // Open inspection drawer
       if (d.i) {
         e.preventDefault();
+        clearPrivatePreview();
         const parts = d.i.split(':');
         const type = parts[0];
         const id = parts[1];
@@ -848,6 +886,7 @@ export default function AdminPage() {
           return;
         }
         setNav(d.n);
+        if (document.querySelector('#sd.o')) requestAnimationFrame(() => document.getElementById('main-content')?.focus({ preventScroll: true }));
         closeDrawer();
         setIsMobileMenuOpen(false);
         window.scrollTo(0, 0);
@@ -855,6 +894,12 @@ export default function AdminPage() {
         setFilters((prev) => ({ ...prev, [d.fl!]: d.v! }));
       } else if (d.c) {
         setChipsState((prev) => ({ ...prev, [d.c!]: d.v! }));
+        const grp = el.closest('.chs');
+        if (grp) {
+          grp.querySelectorAll('[data-c]').forEach((btn: Element) => {
+            btn.setAttribute('aria-pressed', String(btn.getAttribute('data-v') === d.v));
+          });
+        }
       } else if (d.a) {
         // Moderator Actions on Target Entities
         const qId = d.q!;
@@ -905,35 +950,43 @@ export default function AdminPage() {
             showToast(err?.message || 'Could not restore access.');
           });
         } else if (action === 'flag') {
-          updateListingStatusBackend(qId, 'paused').then(() => {
+          updateDoc(doc(db, 'listings', qId), { status: 'paused', updatedAt: serverTimestamp() }).then(() => {
             showToast('Listing paused for review');
             loadAdminData();
             closeDrawer();
           }).catch((err: any) => {
             showToast(err?.message || 'Could not pause listing.');
           });
-        } else if (action === 'clear' || action === 'act') {
-          adminVerifyListingBackend(
-            qId,
-            true,
-            action === 'act' ? 'Listing verified and activated by safety admin' : 'Listing cleared and activated by safety admin'
-          ).then(() => {
-            showToast(action === 'act' ? 'Listing verified & activated' : 'Listing cleared & activated');
-            loadAdminData();
-            closeDrawer();
-          }).catch((err: any) => {
-            showToast(err?.message || 'Could not update listing status');
-          });
+        } else if (action === 'act' || action === 'changes') {
+          if (!d.revision) return;
+          const approve = action === 'act';
+          const note = (formFields.listingReviewNote || '').trim();
+          if (!approve && !note) {
+            showToast('Explain what the host should change.');
+            document.getElementById('listing-review-note')?.focus();
+            return;
+          }
+          const button = target.closest('button');
+          if (button?.disabled) return;
+          if (button) button.disabled = true;
+          adminVerifyListingBackend(qId, approve, approve ? 'Listing content approved' : note, d.revision)
+            .then(() => {
+              showToast(approve ? 'Listing revision approved' : 'Changes requested');
+              void loadAdminData();
+              closeDrawer();
+            })
+            .catch((error: Error) => showToast(error.message || 'Could not review the listing revision.'))
+            .finally(() => { if (button) button.disabled = false; });
         } else if (action === 'rml') {
           openConfirmation(
-            'Remove this listing?',
-            'It will disappear from the public explore feed and the owner will be notified.',
-            'Remove listing',
+            'Close this listing?',
+            'The listing will stop appearing in discovery.',
+            'Close listing',
             true,
             async () => {
               try {
-                await updateListingStatusBackend(qId, 'paused');
-                showToast('Listing removed from discovery');
+                await updateDoc(doc(db, 'listings', qId), { status: 'closed', updatedAt: serverTimestamp() });
+                showToast('Listing closed');
                 loadAdminData();
                 closeDrawer();
               } catch (err: any) {
@@ -962,12 +1015,12 @@ export default function AdminPage() {
           (async () => {
             // Apply the sanction before final case resolution.
             const rep = reportsList.find((r) => r.id === qId);
-            if (rep && oc === 'Suspend user' && rep.targetId) {
+            if (rep?.targetType === 'Person' && oc === 'Suspend user' && rep.targetId) {
               await adminUpdateUserStatusBackend(rep.targetId, 'suspended');
-            } else if (rep && oc === 'Remove content' && rep.targetId) {
-              await updateListingStatusBackend(rep.targetId, 'paused');
+            } else if (rep?.targetType === 'Listing' && oc === 'Remove content' && rep.targetId) {
+              await updateDoc(doc(db, 'listings', rep.targetId), { status: 'closed', updatedAt: serverTimestamp() });
             }
-            await adminResolveReportBackend(qId, 'resolved', oc);
+            await adminResolveReportBackend(qId, 'resolved', oc, formFields.on?.trim());
             showToast(`Report resolved: ${oc}`);
             loadAdminData();
             closeDrawer();
@@ -1129,10 +1182,30 @@ export default function AdminPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const desktop = window.matchMedia('(min-width: 861px)');
+    const closeOnResize = () => { if (desktop.matches) setIsMobileMenuOpen(false); };
+    desktop.addEventListener('change', closeOnResize);
+    return () => desktop.removeEventListener('change', closeOnResize);
+  }, [isMobileMenuOpen]);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen && !isDrawerOpen && !cfmOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previous; };
+  }, [isMobileMenuOpen, isDrawerOpen, cfmOpen]);
+
+  useEffect(() => {
+    const selector = cfmOpen ? '#cfo [data-cf="no"]' : isDrawerOpen ? '#drw .x' : isMobileMenuOpen ? '#sd .menu-close' : '';
+    if (selector) document.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+  }, [isMobileMenuOpen, isDrawerOpen, cfmOpen]);
+
   // Keyboard escape & modal focus trapping
   const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyHandlerRef.current = (e: KeyboardEvent) => {
-    const activeModal = (document.querySelector('#cfo.o') || document.querySelector('#drw.o')) as HTMLElement | null;
+    const activeModal = (document.querySelector('#cfo.o') || document.querySelector('#drw.o') || document.querySelector('#sd.o')) as HTMLElement | null;
     if (activeModal && e.key === 'Tab') {
       const focusables = Array.from(activeModal.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter(
         (node) => node.offsetParent !== null || node === document.activeElement
@@ -1140,7 +1213,7 @@ export default function AdminPage() {
       if (focusables.length > 0) {
         const first = focusables[0];
         const last = focusables[focusables.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
+        if (e.shiftKey && (document.activeElement === first || !activeModal.contains(document.activeElement))) {
           e.preventDefault();
           last.focus();
         } else if (!e.shiftKey && (document.activeElement === last || !activeModal.contains(document.activeElement))) {
@@ -1152,7 +1225,7 @@ export default function AdminPage() {
     if (e.key === 'Escape') {
       if (cfmOpen) closeConfirmModal();
       else if (isDrawerOpen) closeDrawer();
-      else if (isMobileMenuOpen) setIsMobileMenuOpen(false);
+      else if (isMobileMenuOpen) { setIsMobileMenuOpen(false); document.querySelector<HTMLElement>('.nm-admin-root .mb')?.focus(); }
     }
   };
   useEffect(() => {
@@ -1200,23 +1273,25 @@ export default function AdminPage() {
             </i>
             NestMate<em>Admin</em>
           </div>
-          <h2 style={{ fontSize: '20px', marginBottom: '8px' }}>Administrator Sign In</h2>
+          <h1 style={{ fontSize: '20px', marginBottom: '8px' }}>Administrator sign-in</h1>
           <p className="s" style={{ marginBottom: '20px' }}>
             Direct access to the NestMate Management Console requires authenticated administrator credentials.
           </p>
 
           {loginError && (
-            <div style={{ background: '#fde8e5', color: '#b42318', padding: '10px 14px', borderRadius: '10px', fontSize: '13.5px', marginBottom: '16px' }}>
+            <div role="alert" style={{ background: '#fde8e5', color: '#b42318', padding: '10px 14px', borderRadius: '10px', fontSize: '13.5px', marginBottom: '16px' }}>
               {loginError}
             </div>
           )}
 
           <form onSubmit={handleEmailPasswordLogin}>
             <div className="f">
-              <label>Admin Email</label>
+              <label htmlFor="staff-email">Admin email</label>
               <input
                 className="in"
                 type="email"
+                id="staff-email"
+                autoComplete="username"
                 placeholder="admin@nestmate.app"
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
@@ -1224,8 +1299,9 @@ export default function AdminPage() {
               />
             </div>
             <div className="f" style={{ marginBottom: '20px' }}>
-              <label>Password</label>
+              <label htmlFor="staff-password">Password</label>
               <input
+                id="staff-password"
                 className="in"
                 type="password"
                 placeholder="••••••••••••"
@@ -1317,6 +1393,7 @@ export default function AdminPage() {
   const viewTitles: { [key: string]: string } = {
     dash: 'Dashboard',
     reports: 'Reports',
+    support: 'Support tickets',
     verif: 'Verifications',
     users: 'Users',
     listings: 'Listings',
@@ -1330,10 +1407,10 @@ export default function AdminPage() {
   const renderDashboardView = () => {
     const topReports = reportsList
       .filter((r) => r.status === 'Open')
-      .sort((a, b) => (a.priority === 'High' ? -1 : 1))
+      .sort((a, b) => (a.priority === 'High' ? 0 : 1) - (b.priority === 'High' ? 0 : 1))
       .slice(0, 3);
     const topVerifs = verificationsList.filter((v) => v.status.toLowerCase() === 'pending').slice(0, 3);
-    const topPendingListings = listingsList.filter((l) => l.status === 'Pending verification').slice(0, 3);
+    const topPendingListings = listingsList.filter((l) => l.review?.version).slice(0, 3);
 
     return (
       <>
@@ -1364,7 +1441,7 @@ export default function AdminPage() {
           <div>
             <div className="cd">
               <h2>Needs your attention</h2>
-              <div className="s">Oldest and highest priority moderation tasks first.</div>
+              <div className="s">Open reports and pending reviews from the loaded records.</div>
               {topReports.length > 0 || topVerifs.length > 0 || topPendingListings.length > 0 ? (
                 <>
                   {topReports.map((r) => (
@@ -1427,7 +1504,7 @@ export default function AdminPage() {
             <div className="cd">
               <h2>Recent activity</h2>
               <div className="s" style={{ marginBottom: '6px' }}>
-                Latest application events
+                Recent registrations in the loaded accounts
               </div>
               {usersList.slice(0, 4).map((u, idx) => (
                 <div className="row" key={idx}>
@@ -1487,7 +1564,19 @@ export default function AdminPage() {
               </thead>
               <tbody>
                 {filtered.map((u) => (
-                  <tr key={u.id} data-i={`u:${u.id}`}>
+                  <tr
+                    key={u.id}
+                    data-i={`u:${u.id}`}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`Inspect ${u.name}`}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        inspectUser(u.id);
+                      }
+                    }}
+                  >
                     <td>
                       <div className="u">
                         <i>{ini(u.name)}</i>
@@ -1527,7 +1616,7 @@ export default function AdminPage() {
     const q = (searchQueries.l || '').toLowerCase();
     const f = filters.l || 'All';
     const filtered = listingsList.filter((l) => {
-      if (f !== 'All' && l.status !== f) return false;
+      if (f === 'Awaiting review' ? !l.review?.version : f !== 'All' && l.status !== f) return false;
       if (q && !(l.title + ' ' + l.locality + ' ' + l.ownerName).toLowerCase().includes(q)) return false;
       return true;
     });
@@ -1545,7 +1634,7 @@ export default function AdminPage() {
             />
           </div>
           <div className="chs">
-            {['All', 'Active', 'Pending verification', 'Paused', 'Filled', 'Flagged'].map((x) => (
+            {['All', 'Active', 'Awaiting review', 'Paused', 'Filled', 'Closed', 'Flagged'].map((x) => (
               <button key={x} className="chip" data-fl="l" data-v={x} aria-pressed={f === x}>
                 {x}
               </button>
@@ -1570,10 +1659,13 @@ export default function AdminPage() {
                 {filtered.map((l) => (
                   <tr key={l.id} data-i={`l:${l.id}`}>
                     <td>
-                      <b>{l.title}</b>
+                      <button type="button" className="listing-inspect" data-i={`l:${l.id}`}>{l.title}</button>
                       <div style={{ color: 'var(--ink2)', fontSize: '13px' }}>{l.locality}</div>
                     </td>
-                    <td dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(bd(l.status)) }} />
+                    <td>
+                      <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(bd(l.status)) }} />
+                      {l.review?.version && <small className="listing-review-status">Awaiting review</small>}
+                    </td>
                     <td>{fmt(l.rent)}</td>
                     <td>{l.ownerName}</td>
                     <td>{l.locality}</td>
@@ -1637,7 +1729,19 @@ export default function AdminPage() {
               </thead>
               <tbody>
                 {filtered.map((r) => (
-                  <tr key={r.id} data-i={`r:${r.id}`}>
+                  <tr
+                    key={r.id}
+                    data-i={`r:${r.id}`}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`Inspect report: ${r.reason}`}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        inspectReport(r.id);
+                      }
+                    }}
+                  >
                     <td>
                       <b>{r.reason}</b>
                       <div style={{ color: 'var(--ink2)', fontSize: '13px' }}>
@@ -1706,7 +1810,19 @@ export default function AdminPage() {
               </thead>
               <tbody>
                 {filtered.map((v) => (
-                  <tr key={v.id} data-i={`v:${v.id}`}>
+                  <tr
+                    key={v.id}
+                    data-i={`v:${v.id}`}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`Inspect verification for ${v.userName}`}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        inspectVerification(v.id);
+                      }
+                    }}
+                  >
                     <td>
                       <div className="u">
                         <i>{ini(v.userName)}</i>
@@ -1735,51 +1851,56 @@ export default function AdminPage() {
   };
 
   const renderMarketplaceView = () => {
-    // Calculate locality supply from real listings
-    const localityCounts: { [key: string]: { count: number; rentSum: number; rents: number[] } } = {};
-    const defaultLocalities = ['Koramangala', 'Indiranagar', 'HSR Layout', 'BTM Layout', 'Whitefield', 'Bellandur', 'Marathahalli', 'JP Nagar'];
+    // Calculate real locality supply and seeker demand from loaded listings & users
+    const localityCounts: { [key: string]: { label: string; count: number; rents: number[] } } = {};
+    const localityDemand: { [key: string]: { label: string; count: number } } = {};
 
-    defaultLocalities.forEach((loc) => {
-      localityCounts[loc] = { count: 0, rentSum: 0, rents: [] };
-    });
+    const ensureBucket = (map: { [key: string]: any }, rawLoc: string, init: () => any) => {
+      const trimmed = String(rawLoc || '').trim();
+      if (!trimmed) return null;
+      const key = trimmed.toLowerCase();
+      if (!map[key]) map[key] = init();
+      return map[key];
+    };
 
     listingsList.forEach((l) => {
-      const loc = defaultLocalities.find((dl) => l.locality.toLowerCase().includes(dl.toLowerCase())) || 'Other';
-      if (!localityCounts[loc]) {
-        localityCounts[loc] = { count: 0, rentSum: 0, rents: [] };
-      }
-      localityCounts[loc].count++;
-      if (l.rent) {
-        localityCounts[loc].rents.push(l.rent);
-        localityCounts[loc].rentSum += l.rent;
-      }
+      const b = ensureBucket(localityCounts, l.locality, () => ({ label: String(l.locality).trim(), count: 0, rents: [] }));
+      if (!b) return;
+      b.count++;
+      if (l.rent > 0) b.rents.push(l.rent);
     });
 
-    // Calculate seeker demand from real users preferred localities
-    const localityDemand: { [key: string]: number } = {};
-    defaultLocalities.forEach((loc) => (localityDemand[loc] = 0));
     usersList.forEach((u) => {
-      if (u.preferredLocalities && u.preferredLocalities.length > 0) {
+      if (Array.isArray(u.preferredLocalities) && u.preferredLocalities.length > 0) {
         u.preferredLocalities.forEach((pl: string) => {
-          const loc = defaultLocalities.find((dl) => pl.toLowerCase().includes(dl.toLowerCase())) || 'Other';
-          localityDemand[loc] = (localityDemand[loc] || 0) + 1;
+          const b = ensureBucket(localityDemand, pl, () => ({ label: String(pl).trim(), count: 0 }));
+          if (b) b.count++;
         });
-      } else {
-        // baseline natural seeker interest distribution
-        localityDemand['Koramangala'] = (localityDemand['Koramangala'] || 0) + 1;
       }
     });
 
-    const marketRows = defaultLocalities.map((loc) => {
-      const supply = Math.max(1, localityCounts[loc]?.count || 0);
-      const demand = Math.max(2, localityDemand[loc] || 0);
-      const rents = localityCounts[loc]?.rents || [];
-      const medianRent = rents.length > 0 ? rents.sort((a, b) => a - b)[Math.floor(rents.length / 2)] : 14500;
-      return { locality: loc, supply, demand, medianRent, ratio: demand / supply };
-    });
+    const allLocKeys = Array.from(new Set([...Object.keys(localityCounts), ...Object.keys(localityDemand)]));
+    const marketRows = allLocKeys
+      .map((key) => {
+        const supObj = localityCounts[key];
+        const demObj = localityDemand[key];
+        const supply = supObj?.count || 0;
+        const demand = demObj?.count || 0;
+        const rents = supObj?.rents ? [...supObj.rents].sort((a, b) => a - b) : [];
+        const medianRent = rents.length > 0 ? rents[Math.floor(rents.length / 2)] : null;
+        return {
+          locality: supObj?.label || demObj?.label || key,
+          supply,
+          demand,
+          medianRent,
+          ratio: supply > 0 ? demand / supply : demand,
+        };
+      })
+      .sort((a, b) => (b.demand + b.supply) - (a.demand + a.supply))
+      .slice(0, 10);
 
-    const maxVal = Math.max(...marketRows.map((r) => Math.max(r.supply, r.demand)), 10);
-    const topDemand = [...marketRows].sort((a, b) => b.ratio - a.ratio)[0];
+    const maxVal = Math.max(...marketRows.map((r) => Math.max(r.supply, r.demand)), 1);
+    const topDemand = [...marketRows].sort((a, b) => b.ratio - a.ratio)[0] || null;
 
     const healthCounts = {
       Active: listingsList.filter((l) => l.status === 'Active').length,
@@ -1795,13 +1916,21 @@ export default function AdminPage() {
           <div className="cd">
             <h2>Highest demand per listing</h2>
             <div className="s">Where seekers outnumber places the most.</div>
-            <b style={{ fontSize: '28px', letterSpacing: '-0.02em', color: 'var(--brand)' }}>{topDemand.locality}</b>
-            <div style={{ color: 'var(--ink2)' }}>{topDemand.ratio.toFixed(1)} seekers for every listing</div>
+            <b style={{ fontSize: '28px', letterSpacing: '-0.02em', color: 'var(--brand)' }}>
+              {topDemand ? topDemand.locality : 'No data yet'}
+            </b>
+            <div style={{ color: 'var(--ink2)' }}>
+              {topDemand
+                ? (topDemand.supply > 0
+                  ? `${topDemand.ratio.toFixed(1)} seekers for every listing`
+                  : `${topDemand.demand} seeker${topDemand.demand === 1 ? '' : 's'} searching · 0 listings`)
+                : 'Load listings and seeker profiles to view demand ratios'}
+            </div>
           </div>
 
           <div className="cd">
             <h2>Listing health</h2>
-            <div className="s">Current status of all verified rooms.</div>
+            <div className="s">Status of the loaded listings.</div>
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
               {(['Active', 'Paused', 'Filled', 'Flagged'] as const).map((st) => (
                 <div key={st} style={{ flex: 1, minWidth: '80px' }}>
@@ -1816,20 +1945,26 @@ export default function AdminPage() {
         <div className="cd">
           <h2>Supply and demand by locality</h2>
           <div className="s">Listings (grey) against seekers searching (orange), with median rent.</div>
-          {marketRows.map((m) => (
-            <div className="mr" key={m.locality}>
-              <b>{m.locality}</b>
-              <div>
-                <div className="bar2 s" style={{ marginBottom: '5px' }}>
-                  <u style={{ width: `${(m.supply / maxVal) * 100}%` }}></u>
+          {marketRows.length === 0 ? (
+            <div className="em">No locality supply or demand records loaded yet.</div>
+          ) : (
+            marketRows.map((m) => (
+              <div className="mr" key={m.locality}>
+                <b>{m.locality}</b>
+                <div>
+                  <div className="bar2 s" style={{ marginBottom: '5px' }}>
+                    <u style={{ width: `${(m.supply / maxVal) * 100}%` }}></u>
+                  </div>
+                  <div className="bar2">
+                    <u style={{ width: `${(m.demand / maxVal) * 100}%` }}></u>
+                  </div>
                 </div>
-                <div className="bar2">
-                  <u style={{ width: `${(m.demand / maxVal) * 100}%` }}></u>
-                </div>
+                <span style={{ textAlign: 'right', color: 'var(--ink2)' }}>
+                  {m.medianRent ? fmt(m.medianRent) : '—'}
+                </span>
               </div>
-              <span style={{ textAlign: 'right', color: 'var(--ink2)' }}>{fmt(m.medianRent)}</span>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       </>
     );
@@ -1981,7 +2116,7 @@ export default function AdminPage() {
               <div className="hp">
                 {selectedRole === 'Admin'
                   ? 'Admins can manage settings, roles, and all moderation queues.'
-                  : 'Moderators can review reports, listings, and ID verifications.'}
+                  : 'Moderators handle reports. Only administrators can review identity documents.'}
               </div>
             </div>
 
@@ -2001,7 +2136,8 @@ export default function AdminPage() {
   return (
     <div className="nm-admin-root">
       {/* Sidebar Navigation */}
-      <aside className={`sd ${isMobileMenuOpen ? 'o' : ''}`} id="sd">
+      {isMobileMenuOpen && <div className="menu-scrim" onClick={() => { setIsMobileMenuOpen(false); document.querySelector<HTMLElement>('.nm-admin-root .mb')?.focus(); }} />}
+      <aside aria-label="Staff navigation" role={isMobileMenuOpen ? 'dialog' : undefined} aria-modal={isMobileMenuOpen || undefined} className={`sd ${isMobileMenuOpen ? 'o' : ''}`} id="sd">
         <div className="lg">
           <i>
             <svg viewBox="0 0 24 24">
@@ -2009,6 +2145,7 @@ export default function AdminPage() {
             </svg>
           </i>
           NestMate<em>Admin</em>
+          {isMobileMenuOpen && <button type="button" className="menu-close" aria-label="Close navigation" onClick={() => { setIsMobileMenuOpen(false); document.querySelector<HTMLElement>('.nm-admin-root .mb')?.focus(); }}>&times;</button>}
         </div>
 
         <div className="gl">Overview</div>
@@ -2023,6 +2160,10 @@ export default function AdminPage() {
           Reports
           {openReportsCount > 0 && <span className="n">{openReportsCount}</span>}
         </button>
+        <button className="nv" data-n="support" aria-current={nav === 'support'}>
+          Support tickets
+        </button>
+        {adminRole === 'Admin' && <>
         <button className="nv" data-n="verif" aria-current={nav === 'verif'}>
           <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(P('<path d="M12 3 4.500 6v6c0 4.500 3.200 7.700 7.500 9 4.300-1.300 7.500-4.500 7.500-9V6z"/><path d="m9 12 2 2 4-4"/>')) }} />
           Verifications
@@ -2055,6 +2196,7 @@ export default function AdminPage() {
           Settings
         </button>
 
+        </>}
         <div className="sp"></div>
         <button className="bk" data-n="x">
           <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(P('<path d="m15 6-6 6 6 6"/>')) }} />
@@ -2100,23 +2242,25 @@ export default function AdminPage() {
               <button className="btn gho" type="button" onClick={() => void loadAdminData()}>Retry</button>
             </div>
           )}
-          {nav === 'dash' && renderDashboardView()}
-          {nav === 'users' && renderUsersView()}
-          {nav === 'listings' && renderListingsView()}
-          {nav === 'reports' && renderReportsView()}
-          {nav === 'verif' && renderVerificationsView()}
-          {nav === 'market' && renderMarketplaceView()}
-          {nav === 'notif' && renderNotificationsView()}
-          {nav === 'settings' && renderSettingsView()}
+          {!dataLoaded && <p role="status">Loading administration data...</p>}
+          {dataLoaded && nav === 'dash' && (adminRole === 'Admin' ? renderDashboardView() : renderReportsView())}
+          {dataLoaded && nav === 'users' && renderUsersView()}
+          {dataLoaded && nav === 'listings' && renderListingsView()}
+          {dataLoaded && nav === 'reports' && renderReportsView()}
+          {nav === 'support' && <AdminSupportQueue />}
+          {dataLoaded && nav === 'verif' && renderVerificationsView()}
+          {dataLoaded && nav === 'market' && renderMarketplaceView()}
+          {dataLoaded && nav === 'notif' && renderNotificationsView()}
+          {dataLoaded && nav === 'settings' && renderSettingsView()}
         </main>
       </div>
 
       {/* Drawer Overlay & Slide-out Drawer */}
       <div className={`dov ${isDrawerOpen ? 'o' : ''}`} id="dov" onClick={closeDrawer}></div>
-      <div className={`drw ${isDrawerOpen ? 'o' : ''}`} id="drw" role="dialog" aria-modal="true" aria-label="Details">
+      <div className={`drw ${isDrawerOpen ? 'o' : ''}`} id="drw" role="dialog" aria-hidden={!isDrawerOpen} inert={!isDrawerOpen} aria-modal={isDrawerOpen} aria-labelledby="dt">
         <div className="dhd">
           <b id="dt">{drawerTitle}</b>
-          <button className="x" data-x="1" aria-label="Close" onClick={closeDrawer}>
+          <button className="x" data-x="1" aria-label="Close">
             <svg className="i" viewBox="0 0 24 24">
               <path d="M6 6l12 12M18 6 6 18" />
             </svg>
@@ -2131,7 +2275,9 @@ export default function AdminPage() {
         className={`cfo ${cfmOpen ? 'o' : ''}`}
         id="cfo"
         role="dialog"
-        aria-modal="true"
+        aria-modal={cfmOpen}
+        aria-hidden={!cfmOpen}
+        inert={!cfmOpen}
         aria-labelledby="cfm-title"
         onClick={(e) => {
           if (e.target === e.currentTarget) closeConfirmModal();
@@ -2143,7 +2289,7 @@ export default function AdminPage() {
             <p dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(cfmPrompt) }}></p>
             {cfmTypeRequired && (
               <div className="f">
-                <label>
+                <label htmlFor="cty">
                   Type <b>{cfmTypeRequired}</b> to confirm
                 </label>
                 <input
@@ -2173,7 +2319,7 @@ export default function AdminPage() {
       </div>
 
       {/* Toast Notification */}
-      <div className={`toast ${isToastOpen ? 'o' : ''}`} id="tst">
+      <div className={`toast ${isToastOpen ? 'o' : ''}`} id="tst" role="status">
         {toastMessage}
       </div>
     </div>

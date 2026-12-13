@@ -1,8 +1,12 @@
 import { afterAll, beforeAll, describe, it } from 'vitest';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { deleteDoc, deleteField, doc, getDoc, runTransaction, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { deleteDoc, deleteField, doc, getDoc, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, writeBatch } from 'firebase/firestore';
 import { deleteObject, getBytes, ref, uploadBytes } from 'firebase/storage';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const FIRESTORE_RULES_PATH = fileURLToPath(new URL('./firestore.rules', import.meta.url));
+const STORAGE_RULES_PATH = fileURLToPath(new URL('./storage.rules', import.meta.url));
 
 // Deliberately isolated from production. Never reset the startup/browser project.
 const projectId = 'demo-nestmate-production-readiness';
@@ -25,8 +29,8 @@ suite('production readiness: real rules attack regressions', () => {
   beforeAll(async () => {
     env = await initializeTestEnvironment({
       projectId,
-      firestore: { ...endpoint(process.env.FIRESTORE_EMULATOR_HOST, 18080), rules: readFileSync('firestore.rules', 'utf8') },
-      storage: { ...endpoint(process.env.FIREBASE_STORAGE_EMULATOR_HOST, 19199), rules: readFileSync('storage.rules', 'utf8') },
+      firestore: { ...endpoint(process.env.FIRESTORE_EMULATOR_HOST, 18080), rules: readFileSync(FIRESTORE_RULES_PATH, 'utf8') },
+      storage: { ...endpoint(process.env.FIREBASE_STORAGE_EMULATOR_HOST, 19199), rules: readFileSync(STORAGE_RULES_PATH, 'utf8') },
     });
     // Firestore supports isolated projects; Storage cross-service lookups use
     // the emulator's startup project. Use unique fixtures there, never clear it.
@@ -61,11 +65,12 @@ suite('production readiness: real rules attack regressions', () => {
         'users/banned': { name: 'Banned', status: 'banned', connectsUsed: 5 },
         'users/exhausted': { name: 'Exhausted', status: 'active', connectsUsed: 5 },
         'listings/owned': { ownerId: 'alice', ownerVerified: false, status: 'pending_verification' },
+        'listings/draftOwned': { ownerId: 'alice', ownerVerified: false, status: 'draft' },
         'connections/blocked': { fromUserId: 'alice', toUserId: 'bob', status: 'blocked' },
         'connections/pending': { fromUserId: 'alice', toUserId: 'bob', status: 'pending' },
         'acceptedPairs/bob_alice': { user1: 'bob', user2: 'alice', connectionId: 'blocked' },
         'userContacts/alice': { phone: '+91000000000' },
-        'connections/accepted-chat': { fromUserId: 'chatAlice', toUserId: 'chatBob', status: 'accepted' },
+        'connections/accepted-chat': { fromUserId: 'chatAlice', toUserId: 'chatBob', status: 'accepted', createdAt: Timestamp.fromMillis(1000) },
         'acceptedPairs/chatAlice_chatBob': { user1: 'chatAlice', user2: 'chatBob', connectionId: 'accepted-chat' },
         'notifications/owned': { userId: 'alice', actorId: 'bob', read: false, title: 'Original' },
         'reviews/owned': { reviewerId: 'alice', targetUserId: 'bob', rating: 4, text: 'Good' },
@@ -103,14 +108,14 @@ suite('production readiness: real rules attack regressions', () => {
     await assertFails(updateDoc(doc(db('exhausted'), 'users/exhausted'), { connectsUsed: deleteField() }));
     await assertFails(updateDoc(doc(db('exhausted'), 'users/exhausted'), { connectsUsed: 0 }));
   });
-  it('denies an uncounted connection, accepts atomic creation and increment', async () => {
+  it('denies all direct client connection creations outside trusted V2 backend callables', async () => {
     const database = db('alice');
     const data = { fromUserId: 'alice', toUserId: 'bob', status: 'pending' };
     await assertFails(setDoc(doc(database, 'connections/uncounted'), data));
     const batch = writeBatch(database);
     batch.set(doc(database, 'connections/counted'), data);
     batch.update(doc(database, 'users/alice'), { connectsUsed: 1, lastConnectionId: 'counted' });
-    await assertSucceeds(batch.commit());
+    await assertFails(batch.commit());
   });
   it('denies a sixth request even with an atomic increment', async () => {
     const database = db('exhausted');
@@ -128,9 +133,10 @@ suite('production readiness: real rules attack regressions', () => {
     batch.update(doc(database, 'users/bob'), { connectsUsed: 1, lastConnectionId: 'batch-first' });
     await assertFails(batch.commit());
   });
-  it('denies transferring listing ownership', async () => {
+  it('denies transferring listing ownership and enforces draft vs submitted material rules', async () => {
     await assertFails(updateDoc(doc(db('alice'), 'listings/owned'), { ownerId: 'bob' }));
-    await assertSucceeds(updateDoc(doc(db('alice'), 'listings/owned'), { title: 'Updated room' }));
+    await assertFails(updateDoc(doc(db('alice'), 'listings/owned'), { title: 'Updated room' }));
+    await assertSucceeds(updateDoc(doc(db('alice'), 'listings/draftOwned'), { title: 'Updated draft room' }));
   });
   it('denies resurrecting a blocked connection and allows accepting pending', async () => {
     await assertFails(updateDoc(doc(db('bob'), 'connections/blocked'), { status: 'accepted' }));
@@ -145,12 +151,18 @@ suite('production readiness: real rules attack regressions', () => {
     async function ensureChat(uid: string) {
       const database = db(uid);
       const room = doc(database, 'chatRooms/chatAlice___chatBob');
+      const index = doc(database, `conversationPairs/${uid}___${uid === 'chatAlice' ? 'chatBob' : 'chatAlice'}`);
       await runTransaction(database, async transaction => {
-        const current = await transaction.get(room);
-        if (!current.exists()) transaction.set(room, { participants: ['chatAlice', 'chatBob'] });
+        const [current, idx] = await Promise.all([transaction.get(room), transaction.get(index)]);
+        if (!current.exists() && !idx.exists()) {
+          transaction.set(room, { participants: ['chatAlice', 'chatBob'] });
+          transaction.set(doc(database, 'conversationPairs/chatAlice___chatBob'), { participants: ['chatAlice', 'chatBob'], roomId: 'chatAlice___chatBob' });
+          transaction.set(doc(database, 'conversationPairs/chatBob___chatAlice'), { participants: ['chatBob', 'chatAlice'], roomId: 'chatAlice___chatBob' });
+        }
       });
     }
-    await Promise.all([ensureChat('chatAlice'), ensureChat('chatBob')]);
+    await ensureChat('chatAlice');
+    await ensureChat('chatBob');
     await assertSucceeds(getDoc(doc(db('chatAlice'), 'chatRooms/chatAlice___chatBob')));
     await assertSucceeds(getDoc(doc(db('chatBob'), 'chatRooms/chatAlice___chatBob')));
     await assertFails(getDoc(doc(db('mallory'), 'chatRooms/chatAlice___chatBob')));
@@ -163,22 +175,24 @@ suite('production readiness: real rules attack regressions', () => {
     const database = db('chatAlice');
     const room = doc(database, 'chatRooms/chatAlice___chatBob');
     const message = doc(database, 'chatRooms/chatAlice___chatBob/messages/confirmed');
-    await assertSucceeds(setDoc(message, { senderId: 'chatAlice', content: 'Before block', read: false }));
-    await assertSucceeds(updateDoc(room, { lastMessage: 'Before block' }));
+    const batch = writeBatch(database);
+    batch.set(message, { senderId: 'chatAlice', content: 'Before block', read: false, createdAt: serverTimestamp() });
+    batch.update(room, { lastMessage: 'Before block', lastMessageId: 'confirmed', lastMessageAt: serverTimestamp(), unreadBy: { chatBob: 1 } });
+    await assertSucceeds(batch.commit());
     await env.withSecurityRulesDisabled(async context => {
       await updateDoc(doc(context.firestore(), 'connections/accepted-chat'), { status: 'blocked' });
     });
-    await assertFails(setDoc(doc(database, 'chatRooms/chatAlice___chatBob/messages/after-block'), { senderId: 'chatAlice', content: 'After block' }));
+    await assertFails(setDoc(doc(database, 'chatRooms/chatAlice___chatBob/messages/after-block'), { senderId: 'chatAlice', content: 'After block', createdAt: serverTimestamp() }));
     await assertFails(updateDoc(message, { content: 'Edited after block' }));
-    await assertFails(updateDoc(room, { lastMessage: 'Forged after block' }));
+    await assertFails(updateDoc(room, { lastMessage: 'Forged after block', lastMessageId: 'after-block', lastMessageAt: serverTimestamp(), unreadBy: { chatBob: 2 } }));
     await assertSucceeds(updateDoc(doc(db('chatBob'), 'chatRooms/chatAlice___chatBob/messages/confirmed'), { read: true }));
     await assertFails(deleteDoc(doc(database, 'connections/accepted-chat')));
     await env.withSecurityRulesDisabled(async context => {
       await updateDoc(doc(context.firestore(), 'connections/accepted-chat'), { status: 'accepted' });
       await updateDoc(doc(context.firestore(), 'users/chatBob'), { status: 'suspended' });
     });
-    await assertFails(setDoc(doc(database, 'chatRooms/chatAlice___chatBob/messages/to-suspended'), { senderId: 'chatAlice', content: 'Recipient suspended' }));
-    await assertFails(setDoc(doc(db('chatBob'), 'chatRooms/chatAlice___chatBob/messages/from-suspended'), { senderId: 'chatBob', content: 'Sender suspended' }));
+    await assertFails(setDoc(doc(database, 'chatRooms/chatAlice___chatBob/messages/to-suspended'), { senderId: 'chatAlice', content: 'Recipient suspended', createdAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(db('chatBob'), 'chatRooms/chatAlice___chatBob/messages/from-suspended'), { senderId: 'chatBob', content: 'Sender suspended', createdAt: serverTimestamp() }));
   });
   it('only the sender may withdraw a still-pending request', async () => {
     await env.withSecurityRulesDisabled(async context => {
@@ -234,7 +248,10 @@ suite('production readiness: real rules attack regressions', () => {
     await assertSucceeds(setDoc(path, submission));
     await assertFails(updateDoc(path, { status: 'APPROVED' }));
     const admin = env.authenticatedContext('admin', { email: adminEmail, email_verified: true }).firestore();
-    await assertSucceeds(updateDoc(doc(admin, 'verifications/alice'), { status: 'REJECTED', reviewedBy: 'admin' }));
+    await assertFails(updateDoc(doc(admin, 'verifications/alice'), { status: 'REJECTED', reviewedBy: 'admin' }));
+    await env.withSecurityRulesDisabled(async context => {
+      await updateDoc(doc(context.firestore(), 'verifications/alice'), { status: 'REJECTED', reviewedBy: 'admin' });
+    });
     await assertSucceeds(updateDoc(path, { status: 'PENDING', reviewedBy: deleteField(), documentPath: 'verificationDocs/alice/replacement.png' }));
     await assertFails(setDoc(doc(database, 'verifications/bob'), submission));
   });
@@ -259,8 +276,8 @@ suite('production readiness: real rules attack regressions', () => {
   });
   it('denies cross-user listing and chat file uploads', async () => {
     await assertFails(uploadBytes(ref(storage('mallory'), 'listings/productionReadiness-owned/room.png'), png, { contentType: 'image/png' }));
-    await assertFails(uploadBytes(ref(storage('mallory'), 'chats/productionReadiness-owned/chat.png'), png, { contentType: 'image/png' }));
-    await assertSucceeds(uploadBytes(ref(storage('alice'), 'chats/productionReadiness-owned/chat.png'), png, { contentType: 'image/png' }));
+    await assertFails(uploadBytes(ref(storage('mallory'), 'chats/productionReadiness-owned/productionReadiness-mallory/chat.png'), png, { contentType: 'image/png' }));
+    await assertSucceeds(uploadBytes(ref(storage('alice'), 'chats/productionReadiness-owned/productionReadiness-alice/chat.png'), png, { contentType: 'image/png' }));
   });
   it('identity storage accepts only inert image/PDF formats, including direct SDK writes', async () => {
     await assertSucceeds(uploadBytes(ref(storage('alice'), 'verificationDocs/productionReadiness-alice/manual.pdf'), png, { contentType: 'application/pdf' }));
@@ -268,11 +285,11 @@ suite('production readiness: real rules attack regressions', () => {
     await assertFails(uploadBytes(ref(storage('alice'), 'verifications/productionReadiness-alice/attack.svg'), png, { contentType: 'image/svg+xml' }));
   });
   it('blocks new chat attachments after blocking while retaining participant history', async () => {
-    await assertSucceeds(uploadBytes(ref(storage('alice'), 'chats/productionReadiness-owned/history.png'), png, { contentType: 'image/png' }));
+    await assertSucceeds(uploadBytes(ref(storage('alice'), 'chats/productionReadiness-owned/productionReadiness-alice/history.png'), png, { contentType: 'image/png' }));
     await storageEnv.withSecurityRulesDisabled(async context => {
       await updateDoc(doc(context.firestore(), 'connections/productionReadiness-storage'), { status: 'blocked' });
     });
-    await assertFails(uploadBytes(ref(storage('alice'), 'chats/productionReadiness-owned/blocked.png'), png, { contentType: 'image/png' }));
-    await assertSucceeds(getBytes(ref(storage('bob'), 'chats/productionReadiness-owned/history.png')));
+    await assertFails(uploadBytes(ref(storage('alice'), 'chats/productionReadiness-owned/productionReadiness-alice/blocked.png'), png, { contentType: 'image/png' }));
+    await assertSucceeds(getBytes(ref(storage('bob'), 'chats/productionReadiness-owned/productionReadiness-alice/history.png')));
   });
 });

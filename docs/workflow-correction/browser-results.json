@@ -21,7 +21,15 @@
       "status": "PASS"
     },
     {
+      "name": "Message notification opens the correct thread and pages earlier messages",
+      "status": "PASS"
+    },
+    {
       "name": "Apply is independent; owner receives the actual questionnaire response",
+      "status": "PASS"
+    },
+    {
+      "name": "A PG applicant can apply and the host can record a move-in and move-out",
       "status": "PASS"
     },
     {
@@ -34,6 +42,10 @@
     },
     {
       "name": "Privacy and announcement settings persist and enforce discovery opt-in",
+      "status": "PASS"
+    },
+    {
+      "name": "Discarding a profile photo draft does not upload or publish the file",
       "status": "PASS"
     },
     {
@@ -54,6 +66,14 @@
     },
     {
       "name": "Actual detail layout at 1440",
+      "status": "PASS"
+    },
+    {
+      "name": "Newsletter opt-in persists and can be withdrawn with the keyboard",
+      "status": "PASS"
+    },
+    {
+      "name": "Account deletion confirmation queues cleanup and preserves anonymized peer history",
       "status": "PASS"
     }
   ],

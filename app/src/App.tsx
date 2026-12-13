@@ -1,7 +1,6 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Toaster } from 'sonner';
-import LandingPage from '@/pages/LandingPage';
 import { RouteErrorBoundary } from '@/lib/RouteErrorBoundary';
 import { useStore } from '@/store/useStore';
 import { useAuth } from '@/hooks/useAuth';
@@ -9,26 +8,29 @@ import { firebaseConfigError } from '@/lib/firebase';
 import { getSafeReturnDestination } from '@/lib/roleNavigation';
 
 const AuthModal = lazy(() => import('@/components/AuthModal'));
+const LandingPage = lazy(() => import('@/pages/LandingPage'));
 const ExplorePage = lazy(() => import('@/pages/ExplorePage'));
 const AdminPage = lazy(() => import('@/pages/AdminPage'));
 const HelpPage = lazy(() => import('@/pages/HelpPage'));
+const AccountActionPage = lazy(() => import('@/pages/AccountActionPage'));
 
 function LoginRoute() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, isLoading } = useAuth();
   const openAuthModal = useStore(state => state.openAuthModal);
-  const authModalOpen = useStore(state => state.authModalOpen);
+  const openedByRoute = useRef(false);
 
   const params = new URLSearchParams(location.search);
   const returnTo = getSafeReturnDestination(params.get('returnTo')) || '/explore?tab=rooms';
 
   useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || openedByRoute.current) return;
     if (user) {
       navigate(returnTo, { replace: true });
       return;
     }
+    openedByRoute.current = true;
     openAuthModal({
       title: 'Sign in to NestMate',
       subtitle: 'Sign in or create an account to continue.',
@@ -36,14 +38,14 @@ function LoginRoute() {
     });
   }, [isLoading, user, returnTo, navigate, openAuthModal]);
 
-  return (
-    <>
-      <LandingPage />
-      {!isLoading && !user && !authModalOpen && (
-        <div role="status" className="sr-only">Sign in modal ready</div>
-      )}
-    </>
-  );
+  return <LandingPage />;
+}
+
+function ConnectionsRoute() {
+  const { search } = useLocation();
+  return new URLSearchParams(search).has('requests')
+    ? <ExplorePage initialNav="connections" />
+    : <Navigate to="/messages?box=requests" replace />;
 }
 
 export default function App() {
@@ -77,6 +79,7 @@ export default function App() {
           />
         </Suspense>
       )}
+      <div inert={authModalOpen} className="relative z-0">
       <Suspense fallback={<main id="main-content" tabIndex={-1} role="status" aria-live="polite" style={{ padding: '2rem' }}>Loading NestMate…</main>}>
         <Routes>
           <Route path="/" element={<LandingPage />} />
@@ -85,9 +88,11 @@ export default function App() {
           <Route path="/saved" element={<ExplorePage initialNav="saved" />} />
           <Route path="/messages" element={<ExplorePage initialNav="messages" />} />
           <Route path="/notifications" element={<ExplorePage initialNav="notifications" />} />
-          <Route path="/connections" element={<Navigate to="/messages?box=requests" replace />} />
+          <Route path="/connections" element={<ConnectionsRoute />} />
           <Route path="/listings" element={<ExplorePage initialNav="listings" />} />
           <Route path="/profile" element={<ExplorePage initialNav="profile" />} />
+          <Route path="/account/delete" element={<AccountActionPage key="deletion" action="deletion" />} />
+          <Route path="/newsletter" element={<AccountActionPage key="newsletter" action="newsletter" />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/help" element={<HelpPage />} />
           <Route path="/about" element={<HelpPage section="about" />} />
@@ -99,6 +104,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
+      </div>
     </RouteErrorBoundary>
   );
 }

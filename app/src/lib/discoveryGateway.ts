@@ -106,7 +106,14 @@ export function subscribeDiscovery<T>(
     if (busy) { pending = true; return; }
     busy = true;
     try { const data = await read(); if (!disposed) update(data); }
-    catch (error: any) { if (error?.code === 'functions/not-found' || error?.code === 'functions/internal') { stopPolling = true; stops.forEach(stop => stop()); } if (!disposed) fail(error); }
+    catch (error: any) {
+      if (disposed) return;
+      if (error?.code === 'functions/not-found') {
+        stopPolling = true;
+        stops.splice(0).forEach(stop => stop());
+      }
+      fail(error);
+    }
     finally { busy = false; if (!disposed && !stopPolling && pending) { pending = false; void refresh(); } }
   };
   void refresh();
@@ -116,7 +123,7 @@ export function subscribeDiscovery<T>(
     // erase a successful feed; the fallback timer remains active.
     const sources = [...new Set(topics.filter(t => /^(rooms|people)_[a-z0-9-]+$/.test(t)))].map(t => doc(db, 'discoverySignals', t));
     const { auth } = await import('./firebase'); if (auth.currentUser) sources.push(doc(db, 'privateDiscoverySignals', auth.currentUser.uid));
-    if (!disposed) for (const source of sources) { let baseline = true; stops.push(onSnapshot(source, () => { if (baseline) { baseline = false; return; } void refresh(); }, () => { })); }
+    if (!disposed && !stopPolling) for (const source of sources) { let baseline = true; stops.push(onSnapshot(source, () => { if (baseline) { baseline = false; return; } void refresh(); }, () => { })); }
 
   }).catch(() => { /* Optional invalidation; polling still refreshes the feed. */ });
   const pollIntervalMs = Number.isFinite(options.pollIntervalMs) && Number(options.pollIntervalMs) >= 10000
@@ -126,7 +133,12 @@ export function subscribeDiscovery<T>(
     if (!stopPolling && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) void refresh();
   }, pollIntervalMs);
   stops.push(() => clearInterval(timer));
-  return () => { disposed = true; stops.forEach(stop => stop()); };
+  if (typeof window !== 'undefined') {
+    const reconnect = () => { void refresh(); };
+    window.addEventListener('online', reconnect);
+    stops.push(() => window.removeEventListener('online', reconnect));
+  }
+  return () => { disposed = true; stops.splice(0).forEach(stop => stop()); };
 }
 
 export const manageStaffV2 = (data: Record<string, unknown>) => callMutation('manageStaffV2', data);

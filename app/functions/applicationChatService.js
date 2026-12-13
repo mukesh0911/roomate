@@ -108,6 +108,7 @@ function safeMatchSummary(applicantData, place, ownerData) {
 }
 
 const VALID_DECISION_STATUSES = new Set(['shortlisted', 'selected', 'rejected', 'withdrawn', 'declined_by_applicant']);
+const { isPgFull } = require('./pgInventory');
 
 function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
   const fail = (code, message) => {
@@ -186,6 +187,7 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
 
       if (
         place.status !== 'active' ||
+        isPgFull(place) ||
         place.isDeleted === true ||
         !applicantSnap.exists ||
         !ownerSnap.exists ||
@@ -314,8 +316,12 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
         };
       }
 
+      const rawValues = questions.map((q) => String(rawAnswers[q] ?? '').trim());
+      if (rawValues.some((v) => !v || v.length > 2000)) {
+        fail('invalid-argument', 'Answer every screening question (up to 2000 characters each).');
+      }
       const submittedAnswers = Object.fromEntries(questions.map((q) => [q, cleanText(rawAnswers[q] || '', 2000)]));
-      if (questions.some((q) => !submittedAnswers[q] || submittedAnswers[q].length > 2000)) {
+      if (questions.some((q) => !submittedAnswers[q])) {
         fail('invalid-argument', 'Answer every screening question (up to 2000 characters each).');
       }
 

@@ -79,6 +79,7 @@ attackSuite('PHASE 2 — Live Security Attack Simulation (12 Vectors)', () => {
             storage: { host: sHost, port: Number(sPortStr || 9199) },
         });
         await storageEnv.withSecurityRulesDisabled(async ctx => {
+            await setDoc(doc(ctx.firestore(), 'users', USER_A), { status: 'active' });
             await setDoc(doc(ctx.firestore(), 'listings/securityAttacks-owned'), { ownerId: USER_A });
         });
 

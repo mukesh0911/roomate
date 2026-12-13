@@ -11,20 +11,27 @@ export interface LocationEntityInput {
 
 export const CITY_COORDINATES: Record<string, { lat: number; lng: number }> = {
   'Chennai': { lat: 13.0827, lng: 80.2707 },
+  'Madras': { lat: 13.0827, lng: 80.2707 },
   'Bengaluru': { lat: 12.9716, lng: 77.5946 },
   'Bangalore': { lat: 12.9716, lng: 77.5946 },
   'Hyderabad': { lat: 17.3850, lng: 78.4867 },
   'Pune': { lat: 18.5204, lng: 73.8567 },
+  'Poona': { lat: 18.5204, lng: 73.8567 },
   'Mumbai': { lat: 19.0760, lng: 72.8777 },
+  'Bombay': { lat: 19.0760, lng: 72.8777 },
   'Delhi NCR': { lat: 28.6139, lng: 77.2090 },
   'Delhi': { lat: 28.6139, lng: 77.2090 },
+  'New Delhi': { lat: 28.6139, lng: 77.2090 },
   'Gurgaon': { lat: 28.4595, lng: 77.0266 },
+  'Gurugram': { lat: 28.4595, lng: 77.0266 },
   'Noida': { lat: 28.5355, lng: 77.3910 },
   'Kolkata': { lat: 22.5726, lng: 88.3639 },
+  'Calcutta': { lat: 22.5726, lng: 88.3639 },
   'Ahmedabad': { lat: 23.0225, lng: 72.5714 },
   'Jaipur': { lat: 26.9124, lng: 75.7873 },
   'Chandigarh': { lat: 30.7333, lng: 76.7794 },
   'Kochi': { lat: 9.9312, lng: 76.2673 },
+  'Cochin': { lat: 9.9312, lng: 76.2673 },
   'Goa': { lat: 15.2993, lng: 74.1240 },
   'Lucknow': { lat: 26.8467, lng: 80.9462 },
   'Indore': { lat: 22.7196, lng: 75.8577 },
@@ -156,26 +163,34 @@ export function resolveEntityCoordinates(input: LocationEntityInput): { lat: num
     return { lat: input.lat!, lng: input.lng! };
   }
 
-  const targetLocality = input.locality || input.localities?.[0];
+  const targetLocality = (input.locality || input.localities?.[0] || '').trim();
+  const findCoord = (map: Record<string, { lat: number; lng: number }>, key: string) => {
+    const exact = map[key];
+    if (exact) return exact;
+    const normKey = key.toLowerCase();
+    const matched = Object.entries(map).find(([k]) => k.toLowerCase() === normKey);
+    return matched?.[1];
+  };
 
-  // 3. Known Locality Lookup
-  if (targetLocality && LOCALITY_COORDINATES[targetLocality]) {
-    const base = LOCALITY_COORDINATES[targetLocality];
+  // 3. Known Locality Lookup (case-insensitive)
+  const localityBase = targetLocality ? findCoord(LOCALITY_COORDINATES, targetLocality) : undefined;
+  if (localityBase) {
     const seed = (input.id || input.uid || targetLocality);
     const hash = getStringHash(seed);
     const offsetLat = ((hash % 100) / 10000) * 0.3;
     const offsetLng = (((hash >> 3) % 100) / 10000) * 0.3;
-    return { lat: base.lat + offsetLat, lng: base.lng + offsetLng };
+    return { lat: localityBase.lat + offsetLat, lng: localityBase.lng + offsetLng };
   }
 
-  // 4. Known City Lookup
-  if (input.city && CITY_COORDINATES[input.city]) {
-    const base = CITY_COORDINATES[input.city];
-    const seed = (input.id || input.uid || input.city + (targetLocality || ''));
+  // 4. Known City Lookup (case-insensitive)
+  const cityStr = (input.city || '').trim();
+  const cityBase = cityStr ? findCoord(CITY_COORDINATES, cityStr) : undefined;
+  if (cityBase) {
+    const seed = (input.id || input.uid || cityStr + targetLocality);
     const hash = getStringHash(seed);
     const offsetLat = ((hash % 100) / 10000) * 1.5;
     const offsetLng = (((hash >> 3) % 100) / 10000) * 1.5;
-    return { lat: base.lat + offsetLat, lng: base.lng + offsetLng };
+    return { lat: cityBase.lat + offsetLat, lng: cityBase.lng + offsetLng };
   }
 
   return null;

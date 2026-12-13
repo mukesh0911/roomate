@@ -13,6 +13,7 @@ describe('canonical discovery navigation', () => {
   });
   it('uses stable property and person IDs rather than page indices', () => {
     expect(buildExploreLocation({ ...filters, nav: 'room', cat: 1, roomId: 'f-id/?' })).toContain('room=f-id%2F%3F');
+    expect(readExploreLocation('/room', new URLSearchParams('room=f-id%2F%3F')).roomId).toBe('f-id/?');
     expect(buildExploreLocation({ ...filters, nav: 'pg', cat: 3, roomId: 'pg-id' })).toContain('room=pg-id');
     expect(buildExploreLocation({ ...filters, nav: 'roommate', cat: 2, personId: 'person-id' })).toContain('person=person-id');
   });

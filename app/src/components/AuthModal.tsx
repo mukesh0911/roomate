@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -23,6 +23,7 @@ export default function AuthModal({
   redirectAfterLogin,
 }: AuthModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const submitting = useRef(false);
   useEffect(() => {
     if (!isOpen) return;
     const prevOverflow = document.body.style.overflow;
@@ -31,16 +32,17 @@ export default function AuthModal({
     const dialog = dialogRef.current;
     dialog?.querySelector<HTMLElement>('button,input')?.focus();
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.preventDefault(); onClose(); return; }
+      if (event.key === 'Tab' || event.key === 'Escape') event.stopImmediatePropagation();
+      if (event.key === 'Escape') { event.preventDefault(); if (!submitting.current) onClose(); return; }
       if (event.key !== 'Tab' || !dialog) return;
       const elements = Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),a[href]'));
       const first = elements[0], last = elements[elements.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) { event.preventDefault(); first?.focus(); }
     };
-    document.addEventListener('keydown', handleKey);
+    document.addEventListener('keydown', handleKey, true);
     return () => {
-      document.removeEventListener('keydown', handleKey);
+      document.removeEventListener('keydown', handleKey, true);
       document.body.style.overflow = prevOverflow;
       previous?.focus();
     };
@@ -55,6 +57,8 @@ export default function AuthModal({
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
   const [intentBusy, setIntentBusy] = useState(false);
+  const [loadingRole, setLoadingRole] = useState<'seeker' | 'owner' | null>(null);
+  const signInBusy = authBusy || loadingRole !== null;
   const [pendingRedirect, setPendingRedirect] = useState('');
   useEffect(() => {
     if (!isOpen) {
@@ -76,7 +80,8 @@ export default function AuthModal({
     navigate(safeRedirect || '/explore');
   };
   const submitAuth = async (google = false) => {
-    if (authBusy) return;
+    if (submitting.current) return;
+    submitting.current = true;
     setAuthBusy(true); setAuthError('');
     try {
       let authRes: any = null;
@@ -92,9 +97,8 @@ export default function AuthModal({
       if (error?.code === 'auth/redirect-initiated') return;
       setAuthError(error?.message || 'Unable to sign in. Please try again.');
     }
-    finally { setAuthBusy(false); }
+    finally { submitting.current = false; setAuthBusy(false); }
   };
-  const [loadingRole, setLoadingRole] = useState<'seeker' | 'owner' | null>(null);
   const resolvedSubtitle = subtitle || (DEMO_MODE_ENABLED
     ? 'Create your account or try a local demo to evaluate the complete workflow.'
     : 'Sign in or create your account to connect, chat, and save rooms.');
@@ -102,7 +106,8 @@ export default function AuthModal({
   if (!isOpen) return null;
 
   const chooseIntent = async (intent: 'find_room' | 'team_up' | 'have_room' | 'both' | 'explore') => {
-    if (intentBusy) return;
+    if (submitting.current) return;
+    submitting.current = true;
     setIntentBusy(true);
     setAuthError('');
     try {
@@ -136,12 +141,14 @@ export default function AuthModal({
     } catch (error: any) {
       setAuthError(error?.message || 'Could not save your starting goal. Please try again.');
     } finally {
+      submitting.current = false;
       setIntentBusy(false);
     }
   };
 
   const handleDemoLogin = async (role: 'seeker' | 'owner') => {
-    if (!DEMO_MODE_ENABLED || loadingRole !== null) return;
+    if (!DEMO_MODE_ENABLED || submitting.current) return;
+    submitting.current = true;
     setLoadingRole(role);
     try {
       await createDemoAccount(role);
@@ -157,6 +164,7 @@ export default function AuthModal({
       console.error('Demo login error:', err);
       toast.error(err?.message || 'Demo login failed. Please try email signup instead.');
     } finally {
+      submitting.current = false;
       setLoadingRole(null);
     }
   };
@@ -164,15 +172,16 @@ export default function AuthModal({
   return (
     <div
       className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-ink/60 backdrop-blur-sm animate-fade-in"
-      onClick={onClose}
+      onClick={() => { if (!submitting.current) onClose(); }}
     >
       <div
         ref={dialogRef}
         role="dialog" aria-modal="true" aria-labelledby="auth-modal-title"
-        className="bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-border relative animate-scale-up max-h-[90dvh] overflow-y-auto pb-safe"
+        className="bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-border relative animate-scale-up max-h-[90dvh] overflow-y-auto overscroll-contain pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6"
         onClick={(e) => e.stopPropagation()}
       >
         <button
+          disabled={signInBusy || intentBusy}
           onClick={onClose}
           aria-label="Close"
           className="absolute top-3 right-3 min-w-[44px] min-h-[44px] p-2 rounded-full text-ink/70 hover:text-ink hover:bg-cream/60 transition-all flex items-center justify-center"
@@ -180,12 +189,12 @@ export default function AuthModal({
           <X className="w-5 h-5" />
         </button>
 
-        <div className="text-center pt-2 pb-4">
+        <div className="text-center pt-2 pb-4 px-6">
           <div className="w-12 h-12 rounded-2xl gradient-fire flex items-center justify-center mx-auto mb-3 shadow-md">
             <Sparkles className="w-6 h-6 text-white" />
           </div>
-          <h2 id="auth-modal-title" className="text-xl font-bold text-ink tracking-tight">{mode === 'intent' ? 'What brings you to NestMate?' : title}</h2>
-          <p className="text-xs text-ink/60 mt-1.5 leading-relaxed">{mode === 'intent' ? 'Choose a starting goal. You can change it or do both later.' : resolvedSubtitle}</p>
+          <h2 id="auth-modal-title" className="text-xl font-bold text-ink tracking-tight">{mode === 'intent' ? 'What brings you to NestMate?' : mode === 'reset' ? 'Reset your password' : mode === 'signup' ? 'Create an account' : title}</h2>
+          <p className="text-xs text-ink/60 mt-1.5 leading-relaxed">{mode === 'intent' ? 'Choose a starting goal. You can change it or do both later.' : mode === 'reset' ? 'Enter the email address you use for NestMate.' : resolvedSubtitle}</p>
         </div>
 
         {mode === 'intent' ? (
@@ -220,7 +229,7 @@ export default function AuthModal({
 
           <button
             onClick={() => handleDemoLogin('seeker')}
-            disabled={loadingRole !== null}
+            disabled={signInBusy}
             className="w-full flex items-center justify-between p-3.5 rounded-2xl border border-fire/30 bg-gradient-to-r from-fire/5 to-transparent hover:from-fire/10 hover:border-fire transition-all group text-left"
           >
             <div className="flex items-center gap-3">
@@ -237,7 +246,7 @@ export default function AuthModal({
 
           <button
             onClick={() => handleDemoLogin('owner')}
-            disabled={loadingRole !== null}
+            disabled={signInBusy}
             className="w-full flex items-center justify-between p-3.5 rounded-2xl border border-navy/20 bg-gradient-to-r from-navy/5 to-transparent hover:from-navy/10 hover:border-navy/40 transition-all group text-left"
           >
             <div className="flex items-center gap-3">
@@ -301,14 +310,14 @@ export default function AuthModal({
             </div>
           </label>}
           {authError && <p role="alert" className="text-xs text-red-700 font-medium">{authError}</p>}
-          <button disabled={authBusy || loadingRole !== null} className="w-full min-h-[44px] py-3 rounded-xl bg-ink text-white text-sm font-bold disabled:opacity-60" type="submit">{authBusy ? 'Please wait…' : mode === 'signup' ? 'Create account' : mode === 'reset' ? 'Send reset email' : 'Sign in with email'}</button>
+          <button disabled={signInBusy} className="w-full min-h-[44px] py-3 rounded-xl bg-ink text-white text-sm font-bold disabled:opacity-60" type="submit">{authBusy ? 'Please wait…' : mode === 'signup' ? 'Create account' : mode === 'reset' ? 'Send reset email' : 'Sign in with email'}</button>
           <div className="flex justify-between gap-2 text-xs">
-            <button type="button" className="min-h-[44px] px-2 text-left text-ink/80 hover:text-ink font-medium underline-offset-2 hover:underline" onClick={() => { setMode(mode === 'signup' ? 'signin' : 'signup'); setAuthError(''); }}>{mode === 'signup' ? 'Already have an account? Sign in' : 'Create an account'}</button>
-            <button type="button" className="min-h-[44px] px-2 text-right text-ink/80 hover:text-ink font-medium underline-offset-2 hover:underline" onClick={() => { setMode(mode === 'reset' ? 'signin' : 'reset'); setAuthError(''); }}>{mode === 'reset' ? 'Back to sign in' : 'Forgot password?'}</button>
+            <button type="button" disabled={signInBusy} className="min-h-[44px] px-2 text-left text-ink/80 hover:text-ink font-medium underline-offset-2 hover:underline" onClick={() => { setMode(mode === 'signup' ? 'signin' : 'signup'); setAuthError(''); }}>{mode === 'signup' ? 'Already have an account? Sign in' : 'Create an account'}</button>
+            <button type="button" disabled={signInBusy} className="min-h-[44px] px-2 text-right text-ink/80 hover:text-ink font-medium underline-offset-2 hover:underline" onClick={() => { setMode(mode === 'reset' ? 'signin' : 'reset'); setAuthError(''); }}>{mode === 'reset' ? 'Back to sign in' : 'Forgot password?'}</button>
           </div>
         </form>
         <button
-          disabled={authBusy || loadingRole !== null}
+          disabled={signInBusy}
           onClick={() => void submitAuth(true)}
           className="w-full py-3.5 rounded-2xl bg-white border border-border text-ink text-sm font-bold hover:bg-stone-50 transition-all flex items-center justify-center gap-2.5 shadow-xs"
         >

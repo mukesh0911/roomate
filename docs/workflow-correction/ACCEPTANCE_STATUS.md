@@ -1,5 +1,19 @@
 # Current workflow acceptance
 
+## December 2026 release work
+
+The current implementation adds account deletion, newsletter consent, staff ticket handling, reviewed PG listings and transactional bed occupancy, category-specific email alerts, browser error reporting, App Check initialization, and a full Firebase release workflow. PG selection and occupancy remain independent. A host records a move-in after it occurs, and a move-out returns that bed to inventory. Account deletion removes identity and owned live records while retaining shared messages for peers.
+
+Production inventory was read on 12 December 2026. The checked project contained three member records, one active reviewed listing, four connections and one chat room. The two legacy public projection collections returned zero documents. Member source records still include legacy contact and quiz fields. The release still depends on private-source access restrictions. The listed connection records had no application identifier or screening answers. The audit made no production changes.
+
+Firebase listed 30 Functions in production. The updated Firestore rules and indexes deployed successfully to staging. Firebase rejected staging Functions deployment because the Spark plan cannot enable Artifact Registry. The staging Storage rules deployment requires a provisioned Firebase Storage bucket. The [release guide](../deployment/DEPLOYMENT_GUIDE.md) describes the hosted acceptance and environment settings. The rest of this document records the earlier acceptance baseline.
+
+The production bucket had one CORS rule, eight listing objects, four verification objects, and seven-day Storage soft deletion. Artifact Registry had one active cleanup policy. The database had no scheduled Firestore backup. Neither `RESEND_API_KEY` nor `NESTMATE_EMAIL_WEBHOOK_SECRET` existed in the production project's Secret Manager, and no Firebase Extensions were installed. Anonymous checks received HTTP 403 for member and contact collection reads and HTTP 200 from the public listing gateway, which returned one listing without the checked private fields.
+
+The staging audit on 13 December confirmed that billing remained disabled and the default Storage bucket still returned HTTP 404. Typecheck, lint, the production build, 678 frontend unit tests, 62 Functions tests, 124 security-rule tests, and the 21 backend workflow checks passed locally. The native Firebase Functions emulator deletion test also passed through the actual Firestore trigger, including profile and export file removal and preserved anonymized peer history.
+
+All 19 browser workflows passed in the same run as the backend workflow checks, with no browser page errors. The browser suite covered staff ticket resolution, keyboard newsletter consent, PG move-in and move-out, private export downloads, category-specific email preferences, discarded avatar previews, paged chat history, and a surviving peer opening a deleted member's archived conversation. [Workflow results](emulator-results.json)
+
 ## Rooms and Roommates audit — 8 November 2026
 
 The new functional-audit brief authorizes correction of these existing flows. Verification for this checkpoint is being refreshed; older counts below retain their original source boundary.

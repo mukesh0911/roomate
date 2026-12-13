@@ -2,14 +2,29 @@ const crypto = require('node:crypto');
 const { projectPlace, isDemoRecord } = require('./discoveryGateway');
 const { resolveUserHousingIntent } = require('./sharedUserIntent');
 const { roomFit, teamUpFit } = require('./sharedCompatibilityV3');
-const canonical = v => String(v || '').trim().toLowerCase().replace(/^bangalore$/, 'bengaluru').replace(/^madras$/, 'chennai');
+const { isPgListing, isPgFull } = require('./pgInventory');
+const CITY_ALIAS_CANON = {
+  bangalore: 'bengaluru',
+  madras: 'chennai',
+  bombay: 'mumbai',
+  calcutta: 'kolkata',
+  poona: 'pune',
+  cochin: 'kochi',
+  trivandrum: 'thiruvananthapuram',
+  gurgaon: 'gurugram',
+  'new delhi': 'delhi',
+};
+const canonical = v => {
+  const s = String(v || '').trim().toLowerCase();
+  return CITY_ALIAS_CANON[s] || s;
+};
 const roomTypeKey = v => canonical(v).replace(/^full flat$/, 'entire flat');
 const slug = v => canonical(v).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const ms = v => v?.toMillis?.() || (v?.seconds ? v.seconds * 1000 : 0);
 const active = u => !!u && (u.status || 'active') === 'active';
 const positive = v => Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0;
 function normalizePlace(p = {}) {
-  const pg = /pg|coliving|hostel/i.test(`${p.flatType || ''} ${p.propertyType || ''}`);
+  const pg = isPgListing(p);
   const anchor = ms(p.lastConfirmedAt) || ms(p.updatedAt) || ms(p.createdAt);
   return {
     cityId: slug(p.city), localityId: slug(p.locality), category: pg ? 'pg' : 'rooms',
@@ -18,7 +33,7 @@ function normalizePlace(p = {}) {
     roomType: p.roomType || '', furnishing: p.furnishing || '', eligibility: p.preferredGender || p.genderPreference || '',
     availableFromDay: /^\d{4}-\d{2}-\d{2}$/.test(p.availableFrom || '') ? p.availableFrom : /^(now|immediate|immediately)$/i.test(p.availableFrom || '') ? '0000-01-01' : '',
     createdAtMs: ms(p.createdAt), confirmedAtMs: anchor,
-    public: p.status === 'active' && !isDemoRecord(p, p.id) && p.isDeleted !== true && p.ownerVerified !== false && (p.publicationVersion !== 2 || !!p.contentApprovedVersion),
+    public: p.status === 'active' && !isPgFull(p) && !isDemoRecord(p, p.id) && p.isDeleted !== true && p.ownerVerified !== false && (p.publicationVersion !== 2 || !!p.contentApprovedVersion),
     sourceRevision: ms(p.updatedAt), schemaVersion: 2,
   };
 }
@@ -36,7 +51,7 @@ function createDiscoveryV2({ getDb, HttpsError, now = Date.now }) {
     await db.runTransaction(async tx => {
       const snap = await tx.get(source);
       if (!snap.exists) tx.delete(dest);
-      else tx.set(dest, collection === 'listings' ? normalizePlace(snap.data()) : normalizePerson(snap.data()));
+      else tx.set(dest, collection === 'listings' ? normalizePlace({ ...snap.data(), id: snap.id }) : normalizePerson(snap.data()));
     });
   }
   async function read(request) {

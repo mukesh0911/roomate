@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useStore } from '@/store/useStore';
 import { submitSupportTicket, supportTopics } from '@/lib/support';
@@ -9,29 +9,41 @@ interface HelpPageProps {
 }
 
 export default function HelpPage({ section }: HelpPageProps) {
+  const { hash } = useLocation();
   const { user, isLoading } = useAuth();
   const openAuthModal = useStore(state => state.openAuthModal);
-  const [topic, setTopic] = useState(() => {
-    try { return window.sessionStorage.getItem('nm_support_topic') || 'account'; } catch { return 'account'; }
+  const [topic, setTopic] = useState<string>(() => {
+    try {
+      const saved = window.sessionStorage.getItem('nm_support_topic');
+      return supportTopics.find(topic => topic === saved) || 'account';
+    } catch { return 'account'; }
   });
   const [message, setMessage] = useState(() => {
     try { return window.sessionStorage.getItem('nm_support_message') || ''; } catch { return ''; }
   });
   const [pending, setPending] = useState(false);
+  const submitting = useRef(false);
+  const request = useRef<{ uid: string; topic: string; message: string; id: string } | null>(null);
   const [error, setError] = useState('');
   const [receipt, setReceipt] = useState('');
 
   useEffect(() => {
-    if (!section) return;
-    const el = document.getElementById(section);
+    const target = section || (hash === '#support' ? 'support' : '');
+    if (!target) { window.scrollTo(0, 0); return; }
+    const el = document.getElementById(target);
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      el.scrollIntoView({ block: 'start' });
     }
-  }, [section]);
+  }, [section, hash]);
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (isLoading || submitting.current) return;
+    if (!message.trim()) {
+      setError('Enter a message before continuing.');
+      document.getElementById('support-message')?.focus();
+      return;
+    }
     if (!user) {
       try {
         window.sessionStorage.setItem('nm_support_topic', topic);
@@ -42,13 +54,19 @@ export default function HelpPage({ section }: HelpPageProps) {
       openAuthModal({
         title: 'Sign in to contact support',
         subtitle: 'Your support request will be saved while you sign in.',
-        redirect: '/help',
+        redirect: '/help#support',
       });
       return;
     }
+    submitting.current = true;
     setPending(true); setError('');
     try {
-      setReceipt(await submitSupportTicket(topic, message));
+      const text = message.trim();
+      if (request.current?.uid !== user.uid || request.current.topic !== topic || request.current.message !== text) {
+        request.current = { uid: user.uid, topic, message: text, id: crypto.randomUUID() };
+      }
+      setReceipt(await submitSupportTicket(topic, text, request.current.id));
+      request.current = null;
       try {
         window.sessionStorage.removeItem('nm_support_topic');
         window.sessionStorage.removeItem('nm_support_message');
@@ -57,7 +75,7 @@ export default function HelpPage({ section }: HelpPageProps) {
       }
     }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not send your request. Try again.'); }
-    finally { setPending(false); }
+    finally { submitting.current = false; setPending(false); }
   }
 
   const inputClass = 'mt-2 w-full rounded-xl border border-slate-300 bg-white p-3 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-orange-600';
@@ -78,7 +96,7 @@ export default function HelpPage({ section }: HelpPageProps) {
           <p className="mt-2 text-slate-700">Get help with your account, conversations, listings, verification, privacy, and platform guidelines.</p>
         </div>
 
-        <section id="how-it-works" aria-labelledby="workflow-help" className="rounded-2xl border bg-white p-6">
+        <section id="how-it-works" aria-labelledby="workflow-help" className="rounded-2xl border bg-white p-4 sm:p-6">
           <h2 id="workflow-help" className="text-xl font-semibold">How NestMate works</h2>
           <dl className="mt-4 space-y-4">
             <div>
@@ -87,7 +105,7 @@ export default function HelpPage({ section }: HelpPageProps) {
             </div>
             <div>
               <dt className="font-semibold">Applying for a place</dt>
-              <dd className="mt-1 text-slate-700">Applications and general chats stay organized in one thread. Shortlisting or selecting an applicant does not automatically mark a room as filled until the host closes or fills the listing.</dd>
+              <dd className="mt-1 text-slate-700">Track your applications in the Inbox. Messaging requires an accepted communication request. Shortlisting or selecting an applicant does not automatically mark a room as filled until the host closes or fills the listing.</dd>
             </div>
             <div>
               <dt className="font-semibold">Lifestyle compatibility</dt>
@@ -96,38 +114,38 @@ export default function HelpPage({ section }: HelpPageProps) {
           </dl>
         </section>
 
-        <section id="about" aria-labelledby="about-heading" className="rounded-2xl border bg-white p-6">
+        <section id="about" aria-labelledby="about-heading" className="rounded-2xl border bg-white p-4 sm:p-6">
           <h2 id="about-heading" className="text-xl font-semibold">About NestMate</h2>
           <p className="mt-2 text-slate-700 leading-relaxed">
-            NestMate helps flat-hunters and verified room hosts across India connect directly with transparent rent breakdowns, lifestyle matching, and consent-first messaging—zero brokerage fees.
+            NestMate helps flat-hunters and room hosts across India connect directly with transparent rent breakdowns, lifestyle matching, and consent-first messaging—zero brokerage fees.
           </p>
         </section>
 
-        <section id="safety" aria-labelledby="safety-heading" className="rounded-2xl border bg-white p-6">
+        <section id="safety" aria-labelledby="safety-heading" className="rounded-2xl border bg-white p-4 sm:p-6">
           <h2 id="safety-heading" className="text-xl font-semibold">Safety &amp; moderation</h2>
           <ul id="trust" className="mt-3 list-disc pl-5 space-y-2 text-slate-700">
             <li>Identity verification is manually reviewed when submitted by hosts; look for the Verified badge rather than assuming all accounts are verified.</li>
             <li>Never transfer security deposits or token advances before inspecting a room in person and confirming lease terms.</li>
-            <li>Use the Report or Block option on any profile, listing, or conversation to stop contact immediately and notify moderators.</li>
+            <li>Report suspicious listings or profiles for moderation. Block a member to prevent further contact.</li>
           </ul>
         </section>
 
-        <section id="privacy" aria-labelledby="privacy-heading" className="rounded-2xl border bg-white p-6">
+        <section id="privacy" aria-labelledby="privacy-heading" className="rounded-2xl border bg-white p-4 sm:p-6">
           <h2 id="privacy-heading" className="text-xl font-semibold">Privacy &amp; your data</h2>
           <p className="mt-2 text-slate-700">
-            Your email and phone stay isolated in private contact records and are only shared when explicitly enabled on an accepted connection. Manage roommate directory visibility and request an export anytime in{' '}
+            Your account contact details are stored privately. Manage roommate directory visibility and check whether account export is available in{' '}
             <Link className="underline text-[#c94318]" to="/profile?section=settings">Settings</Link>.
           </p>
         </section>
 
-        <section id="terms" aria-labelledby="terms-heading" className="rounded-2xl border bg-white p-6">
+        <section id="terms" aria-labelledby="terms-heading" className="rounded-2xl border bg-white p-4 sm:p-6">
           <h2 id="terms-heading" className="text-xl font-semibold">Terms &amp; community guidelines</h2>
           <p className="mt-2 text-slate-700">
             Listings must represent genuine available accommodation with accurate rent and deposit numbers. Brokers posing as flatmates, harassment, discrimination, or advance-fee scams result in account suspension.
           </p>
         </section>
 
-        <section aria-labelledby="support-heading" className="rounded-2xl border bg-white p-6">
+        <section id="support" aria-labelledby="support-heading" className="rounded-2xl border bg-white p-4 sm:p-6">
           <h2 id="support-heading" className="text-xl font-semibold">Contact support</h2>
           {receipt ? (
             <div role="status" className="mt-4">

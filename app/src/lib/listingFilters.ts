@@ -6,7 +6,7 @@
  * (useMatches) must honor the same locality filter semantics.
  */
 
-import { areSameCityAlias } from './cityNormalization';
+import { citiesMatch } from './cityNormalization';
 
 export interface ListingFilters {
     city?: string;
@@ -103,7 +103,7 @@ export function applyClientFilters<T extends FilterableListing>(
         const target = filters.city.toLowerCase().trim();
         out = out.filter(l => {
             const lc = (l.city || '').toLowerCase().trim();
-            return lc === target || lc.includes(target) || areSameCityAlias(lc, target);
+            return lc === target || lc.includes(target) || citiesMatch(lc, target);
         });
     }
     // Sprint 4B (truth): honor the locality query on the rooms tab too —
@@ -137,4 +137,4 @@ export function applyClientFilters<T extends FilterableListing>(
         out = out.filter(l => filters.amenities!.every(a => l.amenities?.includes(a)));
     }
     return out;
-}
+}

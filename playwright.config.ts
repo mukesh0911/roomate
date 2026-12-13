@@ -43,9 +43,16 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'cross-env VITE_FIREBASE_AUTH_EMULATOR_PORT=19099 VITE_FIRESTORE_EMULATOR_PORT=18080 VITE_FIREBASE_STORAGE_EMULATOR_PORT=19199 VITE_FIREBASE_FUNCTIONS_EMULATOR_PORT=15001 npm --prefix app run dev -- --mode test --host 127.0.0.1 --port 4173 --strictPort',
+    command: 'node node_modules/vite/bin/vite.js --mode test --host 127.0.0.1 --port 4173 --strictPort',
+    cwd: './app',
+    env: {
+      VITE_FIREBASE_AUTH_EMULATOR_PORT: '19099',
+      VITE_FIRESTORE_EMULATOR_PORT: '18080',
+      VITE_FIREBASE_STORAGE_EMULATOR_PORT: '19199',
+      VITE_FIREBASE_FUNCTIONS_EMULATOR_PORT: '15001',
+    },
     url: 'http://127.0.0.1:4173',
-    reuseExistingServer: false,
+    reuseExistingServer: !process.env.CI,
     timeout: 120000,
   },
 });

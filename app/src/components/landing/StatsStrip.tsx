@@ -15,41 +15,31 @@ export default function StatsStrip() {
         const res = await readDiscovery({ action: 'stats' });
         if (!mounted) return;
         setStatsData({
-          usersCount: typeof res?.usersCount === 'number' && res.usersCount > 0 ? res.usersCount : null,
-          listingsCount: typeof res?.listingsCount === 'number' && res.listingsCount > 0 ? res.listingsCount : null,
+          usersCount: typeof res?.usersCount === 'number' && res.usersCount >= 0 ? res.usersCount : null,
+          listingsCount: typeof res?.listingsCount === 'number' && res.listingsCount >= 0 ? res.listingsCount : null,
         });
       } catch {
-        // Fallback to platform benchmarks without firing forbidden direct client queries
+        // The capability labels remain available when live totals cannot load.
       }
     }
-    const handle = typeof window !== 'undefined' && 'requestIdleCallback' in window
-      ? (window as any).requestIdleCallback(() => loadStats(), { timeout: 3500 })
-      : setTimeout(loadStats, 2000);
-
-    return () => {
-      mounted = false;
-      if (typeof window !== 'undefined' && 'cancelIdleCallback' in window && typeof handle === 'number') {
-        (window as any).cancelIdleCallback(handle);
-      } else {
-        clearTimeout(handle);
-      }
-    };
+    void loadStats();
+    return () => { mounted = false; };
   }, []);
 
   const stats = [
     {
       value: statsData.usersCount !== null
         ? `${statsData.usersCount.toLocaleString()}`
-        : '500+',
-      label: 'Registered Profiles',
+        : 'Member',
+      label: statsData.usersCount !== null ? 'Registered profiles' : 'Profiles',
       icon: Users,
       iconBg: 'bg-blue-50 text-blue-600',
     },
     {
       value: statsData.listingsCount !== null
         ? `${statsData.listingsCount.toLocaleString()}`
-        : '150+',
-      label: 'Active Listing Records',
+        : 'Room',
+      label: statsData.listingsCount !== null ? 'Active listings' : 'Listings',
       icon: Home,
       iconBg: 'bg-orange-50 text-[#FF5A36]',
     },
@@ -89,7 +79,7 @@ export default function StatsStrip() {
                     <div className="text-base sm:text-2xl font-bold text-[#1E2229] tracking-tight">
                       {stat.value}
                     </div>
-                    <div className="text-[10px] sm:text-xs text-gray-500 font-medium leading-tight mt-0.5 truncate">
+                    <div className="text-[10px] sm:text-xs text-gray-500 font-medium leading-tight mt-0.5 break-words">
                       {stat.label}
                     </div>
                   </div>
