@@ -71,9 +71,9 @@ jobs:
           gcloud storage buckets update "gs://$bucket" --cors-file=.firebase/release-cors.json --project="$FIREBASE_PROJECT" --quiet
           firebase deploy --only firestore:indexes --project "$FIREBASE_PROJECT" --non-interactive
           while IFS= read -r targets; do
-            if ! firebase deploy --only "$targets" --project "$FIREBASE_PROJECT" --non-interactive; then
+            if ! firebase deploy --only "$targets" --project "$FIREBASE_PROJECT" --non-interactive --force; then
               firebase functions:artifacts:setpolicy --location us-central1 --days 14 --force --project "$FIREBASE_PROJECT" --non-interactive
-              firebase deploy --only "$targets" --project "$FIREBASE_PROJECT" --non-interactive
+              firebase deploy --only "$targets" --project "$FIREBASE_PROJECT" --non-interactive --force
             fi
           done < <(node -e 'const source = require("node:fs").readFileSync("functions/index.js", "utf8"); const ids = [...source.matchAll(/^exports\.(\w+)\s*=/gm)].map(([, name]) => "functions:" + name); for (let i = 0; i < ids.length; i += 8) console.log(ids.slice(i, i + 8).join(","));')
           firebase functions:artifacts:setpolicy --location us-central1 --days 14 --force --project "$FIREBASE_PROJECT" --non-interactive
