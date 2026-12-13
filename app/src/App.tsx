@@ -12,6 +12,7 @@ const LandingPage = lazy(() => import('@/pages/LandingPage'));
 const ExplorePage = lazy(() => import('@/pages/ExplorePage'));
 const AdminPage = lazy(() => import('@/pages/AdminPage'));
 const HelpPage = lazy(() => import('@/pages/HelpPage'));
+const AccountActionPage = lazy(() => import('@/pages/AccountActionPage'));
 
 function LoginRoute() {
   const location = useLocation();
@@ -90,6 +91,8 @@ export default function App() {
           <Route path="/connections" element={<ConnectionsRoute />} />
           <Route path="/listings" element={<ExplorePage initialNav="listings" />} />
           <Route path="/profile" element={<ExplorePage initialNav="profile" />} />
+          <Route path="/account/delete" element={<AccountActionPage key="deletion" action="deletion" />} />
+          <Route path="/newsletter" element={<AccountActionPage key="newsletter" action="newsletter" />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/help" element={<HelpPage />} />
           <Route path="/about" element={<HelpPage section="about" />} />

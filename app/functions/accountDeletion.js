@@ -2,7 +2,7 @@ const { randomUUID, createHash } = require('node:crypto');
 
 const POLICY_VERSION = 'keep-shared-history-remove-account-identity-v1';
 const OWNED_FIELDS = [
-  ['listings', 'ownerId'],
+  ['listings', 'ownerId'], ['listingRevisions', 'ownerId'],
   ['connections', 'fromUserId'], ['connections', 'toUserId'],
   ['acceptedPairs', 'user1'], ['acceptedPairs', 'user2'],
   ['listingPairs', 'user1'], ['listingPairs', 'user2'],
@@ -19,22 +19,54 @@ const OWNED_FIELDS = [
   ['verifications', 'userId'], ['ownerVerifications', 'userId'], ['ownerVerifications', 'ownerId'],
   ['reports', 'reporterId'], ['reports', 'reportedBy'], ['reports', 'targetId'],
   ['supportTickets', 'userId'], ['analyticsEvents', 'actorId'], ['analytics', 'actorId'],
-  ['broadcasts', 'sentBy'],
+  ['broadcasts', 'createdBy'], ['emailDispatchLog', 'userId'], ['mail', 'userId'],
+  ['identityReviewAudit', 'userId'], ['identityReviewAudit', 'actorId'], ['listingReviewAudit', 'actorId'],
+  ['supportAudit', 'actorId'], ['staffAudit', 'actorId'],
 ];
-const PRIVATE_ROOTS = ['accountExports', 'publicProfiles', 'privateUserData', 'userContacts', 'verifications', 'ownerVerifications'];
+const PRIVATE_ROOTS = ['accountExports', 'publicProfiles', 'privateUserData', 'userContacts',
+  'verifications', 'ownerVerifications', 'newsletterSubscriptions', 'requestAllowances',
+  'identityReviewJobs', 'discoveryPeopleV2'];
 const keyFor = value => createHash('sha256').update(value).digest('hex');
+const applicationEventLabels = {
+  shortlisted: 'Application shortlisted',
+  selected: 'Application selected',
+  rejected: 'Application declined',
+  withdrawn: 'Application withdrawn',
+  declined_by_applicant: 'Selection offer declined',
+};
 
 /** Shared message content and attachments are retained under the founder's D17
  * decision. Stable opaque IDs remain history references; account identity and
  * metadata are removed. This is not a claim of semantic redaction of content
  * that someone deliberately shared in a message. */
 function messageIdentityUpdate(message, uid, fieldValue) {
-  if (message.senderId !== uid) return null;
-  const update = { senderName: 'Deleted member', senderAvatar: '', deletedSender: true };
-  for (const field of ['senderEmail', 'senderPhone', 'senderPhotoURL', 'senderDisplayName']) {
-    if (Object.prototype.hasOwnProperty.call(message, field)) update[field] = fieldValue.delete();
+  const update = {};
+  if (message.senderId === uid) {
+    Object.assign(update, { senderName: 'Deleted member', senderAvatar: '', deletedSender: true });
+    for (const field of ['senderEmail', 'senderPhone', 'senderPhotoURL', 'senderDisplayName']) {
+      if (Object.hasOwn(message, field)) update[field] = fieldValue.delete();
+    }
   }
-  return update;
+  const payload = message.payload;
+  if (message.kind === 'application_card' && payload && (payload.applicantId === uid || payload.ownerId === uid)) {
+    update.payload = { ...payload };
+    if (payload.applicantId === uid) {
+      Object.assign(update.payload, { applicantName: 'Deleted member', applicantAvatar: '', applicantVerified: false });
+      for (const field of ['applicantRole', 'applicantBudget', 'applicantEmail', 'applicantPhone', 'matchScore', 'matchReasons']) delete update.payload[field];
+    }
+    if (payload.ownerId === uid) {
+      for (const field of ['ownerName', 'ownerAvatar', 'ownerEmail', 'ownerPhone']) delete update.payload[field];
+    }
+  } else if (message.kind === 'system_event' && (message.applicationId || payload?.applicationId)) {
+    const event = payload?.event || payload?.status;
+    const label = Object.hasOwn(applicationEventLabels, event) ? applicationEventLabels[event] : 'Application updated';
+    update.content = label;
+    if (payload) {
+      update.payload = { ...payload, text: label };
+      for (const field of ['actorName', 'applicantName', 'ownerName']) delete update.payload[field];
+    }
+  }
+  return Object.keys(update).length ? update : null;
 }
 
 function ownedStoragePrefixes(uid, listingIds) {
@@ -65,15 +97,30 @@ function createDeletionWorker({ db, bucket, auth, fieldValue, FieldPath, documen
   }
   async function prepare(job, uid, state) {
     for (const root of PRIVATE_ROOTS) await manifest(job, 'records', `${root}/${uid}`);
+    await scan(db.collection('listings').where('pgOccupants', 'array-contains', uid), async listing => {
+      await listing.ref.update({ pgOccupants: fieldValue.arrayRemove(uid), updatedAt: fieldValue.serverTimestamp() });
+    });
     if (state.staffRegistryKey) await manifest(job, 'records', `admins/${state.staffRegistryKey}`);
+    if (state.staffRegistryKey) {
+      await scan(db.collection('staffAudit').where('targetEmail', '==', state.staffRegistryKey), document => manifest(job, 'records', document.ref.path));
+    }
     for (const [collection, field] of OWNED_FIELDS) {
       await scan(db.collection(collection).where(field, '==', uid), async document => {
         await manifest(job, 'records', document.ref.path);
         if (collection === 'listings') {
           await manifest(job, 'listings', document.id);
           await manifest(job, 'records', `publicListings/${document.id}`);
+          await manifest(job, 'records', `listingRevisions/${document.id}`);
+          await manifest(job, 'records', `discoveryPlacesV2/${document.id}`);
           await document.ref.update({ status: 'closed', updatedAt: fieldValue.serverTimestamp() });
           await scan(db.collection('applicationLocks').where('listingId', '==', document.id), lock => manifest(job, 'records', lock.ref.path));
+          await scan(db.collection('listingReviewAudit').where('listingId', '==', document.id), audit => manifest(job, 'records', audit.ref.path));
+        }
+        if (collection === 'supportTickets') {
+          await scan(db.collection('supportAudit').where('ticketId', '==', document.id), audit => manifest(job, 'records', audit.ref.path));
+        }
+        if (collection === 'agreements') {
+          await manifest(job, 'agreementFiles', document.id);
         }
       });
     }
@@ -86,7 +133,8 @@ function createDeletionWorker({ db, bucket, auth, fieldValue, FieldPath, documen
     await scan(job.collection('rooms'), async entry => {
       if (entry.data().done) return;
       const room = db.collection('chatRooms').doc(entry.data().value);
-      if (!(await room.get()).exists) { await entry.ref.update({ done: true }); return; }
+      const roomSnapshot = await room.get();
+      if (!roomSnapshot.exists) { await entry.ref.update({ done: true }); return; }
       let cursor = entry.data().cursor;
       for (;;) {
         let query = room.collection('messages').orderBy(documentId).limit(200);
@@ -103,11 +151,19 @@ function createDeletionWorker({ db, bucket, auth, fieldValue, FieldPath, documen
         }
         if (messages.size < 200) break;
       }
-      await room.update('deletedParticipants', fieldValue.arrayUnion(uid),
+      const roomData = roomSnapshot.data();
+      const closeRoom = [
+        'deletedParticipants', fieldValue.arrayUnion(uid),
+        'updatedAt', fieldValue.serverTimestamp(),
+        'unlocked', false,
+        'inboxBucketByUser', Object.fromEntries((roomData.participants || []).map(id => [id, 'closed'])),
         new FieldPath('participantNames', uid), 'Deleted member',
         new FieldPath('participantAvatars', uid), fieldValue.delete(),
         new FieldPath('participantProfiles', uid), { name: 'Deleted member', avatar: '' },
-        new FieldPath('unreadBy', uid), fieldValue.delete());
+        new FieldPath('unreadBy', uid), fieldValue.delete(),
+      ];
+      if (roomData.lastMessageType === 'system_event') closeRoom.push('lastMessage', 'Application updated');
+      await room.update(...closeRoom);
       await entry.ref.update({ done: true });
     });
   }
@@ -158,6 +214,7 @@ function createDeletionWorker({ db, bucket, auth, fieldValue, FieldPath, documen
           for (const prefix of ownedStoragePrefixes(uid, listings.docs.map(document => document.data().value))) {
             await bucket.deleteFiles({ prefix, force: true });
           }
+          await scan(job.collection('agreementFiles'), entry => bucket.deleteFiles({ prefix: `agreements/${entry.data().value}/`, force: true }));
         }
         if (step === 'identity') {
           // Preserve a non-discoverable identity-free barrier and stable history
@@ -166,7 +223,7 @@ function createDeletionWorker({ db, bucket, auth, fieldValue, FieldPath, documen
           try { await auth.deleteUser(uid); } catch (error) { if (error.code !== 'auth/user-not-found') throw error; }
         }
         if (step === 'cleanup') {
-          for (const collection of ['records', 'rooms', 'listings']) await db.recursiveDelete(job.collection(collection));
+          for (const collection of ['records', 'rooms', 'listings', 'agreementFiles']) await db.recursiveDelete(job.collection(collection));
         }
       }
       await job.set({ status: 'complete', phase: 'complete', policyVersion: POLICY_VERSION, completedAt: fieldValue.serverTimestamp() });

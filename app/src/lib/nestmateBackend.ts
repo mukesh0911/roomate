@@ -89,7 +89,7 @@ function normalizeV2RoomType(rawType: unknown): string {
   if (/^private\s*room$/i.test(value)) return 'Private room';
   if (/^shared\s*room$/i.test(value)) return 'Shared room';
   if (/pg|coliving|hostel/i.test(value)) {
-    throw new Error('PG / Coliving listings cannot be submitted in this release. Choose Private room or Full flat.');
+    return 'PG / Coliving';
   }
   return value;
 }
@@ -107,11 +107,12 @@ function buildManageListingFields(listingData: any, imagesOverride?: string[]): 
       fields.priceUnit = roomType === 'Entire flat' ? 'property' : 'room';
     }
   }
-  if (listingData.bhk !== undefined) {
+  if (fields.roomType === 'PG / Coliving') {
+    fields.priceUnit = 'bed';
+    fields.flatType = 'PG / Coliving';
+    fields.bedCapacity = listingData.bedCapacity ? Number(listingData.bedCapacity) : null;
+  } else if (listingData.bhk !== undefined) {
     const bhk = String(listingData.bhk || '').trim();
-    if (/pg|coliving|hostel/i.test(bhk)) {
-      throw new Error('PG / Coliving listings cannot be submitted in this release. Choose Private room or Full flat.');
-    }
     if (bhk) fields.flatType = bhk;
   } else if (!fields.flatType && listingData.draftId === undefined) {
     fields.flatType = 'Room';
@@ -890,10 +891,12 @@ export function subscribeLiveUserChats(
           if (disposed || snapshotGeneration !== generation) return null;
           const data = docSnap.data();
           const otherUserId = (data.participants || []).find((p: string) => p !== userId) || '';
+          const peerDeleted = Array.isArray(data.deletedParticipants) && data.deletedParticipants.includes(otherUserId);
           const contextListingId = data.listingSnapshot?.id || data.listingId || data.contextListingId || (Array.isArray(data.listingContexts) ? data.listingContexts[0] : '') || '';
           const fingerprint = JSON.stringify([
             docSnap.id,
             otherUserId,
+            peerDeleted,
             contextListingId,
             data.lastMessageId || '',
             data.lastMessageAt?.toMillis?.() || 0,
@@ -910,12 +913,12 @@ export function subscribeLiveUserChats(
           }
 
           // Fetch other user profile for name and avatar
-          let otherName = 'Roommate';
+          let otherName = peerDeleted ? 'Deleted member' : 'Roommate';
           let otherAvatar = '';
           let otherVerified = false;
           let context: any = null;
 
-          if (otherUserId) {
+          if (otherUserId && !peerDeleted) {
             const ctxKey = `${otherUserId}::${docSnap.id}::${data.unlocked === true ? '1' : '0'}`;
             try {
               context = contextCache.get(ctxKey) || await getInteractionContext(otherUserId, undefined, docSnap.id);
@@ -939,7 +942,7 @@ export function subscribeLiveUserChats(
           let liveMatchBreakdown: any = null;
           let liveApplicantBudget = 0;
           const contextApplicantId = data.applicantId || (data.ownerId && data.ownerId !== userId ? userId : (data.ownerId === userId ? otherUserId : ''));
-          if (contextListingId && (contextApplicantId || otherUserId)) {
+          if (!peerDeleted && contextListingId && (contextApplicantId || otherUserId)) {
             const compatKey = `${contextListingId}::${contextApplicantId || otherUserId}`;
             const cachedCompat = compatCache.get(compatKey);
             if (cachedCompat) {
@@ -978,7 +981,7 @@ export function subscribeLiveUserChats(
           if (disposed || snapshotGeneration !== generation) return null;
           // Fetch messages subcollection only if thread message head changed (avoids N+1 reads on read-state/bucket updates)
           let msgs: any[] = [], historyCursor: any = null, hasOlder = false, historyError = false;
-          const msgSig = JSON.stringify([data.lastMessageId || '', data.lastMessageAt?.toMillis?.() || 0, liveMatchScore]);
+          const msgSig = JSON.stringify([data.lastMessageId || '', data.lastMessageAt?.toMillis?.() || 0, liveMatchScore, peerDeleted]);
           const cachedMsgs = roomMessagesCache.get(docSnap.id);
           if (cachedMsgs && cachedMsgs.sig === msgSig) {
             msgs = cachedMsgs.msgs;

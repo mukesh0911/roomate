@@ -15,13 +15,14 @@
     "deploy:all": "npm run build && firebase deploy"
   },
   "dependencies": {
-    "dompurify": "3.4.16",
+    "@sentry/browser": "^11.27.0",
+    "dompurify": "3.5.1",
     "firebase": "12.13.0",
     "lucide-react": "^0.562.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router": "^7.6.1",
-    "react-router-dom": "^7.14.1",
+    "react-router": "^7.18.7",
+    "react-router-dom": "^7.18.7",
     "sonner": "^2.0.7",
     "zustand": "^5.0.12"
   },
@@ -48,6 +49,7 @@
     "vitest": "^4.1.11"
   },
   "overrides": {
-    "@grpc/grpc-js": "^1.14.6"
+    "@grpc/grpc-js": "^1.14.6",
+    "websocket-driver": "0.8.3"
   }
 }

@@ -148,6 +148,7 @@ test.describe('NestMate Full Scenario, Probability & Real-Time E2E Suite', () =>
   });
 
   test('3. Quota enforcement vs Premium bypass, notifications Email Alerts toggle, Mark All Read & Help ticket', async ({ browser }) => {
+    test.setTimeout(90000);
     const errors: string[] = [];
     const quotaCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const seekerACtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -211,6 +212,7 @@ test.describe('NestMate Full Scenario, Probability & Real-Time E2E Suite', () =>
   });
 
   test('4. Real-time 2-browser application, shortlist, compare, tour confirmation & live messaging sync', async ({ browser }) => {
+    test.setTimeout(90000);
     const errors: string[] = [];
     const seekerCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const ownerCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });

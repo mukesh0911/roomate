@@ -9,7 +9,9 @@ function observed(operation, handler) {
         ...(Number.isFinite(result?.scanned) ? { scanned: result.scanned, resultCount: result.records?.length || 0 } : {}) });
       return result;
     } catch (error) {
-      logger.warn('marketplace_operation', { operation, outcome: 'failure', durationMs: Date.now() - started, code: error.code || 'internal' });
+      const code = error?.code || 'internal';
+      const log = code === 'internal' || typeof code === 'number' ? logger.error : logger.warn;
+      log('marketplace_operation', { operation, outcome: 'failure', durationMs: Date.now() - started, code });
       throw error;
     }
   };

@@ -32,6 +32,7 @@ import {
   adminResolveReportBackend,
 } from '@/lib/nestmateBackend';
 import { manageStaffV2 } from '@/lib/discoveryGateway';
+import AdminSupportQueue from '@/components/AdminSupportQueue';
 import '@/nestmate-admin.css';
 
 // Escape all external text before the legacy HTML drawer renderers interpolate it.
@@ -1392,6 +1393,7 @@ export default function AdminPage() {
   const viewTitles: { [key: string]: string } = {
     dash: 'Dashboard',
     reports: 'Reports',
+    support: 'Support tickets',
     verif: 'Verifications',
     users: 'Users',
     listings: 'Listings',
@@ -2158,6 +2160,9 @@ export default function AdminPage() {
           Reports
           {openReportsCount > 0 && <span className="n">{openReportsCount}</span>}
         </button>
+        <button className="nv" data-n="support" aria-current={nav === 'support'}>
+          Support tickets
+        </button>
         {adminRole === 'Admin' && <>
         <button className="nv" data-n="verif" aria-current={nav === 'verif'}>
           <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(P('<path d="M12 3 4.500 6v6c0 4.500 3.200 7.700 7.500 9 4.300-1.300 7.500-4.500 7.500-9V6z"/><path d="m9 12 2 2 4-4"/>')) }} />
@@ -2242,6 +2247,7 @@ export default function AdminPage() {
           {dataLoaded && nav === 'users' && renderUsersView()}
           {dataLoaded && nav === 'listings' && renderListingsView()}
           {dataLoaded && nav === 'reports' && renderReportsView()}
+          {nav === 'support' && <AdminSupportQueue />}
           {dataLoaded && nav === 'verif' && renderVerificationsView()}
           {dataLoaded && nav === 'market' && renderMarketplaceView()}
           {dataLoaded && nav === 'notif' && renderNotificationsView()}

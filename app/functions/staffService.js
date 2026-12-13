@@ -13,10 +13,11 @@ function createStaffService({ getDb, fieldValue, HttpsError }) {
       const [staff, ticket] = await Promise.all([tx.get(db.doc(`admins/${token.email.toLowerCase()}`)), tx.get(db.doc(`supportTickets/${data.ticketId}`))]);
       const grant = staff.data(), record = ticket.data();
       if (!grant || grant.active === false || grant.enabled === false || !['admin', 'superadmin', 'moderator'].includes((grant.role || 'admin').toLowerCase())) fail('permission-denied', 'Support capability required.');
-      if (!record || record.status !== data.expectedStatus) fail('failed-precondition', 'This ticket changed. Refresh before updating.');
+      const revision = record?.revision || 0;
+      if (!record || record.status !== data.expectedStatus || (data.expectedRevision ?? 0) !== revision) fail('failed-precondition', 'This ticket changed. Close the form and check the latest ticket before updating.');
       const audit = db.collection('supportAudit').doc();
       tx.set(audit, { ticketId: ticket.id, actorId: uid, previousStatus: record.status, status: data.status, note, createdAt: fieldValue.serverTimestamp() });
-      tx.update(ticket.ref, { status: data.status, lastHandlingNote: note, handledBy: uid, updatedAt: fieldValue.serverTimestamp() });
+      tx.update(ticket.ref, { status: data.status, revision: revision + 1, lastHandlingNote: note, handledBy: uid, updatedAt: fieldValue.serverTimestamp() });
       return { status: data.status };
     });
   }

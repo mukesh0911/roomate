@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { initializeApp, getApps } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
-const { getFirestore } = require('firebase-admin/firestore');
+const { getFirestore, Timestamp } = require('firebase-admin/firestore');
 const { getStorage } = require('firebase-admin/storage');
 const { BY_KEY: P, IDS } = require('../data/emulator-universe.cjs');
 
@@ -30,11 +30,39 @@ async function signIn(persona) {
 }
 
 async function callDeletion(idToken, confirmation) {
-  return fetch(`http://127.0.0.1:5001/${PROJECT_ID}/us-central1/requestAccountDeletion`, {
+  return fetch(`http://127.0.0.1:15001/${PROJECT_ID}/us-central1/requestAccountDeletion`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${idToken}` },
     body: JSON.stringify({ data: { confirmation } }),
   });
+}
+
+async function seedDeletionFixture(db, auth, bucket, user) {
+  const peer = P.OWNER_A.uid;
+  await auth.createUser({ uid: user.uid, email: user.email, password: user.password, emailVerified: true });
+  const createdAt = Timestamp.now();
+  const entries = {
+    [`users/${user.uid}`]: { name: 'Disposable fixture', email: user.email, status: 'active' },
+    [`users/${peer}`]: { name: 'Retained peer', status: 'active' },
+    [`privateUserData/${user.uid}`]: { email: user.email },
+    [`userContacts/${user.uid}`]: { email: user.email },
+    [`connections/${IDS.CONNECTION_DELETE}`]: { fromUserId: user.uid, toUserId: peer, status: 'accepted' },
+    [`acceptedPairs/${user.uid}_${peer}`]: { user1: user.uid, user2: peer },
+    [`acceptedPairs/${peer}_${user.uid}`]: { user1: peer, user2: user.uid },
+    [`chatRooms/${IDS.CHAT_DELETE}`]: { participants: [user.uid, peer], unlocked: true, lastMessageAt: createdAt },
+    [`chatRooms/${IDS.CHAT_DELETE}/messages/qa_msg_delete`]: { senderId: user.uid, senderName: 'Disposable fixture', content: 'Delete me', createdAt },
+    'notifications/qa_notif_delete': { userId: user.uid, type: 'system', createdAt },
+    'reports/qa_report_delete': { reporterId: user.uid, targetId: peer, status: 'pending' },
+    'reviews/qa_review_delete': { authorId: user.uid, targetUserId: peer, rating: 4 },
+    [`accountExports/${user.uid}`]: { status: 'complete', generation: 'fixture' },
+  };
+  const batch = db.batch();
+  for (const [path, data] of Object.entries(entries)) batch.set(db.doc(path), data);
+  await batch.commit();
+  await Promise.all([
+    bucket.file(`profiles/${user.uid}/qa-delete-fixture.txt`).save('emulator-only fixture'),
+    bucket.file(`accountExports/${user.uid}/fixture/export_fixture.ndjson.gz`).save('emulator-only export'),
+  ]);
 }
 
 async function main() {
@@ -44,6 +72,7 @@ async function main() {
   const auth = getAuth(app);
   const bucket = getStorage(app).bucket();
   const user = P.DISPOSABLE_USER;
+  await seedDeletionFixture(db, auth, bucket, user);
 
   assert.equal((await db.doc(`users/${user.uid}`).get()).exists, true, 'fixture user must exist');
   assert.equal((await db.doc(`chatRooms/${IDS.CHAT_DELETE}/messages/qa_msg_delete`).get()).exists, true, 'nested message fixture must exist');
@@ -58,19 +87,27 @@ async function main() {
   const response = await callDeletion(idToken, 'DELETE');
   const responseBody = await response.json();
   assert.equal(response.status, 200, JSON.stringify(responseBody));
-  assert.deepEqual(responseBody, { result: { deleted: true } });
+  assert.deepEqual(responseBody, { result: { jobId: user.uid, status: 'queued', deleted: false } });
+
+  const job = db.doc(`accountDeletionJobs/${user.uid}`);
+  const deadline = Date.now() + 90000;
+  let state;
+  do {
+    state = (await job.get()).data();
+    if (state?.status === 'complete') break;
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  } while (Date.now() < deadline);
+  assert.equal(state?.status, 'complete', `deletion worker stopped in phase ${state?.phase}`);
 
   await assert.rejects(() => auth.getUser(user.uid), error => error.code === 'auth/user-not-found');
 
   const directPaths = [
-    `users/${user.uid}`,
     `privateUserData/${user.uid}`,
     `userContacts/${user.uid}`,
+    `accountExports/${user.uid}`,
     `connections/${IDS.CONNECTION_DELETE}`,
     `acceptedPairs/${user.uid}_${P.OWNER_A.uid}`,
     `acceptedPairs/${P.OWNER_A.uid}_${user.uid}`,
-    `chatRooms/${IDS.CHAT_DELETE}`,
-    `chatRooms/${IDS.CHAT_DELETE}/messages/qa_msg_delete`,
     'notifications/qa_notif_delete',
     'reports/qa_report_delete',
     'reviews/qa_review_delete',
@@ -80,13 +117,15 @@ async function main() {
   }
 
   assert.equal((await bucket.file(`profiles/${user.uid}/qa-delete-fixture.txt`).exists())[0], false, 'profile files should be deleted');
-
-  const retry = await callDeletion(idToken, 'DELETE');
-  const retryBody = await retry.json();
-  assert.equal(retry.status, 200, JSON.stringify(retryBody));
-  assert.deepEqual(retryBody, { result: { deleted: true } }, 'lost-response retry should be idempotent');
-
-  console.log(`ACCOUNT_DELETION_OK uid=${user.uid} firestore=${directPaths.length} auth=deleted storage=deleted retry=idempotent`);
+  assert.equal((await bucket.file(`accountExports/${user.uid}/fixture/export_fixture.ndjson.gz`).exists())[0], false, 'export files should be deleted');
+  const account = (await db.doc(`users/${user.uid}`).get()).data();
+  assert.equal(account.status, 'deleted');
+  assert.equal(account.email, undefined);
+  const history = (await db.doc(`chatRooms/${IDS.CHAT_DELETE}/messages/qa_msg_delete`).get()).data();
+  assert.equal(history.content, 'Delete me');
+  assert.equal(history.senderName, 'Deleted member');
+  assert.equal(history.deletedSender, true);
+  console.log(`ACCOUNT_DELETION_OK firestore=${directPaths.length} auth=deleted storage=deleted history=retained_anonymized`);
 }
 
 main().catch(error => {

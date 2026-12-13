@@ -2,6 +2,7 @@ const crypto = require('node:crypto');
 const { projectPlace, isDemoRecord } = require('./discoveryGateway');
 const { resolveUserHousingIntent } = require('./sharedUserIntent');
 const { roomFit, teamUpFit } = require('./sharedCompatibilityV3');
+const { isPgListing, isPgFull } = require('./pgInventory');
 const CITY_ALIAS_CANON = {
   bangalore: 'bengaluru',
   madras: 'chennai',
@@ -23,7 +24,7 @@ const ms = v => v?.toMillis?.() || (v?.seconds ? v.seconds * 1000 : 0);
 const active = u => !!u && (u.status || 'active') === 'active';
 const positive = v => Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0;
 function normalizePlace(p = {}) {
-  const pg = /pg|coliving|hostel/i.test(`${p.flatType || ''} ${p.propertyType || ''}`);
+  const pg = isPgListing(p);
   const anchor = ms(p.lastConfirmedAt) || ms(p.updatedAt) || ms(p.createdAt);
   return {
     cityId: slug(p.city), localityId: slug(p.locality), category: pg ? 'pg' : 'rooms',
@@ -32,7 +33,7 @@ function normalizePlace(p = {}) {
     roomType: p.roomType || '', furnishing: p.furnishing || '', eligibility: p.preferredGender || p.genderPreference || '',
     availableFromDay: /^\d{4}-\d{2}-\d{2}$/.test(p.availableFrom || '') ? p.availableFrom : /^(now|immediate|immediately)$/i.test(p.availableFrom || '') ? '0000-01-01' : '',
     createdAtMs: ms(p.createdAt), confirmedAtMs: anchor,
-    public: p.status === 'active' && !isDemoRecord(p, p.id) && p.isDeleted !== true && p.ownerVerified !== false && (p.publicationVersion !== 2 || !!p.contentApprovedVersion),
+    public: p.status === 'active' && !isPgFull(p) && !isDemoRecord(p, p.id) && p.isDeleted !== true && p.ownerVerified !== false && (p.publicationVersion !== 2 || !!p.contentApprovedVersion),
     sourceRevision: ms(p.updatedAt), schemaVersion: 2,
   };
 }

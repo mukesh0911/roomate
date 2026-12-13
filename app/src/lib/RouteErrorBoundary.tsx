@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { reportRenderError } from './errorMonitoring';
 
 interface RouteErrorBoundaryProps {
   children: ReactNode;
@@ -24,7 +25,8 @@ export class RouteErrorBoundary extends Component<RouteErrorBoundaryProps, Route
   }
 
   componentDidCatch(error: Error, _info: ErrorInfo) {
-    console.error('NestMate could not render this page:', error);
+    reportRenderError(error);
+    if (import.meta.env.DEV) console.error('NestMate could not render this page:', error);
   }
 
   render() {

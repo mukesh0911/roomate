@@ -3,7 +3,11 @@ const {createRequire}=require('node:module'),path=require('node:path'),fs=requir
 const rootRequire=createRequire(path.resolve('package.json'));
 module.exports=async function browserChecks(env,sdk){
  if(!process.env.FIREBASE_AUTH_EMULATOR_HOST||!process.env.GCLOUD_PROJECT.startsWith('demo-'))throw Error('Demo Auth emulator required.');
- const callableServer=spawn(process.execPath,[path.resolve('scripts/test-callable-server.cjs')],{env:process.env,windowsHide:true,stdio:'ignore'});
+ const callableServer=spawn(process.execPath,[path.resolve('scripts/test-callable-server.cjs')],{env:process.env,windowsHide:true,stdio:['ignore','ignore','pipe']});
+ let workerDiagnostics = '';
+ callableServer.stderr.on('data', chunk => {
+  workerDiagnostics = (workerDiagnostics + String(chunk).split('\n').filter(line => line.startsWith('Local job')).join('\n') + '\n').slice(-4000);
+ });
  const stopCallable=()=>{if(callableServer.exitCode===null)callableServer.kill();};
  process.once('exit',stopCallable);
  // Warm the actual SDK callable handlers before seeding fixtures.
@@ -57,8 +61,7 @@ module.exports=async function browserChecks(env,sdk){
   for(let i=0;i<pages.length;i++){
    progress('signing in fixture '+i);
    const page=pages[i];page.on('pageerror',e=>errors.push(e.message));page.on('console',message=>{if(message.type()==='error')consoleErrors.push(message.text().slice(0,1000));});
-   await page.goto('http://127.0.0.1:4186/',{waitUntil:'domcontentloaded'});
-   await page.locator('a:has-text("Sign In"):visible').first().click();
+   await page.goto('http://127.0.0.1:4186/login',{waitUntil:'domcontentloaded'});
    await page.getByLabel('Email',{exact:true}).fill((i===0?'e':'f')+'@workflow.test');
    await page.getByLabel('Password',{exact:true}).fill(password);
    await page.getByRole('button',{name:'Sign in with email',exact:true}).click();
@@ -127,11 +130,19 @@ module.exports=async function browserChecks(env,sdk){
    await card.locator('[data-msg]').click();
    await a.locator('.hn').filter({hasText:'Browser Host'}).waitFor();
    await a.locator('#cin').fill('Browser message from listing consent');
-   await a.evaluate(()=>{window.__draftRefreshObserved=false;const old=document.querySelector('#cin');const observer=new MutationObserver(()=>{if(document.querySelector('#cin')!==old){window.__draftRefreshObserved=true;observer.disconnect();}});observer.observe(document.querySelector('.th2'),{childList:true});});
-   await a.waitForFunction(()=>new URL(location.href).searchParams.has('chat'));
+   await a.waitForURL(url => url.searchParams.has('chat'));
    const roomId=new URL(a.url()).searchParams.get('chat');
-   await env.withSecurityRulesDisabled(async ctx=>{await sdk.updateDoc(sdk.doc(ctx.firestore(),'chatRooms',roomId),{draftRefreshFixture:Date.now()});});
-   await a.waitForFunction(()=>window.__draftRefreshObserved===true);
+   await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore();
+    const room = sdk.doc(db, 'chatRooms', roomId);
+    const batch = sdk.writeBatch(db);
+    const createdAt = sdk.Timestamp.now();
+    const content = 'Incoming message while a draft is open';
+    batch.set(sdk.doc(room, 'messages', 'draft-refresh-fixture'), { senderId: 'f', content, read: false, createdAt });
+    batch.update(room, { lastMessage: content, lastMessageId: 'draft-refresh-fixture', lastMessageAt: createdAt, updatedAt: createdAt });
+    await batch.commit();
+   });
+   await a.locator('.ms').getByText('Incoming message while a draft is open', { exact: false }).first().waitFor();
    if(await a.locator('#cin').inputValue()!=='Browser message from listing consent')throw Error('Realtime hydration discarded the unsent message draft');
    await a.locator('#csd').click();
    await a.locator('.ms .b2:not(.is-pending)').getByText('Browser message from listing consent',{exact:false}).first().waitFor();
@@ -141,6 +152,31 @@ module.exports=async function browserChecks(env,sdk){
    await a.locator('.ms').getByText('Browser message from listing consent',{exact:false}).first().waitFor();
    await b.goto('http://127.0.0.1:4186/messages',{waitUntil:'domcontentloaded'});
    await b.getByText('Browser message from listing consent',{exact:false}).first().waitFor();
+  });
+  await step('Message notification opens the correct thread and pages earlier messages', async () => {
+   const chat = new URL(a.url()).searchParams.get('chat');
+   await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore(), batch = sdk.writeBatch(db);
+    for (let index = 0; index < 55; index++) {
+     batch.set(sdk.doc(db, 'chatRooms', chat, 'messages', 'history-' + index), {
+      senderId: 'f', content: 'Earlier fixture message ' + index, createdAt: sdk.Timestamp.fromMillis(1700000000000 + index),
+     });
+    }
+    batch.set(sdk.doc(db, 'notifications', 'history-notification'), {
+     userId: 'e', actorId: 'f', type: 'message', roomId: chat, title: 'Open the history fixture', read: false, createdAt: sdk.Timestamp.now(),
+    });
+    await batch.commit();
+   });
+   await a.goto('http://127.0.0.1:4186/notifications', { waitUntil: 'domcontentloaded' });
+   await a.locator('.nt').filter({ hasText: 'Open the history fixture' }).click();
+   await a.waitForURL(url => url.searchParams.get('chat') === chat);
+   await a.locator('[data-inbox-box="chats"][aria-pressed="true"]').waitFor();
+   await a.getByRole('button', { name: 'Load earlier messages' }).click();
+   await a.locator('.ms').getByText('Earlier fixture message 0', { exact: true }).waitFor();
+   const loaded = await a.locator('.ms .b2').evaluateAll(nodes => nodes.map(node =>
+    [...node.childNodes].filter(child => child.nodeType === Node.TEXT_NODE).map(child => child.textContent).join('').trim()
+   ).filter(text => text.startsWith('Earlier fixture message ')));
+   if (loaded.length !== 55 || new Set(loaded).size !== 55) throw Error('History contains a duplicate or gap');
   });
   await step('Apply is independent; owner receives the actual questionnaire response',async()=>{
    await a.goto('http://127.0.0.1:4186/explore?room=f-browser-place',{waitUntil:'domcontentloaded'});
@@ -154,6 +190,37 @@ module.exports=async function browserChecks(env,sdk){
    try{await b.locator('#tst').getByText(/shortlisted|Application updated/i).waitFor();}catch(error){
     const state=await b.evaluate(()=>({clicks:window.__workflowClicks,map:window.APC_MAP,toast:document.getElementById('tst')?.textContent}));throw Error(error.message+' Fixture diagnostics: '+JSON.stringify({...state,consoleErrors}));
    }
+  });
+  await step('A PG applicant can apply and the host can record a move-in and move-out', async () => {
+   const id = 'f-browser-pg';
+   await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore();
+    await sdk.updateDoc(sdk.doc(db, 'users', 'f'), { isVerified: true });
+    await sdk.setDoc(sdk.doc(db, 'listings', id), {
+     title: 'Managed browser PG', description: 'A managed accommodation for the browser fixture.',
+     ownerId: 'f', status: 'active', flatType: 'PG / Coliving', roomType: 'PG / Coliving', publicationVersion: 2,
+     ownerVerified: true, contentApprovedVersion: 'browser-fixture', bedCapacity: 1, monthlyRent: 10000,
+     priceUnit: 'bed', city: 'Pune', locality: 'Baner', createdAt: sdk.Timestamp.now(),
+    });
+   });
+   await a.goto('http://127.0.0.1:4186/explore?room=' + id, { waitUntil: 'domcontentloaded' });
+   await a.getByText('1 bed available', { exact: true }).waitFor();
+   await a.getByRole('button', { name: 'Apply for a bed', exact: true }).filter({ visible: true }).first().click();
+   await a.getByRole('button', { name: 'Submit Application', exact: true }).click();
+   await a.getByText('Application submitted', { exact: true }).waitFor();
+   await b.goto('http://127.0.0.1:4186/listings', { waitUntil: 'domcontentloaded' });
+   await b.locator('[data-la="apl"]').filter({ visible: true }).first().waitFor();
+   await b.locator('article[data-listing-id="f-browser-pg"] [data-la="apl"]').filter({ visible: true }).first().click();
+   await b.locator('[data-app-select]').filter({ visible: true }).first().click();
+   await b.getByRole('button', { name: 'Record move-in', exact: true }).filter({ visible: true }).first().click();
+   await b.locator('#cfo').getByRole('button', { name: 'Record move-in', exact: true }).click();
+   await b.getByText('Move-in recorded.', { exact: true }).waitFor();
+   await b.getByRole('button', { name: 'Record move-out', exact: true }).filter({ visible: true }).first().click();
+   await b.locator('#cfo').getByRole('button', { name: 'Record move-out', exact: true }).click();
+   await b.getByText('Move-out recorded.', { exact: true }).waitFor();
+   await env.withSecurityRulesDisabled(async ctx => {
+    await sdk.deleteDoc(sdk.doc(ctx.firestore(), 'listings', id));
+   });
   });
   await step('Detail navigation preserves query state through browser Back and reload',async()=>{
    await a.goto('http://127.0.0.1:4186/explore?tab=rooms&q=Baner&max=20000',{waitUntil:'domcontentloaded'});
@@ -207,10 +274,44 @@ module.exports=async function browserChecks(env,sdk){
    await a.locator('[data-sw="broadcasts"][aria-checked="false"]:not([disabled])').waitFor();
    await a.reload({waitUntil:'domcontentloaded'});
    await a.locator('[data-sw="broadcasts"][aria-checked="false"]').waitFor();
+   const emailMessages = a.getByRole('switch', { name: 'Messages email alerts' });
+   await emailMessages.click();
+   await a.locator('[data-sw="email-message"][aria-checked="false"]:not([disabled])').waitFor();
+   await a.reload({ waitUntil: 'domcontentloaded' });
+   await a.getByRole('switch', { name: 'Messages email alerts', checked: false }).waitFor();
    await env.withSecurityRulesDisabled(async ctx=>{
     const own=await sdk.getDoc(sdk.doc(ctx.firestore(),'users','e'));
     if(own.data().notificationPreferences?.broadcasts!==false)throw Error('Announcement preference was not saved');
+    if(own.data().notificationPreferences?.emailCategories?.message!==false)throw Error('Message email preference was not saved');
    });
+  });
+  await step('Discarding a profile photo draft does not upload or publish the file', async () => {
+   await a.goto('http://127.0.0.1:4186/profile?section=edit', { waitUntil: 'domcontentloaded' });
+   let initialAvatar;
+   await env.withSecurityRulesDisabled(async ctx => {
+    initialAvatar = (await sdk.getDocFromServer(sdk.doc(ctx.firestore(), 'users', 'e'))).data().avatar;
+   });
+   let storageWrites = 0;
+   const track = request => {
+    if (request.url().includes(':19180/') && ['POST', 'PUT'].includes(request.method())) storageWrites++;
+   };
+   a.on('request', track);
+   try {
+    await a.locator('#efile').setInputFiles({
+     name: 'draft-photo.png', mimeType: 'image/png',
+     buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+kv1sAAAAASUVORK5CYII=', 'base64'),
+    });
+    await a.locator('img[src^="blob:"]').waitFor();
+    await a.getByRole('button', { name: 'Discard', exact: true }).click();
+    await a.locator('img[src^="blob:"]').waitFor({ state: 'detached' });
+    let storedAvatar;
+    await env.withSecurityRulesDisabled(async ctx => {
+     storedAvatar = (await sdk.getDocFromServer(sdk.doc(ctx.firestore(), 'users', 'e'))).data().avatar;
+    });
+    if (storedAvatar !== initialAvatar || storageWrites !== 0) throw Error('Discarded photo was uploaded or published');
+   } finally {
+    a.off('request', track);
+   }
   });
   await step('Help route stores a real support ticket and denies peer reads',async()=>{
    await a.goto('http://127.0.0.1:4186/help',{waitUntil:'domcontentloaded'});
@@ -229,6 +330,19 @@ module.exports=async function browserChecks(env,sdk){
    try { await sdk.getDoc(sdk.doc(env.authenticatedContext('f').firestore(),'supportTickets',id)); }
    catch(error) { if(error.code==='permission-denied')denied=true;else throw error; }
    if(!denied)throw Error('Peer could read a private support request');
+   await env.withSecurityRulesDisabled(async ctx => {
+    await sdk.setDoc(sdk.doc(ctx.firestore(), 'admins', 'f@workflow.test'), { role: 'moderator', active: true });
+   });
+   await b.goto('http://127.0.0.1:4186/admin', { waitUntil: 'domcontentloaded' });
+   await b.getByRole('button', { name: 'Support tickets', exact: true }).click();
+   const ticket = b.locator('article').filter({ hasText: id });
+   await ticket.getByRole('button', { name: 'Update ticket' }).click();
+   await ticket.getByLabel('New status').selectOption('resolved');
+   await ticket.getByLabel('Internal handling note').fill('Verified account access with the member.');
+   await ticket.getByRole('button', { name: 'Save ticket' }).click();
+   await ticket.waitFor({ state: 'hidden' });
+   await b.getByLabel('Ticket status').selectOption('resolved');
+   await ticket.getByText('Previous note — Verified account access with the member.').waitFor();
    await a.reload({waitUntil:'domcontentloaded'});
    await a.getByRole('heading',{name:'Help, safety & platform guide',exact:true}).waitFor();
   });
@@ -266,6 +380,51 @@ module.exports=async function browserChecks(env,sdk){
    results.push({name:'Actual detail layout at '+width,status:overflow||clippedFactor?'FAIL':'PASS'});
    await a.screenshot({path:'docs/workflow-correction/browser-detail-'+width+'.png',fullPage:true});
   }
+  await step('Newsletter opt-in persists and can be withdrawn with the keyboard', async () => {
+   await a.goto('http://127.0.0.1:4186/newsletter', { waitUntil: 'domcontentloaded' });
+   const subscribe = a.getByRole('button', { name: 'Subscribe', exact: true });
+   await subscribe.focus();
+   await a.keyboard.press('Enter');
+   await a.getByText('You are subscribed.', { exact: true }).waitFor();
+   await a.reload({ waitUntil: 'domcontentloaded' });
+   await a.getByRole('button', { name: 'Unsubscribe', exact: true }).click();
+   await a.getByText('You are unsubscribed.', { exact: true }).waitFor();
+  });
+  await step('Account deletion confirmation queues cleanup and preserves anonymized peer history', async () => {
+   await a.goto('http://127.0.0.1:4186/account/delete', { waitUntil: 'domcontentloaded' });
+   const confirm = a.getByRole('button', { name: 'Permanently delete account' });
+   await confirm.waitFor();
+   if (!await confirm.isDisabled()) throw Error('Delete is enabled without the confirmation phrase');
+   await a.getByLabel('Type DELETE to confirm').fill('DELETE');
+   await confirm.click();
+   await a.getByRole('status').filter({ hasText: 'Your deletion request was submitted' }).waitFor();
+   const deadline = Date.now() + 90000;
+   let lastState;
+   let completed = false;
+   while (Date.now() < deadline) {
+    await env.withSecurityRulesDisabled(async ctx => {
+     const db = ctx.firestore();
+     const job = await sdk.getDocFromServer(sdk.doc(db, 'accountDeletionJobs', 'e'));
+     lastState = job.data();
+     if (lastState?.status !== 'complete') return;
+     const user = await sdk.getDoc(sdk.doc(db, 'users', 'e'));
+     if (user.data()?.status !== 'deleted') throw Error('Deletion barrier was not finalized');
+     const history = await sdk.getDocs(sdk.collection(db, 'chatRooms', 'e___f', 'messages'));
+     const retained = history.docs.find(message => message.data().content === 'Browser message from listing consent');
+     if (retained?.data().senderName !== 'Deleted member') throw Error('Shared message was removed or retained its original identity');
+     completed = true;
+    });
+    if (completed) {
+     await b.goto('http://127.0.0.1:4186/messages?chat=e___f', { waitUntil: 'domcontentloaded' });
+     await b.locator('.hn').filter({ hasText: 'Deleted member' }).waitFor();
+     await b.locator('.ms').getByText('Browser message from listing consent', { exact: false }).first().waitFor();
+     await b.locator('[data-inbox-box="closed"][aria-pressed="true"]').waitFor();
+     return;
+    }
+    await new Promise(resolve => setTimeout(resolve, 1000));
+   }
+   throw Error('Deletion job did not complete (' + (lastState?.status || 'missing') + ', ' + (lastState?.phase || 'unknown phase') + '). ' + workerDiagnostics.trim());
+  });
  }catch(error){if(!results.some(r=>r.status==='FAIL'))results.push({name:'Browser setup or flow',status:'FAIL',error:error.message});
   if(browser)for(const [index,context] of browser.contexts().entries())for(const page of context.pages())await page.screenshot({path:'docs/workflow-correction/browser-failure-'+index+'.png',timeout:10000}).catch(()=>{});
  }

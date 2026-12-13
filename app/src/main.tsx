@@ -5,7 +5,9 @@ import './index.css';
 // Firebase initializes on import — no provider wrapper needed
 import '@/lib/firebase';
 import App from './App.tsx';
+import { initializeErrorMonitoring } from '@/lib/errorMonitoring';
 
+void initializeErrorMonitoring().catch(() => console.warn('Browser error reporting could not start.'));
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>

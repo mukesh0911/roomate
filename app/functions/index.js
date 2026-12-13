@@ -17,7 +17,7 @@ const CALLABLE_SECURITY={enforceAppCheck:process.env.NESTMATE_ENFORCE_APP_CHECK=
 
 // Founder D17 decision: retain shared history and remove account identity.
 // Coverage and deployment review remain prerequisites for availability.
-const ACCOUNT_DELETION_AVAILABLE = false;
+const ACCOUNT_DELETION_AVAILABLE = process.env.NESTMATE_ACCOUNT_DELETION_ENABLED === 'true';
 const deletionService = createAccountDeletionService({
   available: ACCOUNT_DELETION_AVAILABLE,
   getDb: getFirestore, getAuth, getBucket: () => getStorage().bucket(),
@@ -27,7 +27,7 @@ exports.requestAccountDeletion = onCall({...CALLABLE_SECURITY, region: 'us-centr
 exports.processAccountDeletionJob = onDocumentCreated({
   document: 'accountDeletionJobs/{uid}', region: 'us-central1',
   timeoutSeconds: 540, retry: true,
-}, event => deletionService.processJob(event.params.uid));
+}, observed('account_deletion_worker', event => deletionService.processJob(event.params.uid)));
 
 // Privacy Phase 5.2 prototype: the function reads private accounts with the
 // Admin SDK and releases only a reviewed score band plus fixed reason codes.
@@ -118,9 +118,9 @@ const { onSchedule } = require('firebase-functions/v2/scheduler');
 const accountJobs = createAccountJobs({ getDb: getFirestore, getBucket: () => getStorage().bucket(), HttpsError, fieldValue: FieldValue, documentId: FieldPath.documentId() });
 exports.requestAccountExport = onCall({...CALLABLE_SECURITY, region: 'us-central1' }, accountJobs.exportRequest);
 exports.queueBroadcast = onCall({...CALLABLE_SECURITY, region: 'us-central1' }, accountJobs.broadcastRequest);
-exports.processAccountExport = onDocumentWritten({document:'accountExports/{uid}',region:'us-central1',timeoutSeconds:540,retry:true}, event => event.data?.after?.data()?.status === 'queued' ? accountJobs.runExport(event.params.uid) : null);
-exports.deliverBroadcast = onDocumentWritten({document:'broadcasts/{id}',region:'us-central1',timeoutSeconds:540,retry:true}, event => event.data?.after?.data()?.status === 'queued' ? accountJobs.runBroadcast(event.params.id) : null);
-exports.cleanupAccountExports = onSchedule({schedule:'every 24 hours',region:'us-central1',timeoutSeconds:540}, accountJobs.cleanupExports);
+exports.processAccountExport = onDocumentWritten({document:'accountExports/{uid}',region:'us-central1',timeoutSeconds:540,retry:true}, event => event.data?.after?.data()?.status === 'queued' ? observed('account_export_worker', () => accountJobs.runExport(event.params.uid))() : null);
+exports.deliverBroadcast = onDocumentWritten({document:'broadcasts/{id}',region:'us-central1',timeoutSeconds:540,retry:true}, event => event.data?.after?.data()?.status === 'queued' ? observed('broadcast_worker', () => accountJobs.runBroadcast(event.params.id))() : null);
+exports.cleanupAccountExports = onSchedule({schedule:'every 24 hours',region:'us-central1',timeoutSeconds:540}, observed('account_export_cleanup', accountJobs.cleanupExports));
 
 const preferenceService = require('./preferenceService').createPreferenceService({getDb:getFirestore,fieldValue:FieldValue,HttpsError});
 exports.updatePreferencesV2 = onCall({...CALLABLE_SECURITY,region:'us-central1'},observed('preferences_update',preferenceService.update));
@@ -130,6 +130,8 @@ exports.reviewPublisherIdentityV2 = onCall({...CALLABLE_SECURITY,region:'us-cent
 exports.propagatePublisherIdentity = onDocumentWritten({document:'identityReviewJobs/{uid}',region:'us-central1',retry:true},event=>identityService.process(event.params.uid));
 const abuseService = require('./abuseService').createAbuseService({getDb:getFirestore,HttpsError,fieldValue:FieldValue});
 exports.submitSupportTicketV2 = onCall({...CALLABLE_SECURITY,region:'us-central1'},observed('support_submit',abuseService.support));
+const newsletterService = require('./newsletterService').createNewsletterService({ getDb: getFirestore, fieldValue: FieldValue, HttpsError });
+exports.manageNewsletterSubscription = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, observed('newsletter_subscription', newsletterService.manage));
 
 const emailNotificationService = require('./emailNotificationService').createEmailNotificationService({
   getDb: getFirestore,
@@ -137,6 +139,11 @@ const emailNotificationService = require('./emailNotificationService').createEma
   fieldValue: FieldValue,
 });
 exports.deliverNotificationEmail = onDocumentCreated(
-  { document: 'notifications/{id}', region: 'us-central1', retry: true },
-  event => emailNotificationService.deliver(event.params.id, event.data?.data?.())
+  { document: 'notifications/{id}', region: 'us-central1', retry: true,
+    secrets: [
+      ...(process.env.NESTMATE_RESEND_ENABLED === 'true' ? ['RESEND_API_KEY'] : []),
+      ...(process.env.NESTMATE_EMAIL_WEBHOOK_SECRET_ENABLED === 'true' ? ['NESTMATE_EMAIL_WEBHOOK_SECRET'] : []),
+    ],
+  },
+  observed('notification_email_worker', event => emailNotificationService.deliver(event.params.id, event.data?.data?.()))
 );

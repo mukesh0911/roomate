@@ -34,10 +34,13 @@ jobs:
         run: |
           npm --prefix app/functions run check
           node --test app/functions/*.node-test.cjs
-      - name: Run Firestore rules emulator tests
-        run: npm run test:rules
-      - name: Run Storage rules emulator tests
-        run: npm run test:storage-rules
+      - name: Run Firestore and Storage security suites
+        env:
+          RUN_RULES_TESTS: '1'
+          RUN_STORAGE_RULES_TESTS: '1'
+          RUN_SECURITY_ATTACK_TESTS: '1'
+          RUN_PRODUCTION_READINESS_RULES: '1'
+        run: npx --yes firebase-tools@15.15.0 emulators:exec --config app/firebase.e2e.json --only firestore,storage --project demo-nestmate "npm --prefix app test -- firestore.rules.test.ts storage.rules.test.ts security.attacks.test.ts productionReadiness.security.test.ts --maxWorkers=1"
       - name: Build current application
         run: npm --prefix app run build
       - name: Install isolated workflow test tools

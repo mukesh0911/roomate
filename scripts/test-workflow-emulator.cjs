@@ -97,6 +97,43 @@ async function main(){
    await env.withSecurityRulesDisabled(async ctx=>{await sdk.deleteDoc(sdk.doc(ctx.firestore(),'listings',listing.id));});
   });
   let request,room,app,app2;
+  await check('PG review, independent selection, concurrent last-bed allocation and release', async () => {
+   as('h');
+   const listing = await backend.createNewListingBackend({
+    title: 'Managed PG test listing', desc: 'A managed bed with a desk and shared kitchen.', city: 'Pune', loc: 'Baner',
+    rent: 9000, dep: 0, type: 'PG / Coliving', bedCapacity: 1, furn: 'Fully furnished',
+    av: 'Now', isLiveInRoom: false, gd: 'Any', ph: [{ url: 'https://example.test/pg.jpg' }],
+   }, globalThis.__workflow.actor);
+   const listingId = listing.id;
+   const manage = (action, applicationId, uid = 'h') => listingSvc.manage({ auth: { uid }, data: { action, applicationId, listingId } });
+   await expect.rejects(gateway.read({ data: { action: 'place', id: listingId } }));
+   await listingSvc.review({
+    auth: makeActor('administrator'),
+    data: { listingId, version: listing.revisionVersion, approve: true, note: 'PG fixture approved' },
+   });
+   const read = () => gateway.read({ data: { action: 'place', id: listingId } });
+   expect.equal((await read()).record.availableBeds, 1);
+   const ids = [];
+   for (const uid of ['d', 'g']) {
+    await adminDb.doc('users/' + uid).update({ bio: 'Looking for a managed room near Baner.' });
+    const application = await appSvc.submitRoomApplication({ auth: { uid }, data: { listingId } });
+    ids.push(application.applicationId);
+    await appSvc.decideRoomApplication({ auth: { uid: 'h' }, data: { applicationId: application.applicationId, nextStatus: 'selected' } });
+   }
+   expect.equal((await read()).record.availableBeds, 1);
+   await assertFails(sdk.updateDoc(sdk.doc(dbs.h, 'listings', listingId), { pgOccupants: ['g'] }));
+   await assertFails(sdk.updateDoc(sdk.doc(dbs.h, 'listings', listingId), { bedCapacity: 500 }));
+   await expect.rejects(manage('allocateBed', ids[0], 'd'), { code: 'permission-denied' });
+   const outcomes = await Promise.allSettled(ids.map(id => manage('allocateBed', id)));
+   expect.equal(outcomes.filter(result => result.status === 'fulfilled').length, 1);
+   expect.equal(outcomes.find(result => result.status === 'rejected').reason.code, 'failed-precondition');
+   const winner = ids[outcomes.findIndex(result => result.status === 'fulfilled')];
+   expect.equal((await manage('allocateBed', winner)).occupied, 1);
+   await expect.rejects(read());
+   expect.equal((await manage('releaseBed', winner)).occupied, 0);
+   expect.equal((await read()).record.availableBeds, 1);
+   await adminDb.doc('listings/' + listingId).delete();
+  });
   await check('New connect, duplicate reuse and exactly one quota charge',async()=>{
    as('a');request=await backend.sendConnectionRequestBackend('b');expect.equal(await backend.sendConnectionRequestBackend('b'),request);
    expect.equal((await adminDb.doc('requestAllowances/a/months/'+currentPeriod()).get()).data()?.used,1);

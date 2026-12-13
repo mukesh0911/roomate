@@ -108,6 +108,7 @@ function safeMatchSummary(applicantData, place, ownerData) {
 }
 
 const VALID_DECISION_STATUSES = new Set(['shortlisted', 'selected', 'rejected', 'withdrawn', 'declined_by_applicant']);
+const { isPgFull } = require('./pgInventory');
 
 function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
   const fail = (code, message) => {
@@ -186,6 +187,7 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
 
       if (
         place.status !== 'active' ||
+        isPgFull(place) ||
         place.isDeleted === true ||
         !applicantSnap.exists ||
         !ownerSnap.exists ||

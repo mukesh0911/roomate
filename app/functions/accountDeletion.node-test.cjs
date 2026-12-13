@@ -21,6 +21,23 @@ test('private asset cleanup never includes retained shared chat prefixes',()=>{
  assert.equal(prefixes.some(prefix=>prefix.startsWith('chats/')),false);
 });
 
+test('retained application cards and generated status messages remove the deleted identity', () => {
+ const fields = { delete: () => null };
+ const card = messageIdentityUpdate({ senderId: 'member', kind: 'application_card', payload: {
+  applicantId: 'member', applicantName: 'Old name', applicantAvatar: 'old-photo', applicantBudget: 12000,
+  note: 'Still available next week', answers: { Availability: 'Next week' },
+ } }, 'member', fields);
+ assert.equal(card.payload.applicantName, 'Deleted member');
+ assert.equal(card.payload.applicantAvatar, '');
+ assert.equal(card.payload.applicantBudget, undefined);
+ assert.equal(card.payload.note, 'Still available next week');
+ assert.deepEqual(card.payload.answers, { Availability: 'Next week' });
+ const event = messageIdentityUpdate({ senderId: 'system', kind: 'system_event', applicationId: 'app',
+  content: 'Host selected Old name', payload: { event: 'selected', actorName: 'Old name' },
+ }, 'member', fields);
+ assert.deepEqual(event, { content: 'Application selected', payload: { event: 'selected', text: 'Application selected' } });
+});
+
 test('malformed account IDs are rejected before any privileged database access',async()=>{
  let touched=false;
  const worker=createDeletionWorker({db:{collection(){touched=true;throw Error('Unexpected database access')}}});

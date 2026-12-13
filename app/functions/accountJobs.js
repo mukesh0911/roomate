@@ -80,7 +80,11 @@ function createAccountJobs({getDb,getBucket,HttpsError,fieldValue,documentId,now
  }
  async function* pages(query){let cursor;for(;;){let q=query.orderBy(documentId).limit(200);if(cursor)q=q.startAfter(cursor);const page=await q.get();for(const row of page.docs)yield row;if(page.size<200)return;cursor=page.docs.at(-1);}}
  function safeRecord(collection,data){
-  const fields=collection==='applications'?['listingId','ownerId','applicantId','status','screeningAnswers','answers','questionSnapshot','listingVersion','createdAt','updatedAt']:collection==='reports'?['reporterId','reportedBy','targetId','targetType','reason','details','status','createdAt','updatedAt']:collection==='connections'?['fromUserId','toUserId','listingId','status','createdAt','updatedAt']:null;
+  if (collection === 'listings' && Array.isArray(data.pgOccupants)) {
+   const { pgOccupants, ...listing } = data;
+   return { ...listing, occupiedBeds: pgOccupants.length };
+  }
+  const fields=collection==='applications'?['listingId','ownerId','applicantId','status','screeningAnswers','answers','questionSnapshot','listingVersion','createdAt','updatedAt']:collection==='reports'?['reporterId','reportedBy','targetId','targetType','reason','details','status','createdAt','updatedAt']:collection==='connections'?['fromUserId','toUserId','listingId','status','createdAt','updatedAt']:collection==='supportTickets'?['userId','topic','message','status','createdAt','updatedAt']:null;
   return fields?Object.fromEntries(fields.filter(key=>data[key]!==undefined).map(key=>[key,data[key]])):data;
  }
  async function runExport(uid){
@@ -90,7 +94,7 @@ function createAccountJobs({getDb,getBucket,HttpsError,fieldValue,documentId,now
   const line=value=>Buffer.from(JSON.stringify(value,(_key,v)=>v&&typeof v.toDate==='function'?v.toDate().toISOString():v)+'\n');
   async function* content(){
    yield line({type:'manifest',schemaVersion:1,generatedAt:new Date(now()).toISOString(),owner:uid,format:'NDJSON',scope:'Account records, owned listings, shared applications/connections and conversation history. Files are referenced, not embedded. Records are read over time, not an atomic snapshot.'});
-   for(const collection of ['users','privateUserData','userContacts','publicProfiles','verifications','ownerVerifications']){const row=await db.doc(collection+'/'+uid).get();if(row.exists){records++;yield line({type:'record',path:row.ref.path,data:row.data()});}}
+   for(const collection of ['users','privateUserData','userContacts','publicProfiles','verifications','ownerVerifications','newsletterSubscriptions']){const row=await db.doc(collection+'/'+uid).get();if(row.exists){records++;yield line({type:'record',path:row.ref.path,data:row.data()});}}
    const seen=new Set();for(const [collection,field] of EXPORT_QUERIES)for await(const row of pages(db.collection(collection).where(field,'==',uid))){if(seen.has(row.ref.path))continue;seen.add(row.ref.path);records++;yield line({type:'record',path:row.ref.path,data:safeRecord(collection,row.data())});}
    for await(const room of pages(db.collection('chatRooms').where('participants','array-contains',uid))){
     const data=room.data();yield line({type:'conversation',id:room.id,participants:data.participants,listingContexts:data.listingContexts||[]});records++;
@@ -110,7 +114,7 @@ function createAccountJobs({getDb,getBucket,HttpsError,fieldValue,documentId,now
    const state=await db.runTransaction(async tx=>{const current=await tx.get(row.ref),data=current.data();if(!data||data.status==='expired'||data.leaseUntil>now()||data.expiresAt?.toMillis()>now()||!validId(row.id)||!generationId(data.generation))return null;const leaseId=randomUUID();tx.update(row.ref,{status:'cleaning',leaseId,leaseUntil:now()+600000});return{...data,leaseId};}).catch(()=>null);
    if(!state)continue;
    try{if(generationId(state.previousGeneration))await getBucket().deleteFiles({prefix:'accountExports/'+row.id+'/'+state.previousGeneration+'/'});await getBucket().deleteFiles({prefix:'accountExports/'+row.id+'/'+state.generation+'/'});await db.runTransaction(async tx=>{const current=await tx.get(row.ref);if(current.data()?.leaseId===state.leaseId)tx.update(row.ref,{status:'expired',leaseUntil:0,updatedAt:fieldValue.serverTimestamp()});});}
-   catch(error){failedCount++;await failed(row.ref,state.leaseId).catch(()=>{});console.error('cleanupExports item failed',{uid:row.id,code:error?.code||'unknown'});}
+   catch(error){failedCount++;await failed(row.ref,state.leaseId).catch(()=>{});console.error('cleanupExports item failed',{code:error?.code||'unknown'});}
   }
   if(failedCount>0)throw Error(`cleanupExports encountered ${failedCount} failure(s)`);
  }

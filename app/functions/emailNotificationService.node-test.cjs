@@ -72,16 +72,18 @@ describe('emailNotificationService', () => {
       fieldValue: { serverTimestamp: () => 'ts' },
       logger: {},
       fetchImpl: async (url, opts) => {
-        requests.push({ url, body: JSON.parse(opts.body) });
+        requests.push({ url, headers: opts.headers, body: JSON.parse(opts.body) });
         return { ok: true, status: 200 };
       },
       env: { NESTMATE_EMAIL_WEBHOOK_URL: 'https://relay.example.test/send' },
+      getAuth: () => ({ getUser: async () => ({ email: 'riya@example.com', emailVerified: true }) }),
     });
     const res = await svc.deliver('n2', { type: 'message', userId: 'u1', title: 'New message', description: 'Hello there', roomId: 'r1' });
     assert.equal(res.outcome, 'sent');
     assert.equal(res.provider, 'webhook');
     assert.equal(requests.length, 1);
     assert.equal(requests[0].body.to, 'riya@example.com');
+    assert.match(requests[0].headers['Idempotency-Key'], /^nestmate-[a-f0-9]{64}$/);
     assert.equal(db.writtenLogs.length, 1);
   });
 
@@ -113,5 +115,20 @@ describe('emailNotificationService', () => {
     const res = await svc.deliver('n4', { type: 'connect', userId: 'u1', title: 'Request', description: 'Connect' });
     assert.equal(res.outcome, 'skipped_duplicate');
     assert.equal(called, false);
+  });
+
+  it('suppresses an opted-out category and requires a verified recipient', async () => {
+    const db = makeDb({ user: { notificationPreferences: { emailAlerts: true, emailCategories: { message: false } } } });
+    let authLookups = 0;
+    const svc = createEmailNotificationService({
+      getDb: () => db,
+      getAuth: () => ({ getUser: async () => { authLookups++; return { email: 'member@example.com', emailVerified: false }; } }),
+      fieldValue: { serverTimestamp: () => 'ts' },
+      env: { RESEND_API_KEY: 're_test_key' },
+    });
+    assert.equal((await svc.deliver('n5', { type: 'message', userId: 'u1' })).outcome, 'skipped_opted_out');
+    assert.equal(authLookups, 0);
+    assert.equal((await svc.deliver('n6', { type: 'connect', userId: 'u1' })).outcome, 'skipped_no_email');
+    assert.equal(authLookups, 1);
   });
 });

@@ -284,6 +284,7 @@ export default function LandingFooter({ onListSpace }: LandingFooterProps) {
             <Link to="/terms" className="hover:text-[#FF5A36] transition-colors">
               Terms of Service
             </Link>
+            <Link to="/newsletter" className="hover:text-[#FF5A36] transition-colors">Newsletter</Link>
           </div>
 
           <div className="flex items-center gap-1 text-slate-500">

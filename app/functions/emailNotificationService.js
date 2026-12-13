@@ -1,4 +1,5 @@
 const EMAIL_TRIGGER_TYPES = new Set(['message', 'connect', 'application', 'listing', 'verification']);
+const { createHash } = require('node:crypto');
 
 const escapeHtml = (value) => String(value || '')
   .replace(/&/g, '&amp;')
@@ -14,15 +15,17 @@ function buildNotificationEmail(notification, appUrl) {
   const type = String(notification?.type || 'info');
   const title = String(notification?.title || 'Activity update on NestMate').trim();
   const description = String(notification?.description || '').trim();
-  const actionPath = typeof notification?.actionUrl === 'string' && notification.actionUrl.startsWith('/')
+  const actionPath = typeof notification?.actionUrl === 'string' && /^\/(?![/\\])/.test(notification.actionUrl)
     ? notification.actionUrl
     : (type === 'message'
       ? (notification?.roomId ? `/messages?chat=${encodeURIComponent(notification.roomId)}` : '/messages')
       : type === 'connect'
         ? '/connections?requests=1'
-        : type === 'application'
-          ? '/listings'
-          : '/notifications');
+        : type === 'application' && notification?.roomId
+          ? `/messages?chat=${encodeURIComponent(notification.roomId)}`
+          : type === 'verification' ? '/profile?section=verify'
+            : type === 'listing' ? '/listings'
+              : '/notifications');
   const actionUrl = `${baseUrl}${actionPath}`;
   const subject = title.startsWith('NestMate') ? title : `NestMate: ${title}`;
   const text = `${title}\n\n${description ? description + '\n\n' : ''}Open in NestMate: ${actionUrl}`;
@@ -54,23 +57,18 @@ function createEmailNotificationService({
     );
   }
 
-  async function resolveRecipientEmail(db, userId, userDoc) {
-    const privateSnap = await db.doc(`privateUserData/${userId}`).get().catch(() => null);
-    const privateEmail = privateSnap?.exists ? privateSnap.data()?.email : '';
-    if (isValidEmail(privateEmail)) return privateEmail.trim();
-    if (isValidEmail(userDoc?.email)) return userDoc.email.trim();
-    if (typeof getAuth === 'function') {
-      try {
-        const authUser = await getAuth().getUser(userId);
-        if (isValidEmail(authUser?.email)) return authUser.email.trim();
-      } catch {
-        // Ignore auth lookup miss
-      }
+  async function resolveRecipientEmail(userId) {
+    try {
+      const user = await getAuth().getUser(userId);
+      return user.emailVerified && !user.disabled && isValidEmail(user.email) ? user.email.trim() : '';
+    } catch (error) {
+      if (error.code === 'auth/user-not-found') return '';
+      throw error;
     }
-    return '';
   }
 
-  async function dispatchViaProvider(db, to, payload) {
+  async function dispatchViaProvider(db, notificationId, userId, to, payload) {
+    const deliveryKey = 'nestmate-' + createHash('sha256').update(notificationId).digest('hex');
     if (env.RESEND_API_KEY) {
       const from = env.NESTMATE_EMAIL_FROM || 'NestMate <notifications@nestmate.app>';
       const res = await fetchImpl('https://api.resend.com/emails', {
@@ -78,7 +76,9 @@ function createEmailNotificationService({
         headers: {
           Authorization: `Bearer ${env.RESEND_API_KEY}`,
           'Content-Type': 'application/json',
+          'Idempotency-Key': deliveryKey,
         },
+        signal: AbortSignal.timeout(15000),
         body: JSON.stringify({
           from,
           to: [to],
@@ -87,21 +87,19 @@ function createEmailNotificationService({
           html: payload.html,
         }),
       });
-      if (!res.ok) {
-        const detail = await res.text().catch(() => '');
-        throw new Error(`Resend delivery failed (${res.status}): ${detail.slice(0, 200)}`);
-      }
+      if (!res.ok) throw new Error(`Resend delivery failed (${res.status})`);
       return 'resend';
     }
 
     if (env.NESTMATE_EMAIL_WEBHOOK_URL) {
-      const headers = { 'Content-Type': 'application/json' };
+      const headers = { 'Content-Type': 'application/json', 'Idempotency-Key': deliveryKey };
       if (env.NESTMATE_EMAIL_WEBHOOK_SECRET) {
         headers.Authorization = `Bearer ${env.NESTMATE_EMAIL_WEBHOOK_SECRET}`;
       }
       const res = await fetchImpl(env.NESTMATE_EMAIL_WEBHOOK_URL, {
         method: 'POST',
         headers,
+        signal: AbortSignal.timeout(15000),
         body: JSON.stringify({ to, ...payload }),
       });
       if (!res.ok) {
@@ -111,14 +109,14 @@ function createEmailNotificationService({
     }
 
     if (env.NESTMATE_MAIL_COLLECTION_ENABLED === 'true') {
-      await db.collection('mail').add({
-        to,
-        message: {
-          subject: payload.subject,
-          text: payload.text,
-          html: payload.html,
-        },
-        createdAt: fieldValue.serverTimestamp(),
+      await db.runTransaction(async transaction => {
+        const mail = db.doc(`mail/${deliveryKey}`);
+        if ((await transaction.get(mail)).exists) return;
+        transaction.create(mail, {
+          to, userId,
+          message: { subject: payload.subject, text: payload.text, html: payload.html },
+          createdAt: fieldValue.serverTimestamp(),
+        });
       });
       return 'mail_collection';
     }
@@ -158,17 +156,17 @@ function createEmailNotificationService({
     if ((userDoc.status || 'active') !== 'active') {
       return { outcome: 'skipped_inactive_user' };
     }
-    if (userDoc.notificationPreferences?.emailAlerts === false) {
+    if (userDoc.notificationPreferences?.emailAlerts === false || userDoc.notificationPreferences?.emailCategories?.[type] === false) {
       return { outcome: 'skipped_opted_out' };
     }
 
-    const recipientEmail = await resolveRecipientEmail(db, recipientId, userDoc);
+    const recipientEmail = await resolveRecipientEmail(recipientId);
     if (!recipientEmail) {
       return { outcome: 'skipped_no_email' };
     }
 
     const emailPayload = buildNotificationEmail(notification, env.NESTMATE_APP_URL);
-    const provider = await dispatchViaProvider(db, recipientEmail, emailPayload);
+    const provider = await dispatchViaProvider(db, notifId, recipientId, recipientEmail, emailPayload);
     if (!provider) {
       return { outcome: 'skipped_unconfigured' };
     }

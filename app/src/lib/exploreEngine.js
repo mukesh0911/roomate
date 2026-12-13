@@ -16,7 +16,7 @@ import { resolveUserHousingIntent } from '@/lib/userIntent';
 import { compressImage } from '@/lib/imageCompressor';
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword, verifyBeforeUpdateEmail } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
-import { readDiscovery } from '@/lib/discoveryGateway';
+import { manageListingV2, readDiscovery } from '@/lib/discoveryGateway';
 import { ChatAttachments, loadOlderMessagesBackend, fetchOwnApplicationBackend, fetchPersonByIdBackend, fetchPlaceByIdBackend, submitApplicationBackend, updateApplicationStatusBackend, disconnectConnectionBackend, blockUserBackend, unblockUserBackend, uploadChatAttachmentBackend, uploadChatImageBackend, markConversationReadBackend, uploadProfileAvatarBackend, getOrCreateChatRoomBackend, getVerificationDocumentBlobBackend, submitReportBackend, markNotificationReadBackend, markAllNotificationsReadBackend, fetchBoundedExploreListings, fetchBoundedExploreRoommates, subscribeBoundedListingsHead, subscribeLiveUserChats, subscribeLiveNotifications, subscribeOwnerListings, subscribeUserApplications, subscribeLiveConnections, createNewListingBackend, readListingRevisionBackend, updateListingStatusBackend, updateListingBackend, deleteListingBackend, updateConnectionStatusBackend, withdrawConnectionRequestBackend, sendConnectionRequestBackend, sendMessageBackend, updateTourProposalStatusBackend, saveUserBookmarkBackend, updateUserProfileBackend, submitManualKycBackend, subscribeUserKycStatus, getSubmittedApplicationRoom, subscribeActiveChatMessages, deterministicChatRoomId, } from '@/lib/nestmateBackend';
 export function mountExploreEngine({ initialNav, location, searchParams, user, profile, openAuthModal, refreshProfile, logout, navigate, onReady }) {
     // Determine initial navigation state from route or search params
@@ -987,6 +987,16 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             return false;
         }
+        function isThreadPeerDeleted(c) {
+            return Array.isArray(c?.raw?.deletedParticipants) && c.raw.deletedParticipants.includes(c.p);
+        }
+        function threadPeer(c) {
+            if (isThreadPeerDeleted(c)) return ["DM", "Deleted member", "", "", "", "", 0, null, [], c.p, "", "Any"];
+            return RM[c.p] || RM.find(function (m) { return m && m[9] === c.p; }) || [
+                c.otherName ? c.otherName.slice(0, 2) : "RM", c.otherName || "Member", "", "", "", "",
+                c.otherVerified ? 1 : 0, null, [], c.p, c.otherAvatar || "", "Any"
+            ];
+        }
         function threadBox(c) {
             if (!c) return "chats";
             const uid = authUser && authUser.uid;
@@ -1110,7 +1120,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const roomIndex = S.nav === 'room' ? S.room : D.findIndex(function (d) { return d && (d[12] === requestedId || String(D.indexOf(d)) === String(requestedId)); });
                 const roomObj = roomIndex >= 0 ? D[roomIndex] : (S.nav === 'room' ? D[S.room] : null);
                 const realId = (roomObj && roomObj[12]) || requestedId || '';
-                const roomTitle = (roomObj && roomObj[1]) || 'this room';
+                const pg = G.find(row => row?.[11] === realId);
+                const roomTitle = (roomObj && roomObj[1]) || pg?.[0] || 'this room';
                 openAuthModal({
                     title: 'Sign in to Connect & Message Host',
                     subtitle: realId ? ('Sign in to apply and chat with the host of ' + roomTitle + '.') : 'Sign in or create an account to continue.',
@@ -1809,12 +1820,14 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     }
 
                     let roomObj = D.find(function (d) { return d && (d[12] === listingId || String(D.indexOf(d)) === String(listingId)); });
-                    const qs = (roomObj && roomObj[21] && Array.isArray(roomObj[21].screeningQuestions)) ? roomObj[21].screeningQuestions : [];
-                    if (roomObj && qs.length > 0) {
+                    const pg = G.find(row => row?.[11] === listingId);
+                    const questions = (roomObj?.[21] || pg?.[18])?.screeningQuestions;
+                    const qs = Array.isArray(questions) ? questions : [];
+                    if (pg || (roomObj && qs.length > 0)) {
                         const qHtml = qs.map(function (q, qi) {
                             return '<div class="pff" style="margin-bottom:12px"><label for="answer-' + qi + '">' + esc(q) + '</label><input id="answer-' + qi + '" type="text" placeholder="Your answer" style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px"></div>';
                         }).join('');
-                        dlg('<div class="app-dlg-b"><h3 style="margin:0 0 6px;font-size:19px">Apply for ' + esc(roomObj[1] || 'room') + '</h3><p style="margin:0 0 14px;font-size:13px;color:var(--ink2)">Answer the host\'s questions so they can review your application.</p>' + qHtml + '<div class="pff" style="margin-bottom:14px"><label for="app-note">Short note (optional)</label><input id="app-note" type="text" placeholder="Introduce yourself and move-in timeline" style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px"></div><div class="app-dlg-f"><div class="r" style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="ghb" data-cf="no">Cancel</button><button type="button" class="msgb" data-app-submit="' + esc(roomObj[12] || listingId) + '" data-questions="' + esc(JSON.stringify(qs)) + '"><em>Submit Application</em></button></div></div></div>', 1);
+                        dlg('<div class="app-dlg-b"><h3 style="margin:0 0 6px;font-size:19px">Apply for ' + esc(pg?.[0] || roomObj?.[1] || 'room') + '</h3><p style="margin:0 0 14px;font-size:13px;color:var(--ink2)">' + (qs.length ? "Answer the host?s questions so they can review your application." : "Your application will be sent to the host for review.") + '</p>' + qHtml + '<div class="pff" style="margin-bottom:14px"><label for="app-note">Short note (optional)</label><input id="app-note" type="text" placeholder="Introduce yourself and move-in timeline" style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px"></div><div class="app-dlg-f"><div class="r" style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="ghb" data-cf="no">Cancel</button><button type="button" class="msgb" data-app-submit="' + esc(listingId) + '" data-questions="' + esc(JSON.stringify(qs)) + '"><em>Submit Application</em></button></div></div></div>', 1);
                     } else {
                         const rIdx = roomObj ? D.indexOf(roomObj) : -1;
                         if (rIdx >= 0) {
@@ -2229,12 +2242,16 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 }
                 else if (b.dataset.appSubmit) {
                     const answers = {}, questions = JSON.parse(b.dataset.questions);
-                    questions.forEach(function (q, i) { answers[q] = ($('answer-' + i) && $('answer-' + i).value) || ''; });
+                    const inputs = questions.map((_, i) => $('answer-' + i));
+                    const missing = inputs.find(input => input && (!input.value.trim() || input.value.trim().length > 2000));
+                    if (missing) { missing.focus(); toast("Answer each screening question in up to 2,000 characters."); return; }
+                    questions.forEach((question, i) => { answers[question] = inputs[i]?.value.trim() || ""; });
                     const noteEl = $('app-note');
                     const noteVal = (noteEl && noteEl.value.trim()) || Object.values(answers).filter(Boolean).join(' · ') || 'Interested in applying for this room.';
                     await submitApplicationBackend(b.dataset.appSubmit, answers, { note: noteVal });
                     toast("Application submitted");
                     $("cfo").classList.remove("o");
+                    restoreModalFocus();
                 }
                 else {
                     await updateApplicationStatusBackend(b.dataset.appOwn, b.dataset.status);
@@ -3340,6 +3357,10 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const k = S.ck;
             const prevStage = stg(k, idx);
             const appId = window.APC_MAP[k + ":" + idx];
+            if (!appId) {
+                toast("This historical application is read-only.");
+                return;
+            }
             const applicantName = (RM[idx] && RM[idx][1]) || "Applicant";
 
             APS[k + ":" + idx] = nextStage;
@@ -3848,8 +3869,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (s == 0 && !p.ph.length)
                 e.ph = "Add at least one photo";
             if (s == 1) {
-                if (p.type === "PG / Coliving")
-                    e.type = "New PG listings are unavailable. Choose a private room or full flat.";
+                if (p.type === "PG / Coliving" && (!Number.isInteger(Number(p.bedCapacity)) || +p.bedCapacity < 1 || +p.bedCapacity > 500))
+                    e.bedCapacity = "Enter the total number of beds (1 to 500).";
                 if (!p.type)
                     e.type = "Choose a place type";
                 if (p.type && p.type != "PG / Coliving" && !p.bhk)
@@ -4015,15 +4036,15 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     '<option value=""' + (!curCity ? ' selected' : '') + '>Choose a city</option>' + cityOptions.map(function (c) {
                         return '<option value="' + esc(c) + '"' + (c === curCity ? ' selected' : '') + '>' + esc(c) + '</option>';
                     }).join("") + '</select>';
-                h = '<h2>Tell us about the place</h2><p class="sub">The basics seekers filter by.</p>' + fl("type", "What are you listing?", '<div class="pot">' + [["Private room", "A room in a shared flat"], ["Full flat", "The whole flat"], ["PG / Coliving", "Existing listings only"]].map(function (x, i) { return '<button type="button" ' + (i === 2 ? 'disabled ' : '') + pk("type", x[0]) + '><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="' + PI[i == 2 ? 2 : i == 1 ? 0 : 1] + '"/></svg></span><div><b>' + esc(x[0]) + '</b><span class="d">' + esc(x[1]) + '</span></div></button>'; }).join("") + '</div>') + (p.type && p.type != "PG / Coliving" ? fl("bhk", "How big is the flat?", chs("bhk", ["1 BHK", "2 BHK", "3 BHK", "4+ BHK"])) : "") + fl("city", "City", citySelectHtml) + fl("loc", "Locality", '<input id="ploc" class="pselect" value="' + esc(p.loc) + '" aria-label="Listing locality" placeholder="Enter locality">' + chs("loc", cityLocs)) + fl("title", "Title", '<div class="pin"><input id="ptitle" maxlength="60" placeholder="e.g. Sunny private room in ' + esc(curCity) + '" value="' + esc(p.title) + '"><em id="tc">' + esc(p.title.length) + '/60</em></div>', '<button type="button" class="pf-suggest-btn" data-p="sg"><span aria-hidden="true">✨</span> Suggest a title</button>') + fl("desc", "Description", '<textarea class="tx" id="pdesc" placeholder="The flat, the neighbourhood, the people already living there">' + esc(p.desc) + '</textarea>', 'Minimum 10 characters.');
+                h = '<h2>Tell us about the place</h2><p class="sub">The basics seekers filter by.</p>' + fl("type", "What are you listing?", '<div class="pot">' + [["Private room", "A room in a shared flat"], ["Full flat", "The whole flat"], ["PG / Coliving", "List beds at a managed property"]].map(function (x, i) { return '<button type="button" ' + pk("type", x[0]) + '><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="' + PI[i == 2 ? 2 : i == 1 ? 0 : 1] + '"/></svg></span><div><b>' + esc(x[0]) + '</b><span class="d">' + esc(x[1]) + '</span></div></button>'; }).join("") + '</div>') + (p.type && p.type != "PG / Coliving" ? fl("bhk", "How big is the flat?", chs("bhk", ["1 BHK", "2 BHK", "3 BHK", "4+ BHK"])) : p.type === "PG / Coliving" ? fl("bedCapacity", "Total beds", '<input id="pbedcapacity" class="pselect" type="number" min="1" max="500" step="1" aria-label="Total beds" value="' + esc(String(p.bedCapacity || "")) + '">', "Enter the inventory you manage through this listing.") : "") + fl("city", "City", citySelectHtml) + fl("loc", "Locality", '<input id="ploc" class="pselect" value="' + esc(p.loc) + '" aria-label="Listing locality" placeholder="Enter locality">' + chs("loc", cityLocs)) + fl("title", "Title", '<div class="pin"><input id="ptitle" maxlength="60" placeholder="e.g. Sunny private room in ' + esc(curCity) + '" value="' + esc(p.title) + '"><em id="tc">' + esc(p.title.length) + '/60</em></div>', '<button type="button" class="pf-suggest-btn" data-p="sg"><span aria-hidden="true">✨</span> Suggest a title</button>') + fl("desc", "Description", '<textarea class="tx" id="pdesc" placeholder="The flat, the neighbourhood, the people already living there">' + esc(p.desc) + '</textarea>', 'Minimum 10 characters.');
             }
             else if (s == 2) {
                 const depMatch = function (mult) { return p.dep !== "" && (mult === 0 ? String(p.dep) === "0" : (+p.rent > 0 && +p.dep === (+p.rent * mult))); };
-                h = '<h2>Rent and move-in</h2><p class="sub">Clear numbers earn replies from serious people.</p>' + fl("rent", "Monthly rent", '<div class="pin"><span>₹</span><input id="prent" inputmode="numeric" placeholder="14000" value="' + esc(p.rent) + '"><em>/ month</em></div>') + fl("dep", "Security deposit", '<div class="pin"><span>₹</span><input id="pdep" inputmode="numeric" placeholder="28000" value="' + esc(p.dep) + '"></div><div class="pfc" style="margin-top:10px">' + [1, 2, 3].map(function (n) { return '<button type="button" data-p="dp" data-q="' + n + '" aria-pressed="' + depMatch(n) + '">' + n + (n > 1 ? " months" : " month") + ' rent</button>'; }).join("") + '<button type="button" data-p="dp" data-q="0" aria-pressed="' + depMatch(0) + '">No deposit</button></div>') + fl("av", "Available from", chs("av", ["Now", "In 15 days", "In a month"])) + fl("furn", "Furnishing", chs("furn", ["Fully furnished", "Semi-furnished", "Unfurnished"])) + fl("inc", "Included in rent", chs("inc", INC, 1), "Pick everything the rent already covers.");
+                h = '<h2>Rent and move-in</h2><p class="sub">Clear numbers earn replies from serious people.</p>' + fl("rent", p.type === "PG / Coliving" ? "Monthly rent per bed" : "Monthly rent", '<div class="pin"><span>₹</span><input id="prent" inputmode="numeric" placeholder="14000" value="' + esc(p.rent) + '"><em>/ month</em></div>') + fl("dep", "Security deposit", '<div class="pin"><span>₹</span><input id="pdep" inputmode="numeric" placeholder="28000" value="' + esc(p.dep) + '"></div><div class="pfc" style="margin-top:10px">' + [1, 2, 3].map(function (n) { return '<button type="button" data-p="dp" data-q="' + n + '" aria-pressed="' + depMatch(n) + '">' + n + (n > 1 ? " months" : " month") + ' rent</button>'; }).join("") + '<button type="button" data-p="dp" data-q="0" aria-pressed="' + depMatch(0) + '">No deposit</button></div>') + fl("av", "Available from", chs("av", ["Now", "In 15 days", "In a month"])) + fl("furn", "Furnishing", chs("furn", ["Fully furnished", "Semi-furnished", "Unfurnished"])) + fl("inc", "Included in rent", chs("inc", INC, 1), "Pick everything the rent already covers.");
             }
             else if (s == 3) {
                 const cq = p.qs.filter(function (q) { return SQ.indexOf(q) < 0; });
-                h = '<h2>Who are you looking for?</h2><p class="sub">This powers the match score seekers see. Everything here is optional.</p>' + fl("lk", "Roommates wanted", chs("lk", ["1 roommate", "2 roommates", "3 roommates"])) + fl("gd", "Gender preference", chs("gd", ["Any", "Female", "Male"])) + fl("lf", "Lifestyle you would like", chs("lf", LFS, 1)) + fl("qs", "Screening questions", chs("qs", SQ.concat(cq), 1) + '<div class="pin" style="margin-top:12px"><input id="pcq" placeholder="Write your own question"><button type="button" class="pf-add-q" data-p="aq">Add</button></div>', 'Applicants answer these when they apply. Choose up to 5.');
+                h = '<h2>Who are you looking for?</h2><p class="sub">This powers the match score seekers see. Everything here is optional.</p>' + (p.type === "PG / Coliving" ? "" : fl("lk", "Roommates wanted", chs("lk", ["1 roommate", "2 roommates", "3 roommates"]))) + fl("gd", "Gender preference", chs("gd", ["Any", "Female", "Male"])) + fl("lf", "Lifestyle you would like", chs("lf", LFS, 1)) + fl("qs", "Screening questions", chs("qs", SQ.concat(cq), 1) + '<div class="pin" style="margin-top:12px"><input id="pcq" placeholder="Write your own question"><button type="button" class="pf-add-q" data-p="aq">Add</button></div>', 'Applicants answer these when they apply. Choose up to 5.');
             }
             else {
                 const is = pis();
@@ -4035,7 +4056,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         ["Photos", esc(p.ph.length ? p.ph.length + " photo" + (p.ph.length > 1 ? "s" : "") : (p.edit != null ? "Existing photos kept" : "None yet")), 0],
                         ["Place", esc(placeMain) + placeTitle, 1],
                         ["Rent", esc((+p.rent ? fmt(+p.rent) + " / month" : "–") + " · deposit " + (p.dep !== "" ? fmt(+p.dep) : "–") + " · " + (p.av || "–") + " · " + (p.furn || "–")), 2],
-                        ["People", esc(p.lk + " · gender: " + p.gd + (p.lf.length ? " · " + p.lf.length + " lifestyle tags" : "")), 3],
+                        ["People", esc((p.type === "PG / Coliving" ? (p.bedCapacity || "?") + " beds" : p.lk) + " · gender: " + p.gd + (p.lf.length ? " · " + p.lf.length + " lifestyle tags" : "")), 3],
                         ["Residence", esc(p.isLiveInRoom === true ? "Resident Host (you live here)" : "Non-resident Landlord / Owner"), 3],
                         ["Screening", esc(p.qs.length ? p.qs.length + " question" + (p.qs.length > 1 ? "s" : "") : "None"), 3]
                     ].map(function (r) {
@@ -4695,13 +4716,15 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 PF.desc = t.value;
             else if (id === "ploc")
                 PF.loc = t.value.trim();
+            else if (id === "pbedcapacity")
+                PF.bedCapacity = t.value;
             else if (id == "prent")
                 PF.rent = t.value.replace(/\D/g, "");
             else if (id == "pdep")
                 PF.dep = t.value.replace(/\D/g, "");
             else
-                return; if (PF.er[{ ptitle: "title", pdesc: "desc", prent: "rent", pdep: "dep" }[id]]) {
-                    delete PF.er[{ ptitle: "title", pdesc: "desc", prent: "rent", pdep: "dep" }[id]];
+                return; if (PF.er[{ ptitle: "title", pdesc: "desc", prent: "rent", pdep: "dep", pbedcapacity: "bedCapacity" }[id]]) {
+                    delete PF.er[{ ptitle: "title", pdesc: "desc", prent: "rent", pdep: "dep", pbedcapacity: "bedCapacity" }[id]];
                     const f = t.closest(".pff");
                     if (f)
                         f.classList.remove("e");
@@ -4806,10 +4829,6 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 return;
             const itemIndex = MY.indexOf(item);
             const saved = item.f || {};
-            if (/pg|coliving|hostel/i.test([saved.flatType, saved.propertyType].filter(Boolean).join(" "))) {
-                toast("Use the availability controls to manage this PG listing.");
-                return;
-            }
             const request = ++editListingRequest;
             const origin = window.location.href;
             let revision;
@@ -4833,7 +4852,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             f.dep = String(raw.deposit !== undefined && raw.deposit !== null ? raw.deposit : "");
             f.ph = Array.isArray(raw.images) ? raw.images.slice() : (Array.isArray(raw.ph) ? raw.ph.slice() : (item.photo ? [item.photo] : []));
             const rawRoomType = raw.roomType || raw.type || (raw.flatType && String(raw.flatType).toLowerCase().includes("pg") ? "PG / Coliving" : (raw.partnersNeeded === 0 ? "Full flat" : "Private room"));
-            f.type = rawRoomType === "Entire flat" ? "Full flat" : rawRoomType;
+            f.type = /pg|coliving|hostel/i.test([rawRoomType, raw.flatType, raw.propertyType].join(" ")) ? "PG / Coliving" : rawRoomType === "Entire flat" ? "Full flat" : rawRoomType;
+            f.bedCapacity = raw.bedCapacity || "";
             f.bhk = raw.flatType || raw.bhk || "";
             f.desc = raw.description || raw.desc || "";
             f.av = raw.availableFrom || raw.av || "";
@@ -5019,9 +5039,6 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 else if (d.la == "dup" && x) {
                     void oed(x.id, true);
                 }
-            }
-            else if (d.sel) {
-                toast("Roommate selection is unavailable. This action does not confirm occupancy or fill your listing.");
             }
             else if (d.cf) {
                 $("cfo").classList.remove("o");
@@ -5359,7 +5376,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const snap = p.listingSnapshot || info || {};
             const liveStatus = c.latestApplicationStatus || p.status || "pending";
             const role = resolveThreadRole(c);
-            const otherPeer = RM.find(function (rm) { return rm && rm[9] === c.p; });
+            const otherPeer = isThreadPeerDeleted(c) ? ["DM", "Deleted member"] : RM.find(function (rm) { return rm && rm[9] === c.p; });
             const appName = role === "host" ? ((otherPeer && otherPeer[1]) || c.otherName || "Applicant") : (role === "applicant" ? ((ME && ME.n) || "Your Application") : (c.otherName || "Applicant"));
             const appSub = role === "host"
                 ? ([otherPeer && otherPeer[2], otherPeer && otherPeer[3]].filter(Boolean).join(" · ") || "Applicant profile")
@@ -5441,6 +5458,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '</article>';
         }
         function av(i, c) {
+            if (isThreadPeerDeleted(c)) return '<div class="av2" aria-hidden="true">DM</div>';
             const x = RM[i] || (typeof i === 'string' ? RM.find(function (m) { return m && m[9] === i; }) : null);
             const avContent = (x && x[10]) ? '<img src="' + esc(x[10]) + '" alt="' + esc(x[1]) + '" style="width:100%;height:100%;object-fit:cover;object-position:center;border-radius:inherit">' : (x ? x[0] : (c && c.otherName ? c.otherName.slice(0, 2) : 'RM'));
             return '<div class="av2">' + avContent + ((x && x[6]) ? '<span class="vb">' + IC.chk + '</span>' : '') + '</div>';
@@ -5452,8 +5470,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             return c && c.ctx && c.ctx[0] == "room" ? "Re: Room" : c && c.ctx && c.ctx[0] == "pg" ? "Re: PG" : "Roommate chat";
         }
         function renderContactColumnHtml(c) {
-            if (!c) return '';
-            const x = RM.find(function (m) { return m && m[9] === c.p; }) || [c.otherName ? c.otherName.slice(0, 2) : "RM", c.otherName || "Member", "", "", "", "", c.otherVerified ? 1 : 0, null, [], c.p, c.otherAvatar || "", "Any"];
+            if (!c || isThreadPeerDeleted(c)) return '';
+            const x = threadPeer(c);
             const verified = Boolean(x[6] || c.otherVerified);
             const info = resolveThreadListing(c);
             const resolvedMatch = (typeof c.liveMatchScore === "number" && Number.isFinite(c.liveMatchScore) && c.liveMatchScore > 0) ? c.liveMatchScore : null;
@@ -5489,12 +5507,12 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             CH.forEach(function (c, k) {
                 if (threadBox(c) !== activeBox) return;
                 const info = resolveThreadListing(c);
-                const x = RM[c.p] || (typeof c.p === "string" ? RM.find(function (m) { return m && m[9] === c.p; }) : null) || [c.otherName ? c.otherName.slice(0, 2) : "RM", c.otherName || "Member", "", "", "", "", c.otherVerified ? 1 : 0, null, [], c.p, c.otherAvatar || "", "Any"];
+                const x = threadPeer(c);
                 const l = lastm(c);
                 const searchHay = (x[1] + " " + (l[1] || "") + " " + (info ? info.title + " " + info.locality : "")).toLowerCase();
                 if ((S.cf && !c.un) || (q && searchHay.indexOf(q) < 0)) return;
                 const badgeHtml = c.latestApplicationStatus ? appStatusBadge(c.latestApplicationStatus, true) : "";
-                const listMatchScore = (info && info.id) ? resolvePersonContextMatchScore(c.p, c.liveMatchScore, info.id) : ((typeof c.liveMatchScore === "number" && Number.isFinite(c.liveMatchScore) && c.liveMatchScore > 0) ? c.liveMatchScore : null);
+                const listMatchScore = isThreadPeerDeleted(c) ? null : (info && info.id) ? resolvePersonContextMatchScore(c.p, c.liveMatchScore, info.id) : ((typeof c.liveMatchScore === "number" && Number.isFinite(c.liveMatchScore) && c.liveMatchScore > 0) ? c.liveMatchScore : null);
                 const listMatchText = (typeof listMatchScore === "number" && listMatchScore > 0) ? (" · " + listMatchScore + "% match") : "";
                 h += '<button class="ci' + (S.cid == k ? " on" : "") + (c.un ? " un" : "") + '" data-c2="' + k + '">' +
                     av(c.p, c) +
@@ -5562,13 +5580,14 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 return '<div class="plc"><div><svg viewBox="0 0 160 120" width="150" height="112"><circle cx="80" cy="62" r="46" fill="var(--bs)"/><rect x="40" y="38" width="62" height="40" rx="14" fill="#f0541e"/><path d="M58 78v14l16-14z" fill="#f0541e"/><rect x="74" y="54" width="52" height="34" rx="12" fill="#fff" stroke="#f0541e" stroke-width="2"/><circle cx="92" cy="71" r="3" fill="#f0541e"/><circle cx="100" cy="71" r="3" fill="#f0541e"/><circle cx="108" cy="71" r="3" fill="#f0541e"/></svg><b>Select a conversation</b>Your applications, requests, and active chats appear here.</div></div>';
             }
             const c = CH[k];
-            const x = RM.find(function (m) { return m && m[9] === c.p; }) || [c.otherName ? c.otherName.slice(0, 2) : "RM", c.otherName || "Member", "", "", "", "", c.otherVerified ? 1 : 0, null, [], c.p, c.otherAvatar || "", "Any"];
+            const peerDeleted = isThreadPeerDeleted(c);
+            const x = threadPeer(c);
             const role = resolveThreadRole(c);
             const info = resolveThreadListing(c);
             const appId = c.latestApplicationId || "";
             const unlocked = isThreadUnlocked(c);
             const appStatus = c.latestApplicationStatus || "";
-            const isClosed = !unlocked && ["rejected", "withdrawn", "declined_by_applicant"].includes(appStatus);
+            const isClosed = peerDeleted || (!unlocked && ["rejected", "withdrawn", "declined_by_applicant"].includes(appStatus));
             const verifiedPeer = Boolean(x[6] || c.otherVerified);
             const isAppThread = c.threadType === "application" || Boolean(appId) || Boolean(info && info.id);
             const cardMsgMatch = (c.m || []).find(function (msg) { return msg && msg[7] === "application_card" && msg[8] && Number.isFinite(Number(msg[8].matchScore)) && Number(msg[8].matchScore) !== 34; });
@@ -5596,15 +5615,15 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
 
             let h = '<div class="hd2">' +
                 '<button class="bk3 ib" data-bk2="1" aria-label="Back">' + IS.bk + '</button>' +
-                '<button class="hn" data-vp="' + esc(c.p) + '" aria-label="Open profile">' + av(c.p, c) + '<div class="hd2-info"><b class="hd2-name">' + esc(x[1]) + '</b><div class="hd2-sub">' + contextSub + '</div></div></button>' +
+                (peerDeleted ? '<div class="hn">' + av(c.p, c) + '<b class="hd2-name">Deleted member</b></div>' : '<button class="hn" data-vp="' + esc(c.p) + '" aria-label="Open profile">' + av(c.p, c) + '<div class="hd2-info"><b class="hd2-name">' + esc(x[1]) + '</b><div class="hd2-sub">' + contextSub + '</div></div></button>') +
                 '<span class="sp3"></span>' +
-                '<div class="th-actions">' +
+                (peerDeleted ? "" : '<div class="th-actions">' +
                 '<button class="visit-primary-btn schedule-visit-btn" data-open-tour-scheduler="1" title="Schedule Room Visit">📅 <span>Visit</span></button>' +
                 '<button class="icon-tool-btn agreement-btn" data-open-agreement="1" title="Generate Flatmate Agreement"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg></button>' +
                 '<button class="icon-tool-btn" data-toggle-profile-panel="1" title="Toggle Profile Details"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></button>' +
                 '<button class="icon-tool-btn" data-hd-more-toggle="1" title="More options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1.5"/><circle cx="6" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/></svg></button>' +
                 morePopup +
-                '</div>' +
+                '</div>') +
                 '</div>';
 
             if (c.historyError) h += '<div role="alert" class="hint">Messages could not be loaded. Refresh this page to try again. Your unread status is preserved.</div>';
@@ -5693,7 +5712,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             h += '<button type="button" class="scroll-down-btn" id="scrollLatestBtn" style="display:none"><span>Latest</span> ↓</button>';
             h += '</div>';
 
-            if (role === "host" && appId && ["pending", "shortlisted"].includes(appStatus)) {
+            if (role === "host" && appId && !isClosed && ["pending", "shortlisted"].includes(appStatus)) {
                 const declineReasons = ["Room already committed", "Budget or move-in mismatch", "House rules mismatch", "Other"];
                 h += '<div class="cp2-dock">' +
                     '<div class="dock-row"><div class="dock-copy"><b>Review room application</b><span>Selection updates the application. Messaging follows connection consent.</span></div>' +
@@ -5725,7 +5744,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (c.authorized === false && !unlocked) {
                 return h + '<div class="cp2" style="justify-content:center;color:var(--t3);font-size:14px;padding:12px;background:var(--s2)">Communication is unavailable for this conversation.</div>';
             }
-            if (role === "applicant" && appId && appStatus === "selected") {
+            if (role === "applicant" && appId && !isClosed && appStatus === "selected") {
                 h += '<div class="cp2-dock"><div class="dock-row"><div class="dock-copy"><b>You were selected</b><span>Use your existing chat to coordinate a visit.</span></div><div class="dock-acts"><button class="ghb dg-out" data-app-act="declined_by_applicant" data-app-id="' + esc(appId) + '">Decline Offer</button></div></div></div>';
             }
 
@@ -5785,7 +5804,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '<button class="chip" data-inbox-box="closed" aria-pressed="' + (activeBox === "closed") + '">Closed' + (closedCount > 0 ? '<i>' + closedCount + '</i>' : '') + '</button>' +
                 (activeBox === "requests" ? '<button class="filter-85-chip" data-filter-85="1" aria-pressed="' + (S.req85Only ? 'true' : 'false') + '">85%+ only</button>' : '');
             const exitBtn = '<button class="chat-back-nav" data-n="explore" title="Back to Explore" aria-label="Back to Explore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"/></svg></button>';
-            const hasSidebar = S.showContactPanel !== false && S.cid != null && CH[S.cid] && innerWidth >= 1440;
+            const hasSidebar = S.showContactPanel !== false && S.cid != null && CH[S.cid] && !isThreadPeerDeleted(CH[S.cid]) && innerWidth >= 1440;
             const thirdColHtml = hasSidebar ? renderContactColumnHtml(CH[S.cid]) : '';
             const isThreadActive = S.cid != null || (activeBox === "requests" && Boolean(S.selectedReqId));
             return (chatError ? '<div role="alert" class="hint">Inbox could not refresh. Your previously loaded history is still shown.</div>' : '') +
@@ -6484,7 +6503,15 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             w: { smoke: 0, diet: 0, sleep: 0, guests: 0, clean: 0, pets: 0 }
         };
         const TG = { vis: currentProfile?.roommateDiscoveryEnabled === true ? "discoverable" : "hidden", bud: 1, broadcasts: currentProfile?.notificationPreferences?.broadcasts !== false, emailAlerts: currentProfile?.notificationPreferences?.emailAlerts !== false };
+        const emailCategoryLabels = { message: "Messages", connect: "Connection requests", application: "Applications", listing: "Listing reviews", verification: "Verification updates" };
+        TG.emailCategories = currentProfile?.notificationPreferences?.emailCategories || {};
         let DR = null, ER = {};
+        let avatarDraft = null;
+        function releaseAvatarPreview() {
+            if (avatarDraft) URL.revokeObjectURL(avatarDraft.preview);
+            avatarDraft = null;
+        }
+        cleanupFns.push(releaseAvatarPreview);
         S.as = "profile";
         S.st = 0;
         S.rs = 0;
@@ -6529,7 +6556,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         function chp(k, a, m, src) { const o = src || DR; return '<div class="pfc">' + a.map(function (v) { const on = m ? o[k].indexOf(v) > -1 : o[k] === v; return '<button data-k2="' + k + '" data-v2="' + esc(v) + '"' + (m ? ' data-m2="1"' : '') + ' aria-pressed="' + on + '">' + esc(v) + '</button>'; }).join("") + '</div>'; }
         function ff(id, l, c, h) { return '<div class="pff' + (ER[id] ? " e" : "") + '"><label>' + l + '</label>' + c + (h ? '<div class="hp">' + h + '</div>' : '') + '<div class="er">' + (ER[id] || "") + '</div></div>'; }
         function sv() { return '<div class="svb" id="svb" style="display:' + ((dty() && S.as !== "prefs") ? "flex" : "none") + '"><span>You have unsaved changes</span><div style="display:flex;gap:8px"><button class="ghb" data-ds="1" style="height:44px">Discard</button><button class="msgb" data-sv="1"><em>Save changes</em></button></div></div>'; }
-        function swt(k, v, lock) { return '<button class="sw" role="switch" aria-checked="' + (v ? "true" : "false") + '" data-sw="' + k + '"' + (lock ? " disabled" : "") + '></button>'; }
+        function swt(k, v, lock, label) { return '<button type="button" class="sw" role="switch" aria-label="' + esc(label) + '" aria-checked="' + (v ? "true" : "false") + '" data-sw="' + k + '"' + (lock ? " disabled" : "") + '></button>'; }
         function acP() {
             const m = ME, p = ps(), lf = [["Diet", m.diet], ["Smoking", m.smoke], ["Sleep", m.sleep], ["Guests", m.guests], ["Cleanliness", m.clean], ["Budget", "₹" + PR.b[0] / 1000 + "k–" + PR.b[1] / 1000 + "k"]];
             return '<div class="cd"><div class="phd pho">' + avm(m) + '<div style="flex:1;min-width:200px"><h1>' + esc(m.n) + '</h1><div class="loc" style="margin:0">' + IC.pin + esc(m.area) + ' · ' + esc(m.job) + '</div><div class="btns"><button class="msgb" data-as="edit"><em>Edit profile</em></button><button class="ghb" data-pvw="1">Preview</button><button class="ghb" data-shr="1">Share</button></div></div></div></div>' +
@@ -6767,11 +6794,15 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         let acS = function () {
             let t = S.st, h = '<h1>Settings</h1><div class="sub3">Your account, privacy and notifications.</div><div class="cf" style="padding:0 0 16px">' + ["Account", "Privacy", "Notifications"].map(function (x, i) { return '<button class="chip" data-st="' + i + '" aria-pressed="' + (t == i) + '">' + x + '</button>'; }).join("") + '</div>';
             if (t == 0)
-                h += '<div class="cd"><h3>Sign-in</h3><div class="rw" style="border:0"><div><b>Email</b><small>' + esc(ME.em) + '</small></div>' + (passwordSignIn ? '<button class="ghb" data-em="1">Change</button>' : '') + '</div><div class="rw" style="border:0;padding-top:0"><div><b>Phone</b><small>' + (ME.phn || 'Not provided') + '</small></div></div>' + (passwordSignIn ? ff("cp", "Current password", '<div class="pin"><input id="cp" type="password" autocomplete="current-password"></div>') + ff("np", "New password", '<div class="pin"><input id="np" type="password" autocomplete="new-password" placeholder="At least 8 characters"></div>') + ff("np2", "Confirm new password", '<div class="pin"><input id="np2" type="password" autocomplete="new-password"></div>') + '<button class="msgb" data-pw="1" style="width:auto;padding:0 22px;height:46px"><em>Update password</em></button>' : '<p class="hp">Your sign-in provider manages your credentials. Use that provider to update them.</p>') + '</div><div class="cd"><div class="rw" style="border:0;padding:0"><div><b>Download your data</b><small>Download a private compressed JSON record export, including shared message history. File references are included; image/document bytes are not embedded. The download expires after 24 hours.</small></div><button class="ghb" data-ex="1" ' + (exportInFlight || !ACCOUNT_EXPORT_AVAILABLE ? 'disabled' : '') + '>' + (!ACCOUNT_EXPORT_AVAILABLE ? 'Export unavailable' : exportInFlight ? 'Preparing export...' : 'Request export') + '</button></div></div><div class="cd dz"><div class="rw" style="border:0;padding:0"><div><b>Delete account</b><small>Removes account identity and owned data. Shared conversation history remains available to peers. Availability is pending coverage and service verification.</small></div><button class="ghb dng" disabled>Deletion unavailable</button></div></div>';
+                h += '<div class="cd"><h3>Sign-in</h3><div class="rw" style="border:0"><div><b>Email</b><small>' + esc(ME.em) + '</small></div>' + (passwordSignIn ? '<button class="ghb" data-em="1">Change</button>' : '') + '</div><div class="rw" style="border:0;padding-top:0"><div><b>Phone</b><small>' + (ME.phn || 'Not provided') + '</small></div></div>' + (passwordSignIn ? ff("cp", "Current password", '<div class="pin"><input id="cp" type="password" autocomplete="current-password"></div>') + ff("np", "New password", '<div class="pin"><input id="np" type="password" autocomplete="new-password" placeholder="At least 8 characters"></div>') + ff("np2", "Confirm new password", '<div class="pin"><input id="np2" type="password" autocomplete="new-password"></div>') + '<button class="msgb" data-pw="1" style="width:auto;padding:0 22px;height:46px"><em>Update password</em></button>' : '<p class="hp">Your sign-in provider manages your credentials. Use that provider to update them.</p>') + '</div><div class="cd"><div class="rw" style="border:0;padding:0"><div><b>Download your data</b><small>Download a private compressed JSON record export, including shared message history. File references are included; image/document bytes are not embedded. The download expires after 24 hours.</small></div><button class="ghb" data-ex="1" ' + (exportInFlight || !ACCOUNT_EXPORT_AVAILABLE ? 'disabled' : '') + '>' + (!ACCOUNT_EXPORT_AVAILABLE ? 'Export unavailable' : exportInFlight ? 'Preparing export...' : 'Request export') + '</button></div></div><div class="cd dz"><div class="rw" style="border:0;padding:0"><div><b>Delete account</b><small>Removes account identity and owned data. Shared conversation history remains available to peers. </small></div><a class="ghb dng" href="/account/delete">Delete account</a></div></div>';
             else if (t == 1)
                 h += '<div class="cd"><h3>Roommate discovery</h3><p class="hp">Choose whether your opted-in member card appears in roommate discovery. Your basic identity remains visible in existing conversations and applications.</p><div class="pfc" style="margin:10px 0 6px">' + [["discoverable", "Discoverable"], ["hidden", "Hidden from discovery"]].map(function (x) { return '<button data-vis="' + x[0] + '" aria-pressed="' + (TG.vis === x[0]) + '"' + (settingsInFlight ? ' disabled' : '') + '>' + x[1] + '</button>'; }).join('') + '</div><p class="hp">A complete profile and an active housing intent are required to appear in discovery. Edit your profile to manage the details shared on your member card.</p></div>';
             else
-                h += '<div class="cd"><h3>Notifications &amp; alerts</h3><div class="rw"><div><b>Email alerts (messages &amp; requests)</b><small>Send an email when you receive a new chat message, connection request, or room application while away.</small></div>' + swt('emailAlerts', TG.emailAlerts, settingsInFlight) + '</div><div class="rw"><div><b>Community broadcasts</b><small>Receive new in-app announcements from NestMate. Existing notifications remain in your inbox.</small></div>' + swt('broadcasts', TG.broadcasts, settingsInFlight) + '</div><p class="hp">In-app notifications are always instant. Email delivery uses your verified account email when email dispatch is configured in this environment.</p></div>';
+                h += '<div class="cd"><h3>Notifications &amp; alerts</h3><div class="rw"><div><b>Email alerts</b><small>Choose which updates are sent to your verified email.</small></div>' + swt('emailAlerts', TG.emailAlerts, settingsInFlight, "Email alerts") + '</div>' +
+                    (TG.emailAlerts ? Object.entries(emailCategoryLabels).map(function ([category, label]) {
+                        return '<div class="rw"><div><b>' + esc(label) + '</b></div>' + swt('email-' + category, TG.emailCategories[category] !== false, settingsInFlight, label + " email alerts") + '</div>';
+                    }).join("") : "") +
+                    '<div class="rw"><div><b>Community broadcasts</b><small>Receive in-app announcements from NestMate.</small></div>' + swt('broadcasts', TG.broadcasts, settingsInFlight, "Community broadcasts") + '</div><a href="/newsletter">Manage newsletter subscription</a></div>';
             return h;
         };
         function ac() {
@@ -6783,7 +6814,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 (S.as == "profile" ? acP() : S.as == "edit" ? acE() : S.as == "verify" ? acV() : S.as == "prefs" ? acR() : acS()) + '</div></div>';
             return h;
         }
-        function go(sec) { S.as = sec; DR = sec == "edit" ? cl2(ME) : sec == "prefs" ? cl2(PR) : null; ER = {}; render(); scrollTo(0, 0); }
+        function go(sec) { releaseAvatarPreview(); S.as = sec; DR = sec == "edit" ? cl2(ME) : sec == "prefs" ? cl2(PR) : null; ER = {}; render(); scrollTo(0, 0); }
         function dlg(h, w, cls) {
             if (disposed)
                 return; if (typeof rememberModalFocus === "function") rememberModalFocus(); $("cfb").innerHTML = sanitizeRenderedHtml(h); $("cfb").parentNode.className = "cfm" + (w ? " w" : "") + (cls ? " " + cls : ""); $("cfb").scrollTop = 0; $("cfb").parentNode.scrollTop = 0; const appDlgBody = $("cfb").querySelector(".app-dlg-b"); if (appDlgBody) appDlgBody.scrollTop = 0; $("cfo").classList.add("o"); scheduleTimer(function () {
@@ -6958,6 +6989,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 toast("Matching weights cannot be saved yet. No change was made.");
             }
             else if (d.ds) {
+                if (profileSaveInFlight) return;
+                releaseAvatarPreview();
                 DR = cl2(S.as == "edit" ? ME : PR);
                 ER = {};
                 render();
@@ -7020,10 +7053,17 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     }
                     const savePath = window.location.href;
                     const saveSection = S.as;
+                    const stagedAvatar = editing && avatarDraft?.draft === DR ? avatarDraft : null;
                     const returnDest = editing ? null : getSafeReturnDestination(searchParams.get('returnTo'));
                     profileSaveInFlight = true;
                     b.disabled = true;
-                    updateUserProfileBackend(payload).then(async function () {
+                    Promise.resolve().then(async function () {
+                        if (stagedAvatar) {
+                            stagedAvatar.uploaded ||= await uploadProfileAvatarBackend(stagedAvatar.file);
+                            payload.avatar = draft.ph = stagedAvatar.uploaded;
+                        }
+                        await updateUserProfileBackend(payload);
+                        if (stagedAvatar && avatarDraft === stagedAvatar) releaseAvatarPreview();
                         if (disposed) return;
                         if (editing) {
                             ME = draft;
@@ -7069,6 +7109,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 }
             }
             else if ("rph" in d || d.rph) {
+                if (profileSaveInFlight) return;
+                releaseAvatarPreview();
                 if (DR) DR.ph = "";
                 render();
                 sbu();
@@ -7086,7 +7128,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 S.st = +d.st;
                 render();
             }
-            else if (d.sw === 'broadcasts' || d.sw === 'emailAlerts' || d.vis) {
+            else if (d.sw === 'broadcasts' || d.sw === 'emailAlerts' || d.sw?.startsWith('email-') || d.vis) {
                 if (settingsInFlight) return;
                 if (!authUser || !currentProfile) {
                     openAuthModal({
@@ -7110,16 +7152,20 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     }
                 }
                 const isEmailToggle = d.sw === 'emailAlerts';
-                const enabled = isEmailToggle ? !TG.emailAlerts : !TG.broadcasts;
+                const category = d.sw?.startsWith('email-') ? d.sw.slice('email-'.length) : '';
+                if (category && !Object.hasOwn(emailCategoryLabels, category)) return;
+                const enabled = category ? TG.emailCategories[category] === false : isEmailToggle ? !TG.emailAlerts : !TG.broadcasts;
                 const update = visibility
                     ? { roommateDiscoveryEnabled: visible }
                     : isEmailToggle
                         ? { 'notificationPreferences.emailAlerts': enabled }
-                        : { 'notificationPreferences.broadcasts': enabled };
+                        : category ? { ['notificationPreferences.emailCategories.' + category]: enabled }
+                            : { 'notificationPreferences.broadcasts': enabled };
                 settingsInFlight = true; render();
                 updateUserProfileBackend(update).then(function () {
                     if (visibility) { TG.vis = visible ? 'discoverable' : 'hidden'; ME.discover = visible; if (currentProfile) currentProfile = { ...currentProfile, roommateDiscoveryEnabled: visible }; void loadRoommatesPage(true); }
                     else if (isEmailToggle) { TG.emailAlerts = enabled; if (enabled) S.eb = 0; }
+                    else if (category) TG.emailCategories = { ...TG.emailCategories, [category]: enabled };
                     else TG.broadcasts = enabled;
                     toast('Setting saved.');
                     return refreshProfile();
@@ -7171,8 +7217,6 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 }).catch(function (error) { if (!disposed) toast(error.message || 'Could not prepare your export.'); })
                     .finally(function () { exportInFlight = false; if (!disposed) { const button = document.querySelector('[data-ex]'); if (button) { button.disabled = false; button.textContent = 'Request export'; } } });
             }
-            else if (d.dl)
-                toast("Account deletion is not available in this screen yet. Your account has not been changed.");
         });
         addDocListener("input", function (e) {
             const t = e.target, id = t.id;
@@ -7221,12 +7265,14 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 sbu();
                 return;
             }
-            if (e.target.id == "efile" && e.target.files[0]) {
-                const draft = DR;
-                uploadProfileAvatarBackend(e.target.files[0]).then(function (url) {
-                    if (DR !== draft)
-                        return; DR.ph = url; render();
-                }).catch(function (error) { toast(error.message || "Could not upload profile photo."); });
+            if (e.target.id == "efile" && e.target.files[0] && DR && S.as === "edit" && !profileSaveInFlight) {
+                const file = e.target.files[0];
+                if (!file.type.startsWith("image/")) { toast("Choose an image for your profile photo."); return; }
+                releaseAvatarPreview();
+                const preview = URL.createObjectURL(file);
+                avatarDraft = { file, preview, draft: DR };
+                DR.ph = preview;
+                render();
             }
         });
         IC.meal = P('<path d="M6 3v8a2 2 0 0 0 2 2v8M10 3v6M6 7h4M17 3c-2 1-3 4-3 7h3v11"/>');
@@ -7893,6 +7939,17 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         }
         function IBS(d) { return P(d); }
         const STAR = P('<path d="M12 3l2.600 5.600 6 .8-4.400 4.200 1.100 6L12 16.800 6.700 19.600l1.100-6L3.400 9.400l6-.8z"/>'), XI = P('<path d="M6 6l12 12M18 6 6 18"/>');
+        function pgBedAction(k, l, i) {
+            const applicantId = RM[i]?.[9];
+            if (!Number.isInteger(l.f?.bedCapacity) || !applicantId || !window.APC_MAP[k + ":" + i]) return "";
+            const occupants = l.f.pgOccupants || [];
+            const occupied = occupants.includes(applicantId);
+            if (!occupied && (stg(k, i) !== "Selected" || l.st !== "Active")) return "";
+            return '<div class="apc-actions-bar"><button type="button" class="ghb" data-pg-bed="' + i + '"' +
+                (!occupied && occupants.length >= l.f.bedCapacity ? ' disabled' : '') + '>' +
+                (occupied ? "Record move-out" : occupants.length >= l.f.bedCapacity ? "All beds occupied" : "Record move-in") + '</button></div>';
+        }
+
         function apc(k, l, i, allowCompare = true) {
             const x = RM[i];
             if (!x) return '';
@@ -8006,6 +8063,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '</button>' +
                 '</div>' +
                 '</div>' +
+                pgBedAction(k, l, i) +
                 '</article>';
         }
 
@@ -8121,6 +8179,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '<button type="button" class="ap-dt-btn-act' + (AS.indexOf(i) > -1 ? ' active' : '') + '" data-apsel="' + i + '" aria-pressed="' + (AS.indexOf(i) > -1) + '"><span>' + (AS.indexOf(i) > -1 ? 'Comparing' : 'Compare') + '</span></button>' +
                 '<button type="button" class="ap-dt-btn-act dc" data-apdc-ask="' + i + '">' + XI + '<span>Decline</span></button>' +
                 '</div>' +
+                pgBedAction(k, l, i) +
                 '</div>';
 
             h += '</div>';
@@ -8829,6 +8888,22 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 }
                 applyApplicantDecision(idx, "Shortlisted");
             }
+            else if (d.pgBed !== undefined) {
+                const i = Number(d.pgBed);
+                const listing = MY[k];
+                const appId = window.APC_MAP[k + ":" + i];
+                if (!listing || !appId) return;
+                const occupied = (listing.f?.pgOccupants || []).includes(RM[i]?.[9]);
+                const label = occupied ? "Record move-out" : "Record move-in";
+                cfm(label + "?", occupied ? "This makes one bed available again." : "Confirm that this applicant has moved in. This uses one available bed.", label, false, async function () {
+                    try {
+                        await manageListingV2({ action: occupied ? "releaseBed" : "allocateBed", listingId: listing.id, applicationId: appId });
+                        if (!disposed) toast(occupied ? "Move-out recorded." : "Move-in recorded.");
+                    } catch (error) {
+                        if (!disposed) toast(error.message || "Could not update bed occupancy. Try again.");
+                    }
+                });
+            }
             else if (d.appSelect !== undefined) {
                 const idx = +d.appSelect;
                 const currentStage = stg(k, idx);
@@ -9136,7 +9211,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const managerName = x[13] || (x.raw && x.raw.ownerName) || "PG Manager";
             const managerAv = x[14] || (x.raw && x.raw.ownerAvatar) || "";
             const f = managerName.split(" ")[0];
-            const opts = (x[15] && x[15].length) ? x[15] : [[x[3] || "Standard sharing", x[2], 1]];
+            const availableBeds = x[18]?.availableBeds;
+            const applyButton = x[17] && x[17] === authUser?.uid ? "" :
+                '<button type="button" class="ghb nm-room-apply" data-apply-place="' + esc(x[11]) + '">Apply for a bed</button>';
             const am = (x[16] && x[16].length) ? x[16] : (x[4] ? [x[4]] : []);
             const rules = (x.raw && Array.isArray(x.raw.houseRules) && x.raw.houseRules.length) ? x.raw.houseRules : [];
             const rulesSection = rules.length ? ('<section><h3>House rules</h3><div class="inc">' + rules.map(function (r) { return '<div><i>' + IC.chk + '</i>' + esc(r) + '</div>'; }).join("") + '</div></section>') : '';
@@ -9164,13 +9241,14 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             return '<div class="rd"><button class="ghb back" data-n="' + (S.back || "explore") + '">← Back</button>' + galHtml + '<div class="rl"><div class="mn">' +
                 '<section><div class="tgs"><span>' + esc(x[10]) + '</span>' + (x[8] ? '<span class="ok">✓ Verified</span>' : '') + '<span>' + esc(x[5]) + '</span></div><h2>' + esc(x[0]) + '</h2><div class="tl"><div class="loc">' + IC.pin + '<span>' + esc([x[1], (x[18] && x[18].city) || S.city].filter(Boolean).join(', ')) + '</span></div><span class="sp2"></span><div class="tl-actions"><button class="ghb tl-btn" data-shr2="1" aria-label="Share listing">' + IC.shr + '<span>Share</span></button>' + bookmarkButton(x[11], false, "toolbar") + '</div></div></section>' +
                 '<section><div class="kf"><div><small>From</small><b>' + fmt(x[2]) + '</b><span>per bed / month</span></div><div><small>Deposit</small><b>' + fmt(x[6]) + '</b><span>refundable</span></div><div><small>Available</small><b>' + (x[7] == "Available now" ? "Now" : x[7].replace("From ", "")) + '</b><span>move-in</span></div><div><small>For</small><b>' + esc(x[5]) + '</b><span>residents</span></div></div></section>' +
-                '<section><h3>Room options</h3><table class="rtb"><thead><tr><th>Type</th><th>Per bed</th><th>Beds left</th></tr></thead><tbody>' + opts.map(function (o) { return '<tr><td><b>' + o[0] + '</b></td><td>' + fmt(o[1]) + '</td><td><span class="bds' + (o[2] < 2 ? " lo" : "") + '">' + o[2] + ' left</span></td></tr>'; }).join("") + '</tbody></table></section>' +
+                (Number.isInteger(availableBeds) ? '<section><h3>Bed availability</h3><p>' + esc(String(availableBeds)) + (availableBeds === 1 ? ' bed available' : ' beds available') + '</p></section>' : '') +
+                (x[18]?.description ? '<section><h3>About this place</h3><p>' + esc(x[18].description) + '</p></section>' : '') +
                 '<section><h3>Food and amenities</h3><div class="inc"><div><i>' + IC.chk + '</i>' + esc(x[4]) + '</div>' + am.map(function (a) { return '<div><i>' + IC.chk + '</i>' + a + '</div>'; }).join("") + '</div></section>' +
                 rulesSection +
                 pgCompatSection +
                 '<section><div class="safe">' + IC.sh + '<div><b>Stay safe</b><br>Visit before you pay and read the agreement. <a href="/help">Read the Trust center</a></div></div><div style="text-align:center;margin-top:14px"><button class="ghb rpt-link" data-rpt="l" style="border:none;background:transparent;color:var(--ink2);font-size:13px;text-decoration:underline;cursor:pointer">⚐ Report this listing</button></div></section>' +
                 simSection + '</div>' +
-                '<aside class="ra"><div class="rc2"><div class="rp"><b>' + fmt(x[2]) + '</b><span> / bed</span></div><div class="sm">Deposit ' + fmt(x[6]) + ' · ' + esc(x[7]) + '</div>' + listingCommunicationButtons('p', i, true) + bookmarkButton(x[11], false, "detail") + '<div class="who"><div class="av2">' + mgrAvContent + '</div><div>' + esc(managerName) + (x[8] ? ' <span style="color:var(--ok)">✓</span>' : '') + '<small>Manages this place</small></div></div></div></aside></div><div class="rbar"><div><b>' + fmt(x[2]) + '</b><span> / bed</span></div>' + listingCommunicationButtons('p', i) + '</div></div>';
+                '<aside class="ra"><div class="rc2"><div class="rp"><b>' + fmt(x[2]) + '</b><span> / bed</span></div><div class="sm">Deposit ' + fmt(x[6]) + ' · ' + esc(x[7]) + '</div>' + listingCommunicationButtons('p', i, true) + applyButton + bookmarkButton(x[11], false, "detail") + '<div class="who"><div class="av2">' + mgrAvContent + '</div><div>' + esc(managerName) + (x[8] ? ' <span style="color:var(--ok)">✓</span>' : '') + '<small>Manages this place</small></div></div></div></aside></div><div class="rbar"><div><b>' + fmt(x[2]) + '</b><span> / bed</span></div>' + listingCommunicationButtons('p', i) + applyButton + '</div></div>';
         }
         function sheetRows(rows) { dlg('<div style="padding-top:4px">' + rows.join("") + '</div><div class="r" style="margin-top:8px"><button class="ghb" data-cf="no" style="height:46px">Cancel</button></div>'); }
         function emd(er) { dlg('<h3>Change email</h3><p>We will send a confirmation link to the new address.</p><div class="pff' + (er && er.e ? " e" : "") + '"><label>New email</label><div class="pin"><input id="nem" type="email" placeholder="you@example.com" autocomplete="email"></div><div class="er">' + (er && er.e || "") + '</div></div><div class="pff' + (er && er.p ? " e" : "") + '"><label>Password</label><div class="pin"><input id="nemp" type="password" autocomplete="current-password"></div><div class="er">' + (er && er.p || "") + '</div></div><div class="r"><button class="ghb" data-cf="no" style="height:46px">Cancel</button><button class="msgb" data-emok="1" style="width:auto;padding:0 22px;height:46px"><em>Send confirmation</em></button></div>'); }
@@ -9717,6 +9795,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             TG.vis = profileObj.roommateDiscoveryEnabled === true ? "discoverable" : "hidden";
             TG.broadcasts = profileObj.notificationPreferences?.broadcasts !== false;
             TG.emailAlerts = profileObj.notificationPreferences?.emailAlerts !== false;
+            TG.emailCategories = profileObj.notificationPreferences?.emailCategories || {};
             if (profileObj.notificationPreferences?.emailAlerts === true) S.eb = 0;
             if (!preserveDrafts) {
                 const profHp = profileObj.housingPreferences || {};
@@ -9930,6 +10009,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 userPickedInboxBox = Boolean(S.inboxBox);
             }
             if (nextRoute.nav === "profile") {
+                releaseAvatarPreview();
                 S.as = nextRoute.section || "profile";
                 if (S.as === "edit") DR = cl2(ME);
                 else if (S.as === "prefs") {
@@ -10213,26 +10293,28 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const unsubChats = subscribeLiveUserChats(authUser.uid, function (liveChats) {
                 chatLoading = false; chatError = false;
                 if (liveChats) {
-                    const selectedChatId = CH[S.cid]?.id;
+                    const previousThread = CH[S.cid];
+                    const selectedChatId = previousThread?.id;
                     CH = liveChats.map(function (c) {
                         const old = CH.find(function (x) { return x.id === c.id; });
                         if (old && old.pendingMessage) c.pendingMessage = old.pendingMessage;
-                        if (old && old.id === activeThreadRoomId && Array.isArray(old.m) && old.m.length > (c.m ? c.m.length : 0)) {
-                            const mergedLive = new Map((c.m || []).concat(old.m).map(function (m) { return [m[5], m]; }));
-                            c.m = Array.from(mergedLive.values()).sort(function (a, b) { return (a[6] || 0) - (b[6] || 0); });
-                        } else if (old && old.historyExpanded) {
+                        if (old && old.historyExpanded) {
                             const merged = new Map(old.m.concat(c.m).map(function (m) { return [m[5], m]; }));
                             c.m = Array.from(merged.values()).sort(function (a, b) { return (a[6] || 0) - (b[6] || 0); });
                             c.historyCursor = old.historyCursor;
                             c.hasOlder = old.hasOlder;
                             c.historyExpanded = true;
+                        } else if (old && old.id === activeThreadRoomId && Array.isArray(old.m) && old.m.length > (c.m ? c.m.length : 0)) {
+                            const mergedLive = new Map((c.m || []).concat(old.m).map(function (m) { return [m[5], m]; }));
+                            c.m = Array.from(mergedLive.values()).sort(function (a, b) { return (a[6] || 0) - (b[6] || 0); });
                         }
                         return c;
                     });
                     if (selectedChatId) { const index = CH.findIndex(function (room) { return room.id === selectedChatId; }); S.cid = index < 0 ? null : index; }
+                    let resolvedDeepLink = false;
                     if (pendingChatId) {
                         const selectedIndex = CH.findIndex(function (chat) { return chat.id === pendingChatId; });
-                        if (selectedIndex >= 0) { S.cid = selectedIndex; pendingChatId = null; }
+                        if (selectedIndex >= 0) { S.cid = selectedIndex; pendingChatId = null; resolvedDeepLink = true; }
                     }
                     if (S.cid == null && S.appId) {
                         const appIdx = CH.findIndex(function (chat) { return chat.latestApplicationId === S.appId; });
@@ -10240,7 +10322,14 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     }
                     ub();
                     if (S.nav === 'messages') {
-                        if (!document.querySelector('.nm-explore-root .th2'))
+                        const activeThread = CH[S.cid];
+                        const currentBucket = activeThread ? threadBox(activeThread) : "";
+                        const moved = previousThread && activeThread?.id === previousThread.id && currentBucket !== threadBox(previousThread);
+                        if (activeThread && (resolvedDeepLink || moved)) {
+                            S.inboxBox = currentBucket === "chats" ? "" : currentBucket;
+                            userPickedInboxBox = true;
+                            render();
+                        } else if (!document.querySelector('.nm-explore-root .th2'))
                             render();
                         else
                             rth();

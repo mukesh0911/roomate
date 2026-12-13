@@ -3,6 +3,7 @@ import { getAuth, connectAuthEmulator, type Auth } from 'firebase/auth';
 import { getFirestore, connectFirestoreEmulator, type Firestore } from 'firebase/firestore';
 import { getStorage, connectStorageEmulator, type FirebaseStorage } from 'firebase/storage';
 import { getFunctions, connectFunctionsEmulator, type Functions } from 'firebase/functions';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -32,6 +33,15 @@ const app: FirebaseApp | null = firebaseConfigError
   ? null
   : (getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0]);
 
+const useEmulators = import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATORS === 'true';
+const appCheckKey = import.meta.env.VITE_FIREBASE_APP_CHECK_SITE_KEY?.trim();
+if (app && appCheckKey && !useEmulators) {
+  initializeAppCheck(app, {
+    provider: new ReCaptchaEnterpriseProvider(appCheckKey),
+    isTokenAutoRefreshEnabled: true,
+  });
+}
+
 export const auth = (app ? getAuth(app) : undefined) as Auth;
 export const db = (app ? getFirestore(app) : undefined) as Firestore;
 export const storage = (app ? getStorage(app) : undefined) as FirebaseStorage;
@@ -45,7 +55,7 @@ function getEmulatorPort(name: string, fallback: number): number {
 // E2E tests use the real Firebase client SDK against an isolated local
 // Emulator Suite. This is explicit and fail-closed: production/default dev
 // builds never connect to emulators merely because they run on localhost.
-if (app && import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATORS === 'true') {
+if (app && useEmulators) {
   const authPort = getEmulatorPort('VITE_FIREBASE_AUTH_EMULATOR_PORT', 9099);
   const firestorePort = getEmulatorPort('VITE_FIRESTORE_EMULATOR_PORT', 8080);
   const storagePort = getEmulatorPort('VITE_FIREBASE_STORAGE_EMULATOR_PORT', 9199);

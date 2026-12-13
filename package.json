@@ -16,7 +16,7 @@
     "seed:firestore": "npm run test:seed",
     "test:verify": "node tests/seed/emulator-universe.cjs verify",
     "test:data": "cd app && npx -y firebase-tools emulators:exec --only auth,firestore,storage --project demo-nestmate \"node ../tests/seed/emulator-universe.cjs reset-seed-verify\"",
-    "test:account-deletion": "cd app && cross-env FUNCTIONS_DISCOVERY_TIMEOUT=60 npx -y firebase-tools emulators:exec --only auth,firestore,storage,functions --project demo-nestmate \"node ../tests/seed/emulator-universe.cjs seed && node ../tests/integration/account-deletion.cjs\"",
+    "test:account-deletion": "cross-env NESTMATE_ACCOUNT_DELETION_ENABLED=true FUNCTIONS_DISCOVERY_TIMEOUT=60 npx -y firebase-tools@15.15.0 emulators:exec --config app/firebase.e2e.json --only auth,firestore,storage,functions --project demo-nestmate \"node tests/integration/account-deletion.cjs\"",
     "test:matrix": "node tests/helpers/generate-matrix.cjs",
     "test:api": "playwright test tests/api --project=chromium --reporter=list",
     "test:api:auth": "playwright test tests/api/authAndUserApi.spec.ts --project=chromium --reporter=list",
@@ -32,5 +32,8 @@
     "@playwright/test": "^1.63.0",
     "cross-env": "^10.1.0",
     "firebase-admin": "^14.5.0"
+  },
+  "overrides": {
+    "websocket-driver": "0.8.3"
   }
 }
