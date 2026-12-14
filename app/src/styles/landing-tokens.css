@@ -958,48 +958,79 @@ body:has(.nm-viewer[open]) {
   align-self: center;
   isolation: isolate;
 }
-.nm-fit figure img {
+
+.nm-tea {
+  display: block;
   width: 100%;
   height: auto;
-  transition: opacity 0.65s;
+  --hills: #ecb584;
 }
-.nm-fit figure img + img {
-  position: absolute;
-  inset: 0;
+.nm-tea .nm-sky {
+  fill: #ffe6bf;
+}
+.nm-clink {
+  transform-origin: 310px 215px;
+  animation: nm-cheers 0.5s ease-out;
+}
+@keyframes nm-cheers {
+  0% {
+    opacity: 0;
+    transform: scale(0.25);
+  }
+  60% {
+    transform: scale(1.2);
+  }
+}
+.nm-tea .nm-city {
+  fill: #f8ca94;
+}
+.nm-tea .nm-windows {
+  fill: #fff9dc;
+}
+.nm-tea .nm-moonrise,
+.nm-tea .nm-sunrise,
+.nm-tea path {
+  transition:
+    fill 0.55s,
+    opacity 0.45s,
+    transform 0.55s;
+}
+.nm-tea .nm-moonrise,
+.nm-fit[data-night='true'] .nm-sunrise {
   opacity: 0;
+  transform: translateY(70px);
 }
-.nm-fit[data-night='true'] img + img {
+.nm-fit[data-night='true'] .nm-moonrise {
   opacity: 1;
+  transform: translateY(0);
 }
-.nm-fit[data-night='true'] img:first-child {
-  opacity: 0;
+.nm-fit[data-night='true'] .nm-tea {
+  --hills: #6365a2;
 }
-.nm-fit figure span,
+.nm-fit[data-night='true'] .nm-sky {
+  fill: #333967;
+}
+.nm-fit[data-night='true'] .nm-city {
+  fill: #515588;
+}
+.nm-fit[data-night='true'] .nm-windows {
+  fill: #ffda74;
+}
 .nm-fit figcaption {
   position: absolute;
+  bottom: 4%;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 8px;
   box-shadow: 0 8px 28px #3d2c231a;
   border-radius: 40px;
-  background: #fff;
-  padding: 11px 19px;
+  background: white;
+  padding: 9px 18px;
   font-size: 14px;
   font-weight: 550;
   white-space: nowrap;
-}
-.nm-fit figure span {
-  top: 9%;
-  left: 5%;
-  animation: nm-rise 0.5s ease-out;
-}
-.nm-fit figure span svg {
-  color: #f05b2e;
-}
-.nm-fit figcaption {
-  bottom: 5%;
-  right: 4%;
-  padding: 8px 20px 8px 14px;
 }
 .nm-fit strong {
   font: 550 30px Bricolage;
@@ -1075,19 +1106,12 @@ body:has(.nm-viewer[open]) {
   .nm-fit figure {
     width: min(100%, 400px);
   }
-  .nm-fit figure span,
   .nm-fit figcaption {
     padding: 6px 11px;
     font-size: 12px;
     gap: 5px;
   }
-  .nm-fit figure span {
-    left: 0;
-  }
-  .nm-fit figcaption {
-    right: 0;
-    bottom: 0;
-  }
+
   .nm-fit strong {
     font-size: 23px;
   }

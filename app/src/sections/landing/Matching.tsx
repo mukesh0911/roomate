@@ -1,9 +1,9 @@
+import TeaBreak from '@/components/illustrations/TeaBreak';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   Moon,
-  Sun,
   Users,
   Soup,
   Sparkles,
@@ -94,7 +94,6 @@ export default function Matching() {
   const { score } = teamUpFit(sampleProfile(picks), riya);
   const topic = topics[active];
   const night = picks[0] === 1;
-  const Badge = active === 0 && !night ? Sun : topic.icon;
   return (
     <section
       className="nm-fit"
@@ -114,24 +113,10 @@ export default function Matching() {
           </p>
         </div>
         <figure>
-          <img
-            loading="lazy"
-            width="1374"
-            height="1145"
-            src="/landing/loft-day.webp"
-            alt="A shared loft with a reading nook and a sleeping cat"
+          <TeaBreak
+            night={night}
+            agreement={topic.other === picks[active] ? topic.name : null}
           />
-          <img
-            loading="lazy"
-            width="1374"
-            height="1145"
-            src="/landing/loft-night.webp"
-            alt=""
-          />
-          <span key={topic.name + picks[active]}>
-            <Badge size={17} />
-            {topic.choices[picks[active]]}
-          </span>
           <figcaption aria-live="polite" aria-atomic="true">
             <strong key={score}>{score}%</strong> match with Riya
           </figcaption>
