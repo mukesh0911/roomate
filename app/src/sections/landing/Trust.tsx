@@ -1,38 +1,44 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, BadgeCheck, LockKeyhole, IndianRupee } from 'lucide-react';
+import {
+  ArrowRight,
+  BadgeCheck,
+  LockKeyhole,
+  IndianRupee,
+  MessageSquare,
+  HeartHandshake,
+  ShieldCheck,
+} from 'lucide-react';
 const safeguards = [
-  [BadgeCheck, 'Manual ID checks', 'Look for the verification badge.'],
-  [LockKeyhole, 'Private phone numbers', 'Both people must accept first.'],
-  [IndianRupee, 'Zero brokerage', 'Connect directly with the host.'],
+  [BadgeCheck, 'ID verification', 'Look for a badge after a manual ID check.'],
+  [LockKeyhole, 'Phone privacy', 'Numbers stay hidden until both accept.'],
+  [ShieldCheck, 'Listing reviews', 'Room submissions are moderated.'],
+  [IndianRupee, 'Zero brokerage', 'Speak directly to the person listing.'],
+  [HeartHandshake, 'Lifestyle matching', 'Compare six parts of daily life.'],
+  [MessageSquare, 'Chat controls', 'Report or block someone at any time.'],
 ] as const;
 export default function Trust() {
   return (
     <section className="nm-trust">
       <div className="nm-wrap">
         <div>
-          <small>04 &nbsp; / &nbsp; Trust &amp; safety</small>
-          <h2>You hold the keys.</h2>
+          <small>Why NestMate</small>
+          <h2>
+            A shared home starts with <span>trust.</span>
+          </h2>
           <p>
-            Choose who you connect with. Report a listing or block someone at
-            any time.
+            Get to know the people behind the listing before you share your
+            details.
           </p>
           <Link className="nm-next" to="/trust">
-            How trust works <ArrowRight />
+            How we check profiles <ArrowRight />
           </Link>
         </div>
-        <img
-          alt=""
-          loading="lazy"
-          src="/landing/keys.webp"
-          width="660"
-          height="660"
-        />
         <ul>
           {safeguards.map(([Icon, title, text]) => (
             <li key={title}>
-              <Icon strokeWidth={1.5} />
+              <Icon strokeWidth={1.6} />
               <div>
-                <b>{title}</b>
+                <h3>{title}</h3>
                 {text}
               </div>
             </li>

@@ -1,4 +1,3 @@
-import Loft from '@/components/illustrations/Loft';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -45,14 +44,13 @@ export default function Welcome({
   signedIn: boolean;
   listingUrl: string;
 }) {
-  const [night, setNight] = useState(false);
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [people, setPeople] = useState(false);
   const [city, setCity] = useState('');
   const [max, setMax] = useState('');
   return (
-    <div className="nm-welcome" data-night={night}>
+    <div className="nm-welcome">
       <header
         onKeyDown={e => {
           if (e.key === 'Escape') setOpen(false);
@@ -68,6 +66,7 @@ export default function Welcome({
           <Link to={discovery(true)}>Find Flatmates</Link>
           <a href="#how">How It Works</a>
           <Link to="/safety">Safety</Link>
+          <a href="#community">Community</a>
         </nav>
         <Link to={signedIn ? '/profile' : '/login'}>
           {signedIn ? 'Profile' : 'Sign In'}
@@ -88,15 +87,16 @@ export default function Welcome({
       <section>
         <div className="nm-intro">
           <span className="nm-badge">
-            <ShieldCheck size={16} /> Zero brokerage across India
+            <ShieldCheck size={16} /> Brokerage-free living
           </span>
           <h1>
-            Your space.
+            Find your people.
             <br />
-            <span>Your people.</span>
+            <span>Find your place.</span>
           </h1>
           <p>
-            Find a room or PG in your city and a flatmate who fits your routine.
+            Explore rooms, PGs and flatmates across India. Compare rent and
+            daily routines before you connect.
           </p>
           <form
             onSubmit={e => {
@@ -158,7 +158,7 @@ export default function Welcome({
             </button>
           </form>
           <div className="nm-quick">
-            Popular
+            Top cities
             {destinations.slice(0, 4).map(c => (
               <Link key={c} to={discovery(people, c, max)}>
                 {c}
@@ -166,7 +166,14 @@ export default function Welcome({
             ))}
           </div>
         </div>
-        <Loft night={night} onSwitch={() => setNight(!night)} />
+        <img
+          className="nm-art"
+          src="/landing/neighbours.webp"
+          width="1220"
+          height="976"
+          fetchPriority="high"
+          alt="A new flatmate arrives with a box of books and plants, welcomed by her roommate and a ginger cat"
+        />
       </section>
     </div>
   );

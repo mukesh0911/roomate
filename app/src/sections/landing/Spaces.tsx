@@ -5,7 +5,7 @@ import { getListingDetailRoute } from '@/lib/roleNavigation';
 import { listingRent } from '@/lib/listingTruth';
 import type { RoomItem } from '@/lib/nestmateBackend';
 
-function LiveRooms() {
+export function LiveRooms() {
   const [rooms, setRooms] = useState<RoomItem[]>([]);
   useEffect(() => {
     let mounted = true;
@@ -45,48 +45,38 @@ function LiveRooms() {
   );
 }
 const categories = [
-  ['Private room', '/landing/bedroom.webp', 'rooms&type=Private+room'],
-  ['Entire flat', '/landing/flat.webp', 'rooms&type=Entire+flat'],
-  ['PG & coliving', '/assets/nestmate/photos/05-coliving-space.webp', 'pg'],
+  ['Private rooms', '/landing/bedroom.webp', 'rooms&type=Private+room'],
+  [
+    'Shared rooms',
+    '/assets/nestmate/photos/03-shared-room.webp',
+    'rooms&type=Shared+room',
+  ],
+  ['Entire flats', '/landing/flat.webp', 'rooms&type=Entire+flat'],
+  ['PGs & coliving', '/assets/nestmate/photos/05-coliving-space.webp', 'pg'],
 ];
 export default function Spaces({ listingUrl }: { listingUrl: string }) {
   return (
-    <section className="nm-spaces">
-      <div className="nm-wrap">
-        <small>03 &nbsp; / &nbsp; Moderated listings</small>
-        <div className="nm-gallery-head">
-          <h2>
-            How much space
-            <br />
-            feels like home?
-          </h2>
-          <p>
-            From a bed in a shared home to a flat of your own. Compare rents and
-            house rules, then speak directly to the host.
-          </p>
-        </div>
-        <div className="nm-gallery">
-          {categories.map(([name, photo, query]) => (
-            <Link key={name} to={'/explore?tab=' + query}>
-              <img loading="lazy" alt="" src={photo} />
-              <span>
-                {name}
-                <ArrowRight />
-              </span>
-            </Link>
-          ))}
-        </div>
-        <div className="nm-host">
-          <p>
-            <b>Have a spare bed?</b> List in five steps and manage availability
-            in one place.
-          </p>
-          <Link className="nm-next" to={listingUrl}>
-            List your space <ArrowRight />
+    <section className="nm-spaces nm-wrap">
+      <div className="nm-gallery">
+        {categories.map(([name, src, query]) => (
+          <Link key={name} to={'/explore?tab=' + query}>
+            <img src={src} alt="" loading="lazy" />
+            <span>
+              {name}
+              <ArrowRight size={18} />
+            </span>
           </Link>
-        </div>
+        ))}
       </div>
-      <LiveRooms />
+      <div className="nm-host">
+        <p>
+          Have a spare bed? List in five steps and manage availability from your
+          account.
+        </p>
+        <Link className="nm-next" to={listingUrl}>
+          List your space <ArrowRight />
+        </Link>
+      </div>
     </section>
   );
 }

@@ -36,7 +36,7 @@ export default function Footer({ listingUrl }: { listingUrl: string }) {
     <footer className="nm-footer nm-wrap">
       <div>
         <Brand />
-        <p>Your space. Your people.</p>
+        <p>Find your people. Find your place.</p>
       </div>
       {groups.map(g => (
         <div key={g.title}>

@@ -1,18 +1,18 @@
 import { HeartHandshake } from 'lucide-react';
 export default function Chai() {
   return (
-    <figure className="nm-chai" aria-label="Example of a lifestyle match">
+    <figure className="nm-chai">
       <img
-        src="/landing/ritual.webp"
-        alt="Flatmates sharing chai"
+        src="/landing/evening.webp"
+        alt="Three flatmates sharing tea and music with their cat"
         loading="lazy"
-        width="970"
-        height="970"
+        width="1260"
+        height="470"
       />
-      <span>
-        <HeartHandshake size={20} />
-        92% match
-      </span>
+      <figcaption>
+        <HeartHandshake size={18} />
+        92% match · Example
+      </figcaption>
     </figure>
   );
 }

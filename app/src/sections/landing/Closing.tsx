@@ -27,8 +27,8 @@ export default function Closing() {
     <section className="nm-close nm-wrap" id="questions">
       <div>
         <div>
-          <small>06 &nbsp; / &nbsp; FAQs</small>
-          <h2>Before you move in</h2>
+          <small>Common questions</small>
+          <h2>Frequently asked questions</h2>
         </div>
         <div>
           {faq.map(([q, a]) => (
@@ -45,18 +45,22 @@ export default function Closing() {
       <aside>
         <div>
           <h2>
-            Find your next room &amp; flatmate — <span>brokerage free</span>
+            Ready to find <br />
+            <span>your people?</span>
           </h2>
-          <Link to="/explore" className="nm-action">
-            Get started <ArrowRight size={19} />
+          <Link to="/explore?tab=rooms" className="nm-action">
+            Find a room <ArrowRight size={19} />
+          </Link>
+          <Link className="nm-next" to="/explore?tab=roommates">
+            Find flatmates
           </Link>
         </div>
         <img
           loading="lazy"
-          alt=""
-          src="/landing/loft-night.webp"
-          width="1360"
-          height="1145"
+          alt="A flatmate waves from the balcony as a new roommate arrives with her cat"
+          src="/landing/arrival.webp"
+          width="1120"
+          height="560"
         />
       </aside>
     </section>

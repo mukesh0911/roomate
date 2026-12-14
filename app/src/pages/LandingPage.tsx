@@ -1,10 +1,11 @@
+import Steps from '@/sections/landing/Steps';
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import Footer from '@/sections/landing/Footer';
 import Closing from '@/sections/landing/Closing';
 import Cities from '@/sections/landing/Cities';
 import Trust from '@/sections/landing/Trust';
-import Spaces from '@/sections/landing/Spaces';
+import Spaces, { LiveRooms } from '@/sections/landing/Spaces';
 import Chat from '@/sections/landing/Chat';
 import Matching from '@/sections/landing/Matching';
 import { useAuth } from '@/hooks/useAuth';
@@ -24,11 +25,13 @@ export default function LandingPage() {
     <div className="nm-home">
       <main id="main-content" tabIndex={-1}>
         <Welcome listingUrl={listingUrl} signedIn={!!user?.uid} />
-        <Matching />
-        <Chat />
+        <Cities />
         <Spaces listingUrl={listingUrl} />
         <Trust />
-        <Cities />
+        <Matching />
+        <Steps />
+        <Chat />
+        <LiveRooms />
         <Closing />
       </main>
       <Footer listingUrl={listingUrl} />

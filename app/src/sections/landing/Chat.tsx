@@ -10,19 +10,14 @@ import {
 export default function Chat() {
   const [sent, setSent] = useState(false);
   return (
-    <section className="nm-chat">
-      <img
-        className="nm-backdrop"
-        src="/landing/lounge.webp"
-        alt=""
-        loading="lazy"
-      />
+    <details className="nm-chat">
+      <summary>Try the private chat demo</summary>
       <div className="nm-split">
         <div className="nm-phone">
           <div>
             <img
               alt=""
-              src="/assets/nestmate/avatars/avatar-riya.webp"
+              src="/landing/stage-0.webp"
               loading="lazy"
               width="40"
               height="40"
@@ -53,7 +48,7 @@ export default function Chat() {
           </div>
         </div>
         <div>
-          <small>02 &nbsp; / &nbsp; Private chat</small>
+          <small>Private chat</small>
           <h2>
             Say hello. <br />
             Plan a visit.
@@ -70,6 +65,6 @@ export default function Chat() {
           </Link>
         </div>
       </div>
-    </section>
+    </details>
   );
 }
