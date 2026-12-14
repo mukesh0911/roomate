@@ -68,7 +68,12 @@ exports.getDiscoveryCompatibility = onCall({ ...CALLABLE_SECURITY, region: 'us-c
 // No backfill, login migration, private-source client fallback or data rewrite.
 const { createDiscoveryGateway } = require('./discoveryGateway');
 const discoveryGateway = createDiscoveryGateway({ getDb: getFirestore, HttpsError });
-exports.readDiscovery = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, withRateLimit('discovery', 120, discoveryGateway.read));
+exports.readDiscovery = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, async (request) => {
+  const action = typeof request.data?.action === 'string' ? request.data.action : '';
+  const bucket = ['listingCompatibility', 'listingApplicantsCompatibility', 'stats'].includes(action) ? 'discovery_compat' : 'discovery';
+  await abuseService.consume(request, bucket, 120);
+  return discoveryGateway.read(request);
+});
 const applicationChatService = createApplicationChatService({ getDb: getFirestore, fieldValue: FieldValue, HttpsError });
 exports.getInteractionContext = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, discoveryGateway.interaction);
 exports.submitRoomApplication = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, observed('application_submit', withRateLimit('application_submit', 20, applicationChatService.submitRoomApplication)));

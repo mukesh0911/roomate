@@ -29,7 +29,8 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
   const isPublicRoute = ['explore', 'rooms', 'roommates', 'pg'].includes(currentNav) || !currentNav;
   const requiresSession = !isPublicRoute || ['post', 'action', 'openPrefs', 'onboarding', 'person', 'autoApply', 'autoConnect']
     .some(key => searchParams.has(key));
-  const isPrivateAuthBlocked = authLoading && requiresSession;
+  const waitForInitialAuth = requiresSession || ['room', 'pg', 'place'].some(key => searchParams.has(key));
+  const isPrivateAuthBlocked = authLoading && waitForInitialAuth;
   const authUid = user?.uid || '';
 
   useEffect(() => {
