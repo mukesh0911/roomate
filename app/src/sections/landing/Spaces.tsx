@@ -48,79 +48,191 @@ export function LiveRooms() {
 const categories = [
   {
     name: 'Private rooms',
-    note: 'Your own bedroom',
+    note: 'Your own bedroom, with a kitchen and living areas you share.',
     alt: 'Single cot, desk and a window in a private room',
     query: 'rooms&type=Private+room',
   },
   {
     name: 'Shared rooms',
-    note: 'Separate beds',
+    note: 'Share a bedroom and split the rent. Each person has their own bed.',
     alt: 'Two beds with space between them in a shared room',
     query: 'rooms&type=Shared+room',
   },
   {
     name: 'Entire flats',
-    note: 'A whole home',
+    note: 'Rent the whole flat for yourself or move in with friends.',
     alt: 'Living area opening onto a kitchen and bedroom',
     query: 'rooms&type=Entire+flat',
   },
   {
     name: 'PGs & coliving',
-    note: 'Managed stays',
+    note: 'A managed stay. Check the listing for meals, Wi-Fi and house rules.',
     alt: 'Bunk beds and individual lockers in a PG',
     query: 'pg',
   },
 ];
 export default function Spaces({ listingUrl }: { listingUrl: string }) {
   const viewer = useRef<HTMLDialogElement>(null);
-  const [current, setCurrent] = useState(0);
+  const [{ current, direction }, setSlide] = useState({
+    current: 0,
+    direction: 1,
+  });
   const room = categories[current];
+  const start = useRef<number | null>(null);
+  const dragged = useRef(false);
   const move = (delta: number) =>
-    setCurrent(i => (i + delta + categories.length) % categories.length);
+    setSlide(({ current }) => ({
+      current: (current + delta + categories.length) % categories.length,
+      direction: Math.sign(delta),
+    }));
+  const selectRoom = (index: number) =>
+    setSlide(previous =>
+      previous.current === index
+        ? previous
+        : { current: index, direction: Math.sign(index - previous.current) }
+    );
+  const swipe = {
+    onPointerDown(e: React.PointerEvent<HTMLElement>) {
+      if (!e.isPrimary || e.button !== 0) return;
+      start.current = e.clientX;
+      dragged.current = false;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    },
+    onPointerCancel() {
+      start.current = null;
+    },
+    onPointerUp(e: React.PointerEvent<HTMLElement>) {
+      if (start.current === null || !e.isPrimary) return;
+      const distance = start.current - e.clientX;
+      start.current = null;
+      dragged.current = Math.abs(distance) > 10;
+      if (Math.abs(distance) > 38) move(Math.sign(distance));
+    },
+  };
   return (
     <section
       id="spaces"
       className="nm-spaces nm-wrap"
       aria-labelledby="space-title"
+      onKeyDown={e => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          const delta = e.key === 'ArrowRight' ? 1 : -1;
+          if (
+            e.target instanceof HTMLButtonElement &&
+            e.target.closest('.nm-strip')
+          ) {
+            const group = e.target.parentElement;
+            const button =
+              group?.querySelectorAll('button')[
+                (current + delta + categories.length) % categories.length
+              ];
+            button?.focus();
+          }
+          move(delta);
+        }
+      }}
     >
-      <small>Browse by room type</small>
-      <h2 id="space-title">Choose your space</h2>
       <div className="nm-gallery">
-        {categories.map(({ name, note, query }, index) => (
-          <article key={name}>
-            <Link to={'/explore?tab=' + query}>
+        <div className="nm-room-title">
+          <small>Browse by room type</small>
+          <h2 id="space-title">
+            Choose your{' '}
+            <span>
+              space
+              <svg aria-hidden="true" viewBox="0 0 144 15">
+                <path d="M3 12Q65 -2 141 6Q88 5 45 13" />
+              </svg>
+            </span>
+          </h2>
+        </div>
+        <div className="nm-stack">
+          <svg className="nm-rays" viewBox="0 0 60 56" aria-hidden="true">
+            <path d="M7 11Q18 20 24 30M37 3L39 22M3 42L18 45" />
+          </svg>
+          {[2, 1].map(offset => (
+            <img
+              key={offset}
+              aria-hidden="true"
+              alt=""
+              loading="lazy"
+              src={
+                '/landing/home-' +
+                ((current + offset) % categories.length) +
+                '.webp'
+              }
+            />
+          ))}
+          <button
+            {...swipe}
+            className="nm-expand"
+            aria-label={'Enlarge example of ' + room.name.toLowerCase()}
+            aria-haspopup="dialog"
+            onClick={e => {
+              if (!e.detail || !dragged.current) viewer.current?.showModal();
+            }}
+          >
+            {categories.map(({ alt }, i) => (
               <img
-                src={'/landing/home-' + index + '.webp'}
-                alt=""
-                width="716"
-                height="535"
+                key={i}
+                data-active={i === current}
+                data-direction={direction}
+                src={'/landing/home-' + i + '.webp'}
+                alt={i === current ? alt : ''}
+                draggable={false}
                 loading="lazy"
-                decoding="async"
               />
-              <div>
-                <h3>
-                  {name}
-                  <ArrowRight size={17} />
-                </h3>
-                <p>{note}</p>
-              </div>
-            </Link>
-            <button
-              className="nm-expand"
-              aria-label={'Enlarge example of ' + name.toLowerCase()}
-              aria-haspopup="dialog"
-              onClick={() => {
-                setCurrent(index);
-                viewer.current?.showModal();
-              }}
-            >
-              <Expand size={16} />
+            ))}
+            <Expand size={18} />
+          </button>
+          <div className="nm-pager">
+            <button aria-label="Previous photo" onClick={() => move(-1)}>
+              <ArrowLeft size={19} />
             </button>
-          </article>
-        ))}
+            <span>
+              0{current + 1} <i /> 0{categories.length}
+            </span>
+            <button aria-label="Next photo" onClick={() => move(1)}>
+              <ArrowRight size={19} />
+            </button>
+          </div>
+        </div>
+        <div className="nm-strip" role="group" aria-label="Room types">
+          {categories.map(({ name }, i) => (
+            <button
+              key={name}
+              aria-label={name}
+              aria-pressed={i === current}
+              onPointerUp={event => {
+                // A browser may suppress the click immediately after a touch swipe.
+                if (
+                  event.pointerType === 'touch' &&
+                  event.isPrimary &&
+                  event.currentTarget.contains(
+                    document.elementFromPoint(event.clientX, event.clientY)
+                  )
+                )
+                  selectRoom(i);
+              }}
+              onClick={() => selectRoom(i)}
+            >
+              <img loading="lazy" src={'/landing/home-' + i + '.webp'} alt="" />
+              {['Private', 'Shared', 'Entire flat', 'PGs'][i]}
+            </button>
+          ))}
+        </div>
+        <div className="nm-caption">
+          <div aria-live="polite" aria-atomic="true">
+            <h3>{room.name}</h3>
+            <p>{room.note}</p>
+          </div>
+          <Link className="nm-action" to={'/explore?tab=' + room.query}>
+            Explore {room.name.toLowerCase()} <ArrowRight size={17} />
+          </Link>
+        </div>
       </div>
       <p className="nm-examples">
-        AI-generated examples. See listings for actual room photos.
+        AI examples · See listings for actual room photos.
       </p>
       <dialog
         ref={viewer}
@@ -128,10 +240,6 @@ export default function Spaces({ listingUrl }: { listingUrl: string }) {
         aria-labelledby="room-preview"
         onClick={e => {
           if (e.target === e.currentTarget) viewer.current?.close();
-        }}
-        onKeyDown={e => {
-          if (e.key === 'ArrowRight') move(1);
-          if (e.key === 'ArrowLeft') move(-1);
         }}
       >
         <div>
@@ -147,6 +255,8 @@ export default function Spaces({ listingUrl }: { listingUrl: string }) {
             </button>
           </header>
           <img
+            {...swipe}
+            draggable={false}
             src={'/landing/home-' + current + '.webp'}
             width="716"
             height="535"
@@ -175,10 +285,7 @@ export default function Spaces({ listingUrl }: { listingUrl: string }) {
         </div>
       </dialog>
       <div className="nm-host">
-        <p>
-          Have a spare bed? List in five steps and manage availability from your
-          account.
-        </p>
+        <p>Have a spare bed? List your space in five steps.</p>
         <Link className="nm-next" to={listingUrl}>
           List your space <ArrowRight />
         </Link>
