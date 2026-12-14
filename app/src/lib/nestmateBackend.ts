@@ -2924,9 +2924,30 @@ export async function disconnectConnectionBackend(connectionId: string): Promise
   });
 }
 
+const PERMANENT_DETAIL_READ_ERRORS = new Set([
+  'functions/not-found',
+  'functions/permission-denied',
+  'functions/invalid-argument',
+  'functions/unauthenticated',
+  'functions/cancelled',
+  'not-found',
+  'permission-denied',
+  'invalid-argument',
+]);
+
+async function readDiscoveryDetailWithRetry(data: Record<string, unknown>): Promise<any> {
+  try {
+    return await readDiscovery(data);
+  } catch (error: any) {
+    if (PERMANENT_DETAIL_READ_ERRORS.has(String(error?.code || ''))) throw error;
+    await new Promise(resolve => setTimeout(resolve, 200));
+    return readDiscovery(data);
+  }
+}
+
 export async function fetchPersonByIdBackend(uid: string): Promise<RoommateItem> {
   if (!auth.currentUser) throw new Error('Sign in to view this profile.');
-  const snap = uid === auth.currentUser.uid ? await getDoc(doc(db, 'users', uid)) : gatewayDocument((await readDiscovery({ action: 'person', id: uid })).record);
+  const snap = uid === auth.currentUser.uid ? await getDoc(doc(db, 'users', uid)) : gatewayDocument((await readDiscoveryDetailWithRetry({ action: 'person', id: uid })).record);
   if (!snap.exists()) throw new Error('Profile unavailable.');
   return mapFirestoreUser(snap);
 }
@@ -2942,7 +2963,7 @@ export async function fetchOwnApplicationBackend(listingId: string): Promise<any
 
 export async function fetchPlaceByIdBackend(id: string, profile?: any): Promise<RoomItem | PGItem> {
   let snap;
-  try { snap = gatewayDocument((await readDiscovery({ action: 'place', id })).record); }
+  try { snap = gatewayDocument((await readDiscoveryDetailWithRetry({ action: 'place', id })).record); }
   catch (error) {
     if (!auth.currentUser) throw error;
     snap = await getDoc(doc(db, 'listings', id)).catch(() => null);
