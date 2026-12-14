@@ -13,6 +13,7 @@ const ExplorePage = lazy(() => import('@/pages/ExplorePage'));
 const AdminPage = lazy(() => import('@/pages/AdminPage'));
 const HelpPage = lazy(() => import('@/pages/HelpPage'));
 const AccountActionPage = lazy(() => import('@/pages/AccountActionPage'));
+const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 
 function LoginRoute() {
   const location = useLocation();
@@ -101,7 +102,7 @@ export default function App() {
           <Route path="/how-it-works" element={<HelpPage section="how-it-works" />} />
           <Route path="/privacy" element={<HelpPage section="privacy" />} />
           <Route path="/terms" element={<HelpPage section="terms" />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
       </div>

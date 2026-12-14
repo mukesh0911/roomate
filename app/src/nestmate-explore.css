@@ -802,6 +802,21 @@
   }
 }
 
+.nm-explore-root .nm-spot-illustration {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 210px;
+  margin: 0 auto 14px;
+}
+
+.nm-explore-root .nm-spot-illustration svg {
+  display: block !important;
+  max-width: 100%;
+  height: auto;
+}
+
 .nm-explore-root .nm-empty-icon-wrap {
   width: 60px;
   height: 60px;

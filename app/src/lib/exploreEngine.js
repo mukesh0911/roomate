@@ -9,6 +9,7 @@ import { applicationLabels } from '@/lib/applicationState';
 import { relationshipState } from '@/lib/relationshipState';
 import { listingRent } from '@/lib/listingTruth';
 import { sanitizeRenderedHtml } from '@/lib/sanitizeRenderedHtml';
+import { EMPTY_MESSAGES_SVG, EMPTY_SAVED_SVG, EMPTY_NOTIFICATIONS_SVG, EMPTY_LISTINGS_SVG, EMPTY_CONNECTIONS_SVG, EMPTY_SEARCH_SVG } from '@/components/illustrations/emptyStateSvgs';
 import { logTechnicalError, sanitizeToastMessage, toUserFriendlyError } from '@/lib/errorMessage';
 import { buildProfileEditorUpdate, buildMatchingPreferencesUpdate } from '@/lib/profileEditor';
 import { cities, localitiesByCity } from '@/lib/staticData';
@@ -656,7 +657,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             return finalIndices;
         }
         const ART = '<div class="nm-empty-icon-wrap"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div>';
-        function em(t, d, x) { return '<div class="empty"><div class="nm-empty-card">' + ART + '<h3 class="nm-empty-title">' + esc(t) + '</h3><p class="nm-empty-desc">' + d + '</p>' + (x ? '<div class="nm-empty-actions">' + x + '</div>' : '') + '</div></div>'; }
+        function em(t, d, x, spotSvg) { const visual = spotSvg ? ('<div class="nm-spot-illustration">' + spotSvg + '</div>') : ART; return '<div class="empty"><div class="nm-empty-card">' + visual + '<h3 class="nm-empty-title">' + esc(t) + '</h3><p class="nm-empty-desc">' + d + '</p>' + (x ? '<div class="nm-empty-actions">' + x + '</div>' : '') + '</div></div>'; }
         const CAT_NAMES = ["All listings", "Rooms & flats", "Roommates", "PG & coliving"];
         const HUB = [
             ["listings", "My listings", "Rooms you have posted & draft listings", IC.home],
@@ -2913,7 +2914,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                             "When another roommate wants to connect with you or applies to your room, it appears here.",
                             "Connect with compatible roommates to explore living together."
                         ];
-                        h = em(emptyTitles[S.sub] || "No connections yet", emptyDescs[S.sub] || "People you connect with show up here.", '<br><button class="pill" data-n="explore" style="margin:16px auto 0">Explore roommates</button>');
+                        h = em(emptyTitles[S.sub] || "No connections yet", emptyDescs[S.sub] || "People you connect with show up here.", '<br><button class="pill" data-n="explore" style="margin:16px auto 0">Explore roommates</button>', EMPTY_CONNECTIONS_SVG);
                     }
                 }
             }
@@ -2997,19 +2998,19 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     if (S.sub == 1) {
                         const rmCnt = getSavedRoomCount();
                         h = rmCnt > 0
-                            ? em("No saved roommates yet", "You have " + rmCnt + " saved room" + (rmCnt === 1 ? "" : "s") + " in your Saved rooms tab.", '<br><button class="pill" data-s="0" style="margin:16px auto 0">View saved rooms</button>')
-                            : em("No saved roommates yet", "Tap the heart on any roommate profile to keep it here.");
+                            ? em("No saved roommates yet", "You have " + rmCnt + " saved room" + (rmCnt === 1 ? "" : "s") + " in your Saved rooms tab.", '<br><button class="pill" data-s="0" style="margin:16px auto 0">View saved rooms</button>', EMPTY_SAVED_SVG)
+                            : em("No saved roommates yet", "Tap the heart on any roommate profile to keep it here.", undefined, EMPTY_SAVED_SVG);
                     } else {
                         const profCnt = getSavedProfileCount();
                         h = profCnt > 0
-                            ? em("No saved rooms yet", "You have " + profCnt + " saved roommate" + (profCnt === 1 ? "" : "s") + " in your Saved roommates tab.", '<br><button class="pill" data-s="1" style="margin:16px auto 0">View saved roommates</button>')
-                            : em("Nothing saved yet", "Tap the heart on any place to keep it here.");
+                            ? em("No saved rooms yet", "You have " + profCnt + " saved roommate" + (profCnt === 1 ? "" : "s") + " in your Saved roommates tab.", '<br><button class="pill" data-s="1" style="margin:16px auto 0">View saved roommates</button>', EMPTY_SAVED_SVG)
+                            : em("Nothing saved yet", "Tap the heart on any place to keep it here.", undefined, EMPTY_SAVED_SVG);
                     }
                 } else {
                     h = N == "explore" ? exem() :
-                        N == "messages" ? em("Your Inbox is empty", "When you apply for a room or connect with a roommate, the conversation opens here.", '<br><button class="post" data-n="explore">Explore rooms</button>') :
-                            N == "connections" ? em("No connections yet", "People you connect with show up here.") :
-                                N == "listings" ? em("You have not posted a room", "Post a room and matching people can message you.", '<br><button class="post" data-n="post">Post a room</button>') :
+                        N == "messages" ? em("Your Inbox is empty", "When you apply for a room or connect with a roommate, the conversation opens here.", '<br><button class="post" data-n="explore">Explore rooms</button>', EMPTY_MESSAGES_SVG) :
+                            N == "connections" ? em("No connections yet", "People you connect with show up here.", undefined, EMPTY_CONNECTIONS_SVG) :
+                                N == "listings" ? em("You have not posted a room", "Post a room and matching people can message you.", '<br><button class="post" data-n="post">Post a room</button>', EMPTY_LISTINGS_SVG) :
                                     N == "post" ? em("Post a room", "The posting flow is its own screen.") : N == "profile" ? em("Profile", "Your profile screen opens here.") :
                                         '<div class="hub">' + HUB.map(function (x) { return '<button data-n="' + esc(x[0]) + '"><span class="ic2">' + x[3] + '</span><div>' + esc(x[1]) + '<small>' + esc(x[2]) + '</small></div>' + IC.chev + '</button>'; }).join("") + '</div>';
                 }
@@ -5612,7 +5613,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     : activeBox === "closed"
                         ? "No closed or archived applications"
                         : "No active chats yet — check Requests for pending applications";
-            return '<div class="plc" style="padding:48px 16px"><div>' + emptyMsg + '</div></div>';
+            return '<div class="plc" style="padding:36px 16px"><div><div class="nm-spot-illustration">' + EMPTY_MESSAGES_SVG + '</div>' + emptyMsg + '</div></div>';
         }
         function buildThreadDetailHtml() {
             const k = S.cid;
@@ -5627,7 +5628,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         }
                     }
                 }
-                return '<div class="plc"><div><svg viewBox="0 0 160 120" width="150" height="112"><circle cx="80" cy="62" r="46" fill="var(--bs)"/><rect x="40" y="38" width="62" height="40" rx="14" fill="#f0541e"/><path d="M58 78v14l16-14z" fill="#f0541e"/><rect x="74" y="54" width="52" height="34" rx="12" fill="#fff" stroke="#f0541e" stroke-width="2"/><circle cx="92" cy="71" r="3" fill="#f0541e"/><circle cx="100" cy="71" r="3" fill="#f0541e"/><circle cx="108" cy="71" r="3" fill="#f0541e"/></svg><b>Select a conversation</b>Your applications, requests, and active chats appear here.</div></div>';
+                return '<div class="plc"><div><div class="nm-spot-illustration">' + EMPTY_MESSAGES_SVG + '</div><b>Select a conversation</b>Your applications, requests, and active chats appear here.</div></div>';
             }
             const c = CH[k];
             const peerDeleted = isThreadPeerDeleted(c);
@@ -5845,7 +5846,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (pendingList.length > 0) S.selectedReqId = pendingList[0].id;
             }
             if (!CH.length && !reqConnCount) {
-                return chatLoading ? em("Loading Inbox", "Your applications and conversations are being retrieved.") : chatError ? em("Could not load Inbox", "Refresh this page to try again.") : em("Your Inbox is empty", "When you apply for a room or connect with a roommate, the conversation opens here.", '<br><button class="post" data-n="explore">Explore rooms</button>');
+                return chatLoading ? em("Loading Inbox", "Your applications and conversations are being retrieved.") : chatError ? em("Could not load Inbox", "Refresh this page to try again.") : em("Your Inbox is empty", "When you apply for a room or connect with a roommate, the conversation opens here.", '<br><button class="post" data-n="explore">Explore rooms</button>', EMPTY_MESSAGES_SVG);
             }
             const unreadCount = CH.filter(function (c) { return threadBox(c) === activeBox && c.un; }).length;
             const unreadBtn = '<button class="unread-chip" data-cfl="' + (S.cf ? 0 : 1) + '" aria-pressed="' + (S.cf == 1) + '">Unread' + (unreadCount ? ' (' + unreadCount + ')' : '') + '</button>';
@@ -6039,7 +6040,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 h += '<div class="nt u"><span class="ni">' + IC.usr + '</span><div><p><b>Complete your seeker profile (' + esc(rem.pct) + '%)</b> — Add your ' + esc(rem.missing.slice(0, 2).join(' and ')) + ' so hosts reply faster.</p><div class="nts"><button type="button" class="msgb" data-complete-profile="1" data-sec="' + esc(rem.targetSec) + '"><em>Complete profile</em></button></div></div></div>';
             }
             if (!L.length)
-                return (hasSetupBanner || notificationsLoading || notificationsError) ? (h + '</div>') : (h + em("You are all caught up", "New requests, messages and matches will show up here.") + '</div>');
+                return (hasSetupBanner || notificationsLoading || notificationsError) ? (h + '</div>') : (h + em("You are all caught up", "New requests, messages and matches will show up here.", undefined, EMPTY_NOTIFICATIONS_SVG) + '</div>');
             ["Today", "Earlier"].forEach(function (g) {
                 const a = L.filter(function (x) { return x.g == g; }); if (!a.length)
                     return; h += '<div class="ng">' + g + '</div>'; a.forEach(function (n) { const k = NT.indexOf(n); h += '<div class="nt' + (n.r ? "" : " u") + '" tabindex="0" data-nt="' + k + '"><span class="ni' + (n.ty == "safe" ? " g" : "") + '">' + (ic[n.ty] || IC.sh) + '</span><div><p>' + (n.done ? 'You ' + n.done.toLowerCase() + ' the request from <b>' + (RM[n.ri] ? esc(RM[n.ri][1]) : "Roommate") + '</b>' : n.x) + '</p><small>' + esc(n.t) + '</small>' + (n.ty == "req" && n.actionable && !n.done ? '<div class="nts"><button class="msgb" data-na="Accepted" data-q="' + k + '"><em>Accept</em></button><button class="gh" data-na="Declined" data-q="' + k + '">Decline</button></div>' : '') + '</div>' + (n.r ? '' : '<span class="ud"></span>') + '</div>'; });
@@ -7463,9 +7464,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     ? localitiesByCity[matchedLocKey]
                     : (activeSearchCity ? [] : ['Koramangala', 'Bandra West', 'Anna Nagar', 'Saket']);
                 return '<div class="empty"><div class="nm-empty-card">' +
-                    '<div class="nm-empty-icon-wrap">' +
-                    '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' +
-                    '</div>' +
+                    '<div class="nm-spot-illustration">' + EMPTY_SEARCH_SVG + '</div>' +
                     '<h3 class="nm-empty-title">No results for &ldquo;' + esc(S.q) + '&rdquo;</h3>' +
                     '<p class="nm-empty-desc">' + (nearbyLocs.length ? 'Check your spelling or explore these popular areas.' : 'Try adjusting your keywords or clearing the search filter.') + '</p>' +
                     (nearbyLocs.length ? '<div class="nm-empty-localities">' +
@@ -8761,9 +8760,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             if (!MY.length) {
                 h += '<div class="ml-empty-state" style="text-align:center;padding:48px 20px;background:var(--sf);border:1px solid var(--line);border-radius:24px;margin-top:8px">' +
-                    '<div style="width:64px;height:64px;border-radius:50%;background:var(--bs);color:var(--brand);display:flex;align-items:center;justify-content:center;margin:0 auto 16px">' +
-                    '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>' +
-                    '</div>' +
+                    '<div class="nm-spot-illustration">' + EMPTY_LISTINGS_SVG + '</div>' +
                     '<h3 style="font-size:20px;font-weight:800;color:var(--ink);margin:0 0 6px">You have not posted a room</h3>' +
                     '<p style="font-size:14.5px;color:var(--ink2);max-width:440px;margin:0 auto 12px">Post your room and verified roommates looking in your area will be able to apply and message you.</p>' +
                     (authUser ? '<div style="margin:0 auto 20px;display:inline-flex;flex-direction:column;align-items:center;gap:6px">' +
@@ -8791,7 +8788,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
 
             if (!L.length) {
-                h += em("Nothing here", "No listings match your search or filter.");
+                h += em("Nothing here", "No listings match your search or filter.", undefined, EMPTY_SEARCH_SVG);
                 return h + '</div>';
             }
 
