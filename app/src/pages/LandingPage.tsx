@@ -6,7 +6,6 @@ import Closing from '@/sections/landing/Closing';
 import Cities from '@/sections/landing/Cities';
 import Trust from '@/sections/landing/Trust';
 import Spaces, { LiveRooms } from '@/sections/landing/Spaces';
-import Chat from '@/sections/landing/Chat';
 import Matching from '@/sections/landing/Matching';
 import { useAuth } from '@/hooks/useAuth';
 import Welcome from '@/sections/landing/Welcome';
@@ -30,7 +29,6 @@ export default function LandingPage() {
         <Trust />
         <Matching />
         <Steps />
-        <Chat />
         <LiveRooms />
         <Closing />
       </main>
