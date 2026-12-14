@@ -48,3 +48,4 @@ playwright-screenshots/
 /docs/workflow-correction/*.png
 /docs/workflow-correction/*-progress.json
 /docs/workflow-correction/build-output.txt
+/new-landing/
