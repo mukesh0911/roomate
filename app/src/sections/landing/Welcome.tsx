@@ -66,13 +66,16 @@ export default function Welcome({
           <Link to={discovery(true)}>Find Flatmates</Link>
           <a href="#how">How It Works</a>
           <Link to="/safety">Safety</Link>
-          <a href="#community">Community</a>
+          <a href="#community">Lifestyle Matching</a>
         </nav>
         <Link to={signedIn ? '/profile' : '/login'}>
           {signedIn ? 'Profile' : 'Sign In'}
         </Link>
         <Link className="nm-action" to={listingUrl}>
-          List Your Space <ArrowUpRight size={17} />
+          <span>
+            List <span className="nm-your">Your </span>Space
+          </span>{' '}
+          <ArrowUpRight size={17} />
         </Link>
         <button
           className="nm-menu"
@@ -169,6 +172,8 @@ export default function Welcome({
         <img
           className="nm-art"
           src="/landing/neighbours.webp"
+          srcSet="/landing/neighbours-760.webp 760w, /landing/neighbours.webp 1220w"
+          sizes="(max-width: 606px) 89vw, (max-width: 840px) 540px, (max-width: 1393px) 49vw, 678px"
           width="1220"
           height="976"
           fetchPriority="high"

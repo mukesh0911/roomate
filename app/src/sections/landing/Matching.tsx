@@ -1,4 +1,3 @@
-import TeaBreak from '@/components/illustrations/TeaBreak';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -10,6 +9,10 @@ import {
   IndianRupee,
   Volume2,
   Check,
+  ChevronDown,
+  MessagesSquare,
+  Heart,
+  RotateCcw,
 } from 'lucide-react';
 import { teamUpFit } from '@/lib/compatibilityV3';
 
@@ -46,7 +49,7 @@ const topics = [
     icon: Soup,
     key: 'diet',
     question: 'What’s on your plate?',
-    choices: ['Vegetarian', 'Non-veg'],
+    choices: ['Veg', 'Non-veg'],
     values: ['veg', 'non_veg'],
     other: 0,
   },
@@ -88,84 +91,148 @@ function sampleProfile(picks: number[]) {
 }
 const riya = sampleProfile(topics.map(t => t.other));
 
-export default function Matching() {
-  const [active, setActive] = useState(0);
-  const [picks, setPicks] = useState([0, 1, 0, 0, 0, 0]);
-  const { score } = teamUpFit(sampleProfile(picks), riya);
-  const topic = topics[active];
-  const night = picks[0] === 1;
+const initial = [0, 1, 0, 0, 0, 0];
+
+function MatchDial({ score }: { score: number }) {
   return (
-    <section
-      className="nm-fit"
-      id="community"
-      aria-labelledby="fit-title"
-      data-night={night}
-    >
+    <div className="nm-dial">
+      <svg
+        viewBox="0 0 320 194"
+        aria-hidden="true"
+        fill="none"
+        strokeLinecap="round"
+      >
+        {Array.from({ length: 51 }, (_, i) => (
+          <path
+            key={i}
+            d="M160 11v21"
+            transform={`rotate(${(i - 25) * 4} 160 160)`}
+            strokeWidth="5"
+            stroke={
+              i * 2 <= score
+                ? `hsl(${35 - i * 0.52} 100% ${57 + i * 0.04}%)`
+                : '#e5dfd9'
+            }
+          />
+        ))}
+      </svg>
+      <div>
+        <Heart fill="currentColor" size={24} />
+        <strong key={score}>
+          {score}
+          <span>%</span>
+        </strong>
+        match with Riya
+      </div>
+    </div>
+  );
+}
+
+export default function Matching() {
+  const [picks, setPicks] = useState(initial);
+  const { score } = teamUpFit(sampleProfile(picks), riya);
+  const differences = topics.filter((t, i) => picks[i] !== t.other);
+  return (
+    <section className="nm-fit" id="community" aria-labelledby="fit-title">
       <div className="nm-wrap">
-        <div className="nm-fit-title">
+        <header>
           <small>Lifestyle matching</small>
           <h2 id="fit-title">
-            Same home. <span>Same rhythm?</span>
+            Would you <span>click?</span>
           </h2>
           <p>
-            Try a match with Riya, a sample flatmate. Change a preference to see
-            how it affects your score.
+            Try a match with Riya, a sample flatmate. Change your answers to see
+            the score update.
+          </p>
+        </header>
+        <div className="nm-result" role="status" aria-atomic="true">
+          {score !== null && <MatchDial score={score} />}
+          <p>
+            {differences.length ? (
+              <>
+                Talk about{' '}
+                <b>{differences.map(t => t.name.toLowerCase()).join(', ')}</b>
+              </>
+            ) : (
+              <b>All six preferences match</b>
+            )}
           </p>
         </div>
-        <figure>
-          <TeaBreak
-            night={night}
-            agreement={topic.other === picks[active] ? topic.name : null}
-          />
-          <figcaption aria-live="polite" aria-atomic="true">
-            <strong key={score}>{score}%</strong> match with Riya
-          </figcaption>
-        </figure>
-        <div className="nm-fit-demo">
-          <div
-            className="nm-traits"
-            role="group"
-            aria-label="Compare preferences"
-          >
-            {topics.map(({ name, icon: Icon }, i) => (
-              <button
-                key={name}
-                aria-pressed={active === i}
-                onClick={() => setActive(i)}
-              >
-                <Icon size={19} />
-                {name}
-              </button>
-            ))}
-          </div>
-          <div className="nm-choice" key={active}>
-            <h3 id="fit-question">{topic.question}</h3>
-            <div role="group" aria-labelledby="fit-question">
-              {topic.choices.map((label, i) => (
-                <button
-                  key={label}
-                  aria-pressed={picks[active] === i}
-                  onClick={() =>
-                    setPicks(picks.map((p, j) => (j === active ? i : p)))
-                  }
-                >
-                  {picks[active] === i && <Check size={16} />}
-                  {label}
-                </button>
-              ))}
-            </div>
+        <div className="nm-compare">
+          <table aria-label="Compare your preferences with Riya">
+            <thead>
+              <tr>
+                <th scope="col">Topic</th>
+                <th scope="col">You</th>
+                <th scope="col">Riya</th>
+              </tr>
+            </thead>
+            <tbody>
+              {topics.map(
+                ({ key, name, icon: Icon, choices, other, question }, i) => {
+                  const same = other === picks[i];
+                  return (
+                    <tr key={key}>
+                      <th scope="row">
+                        <Icon size={18} />
+                        {name}
+                      </th>
+                      <td>
+                        <label>
+                          <select
+                            aria-label={question}
+                            value={picks[i]}
+                            onChange={e => {
+                              const chosen = Number(e.target.value);
+                              setPicks(prev =>
+                                prev.map((p, j) => (i === j ? chosen : p))
+                              );
+                            }}
+                          >
+                            {choices.map((choice, n) => (
+                              <option key={choice} value={n}>
+                                {choice}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown size={15} />
+                        </label>
+                      </td>
+                      <td>
+                        <span>
+                          {choices[other]}
+                          {same ? (
+                            <Check aria-label="Same preference" size={16} />
+                          ) : (
+                            <MessagesSquare
+                              aria-label="Different preference"
+                              size={16}
+                            />
+                          )}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                }
+              )}
+            </tbody>
+          </table>
+          <div className="nm-scenario">
             <p>
-              Riya’s pick · <b>{topic.choices[topic.other]}</b>
+              Private rooms · Adyar, Chennai. Your answers here aren’t saved.
             </p>
+            <button
+              disabled={picks.every((v, i) => initial[i] === v)}
+              onClick={() => setPicks(initial)}
+            >
+              <RotateCcw size={15} />
+              Reset
+            </button>
           </div>
-          <p className="nm-scenario">
-            Both profiles want a private room in Adyar, Chennai. Demo choices
-            aren’t saved.
-          </p>
-          <Link to="/explore?tab=roommates" className="nm-next">
-            Find flatmates <ArrowRight />
-          </Link>
         </div>
+        <Link to="/explore?tab=roommates" className="nm-action">
+          Find flatmates <ArrowRight size={18} />
+        </Link>
       </div>
     </section>
   );
