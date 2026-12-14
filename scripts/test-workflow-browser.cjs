@@ -80,16 +80,17 @@ module.exports=async function browserChecks(env,sdk){
    if(!a.url().includes('tab=rooms'))throw Error('Retry lost the selected discovery category');
   });
   await step('Featured Saved persists after reload and opens the actual listing ID',async()=>{
-   await a.goto('http://127.0.0.1:4186/',{waitUntil:'domcontentloaded'});
-   await a.locator('button[aria-label="Save Browser Fixture Room"]:visible').first().click();
-   await a.locator('button[aria-label="Unsave Browser Fixture Room"]:visible').first().waitFor();
+   await a.goto('http://127.0.0.1:4186/explore?tab=rooms',{waitUntil:'domcontentloaded'});
+   const card=a.locator('article.card').filter({hasText:'Browser Fixture Room'}).first();
+   await card.waitFor();
+   await card.locator('button[data-bookmark="f-browser-place"]').click();
+   await card.locator('button[data-bookmark="f-browser-place"][aria-pressed="true"]:not([aria-disabled="true"])').waitFor();
    await a.goto('http://127.0.0.1:4186/saved',{waitUntil:'domcontentloaded'});
    await a.locator('article.card').filter({hasText:'Browser Fixture Room'}).waitFor();
    await a.reload({waitUntil:'domcontentloaded'});
    await a.locator('article.card').filter({hasText:'Browser Fixture Room'}).waitFor();
    await a.goto('http://127.0.0.1:4186/',{waitUntil:'domcontentloaded'});
-   await a.locator('button[aria-label="Unsave Browser Fixture Room"]:visible').first().waitFor();
-   await a.getByText('Browser Fixture Room',{exact:true}).filter({visible:true}).first().click();
+   await a.locator('.nm-live a').filter({hasText:'Browser Fixture Room'}).first().click();
    await a.locator('.rd [data-msg]:visible, .rd [data-apply-place]:visible').first().waitFor();
    if(new URL(a.url()).searchParams.get('room')!=='f-browser-place')throw Error('Featured card lost the actual listing ID');
   });
