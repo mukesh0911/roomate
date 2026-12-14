@@ -1,7 +1,7 @@
+import Loft from '@/components/illustrations/Loft';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  HouseHeart,
   Menu,
   X,
   ShieldCheck,
@@ -19,7 +19,20 @@ import { destinations, discovery } from './destinations';
 export function Brand() {
   return (
     <Link className="nm-brand" to="/">
-      <HouseHeart size={34} strokeWidth={2.5} />
+      <svg
+        aria-hidden="true"
+        width="38"
+        height="38"
+        viewBox="0 0 42 42"
+        fill="none"
+      >
+        <path
+          d="M5 34V17Q5 14 8 12L17 5Q21 2 25 5L35 13Q37 15 37 18V33Q37 37 33 37H31Q29 37 27 34L16 18Q14 15 14 19V37"
+          stroke="currentColor"
+          strokeWidth="5.8"
+          strokeLinecap="round"
+        />
+      </svg>
       NestMate
     </Link>
   );
@@ -32,13 +45,14 @@ export default function Welcome({
   signedIn: boolean;
   listingUrl: string;
 }) {
+  const [night, setNight] = useState(false);
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [people, setPeople] = useState(false);
   const [city, setCity] = useState('');
   const [max, setMax] = useState('');
   return (
-    <div className="nm-welcome">
+    <div className="nm-welcome" data-night={night}>
       <header
         onKeyDown={e => {
           if (e.key === 'Escape') setOpen(false);
@@ -72,89 +86,87 @@ export default function Welcome({
         </button>
       </header>
       <section>
-        <span className="nm-badge">
-          <ShieldCheck size={16} /> Verified profiles · Zero brokerage
-        </span>
-        <h1>
-          Find your place. <span>Meet your people.</span>
-        </h1>
-        <p>Discover rooms, PGs and flatmates who fit your lifestyle.</p>
-        <form
-          onSubmit={e => {
-            e.preventDefault();
-            navigate(discovery(people, city, max));
-          }}
-        >
-          <div role="group" aria-label="Looking for">
-            <button
-              type="button"
-              aria-pressed={!people}
-              onClick={() => setPeople(false)}
-            >
-              <BedDouble />
-              Rooms &amp; PGs
+        <div className="nm-intro">
+          <span className="nm-badge">
+            <ShieldCheck size={16} /> Zero brokerage across India
+          </span>
+          <h1>
+            Your space.
+            <br />
+            <span>Your people.</span>
+          </h1>
+          <p>
+            Find a room or PG in your city and a flatmate who fits your routine.
+          </p>
+          <form
+            onSubmit={e => {
+              e.preventDefault();
+              navigate(discovery(people, city, max));
+            }}
+          >
+            <div role="group" aria-label="Looking for">
+              <button
+                type="button"
+                aria-pressed={!people}
+                onClick={() => setPeople(false)}
+              >
+                <BedDouble />
+                Rooms &amp; PGs
+              </button>
+              <button
+                type="button"
+                aria-pressed={people}
+                onClick={() => setPeople(true)}
+              >
+                <Users />
+                Flatmates
+              </button>
+            </div>
+            <label>
+              <MapPin />
+              <select
+                aria-label="City"
+                value={city}
+                onChange={e => setCity(e.target.value)}
+              >
+                <option value="">All cities</option>
+                {[...new Set([...destinations, ...cities])].map(c => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+              <ChevronDown />
+            </label>
+            <label>
+              <IndianRupee />
+              <select
+                aria-label="Maximum monthly budget"
+                value={max}
+                onChange={e => setMax(e.target.value)}
+              >
+                <option value="">Budget</option>
+                {[5000, 10000, 15000, 20000, 30000, 50000].map(n => (
+                  <option key={n} value={n}>
+                    ≤ {n.toLocaleString('en-IN')}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown />
+            </label>
+            <button className="nm-action">
+              <Search />
+              Search
             </button>
-            <button
-              type="button"
-              aria-pressed={people}
-              onClick={() => setPeople(true)}
-            >
-              <Users />
-              Flatmates
-            </button>
+          </form>
+          <div className="nm-quick">
+            Popular
+            {destinations.slice(0, 4).map(c => (
+              <Link key={c} to={discovery(people, c, max)}>
+                {c}
+              </Link>
+            ))}
           </div>
-          <label>
-            <MapPin />
-            <select
-              aria-label="City"
-              value={city}
-              onChange={e => setCity(e.target.value)}
-            >
-              <option value="">All cities</option>
-              {[...new Set([...destinations, ...cities])].map(c => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-            <ChevronDown />
-          </label>
-          <label>
-            <IndianRupee />
-            <select
-              aria-label="Maximum monthly budget"
-              value={max}
-              onChange={e => setMax(e.target.value)}
-            >
-              <option value="">Budget</option>
-              {[5000, 10000, 15000, 20000, 30000, 50000].map(n => (
-                <option key={n} value={n}>
-                  ≤ {n.toLocaleString('en-IN')}
-                </option>
-              ))}
-            </select>
-            <ChevronDown />
-          </label>
-          <button className="nm-action">
-            <Search />
-            Search
-          </button>
-        </form>
-        <div className="nm-quick">
-          Top cities
-          {destinations.slice(0, 5).map(c => (
-            <Link key={c} to={discovery(people, c, max)}>
-              {c}
-            </Link>
-          ))}
         </div>
-        <img
-          src="/landing/welcome.webp"
-          srcSet="/landing/welcome-small.webp 770w, /landing/welcome.webp 1540w"
-          sizes="(max-width: 860px) 100vw, 860px"
-          alt="Three flatmates settling in with moving boxes, keys and a sleepy cat"
-          width="1540"
-          height="780"
-          fetchPriority="high"
-        />
+        <Loft night={night} onSwitch={() => setNight(!night)} />
       </section>
     </div>
   );

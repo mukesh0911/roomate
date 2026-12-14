@@ -44,35 +44,46 @@ function LiveRooms() {
     </div>
   );
 }
+const categories = [
+  ['Private room', '/landing/bedroom.webp', 'rooms&type=Private+room'],
+  ['Entire flat', '/landing/flat.webp', 'rooms&type=Entire+flat'],
+  ['PG & coliving', '/assets/nestmate/photos/05-coliving-space.webp', 'pg'],
+];
 export default function Spaces({ listingUrl }: { listingUrl: string }) {
   return (
     <section className="nm-spaces">
-      <div className="nm-split">
-        <div>
-          <small>Moderated listings</small>
-          <h2>A space to call your own.</h2>
+      <div className="nm-wrap">
+        <small>03 &nbsp; / &nbsp; Moderated listings</small>
+        <div className="nm-gallery-head">
+          <h2>
+            How much space
+            <br />
+            feels like home?
+          </h2>
           <p>
-            Choose a private room, an entire flat or a bed in a PG or coliving
-            space. Compare rent and house rules, then talk directly to the
-            person listing it.
-          </p>
-          <Link className="nm-next" to="/explore?tab=rooms">
-            Explore rooms <ArrowRight />
-          </Link>
-          <p className="nm-host">
-            Have a spare bed? <Link to={listingUrl}>List in five steps</Link>{' '}
-            and manage availability from your listings.
+            From a bed in a shared home to a flat of your own. Compare rents and
+            house rules, then speak directly to the host.
           </p>
         </div>
-        <div className="nm-collage">
-          {['lounge', 'bedroom', 'flat'].map(name => (
-            <img
-              key={name}
-              src={'/landing/' + name + '.webp'}
-              alt=""
-              loading="lazy"
-            />
+        <div className="nm-gallery">
+          {categories.map(([name, photo, query]) => (
+            <Link key={name} to={'/explore?tab=' + query}>
+              <img loading="lazy" alt="" src={photo} />
+              <span>
+                {name}
+                <ArrowRight />
+              </span>
+            </Link>
           ))}
+        </div>
+        <div className="nm-host">
+          <p>
+            <b>Have a spare bed?</b> List in five steps and manage availability
+            in one place.
+          </p>
+          <Link className="nm-next" to={listingUrl}>
+            List your space <ArrowRight />
+          </Link>
         </div>
       </div>
       <LiveRooms />

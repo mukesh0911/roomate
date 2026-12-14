@@ -26,25 +26,38 @@ export default function Closing() {
   return (
     <section className="nm-close nm-wrap" id="questions">
       <div>
-        <small>FAQs</small>
-        <h2>Before you move in</h2>
-        {faq.map(([q, a]) => (
-          <details name="faq" key={q}>
-            <summary>
-              {q}
-              <Plus size={20} />
-            </summary>
-            <p>{a}</p>
-          </details>
-        ))}
+        <div>
+          <small>06 &nbsp; / &nbsp; FAQs</small>
+          <h2>Before you move in</h2>
+        </div>
+        <div>
+          {faq.map(([q, a]) => (
+            <details name="faq" key={q}>
+              <summary>
+                {q}
+                <Plus size={20} />
+              </summary>
+              <p>{a}</p>
+            </details>
+          ))}
+        </div>
       </div>
       <aside>
-        <h2>
-          Find your next room &amp; flatmate — <span>brokerage free</span>
-        </h2>
-        <Link to="/explore" className="nm-action">
-          Get started <ArrowRight size={19} />
-        </Link>
+        <div>
+          <h2>
+            Find your next room &amp; flatmate — <span>brokerage free</span>
+          </h2>
+          <Link to="/explore" className="nm-action">
+            Get started <ArrowRight size={19} />
+          </Link>
+        </div>
+        <img
+          loading="lazy"
+          alt=""
+          src="/landing/loft-night.webp"
+          width="1360"
+          height="1145"
+        />
       </aside>
     </section>
   );

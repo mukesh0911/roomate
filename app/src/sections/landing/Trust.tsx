@@ -1,41 +1,44 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
-const cards = [
-  ['Manual ID verification', 'Look for the badge after an ID check.'],
-  ['Your number stays private', 'Both people must accept first.'],
-  ['₹0 brokerage', 'Connect directly with the person listing.'],
-];
+import { ArrowRight, BadgeCheck, LockKeyhole, IndianRupee } from 'lucide-react';
+const safeguards = [
+  [BadgeCheck, 'Manual ID checks', 'Look for the verification badge.'],
+  [LockKeyhole, 'Private phone numbers', 'Both people must accept first.'],
+  [IndianRupee, 'Zero brokerage', 'Connect directly with the host.'],
+] as const;
 export default function Trust() {
   return (
-    <section className="nm-split nm-trust">
-      <div>
-        <small>Trust &amp; safety</small>
-        <h2>You decide who gets in touch.</h2>
-        <p>
-          Check verification badges before you connect. If something feels off,
-          report a listing or block a person at any time.
-        </p>
-        <Link to="/trust" className="nm-next">
-          How trust works <ArrowRight />
-        </Link>
+    <section className="nm-trust">
+      <div className="nm-wrap">
+        <div>
+          <small>04 &nbsp; / &nbsp; Trust &amp; safety</small>
+          <h2>You hold the keys.</h2>
+          <p>
+            Choose who you connect with. Report a listing or block someone at
+            any time.
+          </p>
+          <Link className="nm-next" to="/trust">
+            How trust works <ArrowRight />
+          </Link>
+        </div>
+        <img
+          alt=""
+          loading="lazy"
+          src="/landing/keys.webp"
+          width="660"
+          height="660"
+        />
+        <ul>
+          {safeguards.map(([Icon, title, text]) => (
+            <li key={title}>
+              <Icon strokeWidth={1.5} />
+              <div>
+                <b>{title}</b>
+                {text}
+              </div>
+            </li>
+          ))}
+        </ul>
       </div>
-      <ul>
-        {cards.map(([title, copy], i) => (
-          <li key={title}>
-            <img
-              alt=""
-              loading="lazy"
-              width="72"
-              height="72"
-              src={'/landing/spot-' + i + '.webp'}
-            />
-            <div>
-              <b>{title}</b>
-              {copy}
-            </div>
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }
