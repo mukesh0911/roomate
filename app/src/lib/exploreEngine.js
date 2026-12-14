@@ -8663,15 +8663,15 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         (!hasPublishableListing && isCurrentAdmin ? '<div style="margin-top:8px"><button type="button" class="chip" data-n="admin" style="font-size:12px;color:var(--brand);font-weight:600">Review Listings in Admin Portal →</button></div>' : '') +
                         '</div></div></div>';
                 } else if (!isKycPending && !isKycRejected) {
-                    h += '<div class="ver-banner" style="background:var(--bs);border:1px solid rgba(240,84,30,0.3);border-radius:14px;padding:16px 20px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;box-shadow:0 2px 8px rgba(0,0,0,0.03)">' +
-                        '<div style="display:flex;gap:14px;align-items:center">' +
-                        '<span style="display:flex;width:40px;height:40px;border-radius:50%;background:rgba(240,84,30,0.16);align-items:center;justify-content:center;color:var(--brand);flex-shrink:0">' +
-                        '<svg style="width:22px;height:22px;fill:currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>' +
+                    h += '<div class="ver-banner ml-ver-banner">' +
+                        '<div class="ml-ver-banner-main">' +
+                        '<span class="ml-ver-banner-icon" aria-hidden="true">' +
+                        '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>' +
                         '</span><div>' +
-                        '<b style="font-size:14.5px;color:var(--brandt);display:block">Verification required to publish your rooms</b>' +
-                        '<span style="font-size:13px;color:var(--ink2)">Your room listing cannot appear in discovery until your identity is verified.</span>' +
+                        '<b class="ml-ver-banner-title">Verification required to publish your rooms</b>' +
+                        '<span class="ml-ver-banner-desc">Your room listing cannot appear in discovery until your identity is verified.</span>' +
                         '</div></div>' +
-                        '<button type="button" class="ml-btn ml-btn-primary" data-n="profile" data-as="verify" style="height:38px;padding:0 20px;font-size:13px;width:auto"><em>Verify now</em></button>' +
+                        '<button type="button" class="ml-btn ml-btn-primary ml-ver-banner-cta" data-n="profile" data-as="verify">Verify now</button>' +
                         '</div>';
                 } else if (isKycPending) {
                     h += '<div class="ver-banner" style="background:rgba(25,113,194,0.1);border:1px solid rgba(25,113,194,0.3);border-radius:14px;padding:16px 20px;margin-bottom:8px;display:flex;align-items:center;gap:14px;box-shadow:0 2px 8px rgba(0,0,0,0.03)">' +
@@ -8682,14 +8682,15 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '<span style="font-size:13px;color:var(--ink2)">Your identity documents are being reviewed. Your listing will be activated once verified.</span>' +
                         '</div></div>';
                 } else if (isKycRejected) {
-                    h += '<div class="ver-banner" style="background:rgba(224,36,36,0.1);border:1px solid rgba(224,36,36,0.3);border-radius:14px;padding:16px 20px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;box-shadow:0 2px 8px rgba(0,0,0,0.03)">' +
-                        '<div style="display:flex;gap:14px;align-items:center">' +
-                        '<span style="display:flex;width:40px;height:40px;border-radius:50%;background:rgba(224,36,36,0.16);align-items:center;justify-content:center;color:#f03e3e;flex-shrink:0">✕</span>' +
-                        '<div>' +
-                        '<b style="font-size:14.5px;color:#f03e3e;display:block">Verification needs attention</b>' +
-                        '<span style="font-size:13px;color:var(--ink2)">' + (rejReason ? 'Reason: ' + esc(rejReason) : 'Your previous document could not be verified.') + ' Re-submit to publish your room listing.</span>' +
+                    h += '<div class="ver-banner ml-ver-banner is-rejected">' +
+                        '<div class="ml-ver-banner-main">' +
+                        '<span class="ml-ver-banner-icon" aria-hidden="true">' +
+                        '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>' +
+                        '</span><div>' +
+                        '<b class="ml-ver-banner-title" style="color:#c92a2a">Verification needs attention</b>' +
+                        '<span class="ml-ver-banner-desc">' + (rejReason ? 'Reason: ' + esc(rejReason) : 'Your previous document could not be verified.') + ' Re-submit to publish your room listing.</span>' +
                         '</div></div>' +
-                        '<button type="button" class="ml-btn" data-n="profile" data-as="verify" style="height:38px;padding:0 20px;font-size:13px;width:auto;background:#e02424;color:#fff"><em>Re-verify now</em></button>' +
+                        '<button type="button" class="ml-btn ml-ver-banner-cta" data-n="profile" data-as="verify" style="background:#e02424;color:#fff;box-shadow:0 4px 12px rgba(224,36,36,0.22)">Re-verify now</button>' +
                         '</div>';
                 }
             }
@@ -8898,7 +8899,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 h += '<div class="ml-single-column">' +
                     renderCompactListingCard(a) +
                     '<div class="ml-tip-card">' +
-                    '<div class="ml-tip-icon">💡</div>' +
+                    '<div class="ml-tip-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></div>' +
                     '<div class="ml-tip-body">' +
                     '<b class="ml-tip-title">Share your listing to get more applicants</b>' +
                     '<p class="ml-tip-desc">Share your listing link directly with local groups and contacts so qualified seekers can apply.</p>' +
