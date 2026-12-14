@@ -121,17 +121,15 @@ export default function LandingNavbar({ onListSpace }: LandingNavbarProps) {
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-colors duration-200 ${
-        mobileMenuOpen
+      className={`fixed top-0 left-0 right-0 z-50 transition-colors duration-200 ${mobileMenuOpen
           ? 'bg-white border-b border-gray-100 shadow-xs'
           : scrolled
             ? 'bg-white/95 backdrop-blur-md shadow-xs border-b border-border/60'
             : 'bg-transparent'
-      }`}
+        }`}
     >
-      <div className={`max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between transition-all duration-200 ${
-        scrolled || mobileMenuOpen ? 'h-14 sm:h-16' : 'h-16 sm:h-20'
-      }`}>
+      <div className={`max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between transition-all duration-200 ${scrolled || mobileMenuOpen ? 'h-14 sm:h-16' : 'h-16 sm:h-20'
+        }`}>
         {/* Left: Logo */}
         <Link to="/" className="flex items-center gap-2 sm:gap-2.5 group shrink-0">
           <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#FF5A36] flex items-center justify-center text-white shadow-xs transition-transform group-hover:scale-105 shrink-0">
@@ -384,11 +382,10 @@ export default function LandingNavbar({ onListSpace }: LandingNavbarProps) {
         aria-label="Mobile navigation"
         aria-hidden={!mobileMenuOpen || undefined}
         inert={!mobileMenuOpen}
-        className={`fixed inset-x-0 bottom-0 top-14 sm:top-16 bg-[#FBFBFC] z-40 lg:hidden flex flex-col justify-between transition-all duration-300 ease-out overflow-y-auto overscroll-contain ${
-          mobileMenuOpen
+        className={`fixed inset-x-0 bottom-0 top-14 sm:top-16 bg-[#FBFBFC] z-40 lg:hidden flex flex-col justify-between transition-all duration-300 ease-out overflow-y-auto overscroll-contain ${mobileMenuOpen
             ? 'opacity-100 pointer-events-auto translate-y-0 visible'
             : 'opacity-0 pointer-events-none -translate-y-2 invisible'
-        }`}
+          }`}
       >
         {/* Top Section: Navigation Cards */}
         <div className="px-4 py-3 space-y-3">
@@ -606,7 +603,7 @@ export default function LandingNavbar({ onListSpace }: LandingNavbarProps) {
                 </Link>
               </div>
               <p className="text-center text-[10px] font-medium text-stone-400">
-                Zero Brokerage · 100% Verified Listings · Free to Join
+                Zero Brokerage · Verified Profiles &amp; Moderated Listings · Free to Join
               </p>
             </>
           )}

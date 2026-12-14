@@ -580,6 +580,7 @@ export function useListings() {
   }, [logEvent]);
 
   const incrementViews = useCallback(async (id: string) => {
+    if (!getAuth().currentUser?.uid) return;
     try {
       const ref = doc(db, 'listings', id);
       await updateDoc(ref, { views: increment(1) });
@@ -604,9 +605,9 @@ export function useListings() {
   const recordView = useCallback(async (listingId: string, ownerId?: string) => {
     if (!listingId) return;
 
-    // 1. Owner self-view exclusion: creators checking their own listing do not inflate metrics
+    // 1. Authenticated non-owner check: avoid unauthenticated writes and owner self-views
     const currentUserId = getAuth().currentUser?.uid;
-    if (ownerId && currentUserId && currentUserId === ownerId) {
+    if (!currentUserId || (ownerId && currentUserId === ownerId)) {
       return;
     }
 

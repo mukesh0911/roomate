@@ -19,9 +19,11 @@ describe('Click handlers, keyboard accessibility, and notification email contrac
     expect(engine).toContain('blockUserBackend(targetUid)');
   });
 
-  it('isolates Profile restricted preview (data-preview-rs) from Explore filter reset (data-rs)', () => {
-    expect(engine).toContain('data-preview-rs="1"');
-    expect(engine).toContain('else if (d.previewRs)');
+  it('removes dev-only restricted preview toggle from Profile UI and keeps Explore filter reset (data-rs)', () => {
+    expect(engine).not.toContain('data-preview-rs');
+    expect(engine).not.toContain('d.previewRs');
+    expect(engine).toContain('data-rs="1"');
+    expect(engine).toContain('const isEmailVerified = Boolean(authUser?.emailVerified);');
   });
 
   it('preserves pr-name on city change and keeps Applicant comparison reachable via data-aptop and data-apsel', () => {

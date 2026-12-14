@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { collection, limit, onSnapshot, orderBy, query, startAfter, where, type DocumentData, type QueryDocumentSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { updateSupportTicket } from '@/lib/discoveryGateway';
+import { toUserFriendlyError } from '@/lib/errorMessage';
 
 const stages = { open: 'Open', in_review: 'In review', resolved: 'Resolved' };
 type Stage = keyof typeof stages;
@@ -75,7 +76,7 @@ function SupportTicket({ ticket, stage, onSaved }: { ticket: QueryDocumentSnapsh
       else setMessage('Support ticket updated.');
     } catch (error) {
       setFailed(true);
-      setMessage(error instanceof Error ? error.message : 'Could not update this ticket.');
+      setMessage(toUserFriendlyError(error, 'Could not update this ticket.', 'admin:supportTicket'));
     } finally {
       setWorking(false);
     }

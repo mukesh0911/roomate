@@ -483,9 +483,10 @@ service cloud.firestore {
         && listingCreateDataValid()
         && newListingFieldsSafe();
       allow update: if (
-        // View count increments — guests may only add exactly one view.
+        // View count increments — authenticated users may only add exactly one view.
         (
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views'])
+          isAuthenticated()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views'])
           && resource.data.get('views', 0) is number
           && request.resource.data.get('views', 0) is number
           && request.resource.data.views == resource.data.get('views', 0) + 1
@@ -908,8 +909,9 @@ service cloud.firestore {
 
     match /listingViews/{docId} {
       allow read: if isAuthenticated();
-      allow create: if listingViewRecordValid(docId);
-      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count'])
+      allow create: if isAuthenticated() && listingViewRecordValid(docId);
+      allow update: if isAuthenticated()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count'])
         && resource.data.count is int
         && request.resource.data.count is int
         && request.resource.data.count == resource.data.count + 1;

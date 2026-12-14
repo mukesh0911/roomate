@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useStore } from '@/store/useStore';
 import { accountDeletionAvailable, requestAccountDeletion, setNewsletterSubscription } from '@/lib/accountJobs';
+import { toUserFriendlyError } from '@/lib/errorMessage';
 
 export default function AccountActionPage({ action }: { action: 'deletion' | 'newsletter' }) {
   const { user, isLoading, logout } = useAuth();
@@ -53,7 +54,7 @@ export default function AccountActionPage({ action }: { action: 'deletion' | 'ne
         setNotice(subscribed ? 'You are subscribed.' : 'You are unsubscribed.');
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not complete your request. Try again.');
+      setError(toUserFriendlyError(cause, 'Could not complete your request. Try again.', 'accountAction'));
     } finally {
       setBusy(false);
     }

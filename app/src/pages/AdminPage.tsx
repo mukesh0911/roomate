@@ -1,5 +1,6 @@
 import { queueBroadcastBackend, BROADCAST_DELIVERY_AVAILABLE } from '@/lib/accountJobs';
 import { listingRent, listingStatusLabel } from '@/lib/listingTruth';
+import { sanitizeToastMessage, toUserFriendlyError } from '@/lib/errorMessage';
 import { sanitizeRenderedHtml } from '@/lib/sanitizeRenderedHtml';
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -37,9 +38,9 @@ import '@/nestmate-admin.css';
 
 // Escape all external text before the legacy HTML drawer renderers interpolate it.
 function escapeDrawerData(value: any): any {
-  if(typeof value === 'string')return value.replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]!));
-  if(Array.isArray(value))return value.map(escapeDrawerData);
-  if(value && typeof value === 'object')return Object.fromEntries(Object.entries(value).map(([key,item]) => [key,escapeDrawerData(item)]));
+  if (typeof value === 'string') return value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]!));
+  if (Array.isArray(value)) return value.map(escapeDrawerData);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, escapeDrawerData(item)]));
   return value;
 }
 // SVG Icon Helper
@@ -135,7 +136,7 @@ export default function AdminPage() {
 
   // Trigger Toast
   const showToast = useCallback((msg: string) => {
-    setToastMessage(msg);
+    setToastMessage(sanitizeToastMessage(msg));
     setIsToastOpen(true);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => {
@@ -405,7 +406,7 @@ export default function AdminPage() {
     try {
       await signInWithEmailAndPassword(auth, loginEmail.trim(), loginPassword);
     } catch (err: any) {
-      setLoginError(err.message || 'Invalid email or password. Please verify credentials.');
+      setLoginError(toUserFriendlyError(err, 'Invalid email or password. Please verify credentials.', 'admin:login'));
     } finally {
       setIsLoggingIn(false);
     }
@@ -419,7 +420,7 @@ export default function AdminPage() {
       const provider = new GoogleAuthProvider();
       await signInWithPopup(auth, provider);
     } catch (err: any) {
-      setLoginError(err.message || 'Google sign in failed.');
+      setLoginError(toUserFriendlyError(err, 'Google sign in failed.', 'admin:googleLogin'));
     } finally {
       setIsLoggingIn(false);
     }
@@ -522,16 +523,15 @@ export default function AdminPage() {
         <dt>Listings</dt><dd>${u.listingsCount}</dd>
         <dt>Reports against</dt><dd>${u.reportsCount}</dd>
       </dl>
-      ${
-        userReports.length > 0
-          ? '<h3 style="margin-bottom:6px">Reports</h3>' +
-            userReports
-              .map(
-                (r) =>
-                  `<div class="row" data-i="r:${r.id}" style="cursor:pointer"><div><b>${r.reason}</b><small>${r.when}</small></div>${bd(r.status)}</div>`
-              )
-              .join('')
-          : ''
+      ${userReports.length > 0
+        ? '<h3 style="margin-bottom:6px">Reports</h3>' +
+        userReports
+          .map(
+            (r) =>
+              `<div class="row" data-i="r:${r.id}" style="cursor:pointer"><div><b>${r.reason}</b><small>${r.when}</small></div>${bd(r.status)}</div>`
+          )
+          .join('')
+        : ''
       }
     `;
 
@@ -589,16 +589,15 @@ export default function AdminPage() {
         <dt>Reports</dt><dd>${l.reportsCount || 'None'}</dd>
       </dl>
       ${fieldsHtml}
-      ${
-        listingReports.length > 0
-          ? '<h3 style="margin-bottom:6px">Reports</h3>' +
-            listingReports
-              .map(
-                (r) =>
-                  `<div class="row" data-i="r:${r.id}" style="cursor:pointer"><div><b>${r.reason}</b><small>${r.when}</small></div>${bd(r.status)}</div>`
-              )
-              .join('')
-          : ''
+      ${listingReports.length > 0
+        ? '<h3 style="margin-bottom:6px">Reports</h3>' +
+        listingReports
+          .map(
+            (r) =>
+              `<div class="row" data-i="r:${r.id}" style="cursor:pointer"><div><b>${r.reason}</b><small>${r.when}</small></div>${bd(r.status)}</div>`
+          )
+          .join('')
+        : ''
       }
     `;
 
@@ -645,24 +644,23 @@ export default function AdminPage() {
       <p style="font-size:16px;margin-bottom:6px"><b>“${r.reason}”</b></p>
       <dl class="dl">
         <dt>Target</dt><dd>${adminRole === 'Moderator'
-          ? `<span style="color:var(--ink2);font-weight:600">${targetName} (${r.targetType} ID: ${r.targetId})</span>`
-          : `<a href="#" data-i="${r.typeCode}:${r.targetId}" style="color:var(--brandt);font-weight:600">${targetName}</a>`}</dd>
+        ? `<span style="color:var(--ink2);font-weight:600">${targetName} (${r.targetType} ID: ${r.targetId})</span>`
+        : `<a href="#" data-i="${r.typeCode}:${r.targetId}" style="color:var(--brandt);font-weight:600">${targetName}</a>`}</dd>
         <dt>Reported by</dt><dd>${reporterName}</dd>
         <dt>When</dt><dd>${r.when}</dd>
       </dl>
-      ${
-        isClosed
-          ? `<div class="em" style="padding:20px"><b>Closed</b>This report is ${r.status.toLowerCase()}.</div>`
-          : `
+      ${isClosed
+        ? `<div class="em" style="padding:20px"><b>Closed</b>This report is ${r.status.toLowerCase()}.</div>`
+        : `
             <div class="f">
               <label>Outcome</label>
               <div class="chs">
                 ${['No action', ...(r.targetType === 'Person' ? ['Suspend user'] : r.targetType === 'Listing' ? ['Remove content'] : [])]
-                  .map(
-                    (oc) =>
-                      `<button class="chip" data-c="oc" data-v="${oc}" aria-pressed="${(chipsState.oc || 'No action') === oc}">${oc}</button>`
-                  )
-                  .join('')}
+          .map(
+            (oc) =>
+              `<button class="chip" data-c="oc" data-v="${oc}" aria-pressed="${(chipsState.oc || 'No action') === oc}">${oc}</button>`
+          )
+          .join('')}
               </div>
             </div>
             <div class="f">
@@ -711,9 +709,8 @@ export default function AdminPage() {
         <b>What is Masked Aadhaar?</b> Under UIDAI privacy regulations, the first 8 digits are masked (XXXX XXXX 1234) for security. Verify that the <b>photo</b> and <b>Full Legal Name (${v.legalName})</b> on the document match the applicant.
       </div>
       <div style="margin:12px 0 6px"><b style="font-size:13.5px;color:var(--ink)">Uploaded ID Document:</b></div>
-      ${
-        v.documentPath
-          ? `
+      ${v.documentPath
+        ? `
             <div id="doc-preview-container" style="margin:8px 0 16px">
               <button class="btn pri" data-preview-doc="${v.id}" style="width:100%;height:42px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13.5px;cursor:pointer">
                 <svg class="i" style="width:18px;height:18px" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -721,28 +718,27 @@ export default function AdminPage() {
               </button>
             </div>
           `
-          : '<div style="color:var(--err);margin:8px 0;font-size:13px">No private document path recorded; resubmission required</div>'
+        : '<div style="color:var(--err);margin:8px 0;font-size:13px">No private document path recorded; resubmission required</div>'
       }
       <h3 style="margin-bottom:4px">Automatic checks</h3>
       <div class="ck"><i>✓</i>Declared name supplied by the user</div>
       <div class="ck"><i>✓</i>File format and 5MB size limit enforced</div>
       <div class="ck"><i>✓</i>Review the recorded consent before approval</div>
-      ${
-        isPending
-          ? `
+      ${isPending
+        ? `
             <div class="f" style="margin-top:16px">
               <label>If rejecting, select reason</label>
               <div class="chs">
                 ${['Name mismatch', 'Unclear document', 'Suspected fake', 'Other']
-                  .map(
-                    (rj) =>
-                      `<button class="chip" data-c="rj" data-v="${rj}" aria-pressed="${(chipsState.rj || 'Name mismatch') === rj}">${rj}</button>`
-                  )
-                  .join('')}
+          .map(
+            (rj) =>
+              `<button class="chip" data-c="rj" data-v="${rj}" aria-pressed="${(chipsState.rj || 'Name mismatch') === rj}">${rj}</button>`
+          )
+          .join('')}
               </div>
             </div>
           `
-          : ''
+        : ''
       }
     `;
 
@@ -795,358 +791,357 @@ export default function AdminPage() {
     `;
   };
 
-  const clickHandlerRef = useRef<(e: MouseEvent) => void>(() => {});
+  const clickHandlerRef = useRef<(e: MouseEvent) => void>(() => { });
   clickHandlerRef.current = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      const el = target.closest(
-        '[data-preview-doc],[data-i],[data-n],[data-fl],[data-c],[data-b],[data-a],[data-x],[data-cf],[data-m]'
-      ) as HTMLElement;
-      if (!el) return;
-      const d = el.dataset;
+    const target = e.target as HTMLElement;
+    const el = target.closest(
+      '[data-preview-doc],[data-i],[data-n],[data-fl],[data-c],[data-b],[data-a],[data-x],[data-cf],[data-m]'
+    ) as HTMLElement;
+    if (!el) return;
+    const d = el.dataset;
 
-      if (d.previewDoc) {
-        const record = verificationsList.find((item) => item.id === d.previewDoc);
-        if (!record?.documentPath) { showToast('No private document is available.'); return; }
-        const container = document.getElementById('doc-preview-container');
-        if (!container) return;
-        const loadingBox = document.createElement('div');
-        loadingBox.style.cssText = 'padding:14px;text-align:center;color:var(--ink2);font-size:13px;background:var(--sf);border-radius:8px';
-        loadingBox.textContent = 'Loading private document...';
-        container.replaceChildren(loadingBox);
-        const version = ++previewVersion.current;
-        const isCurrent = () => version === previewVersion.current && container.isConnected;
-        getVerificationDocumentBlobBackend(record.documentPath).then((blob) => {
-          if (!isCurrent()) return;
-          if (privatePreviewUrlRef.current) URL.revokeObjectURL(privatePreviewUrlRef.current);
-          const url = URL.createObjectURL(blob);
-          privatePreviewUrlRef.current = url;
-          const isPdf = blob.type === 'application/pdf';
-          const box = document.createElement('div');
-          box.style.cssText = isPdf ? '' : 'text-align:center;background:var(--sunk);padding:8px;border-radius:10px;border:1px solid var(--line)';
-          if (isPdf) {
-            const frame = document.createElement('iframe');
-            frame.src = url;
-            frame.title = 'Identity document preview';
-            frame.style.cssText = 'width:100%;height:380px;border:1px solid var(--line);border-radius:10px';
-            box.appendChild(frame);
-          } else {
-            const img = document.createElement('img');
-            img.alt = 'Identity document submitted for review';
-            img.src = url;
-            img.style.cssText = 'max-width:100%;max-height:360px;object-fit:contain;border-radius:6px;display:block;margin:0 auto';
-            const linkWrap = document.createElement('div');
-            linkWrap.style.marginTop = '8px';
-            const link = document.createElement('a');
-            link.href = url;
-            link.target = '_blank';
-            link.rel = 'noopener noreferrer';
-            link.style.cssText = 'font-size:12.5px;color:var(--brand);font-weight:600';
-            link.textContent = 'Open full size in new tab ↗';
-            linkWrap.appendChild(link);
-            box.append(img, linkWrap);
-          }
-          container.replaceChildren(box);
-        }).catch((error: any) => {
-          if (!isCurrent()) return;
-          const msg = error?.message || 'Could not load private document.';
-          showToast(msg);
-          const errBox = document.createElement('div');
-          errBox.style.cssText = 'color:var(--err);font-size:13px;padding:8px';
-          errBox.textContent = 'Could not load document: ' + msg;
-          container.replaceChildren(errBox, el);
+    if (d.previewDoc) {
+      const record = verificationsList.find((item) => item.id === d.previewDoc);
+      if (!record?.documentPath) { showToast('No private document is available.'); return; }
+      const container = document.getElementById('doc-preview-container');
+      if (!container) return;
+      const loadingBox = document.createElement('div');
+      loadingBox.style.cssText = 'padding:14px;text-align:center;color:var(--ink2);font-size:13px;background:var(--sf);border-radius:8px';
+      loadingBox.textContent = 'Loading private document...';
+      container.replaceChildren(loadingBox);
+      const version = ++previewVersion.current;
+      const isCurrent = () => version === previewVersion.current && container.isConnected;
+      getVerificationDocumentBlobBackend(record.documentPath).then((blob) => {
+        if (!isCurrent()) return;
+        if (privatePreviewUrlRef.current) URL.revokeObjectURL(privatePreviewUrlRef.current);
+        const url = URL.createObjectURL(blob);
+        privatePreviewUrlRef.current = url;
+        const isPdf = blob.type === 'application/pdf';
+        const box = document.createElement('div');
+        box.style.cssText = isPdf ? '' : 'text-align:center;background:var(--sunk);padding:8px;border-radius:10px;border:1px solid var(--line)';
+        if (isPdf) {
+          const frame = document.createElement('iframe');
+          frame.src = url;
+          frame.title = 'Identity document preview';
+          frame.style.cssText = 'width:100%;height:380px;border:1px solid var(--line);border-radius:10px';
+          box.appendChild(frame);
+        } else {
+          const img = document.createElement('img');
+          img.alt = 'Identity document submitted for review';
+          img.src = url;
+          img.style.cssText = 'max-width:100%;max-height:360px;object-fit:contain;border-radius:6px;display:block;margin:0 auto';
+          const linkWrap = document.createElement('div');
+          linkWrap.style.marginTop = '8px';
+          const link = document.createElement('a');
+          link.href = url;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.style.cssText = 'font-size:12.5px;color:var(--brand);font-weight:600';
+          link.textContent = 'Open full size in new tab ↗';
+          linkWrap.appendChild(link);
+          box.append(img, linkWrap);
+        }
+        container.replaceChildren(box);
+      }).catch((error: any) => {
+        if (!isCurrent()) return;
+        const msg = toUserFriendlyError(error, 'Could not load private document.', 'admin:kycPreview');
+        showToast(msg);
+        const errBox = document.createElement('div');
+        errBox.style.cssText = 'color:var(--err);font-size:13px;padding:8px';
+        errBox.textContent = 'Could not load document: ' + msg;
+        container.replaceChildren(errBox, el);
+      });
+      return;
+    }
+    // Modal Confirmation Cancel / OK
+    if (d.cf) {
+      const action = cfmActionRef.current;
+      closeConfirmModal();
+      if (d.cf === 'ok') action?.();
+      return;
+    }
+
+    // Open inspection drawer
+    if (d.i) {
+      e.preventDefault();
+      clearPrivatePreview();
+      const parts = d.i.split(':');
+      const type = parts[0];
+      const id = parts[1];
+      if (type === 'u') inspectUser(id);
+      else if (type === 'l') inspectListing(id);
+      else if (type === 'r') inspectReport(id);
+      else if (type === 'v') inspectVerification(id);
+    } else if (d.x) {
+      closeDrawer();
+    } else if (d.m) {
+      setIsMobileMenuOpen((prev) => !prev);
+    } else if (d.n) {
+      if (d.n === 'x') {
+        navigate('/explore');
+        return;
+      }
+      setNav(d.n);
+      if (document.querySelector('#sd.o')) requestAnimationFrame(() => document.getElementById('main-content')?.focus({ preventScroll: true }));
+      closeDrawer();
+      setIsMobileMenuOpen(false);
+      window.scrollTo(0, 0);
+    } else if (d.fl) {
+      setFilters((prev) => ({ ...prev, [d.fl!]: d.v! }));
+    } else if (d.c) {
+      setChipsState((prev) => ({ ...prev, [d.c!]: d.v! }));
+      const grp = el.closest('.chs');
+      if (grp) {
+        grp.querySelectorAll('[data-c]').forEach((btn: Element) => {
+          btn.setAttribute('aria-pressed', String(btn.getAttribute('data-v') === d.v));
         });
-        return;
       }
-      // Modal Confirmation Cancel / OK
-      if (d.cf) {
-        const action = cfmActionRef.current;
-        closeConfirmModal();
-        if (d.cf === 'ok') action?.();
-        return;
-      }
+    } else if (d.a) {
+      // Moderator Actions on Target Entities
+      const qId = d.q!;
+      const action = d.a;
 
-      // Open inspection drawer
-      if (d.i) {
-        e.preventDefault();
-        clearPrivatePreview();
-        const parts = d.i.split(':');
-        const type = parts[0];
-        const id = parts[1];
-        if (type === 'u') inspectUser(id);
-        else if (type === 'l') inspectListing(id);
-        else if (type === 'r') inspectReport(id);
-        else if (type === 'v') inspectVerification(id);
-      } else if (d.x) {
-        closeDrawer();
-      } else if (d.m) {
-        setIsMobileMenuOpen((prev) => !prev);
-      } else if (d.n) {
-        if (d.n === 'x') {
-          navigate('/explore');
+      if (action === 'susp') {
+        const u = escapeDrawerData(usersList.find((x) => x.id === qId));
+        openConfirmation(
+          `Suspend ${u?.name || 'User'}?`,
+          'They will not be able to message, book, or post listings while suspended. You can reinstate them at any time.',
+          'Suspend',
+          false,
+          async () => {
+            try {
+              await adminUpdateUserStatusBackend(qId, 'suspended');
+              showToast('User suspended');
+              loadAdminData();
+              closeDrawer();
+            } catch (err: any) {
+              showToast(toUserFriendlyError(err, 'Could not suspend user.', 'admin:suspend'));
+            }
+          }
+        );
+      } else if (action === 'ban') {
+        const u = escapeDrawerData(usersList.find((x) => x.id === qId));
+        openConfirmation(
+          `Ban ${u?.name || 'User'}?`,
+          'They will permanently lose access to NestMate. Their active listings will be paused and removed from search.',
+          'Ban user',
+          true,
+          async () => {
+            try {
+              await adminUpdateUserStatusBackend(qId, 'banned');
+              showToast('User banned');
+              loadAdminData();
+              closeDrawer();
+            } catch (err: any) {
+              showToast(toUserFriendlyError(err, 'Could not ban user.', 'admin:ban'));
+            }
+          }
+        );
+      } else if (action === 'rein') {
+        adminUpdateUserStatusBackend(qId, 'active').then(() => {
+          showToast('Access restored');
+          loadAdminData();
+          closeDrawer();
+        }).catch((err: any) => {
+          showToast(toUserFriendlyError(err, 'Could not restore access.', 'admin:reinstate'));
+        });
+      } else if (action === 'flag') {
+        updateDoc(doc(db, 'listings', qId), { status: 'paused', updatedAt: serverTimestamp() }).then(() => {
+          showToast('Listing paused for review');
+          loadAdminData();
+          closeDrawer();
+        }).catch((err: any) => {
+          showToast(toUserFriendlyError(err, 'Could not pause listing.', 'admin:flagListing'));
+        });
+      } else if (action === 'act' || action === 'changes') {
+        if (!d.revision) return;
+        const approve = action === 'act';
+        const note = (formFields.listingReviewNote || '').trim();
+        if (!approve && !note) {
+          showToast('Explain what the host should change.');
+          document.getElementById('listing-review-note')?.focus();
           return;
         }
-        setNav(d.n);
-        if (document.querySelector('#sd.o')) requestAnimationFrame(() => document.getElementById('main-content')?.focus({ preventScroll: true }));
-        closeDrawer();
-        setIsMobileMenuOpen(false);
-        window.scrollTo(0, 0);
-      } else if (d.fl) {
-        setFilters((prev) => ({ ...prev, [d.fl!]: d.v! }));
-      } else if (d.c) {
-        setChipsState((prev) => ({ ...prev, [d.c!]: d.v! }));
-        const grp = el.closest('.chs');
-        if (grp) {
-          grp.querySelectorAll('[data-c]').forEach((btn: Element) => {
-            btn.setAttribute('aria-pressed', String(btn.getAttribute('data-v') === d.v));
-          });
-        }
-      } else if (d.a) {
-        // Moderator Actions on Target Entities
-        const qId = d.q!;
-        const action = d.a;
-
-        if (action === 'susp') {
-          const u = escapeDrawerData(usersList.find((x) => x.id === qId));
-          openConfirmation(
-            `Suspend ${u?.name || 'User'}?`,
-            'They will not be able to message, book, or post listings while suspended. You can reinstate them at any time.',
-            'Suspend',
-            false,
-            async () => {
-              try {
-                await adminUpdateUserStatusBackend(qId, 'suspended');
-                showToast('User suspended');
-                loadAdminData();
-                closeDrawer();
-              } catch (err: any) {
-                showToast(err?.message || 'Could not suspend user.');
-              }
-            }
-          );
-        } else if (action === 'ban') {
-          const u = escapeDrawerData(usersList.find((x) => x.id === qId));
-          openConfirmation(
-            `Ban ${u?.name || 'User'}?`,
-            'They will permanently lose access to NestMate. Their active listings will be paused and removed from search.',
-            'Ban user',
-            true,
-            async () => {
-              try {
-                await adminUpdateUserStatusBackend(qId, 'banned');
-                showToast('User banned');
-                loadAdminData();
-                closeDrawer();
-              } catch (err: any) {
-                showToast(err?.message || 'Could not ban user.');
-              }
-            }
-          );
-        } else if (action === 'rein') {
-          adminUpdateUserStatusBackend(qId, 'active').then(() => {
-            showToast('Access restored');
-            loadAdminData();
+        const button = target.closest('button');
+        if (button?.disabled) return;
+        if (button) button.disabled = true;
+        adminVerifyListingBackend(qId, approve, approve ? 'Listing content approved' : note, d.revision)
+          .then(() => {
+            showToast(approve ? 'Listing revision approved' : 'Changes requested');
+            void loadAdminData();
             closeDrawer();
-          }).catch((err: any) => {
-            showToast(err?.message || 'Could not restore access.');
-          });
-        } else if (action === 'flag') {
-          updateDoc(doc(db, 'listings', qId), { status: 'paused', updatedAt: serverTimestamp() }).then(() => {
-            showToast('Listing paused for review');
-            loadAdminData();
-            closeDrawer();
-          }).catch((err: any) => {
-            showToast(err?.message || 'Could not pause listing.');
-          });
-        } else if (action === 'act' || action === 'changes') {
-          if (!d.revision) return;
-          const approve = action === 'act';
-          const note = (formFields.listingReviewNote || '').trim();
-          if (!approve && !note) {
-            showToast('Explain what the host should change.');
-            document.getElementById('listing-review-note')?.focus();
-            return;
-          }
-          const button = target.closest('button');
-          if (button?.disabled) return;
-          if (button) button.disabled = true;
-          adminVerifyListingBackend(qId, approve, approve ? 'Listing content approved' : note, d.revision)
-            .then(() => {
-              showToast(approve ? 'Listing revision approved' : 'Changes requested');
-              void loadAdminData();
-              closeDrawer();
-            })
-            .catch((error: Error) => showToast(error.message || 'Could not review the listing revision.'))
-            .finally(() => { if (button) button.disabled = false; });
-        } else if (action === 'rml') {
-          openConfirmation(
-            'Close this listing?',
-            'The listing will stop appearing in discovery.',
-            'Close listing',
-            true,
-            async () => {
-              try {
-                await updateDoc(doc(db, 'listings', qId), { status: 'closed', updatedAt: serverTimestamp() });
-                showToast('Listing closed');
-                loadAdminData();
-                closeDrawer();
-              } catch (err: any) {
-                showToast(err?.message || 'Could not update listing.');
-              }
-            }
-          );
-        } else if (action === 'rv') {
-          adminResolveReportBackend(qId, 'under_review').then(() => {
-            showToast('Report marked in review');
-            loadAdminData();
-            closeDrawer();
-          }).catch((err: any) => {
-            showToast(err?.message || 'Could not update report.');
-          });
-        } else if (action === 'dis') {
-          adminResolveReportBackend(qId, 'dismissed').then(() => {
-            showToast('Report dismissed');
-            loadAdminData();
-            closeDrawer();
-          }).catch((err: any) => {
-            showToast(err?.message || 'Could not dismiss report.');
-          });
-        } else if (action === 'res') {
-          const oc = chipsState.oc || 'No action';
-          (async () => {
-            // Apply the sanction before final case resolution.
-            const rep = reportsList.find((r) => r.id === qId);
-            if (rep?.targetType === 'Person' && oc === 'Suspend user' && rep.targetId) {
-              await adminUpdateUserStatusBackend(rep.targetId, 'suspended');
-            } else if (rep?.targetType === 'Listing' && oc === 'Remove content' && rep.targetId) {
-              await updateDoc(doc(db, 'listings', rep.targetId), { status: 'closed', updatedAt: serverTimestamp() });
-            }
-            await adminResolveReportBackend(qId, 'resolved', oc, formFields.on?.trim());
-            showToast(`Report resolved: ${oc}`);
-            loadAdminData();
-            closeDrawer();
-          })().catch(() => showToast('Report action failed. Case was not marked resolved.'));
-        } else if (action === 'vok') {
-          adminApproveVerificationBackend(
-            qId,
-            user ? user.email || 'admin' : 'admin',
-            'Manual verification approved by safety admin',
-            verificationsList.find(v => v.id === qId)?.documentPath
-          ).then(() => {
-            showToast('ID verified and approved');
-            loadAdminData();
-            closeDrawer();
-          }).catch((err: any) => {
-            showToast(err?.message || 'Could not approve verification.');
-          });
-        } else if (action === 'vrej') {
-          const reason = chipsState.rj || 'Name mismatch';
-          openConfirmation(
-            'Reject this verification?',
-            `The user will be told: “${escapeDrawerData(reason)}”. They will be prompted to submit a compliant document.`,
-            'Reject',
-            true,
-            async () => {
-              try {
-                await adminRejectVerificationBackend(
-                  qId,
-                  user ? user.email || 'admin' : 'admin',
-                  reason, verificationsList.find(v => v.id === qId)?.documentPath
-                );
-                showToast('Verification rejected');
-                loadAdminData();
-                closeDrawer();
-              } catch (err: any) {
-                showToast(err?.message || 'Could not reject verification.');
-              }
-            }
-          );
-        }
-      } else if (d.b) {
-        // Broadcast and Admin Settings Button actions
-        const b = d.b;
-        if (b === 'rev') {
-          if (!BROADCAST_DELIVERY_AVAILABLE) { showToast('Broadcast delivery is temporarily unavailable.'); return; }
-          const t = (formFields.bt || '').trim();
-          const m = (formFields.bm || '').trim();
-          const errs: { [key: string]: string } = {};
-          if (!t) errs.bt = 'Add a title';
-          else if (t.length > 60) errs.bt = 'Keep the title under 60 characters';
-          if (m.length < 10) errs.bm = 'Write at least 10 characters';
-          else if (m.length > 240) errs.bm = 'Keep it under 240 characters';
-
-          if (Object.keys(errs).length > 0) {
-            setFormErrors(errs);
-            return;
-          }
-          setFormErrors({});
-          const audience = chipsState.au || 'All users';
-          if (!['All users', 'Seekers', 'Owners'].includes(audience)) { showToast('Choose a supported audience.'); return; }
-          const pendingBroadcastKey = 'nestmate-pending-broadcast-' + user?.uid;
-          const broadcastBody = JSON.stringify([t,m,audience]);
-          let broadcastRequestId = crypto.randomUUID();
-          try {
-            const pending = JSON.parse(sessionStorage.getItem(pendingBroadcastKey) || 'null');
-            if (pending?.body === broadcastBody && typeof pending.id === 'string') broadcastRequestId = pending.id;
-            sessionStorage.setItem(pendingBroadcastKey, JSON.stringify({body:broadcastBody,id:broadcastRequestId}));
-          } catch { /* The service remains idempotent for this confirmation if session storage is unavailable. */ }
-
-
-          openConfirmation(
-            'Review broadcast',
-            `Goes to <b>${escapeDrawerData(audience)}</b>. This will dispatch an in-app notification to all matching active accounts.`,
-            'Send now',
-            false,
-            async () => {
-              try {
-                await queueBroadcastBackend({
-                  requestId: broadcastRequestId,
-                  title: t,
-                  description: m,
-                  target: audience === 'Seekers' ? 'seekers' : audience === 'Owners' ? 'owners' : 'all',
-                });
-                showToast('Broadcast queued. Delivery progress appears in history.');
-                try { if (JSON.parse(sessionStorage.getItem(pendingBroadcastKey) || 'null')?.id === broadcastRequestId) sessionStorage.removeItem(pendingBroadcastKey); } catch { /* Storage is optional. */ }
-                setFormFields((prev) => prev.bt === t && prev.bm === m ? ({ ...prev, bt: '', bm: '' }) : prev);
-                loadAdminData();
-              } catch (e) {
-                console.warn('Broadcast send error:', e);
-                showToast('Broadcast could not be saved.');
-              }
-            }
-          );
-        } else if (b === 'add') {
-          if (adminRole !== 'Admin') {
-            showToast('Only full Administrators can invite new staff');
-            return;
-          }
-          const em = (formFields.ae || '').trim();
-          if (!/^\S+@\S+\.\S+$/.test(em)) {
-            setFormErrors({ ae: em ? 'That email does not look right' : 'Email is required' });
-            return;
-          }
-          setFormErrors({});
-          const newRole = (chipsState.rl || 'Moderator').toLowerCase() === 'admin' ? 'admin' : 'moderator';
-          const key = adminEmailKey(em);
-          const existingAdmin = adminsList.find((a) => a.id === key);
-
-          manageStaffV2({
-            email: key,
-            role: newRole,
-            active: true,
-            note: 'Staff access granted via Admin portal',
-            expectedRevision: typeof existingAdmin?.revision === 'number' ? existingAdmin.revision : 0,
           })
-            .then(() => {
-              showToast(`Staff access granted to ${em}`);
-              setFormFields((prev) => ({ ...prev, ae: '' }));
+          .catch((error: Error) => showToast(toUserFriendlyError(error, 'Could not review the listing revision.', 'admin:reviewListing')))
+          .finally(() => { if (button) button.disabled = false; });
+      } else if (action === 'rml') {
+        openConfirmation(
+          'Close this listing?',
+          'The listing will stop appearing in discovery.',
+          'Close listing',
+          true,
+          async () => {
+            try {
+              await updateDoc(doc(db, 'listings', qId), { status: 'closed', updatedAt: serverTimestamp() });
+              showToast('Listing closed');
               loadAdminData();
-            })
-            .catch((e: any) => {
-              console.warn('Add admin error:', e);
-              showToast(e?.message || 'Could not grant admin access. Superadmin permissions are required.');
-            });
-        }
+              closeDrawer();
+            } catch (err: any) {
+              showToast(toUserFriendlyError(err, 'Could not update listing.', 'admin:closeListing'));
+            }
+          }
+        );
+      } else if (action === 'rv') {
+        adminResolveReportBackend(qId, 'under_review').then(() => {
+          showToast('Report marked in review');
+          loadAdminData();
+          closeDrawer();
+        }).catch((err: any) => {
+          showToast(toUserFriendlyError(err, 'Could not update report.', 'admin:reviewReport'));
+        });
+      } else if (action === 'dis') {
+        adminResolveReportBackend(qId, 'dismissed').then(() => {
+          showToast('Report dismissed');
+          loadAdminData();
+          closeDrawer();
+        }).catch((err: any) => {
+          showToast(toUserFriendlyError(err, 'Could not dismiss report.', 'admin:dismissReport'));
+        });
+      } else if (action === 'res') {
+        const oc = chipsState.oc || 'No action';
+        (async () => {
+          // Apply the sanction before final case resolution.
+          const rep = reportsList.find((r) => r.id === qId);
+          if (rep?.targetType === 'Person' && oc === 'Suspend user' && rep.targetId) {
+            await adminUpdateUserStatusBackend(rep.targetId, 'suspended');
+          } else if (rep?.targetType === 'Listing' && oc === 'Remove content' && rep.targetId) {
+            await updateDoc(doc(db, 'listings', rep.targetId), { status: 'closed', updatedAt: serverTimestamp() });
+          }
+          await adminResolveReportBackend(qId, 'resolved', oc, formFields.on?.trim());
+          showToast(`Report resolved: ${oc}`);
+          loadAdminData();
+          closeDrawer();
+        })().catch(() => showToast('Report action failed. Case was not marked resolved.'));
+      } else if (action === 'vok') {
+        adminApproveVerificationBackend(
+          qId,
+          user ? user.email || 'admin' : 'admin',
+          'Manual verification approved by safety admin',
+          verificationsList.find(v => v.id === qId)?.documentPath
+        ).then(() => {
+          showToast('ID verified and approved');
+          loadAdminData();
+          closeDrawer();
+        }).catch((err: any) => {
+          showToast(toUserFriendlyError(err, 'Could not approve verification.', 'admin:approveKyc'));
+        });
+      } else if (action === 'vrej') {
+        const reason = chipsState.rj || 'Name mismatch';
+        openConfirmation(
+          'Reject this verification?',
+          `The user will be told: “${escapeDrawerData(reason)}”. They will be prompted to submit a compliant document.`,
+          'Reject',
+          true,
+          async () => {
+            try {
+              await adminRejectVerificationBackend(
+                qId,
+                user ? user.email || 'admin' : 'admin',
+                reason, verificationsList.find(v => v.id === qId)?.documentPath
+              );
+              showToast('Verification rejected');
+              loadAdminData();
+              closeDrawer();
+            } catch (err: any) {
+              showToast(toUserFriendlyError(err, 'Could not reject verification.', 'admin:rejectKyc'));
+            }
+          }
+        );
       }
+    } else if (d.b) {
+      // Broadcast and Admin Settings Button actions
+      const b = d.b;
+      if (b === 'rev') {
+        if (!BROADCAST_DELIVERY_AVAILABLE) { showToast('Broadcast delivery is temporarily unavailable.'); return; }
+        const t = (formFields.bt || '').trim();
+        const m = (formFields.bm || '').trim();
+        const errs: { [key: string]: string } = {};
+        if (!t) errs.bt = 'Add a title';
+        else if (t.length > 60) errs.bt = 'Keep the title under 60 characters';
+        if (m.length < 10) errs.bm = 'Write at least 10 characters';
+        else if (m.length > 240) errs.bm = 'Keep it under 240 characters';
+
+        if (Object.keys(errs).length > 0) {
+          setFormErrors(errs);
+          return;
+        }
+        setFormErrors({});
+        const audience = chipsState.au || 'All users';
+        if (!['All users', 'Seekers', 'Owners'].includes(audience)) { showToast('Choose a supported audience.'); return; }
+        const pendingBroadcastKey = 'nestmate-pending-broadcast-' + user?.uid;
+        const broadcastBody = JSON.stringify([t, m, audience]);
+        let broadcastRequestId = crypto.randomUUID();
+        try {
+          const pending = JSON.parse(sessionStorage.getItem(pendingBroadcastKey) || 'null');
+          if (pending?.body === broadcastBody && typeof pending.id === 'string') broadcastRequestId = pending.id;
+          sessionStorage.setItem(pendingBroadcastKey, JSON.stringify({ body: broadcastBody, id: broadcastRequestId }));
+        } catch { /* The service remains idempotent for this confirmation if session storage is unavailable. */ }
+
+
+        openConfirmation(
+          'Review broadcast',
+          `Goes to <b>${escapeDrawerData(audience)}</b>. This will dispatch an in-app notification to all matching active accounts.`,
+          'Send now',
+          false,
+          async () => {
+            try {
+              await queueBroadcastBackend({
+                requestId: broadcastRequestId,
+                title: t,
+                description: m,
+                target: audience === 'Seekers' ? 'seekers' : audience === 'Owners' ? 'owners' : 'all',
+              });
+              showToast('Broadcast queued. Delivery progress appears in history.');
+              try { if (JSON.parse(sessionStorage.getItem(pendingBroadcastKey) || 'null')?.id === broadcastRequestId) sessionStorage.removeItem(pendingBroadcastKey); } catch { /* Storage is optional. */ }
+              setFormFields((prev) => prev.bt === t && prev.bm === m ? ({ ...prev, bt: '', bm: '' }) : prev);
+              loadAdminData();
+            } catch (e) {
+              console.warn('Broadcast send error:', e);
+              showToast('Broadcast could not be saved.');
+            }
+          }
+        );
+      } else if (b === 'add') {
+        if (adminRole !== 'Admin') {
+          showToast('Only full Administrators can invite new staff');
+          return;
+        }
+        const em = (formFields.ae || '').trim();
+        if (!/^\S+@\S+\.\S+$/.test(em)) {
+          setFormErrors({ ae: em ? 'That email does not look right' : 'Email is required' });
+          return;
+        }
+        setFormErrors({});
+        const newRole = (chipsState.rl || 'Moderator').toLowerCase() === 'admin' ? 'admin' : 'moderator';
+        const key = adminEmailKey(em);
+        const existingAdmin = adminsList.find((a) => a.id === key);
+
+        manageStaffV2({
+          email: key,
+          role: newRole,
+          active: true,
+          note: 'Staff access granted via Admin portal',
+          expectedRevision: typeof existingAdmin?.revision === 'number' ? existingAdmin.revision : 0,
+        })
+          .then(() => {
+            showToast(`Staff access granted to ${em}`);
+            setFormFields((prev) => ({ ...prev, ae: '' }));
+            loadAdminData();
+          })
+          .catch((e: any) => {
+            showToast(toUserFriendlyError(e, 'Could not grant admin access. Superadmin permissions are required.', 'admin:addStaff'));
+          });
+      }
+    }
   };
 
   // Click delegation handler matching supplied HTML interaction structure
@@ -1203,7 +1198,7 @@ export default function AdminPage() {
   }, [isMobileMenuOpen, isDrawerOpen, cfmOpen]);
 
   // Keyboard escape & modal focus trapping
-  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => { });
   keyHandlerRef.current = (e: KeyboardEvent) => {
     const activeModal = (document.querySelector('#cfo.o') || document.querySelector('#drw.o') || document.querySelector('#sd.o')) as HTMLElement | null;
     if (activeModal && e.key === 'Tab') {
@@ -2042,7 +2037,7 @@ export default function AdminPage() {
                 <div>
                   <b>{b.title}</b>
                   <div>{b.status || 'Legacy record'} - {b.delivered === null ? 'Delivery unknown' : b.delivered + ' delivered'}</div>
-                  {BROADCAST_DELIVERY_AVAILABLE && b.status === 'failed' && <button className="ghb" onClick={async () => { try { await queueBroadcastBackend({action:'retry',requestId:b.id}); showToast('Delivery retry queued.'); await loadAdminData(); } catch(error) { showToast(error instanceof Error ? error.message : 'Could not queue delivery retry.'); } }}>Retry delivery</button>}
+                  {BROADCAST_DELIVERY_AVAILABLE && b.status === 'failed' && <button className="ghb" onClick={async () => { try { await queueBroadcastBackend({ action: 'retry', requestId: b.id }); showToast('Delivery retry queued.'); await loadAdminData(); } catch (error) { showToast(toUserFriendlyError(error, 'Could not queue delivery retry.', 'admin:retryBroadcast')); } }}>Retry delivery</button>}
                   <small>
                     {b.audience} · {b.date}
                   </small>
@@ -2164,37 +2159,37 @@ export default function AdminPage() {
           Support tickets
         </button>
         {adminRole === 'Admin' && <>
-        <button className="nv" data-n="verif" aria-current={nav === 'verif'}>
-          <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(P('<path d="M12 3 4.500 6v6c0 4.500 3.200 7.700 7.500 9 4.300-1.300 7.500-4.500 7.500-9V6z"/><path d="m9 12 2 2 4-4"/>')) }} />
-          Verifications
-          {pendingVerifsCount > 0 && <span className="n">{pendingVerifsCount}</span>}
-        </button>
+          <button className="nv" data-n="verif" aria-current={nav === 'verif'}>
+            <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(P('<path d="M12 3 4.500 6v6c0 4.500 3.200 7.700 7.500 9 4.300-1.300 7.500-4.500 7.500-9V6z"/><path d="m9 12 2 2 4-4"/>')) }} />
+            Verifications
+            {pendingVerifsCount > 0 && <span className="n">{pendingVerifsCount}</span>}
+          </button>
 
-        <div className="gl">Community</div>
-        <button className="nv" data-n="users" aria-current={nav === 'users'}>
-          <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(P('<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c.6-3.600 3.200-5.500 6.500-5.500s5.900 1.900 6.500 5.500M16 5a3.500 3.500 0 0 1 0 6.500M18 14.700c1.800.7 3 2.400 3.500 5.300"/>')) }} />
-          Users
-        </button>
-        <button className="nv" data-n="listings" aria-current={nav === 'listings'}>
-          <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(P('<path d="M3 11 12 3l9 8v9H3z"/><path d="M9 20v-6h6v6"/>')) }} />
-          Listings
-        </button>
-        <button className="nv" data-n="market" aria-current={nav === 'market'}>
-          <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(P('<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>')) }} />
-          Marketplace
-        </button>
+          <div className="gl">Community</div>
+          <button className="nv" data-n="users" aria-current={nav === 'users'}>
+            <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(P('<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c.6-3.600 3.200-5.500 6.500-5.500s5.900 1.900 6.500 5.500M16 5a3.500 3.500 0 0 1 0 6.500M18 14.700c1.800.7 3 2.400 3.500 5.300"/>')) }} />
+            Users
+          </button>
+          <button className="nv" data-n="listings" aria-current={nav === 'listings'}>
+            <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(P('<path d="M3 11 12 3l9 8v9H3z"/><path d="M9 20v-6h6v6"/>')) }} />
+            Listings
+          </button>
+          <button className="nv" data-n="market" aria-current={nav === 'market'}>
+            <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(P('<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>')) }} />
+            Marketplace
+          </button>
 
-        <div className="gl">Communication</div>
-        <button className="nv" data-n="notif" aria-current={nav === 'notif'}>
-          <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(P('<path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 2h-15zM10 21h4"/>')) }} />
-          Notifications
-        </button>
+          <div className="gl">Communication</div>
+          <button className="nv" data-n="notif" aria-current={nav === 'notif'}>
+            <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(P('<path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 2h-15zM10 21h4"/>')) }} />
+            Notifications
+          </button>
 
-        <div className="gl">System</div>
-        <button className="nv" data-n="settings" aria-current={nav === 'settings'}>
-          <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(P('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"/>')) }} />
-          Settings
-        </button>
+          <div className="gl">System</div>
+          <button className="nv" data-n="settings" aria-current={nav === 'settings'}>
+            <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(P('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"/>')) }} />
+            Settings
+          </button>
 
         </>}
         <div className="sp"></div>

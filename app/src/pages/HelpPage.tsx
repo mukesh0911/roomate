@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useStore } from '@/store/useStore';
 import { submitSupportTicket, supportTopics } from '@/lib/support';
+import { toUserFriendlyError } from '@/lib/errorMessage';
 
 interface HelpPageProps {
   section?: 'about' | 'safety' | 'trust' | 'how-it-works' | 'privacy' | 'terms';
@@ -74,7 +75,7 @@ export default function HelpPage({ section }: HelpPageProps) {
         // Ignore storage unavailable errors
       }
     }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not send your request. Try again.'); }
+    catch (cause) { setError(toUserFriendlyError(cause, 'Could not send your request. Try again.', 'help:support')); }
     finally { submitting.current = false; setPending(false); }
   }
 

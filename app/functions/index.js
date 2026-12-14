@@ -13,7 +13,12 @@ const { createApplicationChatService } = require('./applicationChatService');
 // Deriving an appspot.com bucket from the project ID targets the wrong bucket
 // for projects provisioned with a firebasestorage.app bucket.
 initializeApp();
-const CALLABLE_SECURITY={enforceAppCheck:process.env.NESTMATE_ENFORCE_APP_CHECK==='true'};
+const CALLABLE_SECURITY = { enforceAppCheck: process.env.NESTMATE_ENFORCE_APP_CHECK === 'true' };
+const abuseService = require('./abuseService').createAbuseService({ getDb: getFirestore, HttpsError, fieldValue: FieldValue });
+const withRateLimit = (operation, limit, handler) => async (request) => {
+  await abuseService.consume(request, operation, limit);
+  return handler(request);
+};
 
 // Founder D17 decision: retain shared history and remove account identity.
 // Coverage and deployment review remain prerequisites for availability.
@@ -23,7 +28,7 @@ const deletionService = createAccountDeletionService({
   getDb: getFirestore, getAuth, getBucket: () => getStorage().bucket(),
   fieldValue: FieldValue, FieldPath, HttpsError,
 });
-exports.requestAccountDeletion = onCall({...CALLABLE_SECURITY, region: 'us-central1' }, deletionService.requestDeletion);
+exports.requestAccountDeletion = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, deletionService.requestDeletion);
 exports.processAccountDeletionJob = onDocumentCreated({
   document: 'accountDeletionJobs/{uid}', region: 'us-central1',
   timeoutSeconds: 540, retry: true,
@@ -32,7 +37,7 @@ exports.processAccountDeletionJob = onDocumentCreated({
 // Privacy Phase 5.2 prototype: the function reads private accounts with the
 // Admin SDK and releases only a reviewed score band plus fixed reason codes.
 // It has no public client access to either account's raw quiz answers.
-exports.getDiscoveryCompatibility = onCall({...CALLABLE_SECURITY, region: 'us-central1' }, async request => {
+exports.getDiscoveryCompatibility = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, async request => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in to compare discovery profiles.');
   const candidateId = typeof request.data?.candidateId === 'string' ? request.data.candidateId : '';
   if (!candidateId || candidateId.includes('/') || candidateId.length > 128 || candidateId === request.auth.uid) {
@@ -63,33 +68,33 @@ exports.getDiscoveryCompatibility = onCall({...CALLABLE_SECURITY, region: 'us-ce
 // No backfill, login migration, private-source client fallback or data rewrite.
 const { createDiscoveryGateway } = require('./discoveryGateway');
 const discoveryGateway = createDiscoveryGateway({ getDb: getFirestore, HttpsError });
-exports.readDiscovery = onCall({...CALLABLE_SECURITY, region: 'us-central1' }, discoveryGateway.read);
+exports.readDiscovery = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, withRateLimit('discovery', 120, discoveryGateway.read));
 const applicationChatService = createApplicationChatService({ getDb: getFirestore, fieldValue: FieldValue, HttpsError });
-exports.getInteractionContext = onCall({...CALLABLE_SECURITY, region: 'us-central1' }, discoveryGateway.interaction);
-exports.submitRoomApplication = onCall({...CALLABLE_SECURITY, region: 'us-central1' }, observed('application_submit', applicationChatService.submitRoomApplication));
-exports.decideRoomApplication = onCall({...CALLABLE_SECURITY, region: 'us-central1' }, observed('application_decision', applicationChatService.decideRoomApplication));
+exports.getInteractionContext = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, discoveryGateway.interaction);
+exports.submitRoomApplication = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, observed('application_submit', withRateLimit('application_submit', 20, applicationChatService.submitRoomApplication)));
+exports.decideRoomApplication = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, observed('application_decision', applicationChatService.decideRoomApplication));
 const { createConnectionService } = require('./connectionService');
 const connectionService = createConnectionService({ getDb: getFirestore, fieldValue: FieldValue, HttpsError });
-exports.sendConnectionRequestV2 = onCall({...CALLABLE_SECURITY, region: 'us-central1' }, observed('connection_request', connectionService.sendConnectionRequest));
-exports.decideConnectionRequestV2 = onCall({...CALLABLE_SECURITY, region: 'us-central1' }, observed('connection_decision', connectionService.decideConnectionRequest));
-exports.getRequestAllowance = onCall({...CALLABLE_SECURITY, region: 'us-central1' }, observed('connection_allowance', connectionService.getRequestAllowance));
+exports.sendConnectionRequestV2 = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, observed('connection_request', connectionService.sendConnectionRequest));
+exports.decideConnectionRequestV2 = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, observed('connection_decision', connectionService.decideConnectionRequest));
+exports.getRequestAllowance = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, observed('connection_allowance', connectionService.getRequestAllowance));
 const { createDiscoveryV2 } = require('./discoveryV2');
 const discoveryV2 = createDiscoveryV2({ getDb: getFirestore, HttpsError });
-exports.readDiscoveryV2 = onCall({...CALLABLE_SECURITY, region: 'us-central1' }, observed('discovery_read_v2', async request=>{await abuseService.consume(request,'discovery',120);return discoveryV2.read(request);}));
+exports.readDiscoveryV2 = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, observed('discovery_read_v2', async request => { await abuseService.consume(request, 'discovery', 120); return discoveryV2.read(request); }));
 exports.projectListingV2 = onDocumentWritten({ document: 'listings/{id}', region: 'us-central1', retry: true }, event => discoveryV2.project('listings', event.params.id));
 exports.projectPersonV2 = onDocumentWritten({ document: 'users/{uid}', region: 'us-central1', retry: true }, event => discoveryV2.project('users', event.params.uid));
 const { createListingService } = require('./listingService');
 const listingService = createListingService({ getDb: getFirestore, fieldValue: FieldValue, HttpsError });
-exports.manageListingV2 = onCall({...CALLABLE_SECURITY, region: 'us-central1' }, observed('listing_manage', listingService.manage));
-exports.reviewListingV2 = onCall({...CALLABLE_SECURITY, region: 'us-central1' }, observed('listing_review', listingService.review));
+exports.manageListingV2 = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, observed('listing_manage', withRateLimit('listing_manage', 30, listingService.manage)));
+exports.reviewListingV2 = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, observed('listing_review', listingService.review));
 const { createStaffService } = require('./staffService');
 const staffService = createStaffService({ getDb: getFirestore, fieldValue: FieldValue, HttpsError });
-exports.manageStaffV2 = onCall({...CALLABLE_SECURITY, region: 'us-central1' }, observed('staff_administration', staffService.manageStaff));
-exports.updateSupportTicket = onCall({...CALLABLE_SECURITY, region: 'us-central1' }, observed('support_handling', staffService.updateSupport));
-const signalChange=require('./discoverySignals').createDiscoverySignals({getDb:getFirestore,fieldValue:FieldValue});
-const invalidateDiscovery=(collection,event)=>signalChange(collection,event.params.uid||event.params.id,event.data?.before?.data?.(),event.data?.after?.data?.());
-exports.invalidateConnectionDiscovery = onDocumentWritten({ document: 'connections/{id}', region: 'us-central1', retry: true }, event=>invalidateDiscovery('connections',event));
-exports.invalidateApplicationDiscovery = onDocumentWritten({ document: 'applications/{id}', region: 'us-central1', retry: true }, event=>invalidateDiscovery('applications',event));
+exports.manageStaffV2 = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, observed('staff_administration', staffService.manageStaff));
+exports.updateSupportTicket = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, observed('support_handling', staffService.updateSupport));
+const signalChange = require('./discoverySignals').createDiscoverySignals({ getDb: getFirestore, fieldValue: FieldValue });
+const invalidateDiscovery = (collection, event) => signalChange(collection, event.params.uid || event.params.id, event.data?.before?.data?.(), event.data?.after?.data?.());
+exports.invalidateConnectionDiscovery = onDocumentWritten({ document: 'connections/{id}', region: 'us-central1', retry: true }, event => invalidateDiscovery('connections', event));
+exports.invalidateApplicationDiscovery = onDocumentWritten({ document: 'applications/{id}', region: 'us-central1', retry: true }, event => invalidateDiscovery('applications', event));
 const COMPATIBILITY_LISTING_FIELDS = ['monthlyRent', 'partnerShare', 'totalRent', 'rent', 'city', 'locality', 'preferredGender', 'genderPreference', 'houseRules', 'roomType', 'occupancy', 'occupancyPreference', 'preferredOccupancy', 'ownerQuizAnswers', 'isLiveInRoom', 'householdLifestyle', 'priceUnit', 'title', 'images', 'status'];
 const COMPATIBILITY_USER_FIELDS = ['preferencesV2', 'budget', 'budgetMax', 'housingPreferences', 'city', 'localities', 'locality', 'gender', 'preferredRoomTypes', 'occupancyPreference', 'preferredOccupancy', 'quizAnswers', 'householdExpectations', 'personalLifestyle', 'desiredRoommatePreferences', 'occupancyPreference', 'onboardingComplete'];
 const compatFieldsChanged = (before, after, keys) => {
@@ -97,7 +102,7 @@ const compatFieldsChanged = (before, after, keys) => {
   return keys.some((k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null));
 };
 exports.invalidateListingDiscovery = onDocumentWritten({ document: 'listings/{id}', region: 'us-central1', retry: true }, async (event) => {
-  await invalidateDiscovery('listings',event);
+  await invalidateDiscovery('listings', event);
   const before = event?.data?.before?.data?.();
   const after = event?.data?.after?.data?.();
   if (after && compatFieldsChanged(before, after, COMPATIBILITY_LISTING_FIELDS) && typeof applicationChatService.syncCompatibilityForEntity === 'function') {
@@ -105,7 +110,7 @@ exports.invalidateListingDiscovery = onDocumentWritten({ document: 'listings/{id
   }
 });
 exports.invalidateMemberDiscovery = onDocumentWritten({ document: 'users/{uid}', region: 'us-central1', retry: true }, async (event) => {
-  await invalidateDiscovery('users',event);
+  await invalidateDiscovery('users', event);
   const before = event?.data?.before?.data?.();
   const after = event?.data?.after?.data?.();
   if (after && compatFieldsChanged(before, after, COMPATIBILITY_USER_FIELDS) && typeof applicationChatService.syncCompatibilityForEntity === 'function') {
@@ -116,22 +121,21 @@ exports.invalidateMemberDiscovery = onDocumentWritten({ document: 'users/{uid}',
 const { createAccountJobs } = require('./accountJobs');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const accountJobs = createAccountJobs({ getDb: getFirestore, getBucket: () => getStorage().bucket(), HttpsError, fieldValue: FieldValue, documentId: FieldPath.documentId() });
-exports.requestAccountExport = onCall({...CALLABLE_SECURITY, region: 'us-central1' }, accountJobs.exportRequest);
-exports.queueBroadcast = onCall({...CALLABLE_SECURITY, region: 'us-central1' }, accountJobs.broadcastRequest);
-exports.processAccountExport = onDocumentWritten({document:'accountExports/{uid}',region:'us-central1',timeoutSeconds:540,retry:true}, event => event.data?.after?.data()?.status === 'queued' ? observed('account_export_worker', () => accountJobs.runExport(event.params.uid))() : null);
-exports.deliverBroadcast = onDocumentWritten({document:'broadcasts/{id}',region:'us-central1',timeoutSeconds:540,retry:true}, event => event.data?.after?.data()?.status === 'queued' ? observed('broadcast_worker', () => accountJobs.runBroadcast(event.params.id))() : null);
-exports.cleanupAccountExports = onSchedule({schedule:'every 24 hours',region:'us-central1',timeoutSeconds:540}, observed('account_export_cleanup', accountJobs.cleanupExports));
+exports.requestAccountExport = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, accountJobs.exportRequest);
+exports.queueBroadcast = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, accountJobs.broadcastRequest);
+exports.processAccountExport = onDocumentWritten({ document: 'accountExports/{uid}', region: 'us-central1', timeoutSeconds: 540, retry: true }, event => event.data?.after?.data()?.status === 'queued' ? observed('account_export_worker', () => accountJobs.runExport(event.params.uid))() : null);
+exports.deliverBroadcast = onDocumentWritten({ document: 'broadcasts/{id}', region: 'us-central1', timeoutSeconds: 540, retry: true }, event => event.data?.after?.data()?.status === 'queued' ? observed('broadcast_worker', () => accountJobs.runBroadcast(event.params.id))() : null);
+exports.cleanupAccountExports = onSchedule({ schedule: 'every 24 hours', region: 'us-central1', timeoutSeconds: 540 }, observed('account_export_cleanup', accountJobs.cleanupExports));
 
-const preferenceService = require('./preferenceService').createPreferenceService({getDb:getFirestore,fieldValue:FieldValue,HttpsError});
-exports.updatePreferencesV2 = onCall({...CALLABLE_SECURITY,region:'us-central1'},observed('preferences_update',preferenceService.update));
+const preferenceService = require('./preferenceService').createPreferenceService({ getDb: getFirestore, fieldValue: FieldValue, HttpsError });
+exports.updatePreferencesV2 = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, observed('preferences_update', preferenceService.update));
 
-const identityService = require('./identityService').createIdentityService({getDb:getFirestore,fieldValue:FieldValue,HttpsError});
-exports.reviewPublisherIdentityV2 = onCall({...CALLABLE_SECURITY,region:'us-central1'},observed('identity_review',identityService.review));
-exports.propagatePublisherIdentity = onDocumentWritten({document:'identityReviewJobs/{uid}',region:'us-central1',retry:true},event=>identityService.process(event.params.uid));
-const abuseService = require('./abuseService').createAbuseService({getDb:getFirestore,HttpsError,fieldValue:FieldValue});
-exports.submitSupportTicketV2 = onCall({...CALLABLE_SECURITY,region:'us-central1'},observed('support_submit',abuseService.support));
+const identityService = require('./identityService').createIdentityService({ getDb: getFirestore, fieldValue: FieldValue, HttpsError });
+exports.reviewPublisherIdentityV2 = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, observed('identity_review', identityService.review));
+exports.propagatePublisherIdentity = onDocumentWritten({ document: 'identityReviewJobs/{uid}', region: 'us-central1', retry: true }, event => identityService.process(event.params.uid));
+exports.submitSupportTicketV2 = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, observed('support_submit', abuseService.support));
 const newsletterService = require('./newsletterService').createNewsletterService({ getDb: getFirestore, fieldValue: FieldValue, HttpsError });
-exports.manageNewsletterSubscription = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, observed('newsletter_subscription', newsletterService.manage));
+exports.manageNewsletterSubscription = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, observed('newsletter_subscription', withRateLimit('newsletter_subscription', 10, newsletterService.manage)));
 
 const emailNotificationService = require('./emailNotificationService').createEmailNotificationService({
   getDb: getFirestore,
@@ -139,7 +143,8 @@ const emailNotificationService = require('./emailNotificationService').createEma
   fieldValue: FieldValue,
 });
 exports.deliverNotificationEmail = onDocumentCreated(
-  { document: 'notifications/{id}', region: 'us-central1', retry: true,
+  {
+    document: 'notifications/{id}', region: 'us-central1', retry: true,
     secrets: [
       ...(process.env.NESTMATE_RESEND_ENABLED === 'true' ? ['RESEND_API_KEY'] : []),
       ...(process.env.NESTMATE_EMAIL_WEBHOOK_SECRET_ENABLED === 'true' ? ['NESTMATE_EMAIL_WEBHOOK_SECRET'] : []),

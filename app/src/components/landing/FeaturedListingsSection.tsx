@@ -6,6 +6,7 @@ import { listingRent } from '@/lib/listingTruth';
 import { useAuth } from '@/hooks/useAuth';
 import { useStore } from '@/store/useStore';
 import { saveUserBookmarkBackend, fetchBoundedExploreListings } from '@/lib/nestmateBackend';
+import { toUserFriendlyError } from '@/lib/errorMessage';
 import { toast } from 'sonner';
 
 function ListingPhoto({ image, title, imageClassName = '' }: { image?: string; title: string; imageClassName?: string }) {
@@ -38,8 +39,13 @@ export default function FeaturedListingsSection() {
   const { user, profile, refreshProfile } = useAuth();
   const openAuthModal = useStore(state => state.openAuthModal);
   const [saving, setSaving] = useState<Record<string, boolean>>({});
+  const [optimisticFavorites, setOptimisticFavorites] = useState<Record<string, boolean>>({});
   const savesInFlight = useRef(new Set<string>());
-  const favorites = Object.fromEntries((profile?.savedRoomIds || []).map(id => [id, true]));
+  const persistedFavorites = Object.fromEntries((profile?.savedRoomIds || []).map(id => [id, true]));
+  const favorites = {
+    ...persistedFavorites,
+    ...optimisticFavorites,
+  };
   const [realListings, setRealListings] = useState<{
     id: string;
     title: string;
@@ -72,8 +78,8 @@ export default function FeaturedListingsSection() {
     savesInFlight.current.add(listingId);
     setSaving(previous => ({ ...previous, [listingId]: true }));
     saveUserBookmarkBackend(listingId, true, true)
-      .then(() => refreshProfile())
-      .catch(error => toast.error(error instanceof Error ? error.message : 'Could not save this place. Try again.'))
+      .then(() => { void refreshProfile(); })
+      .catch(error => toast.error(toUserFriendlyError(error, 'Could not save this place. Try again.', 'featured:pendingSave')))
       .finally(() => {
         savesInFlight.current.delete(listingId);
         setSaving(previous => ({ ...previous, [listingId]: false }));
@@ -136,7 +142,7 @@ export default function FeaturedListingsSection() {
   const toggleFavorite = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
     if (!user) {
-      try { window.sessionStorage.setItem('nm_pending_featured_save', id); } catch {}
+      try { window.sessionStorage.setItem('nm_pending_featured_save', id); } catch { }
       const destination = new URL(window.location.href);
       destination.searchParams.set('savePlace', id);
       openAuthModal({
@@ -147,11 +153,24 @@ export default function FeaturedListingsSection() {
       return;
     }
     if (savesInFlight.current.has(id)) return;
-    savesInFlight.current.add(id); setSaving(previous => ({ ...previous, [id]: true }));
+    const prevSaved = !!favorites[id];
+    const nextSaved = !prevSaved;
+    savesInFlight.current.add(id);
+    setOptimisticFavorites(previous => ({ ...previous, [id]: nextSaved }));
+    setSaving(previous => ({ ...previous, [id]: true }));
     try {
-      await saveUserBookmarkBackend(id, true, !favorites[id]);
-      await refreshProfile();
-    } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not update Saved. Try again.'); }
+      await saveUserBookmarkBackend(id, true, nextSaved);
+      void refreshProfile().finally(() => {
+        setOptimisticFavorites(previous => {
+          const next = { ...previous };
+          delete next[id];
+          return next;
+        });
+      });
+    } catch (error) {
+      setOptimisticFavorites(previous => ({ ...previous, [id]: prevSaved }));
+      toast.error(toUserFriendlyError(error, 'Could not update Saved. Try again.', 'featured:save'));
+    }
     finally { savesInFlight.current.delete(id); setSaving(previous => ({ ...previous, [id]: false })); }
   };
 
@@ -186,6 +205,7 @@ export default function FeaturedListingsSection() {
         <div className="flex flex-col gap-4">
           {realListings.slice(0, 2).map((item) => {
             const isFav = !!favorites[item.id];
+            const isCommittedFav = saving[item.id] ? !!persistedFavorites[item.id] : isFav;
             return (
               <div
                 key={item.id}
@@ -199,15 +219,14 @@ export default function FeaturedListingsSection() {
                   <button
                     type="button"
                     onClick={(e) => toggleFavorite(e, item.id)}
-                    aria-label={(isFav ? 'Unsave ' : 'Save ') + item.title}
+                    aria-label={(isCommittedFav ? 'Unsave ' : 'Save ') + item.title}
                     aria-pressed={isFav}
                     disabled={saving[item.id]}
                     className="absolute z-10 top-2.5 right-2.5 w-11 h-11 rounded-full bg-white/90 backdrop-blur-md flex items-center justify-center text-slate-700 shadow-xs cursor-pointer"
                   >
                     <Heart
-                      className={`w-4 h-4 ${
-                        isFav ? 'fill-red-500 text-red-500' : 'text-slate-600'
-                      }`}
+                      className={`w-4 h-4 ${isFav ? 'fill-red-500 text-red-500' : 'text-slate-600'
+                        }`}
                     />
                   </button>
 
@@ -327,6 +346,7 @@ export default function FeaturedListingsSection() {
           >
             {realListings.map((item) => {
               const isFav = !!favorites[item.id];
+              const isCommittedFav = saving[item.id] ? !!persistedFavorites[item.id] : isFav;
               return (
                 <div
                   key={item.id}
@@ -340,15 +360,14 @@ export default function FeaturedListingsSection() {
                     <button
                       type="button"
                       onClick={(e) => toggleFavorite(e, item.id)}
-                      aria-label={(isFav ? 'Unsave ' : 'Save ') + item.title}
+                      aria-label={(isCommittedFav ? 'Unsave ' : 'Save ') + item.title}
                       aria-pressed={isFav}
                       disabled={saving[item.id]}
                       className="absolute z-10 top-3 right-3 w-11 h-11 rounded-full bg-white/80 backdrop-blur-md flex items-center justify-center text-slate-700 hover:bg-white hover:scale-110 transition-all shadow-xs cursor-pointer"
                     >
                       <Heart
-                        className={`w-4.5 h-4.5 ${
-                          isFav ? 'fill-red-500 text-red-500' : 'text-slate-600'
-                        }`}
+                        className={`w-4.5 h-4.5 ${isFav ? 'fill-red-500 text-red-500' : 'text-slate-600'
+                          }`}
                       />
                     </button>
 

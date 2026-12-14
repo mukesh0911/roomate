@@ -162,7 +162,7 @@ async function seed() {
             uid: DISCOVERABLE, displayName: 'Discoverable', city: 'Chennai', localities: ['Adyar'],
             roommateDiscoveryEnabled: true, discoverySetupVersion: 1, schemaVersion: 1,
         });
-        await setDoc(doc(db, 'listings', 'approved-public-listing'), {ownerId:OWNER,status:'active'});
+        await setDoc(doc(db, 'listings', 'approved-public-listing'), { ownerId: OWNER, status: 'active' });
         await setDoc(doc(db, 'publicListings', 'approved-public-listing'), {
             title: 'Approved Public Room', city: 'Chennai', locality: 'Adyar',
             flatType: '2 BHK', furnishing: 'Furnished', totalRent: 24000, partnerShare: 12000,
@@ -407,11 +407,11 @@ d('Firestore security rules (emulator)', () => {
     });
 
     it('legacy contact fields cannot prevent an unrelated profile update or become editable', async () => {
-        await seedDisabled(async db => { await updateDoc(doc(db,'users',SEEKER),{email:'legacy@example.test'}); });
-        await assertSucceeds(updateDoc(doc(seekerDb(),'users',SEEKER),{updatedAt:serverTimestamp()}));
-        await assertFails(updateDoc(doc(seekerDb(),'users',SEEKER),{email:'changed@example.test'}));
-        await assertFails(getDoc(doc(attackerDb(),'users',SEEKER)));
-        await seedDisabled(async db => { await updateDoc(doc(db,'users',SEEKER),{email:''}); });
+        await seedDisabled(async db => { await updateDoc(doc(db, 'users', SEEKER), { email: 'legacy@example.test' }); });
+        await assertSucceeds(updateDoc(doc(seekerDb(), 'users', SEEKER), { updatedAt: serverTimestamp() }));
+        await assertFails(updateDoc(doc(seekerDb(), 'users', SEEKER), { email: 'changed@example.test' }));
+        await assertFails(getDoc(doc(attackerDb(), 'users', SEEKER)));
+        await seedDisabled(async db => { await updateDoc(doc(db, 'users', SEEKER), { email: '' }); });
     });
 
     it('user CAN clear legacy public PII while updating their profile', async () => {
@@ -467,11 +467,11 @@ d('Firestore security rules (emulator)', () => {
     });
 
     it('new direct drafts share the trusted ten-photo and twenty-rule limits', async () => {
-        const images = Array.from({length:10},(_,i)=>`https://example.test/photo-${i}.webp`);
-        const houseRules = Array.from({length:20},(_,i)=>`House rule ${i}`);
-        await assertSucceeds(addDoc(collection(ownerDb(), 'listings'), validListing({images,houseRules})));
-        await assertFails(addDoc(collection(ownerDb(), 'listings'), validListing({images:[...images,'https://example.test/extra.webp']})));
-        await assertFails(addDoc(collection(ownerDb(), 'listings'), validListing({houseRules:[...houseRules,'Extra rule']})));
+        const images = Array.from({ length: 10 }, (_, i) => `https://example.test/photo-${i}.webp`);
+        const houseRules = Array.from({ length: 20 }, (_, i) => `House rule ${i}`);
+        await assertSucceeds(addDoc(collection(ownerDb(), 'listings'), validListing({ images, houseRules })));
+        await assertFails(addDoc(collection(ownerDb(), 'listings'), validListing({ images: [...images, 'https://example.test/extra.webp'] })));
+        await assertFails(addDoc(collection(ownerDb(), 'listings'), validListing({ houseRules: [...houseRules, 'Extra rule'] })));
     });
 
     it('UNAUTHENTICATED user CANNOT create a listing', async () => {
@@ -651,7 +651,7 @@ d('Firestore security rules (emulator)', () => {
             savedRoomIds: [],
             skippedUserIds: [],
             blockedUserIds: [],
-            name:'Kavya Nair',
+            name: 'Kavya Nair',
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
         }));
@@ -977,16 +977,16 @@ d('Firestore security rules (emulator)', () => {
     });
 
     it('anonymous and member browser writes cannot bypass trusted support intake', async () => {
-        for(const context of [env.unauthenticatedContext(),env.authenticatedContext(SEEKER)]) await assertFails(setDoc(doc(context.firestore() as unknown as Firestore,'supportTickets','browser-bypass'),{userId:SEEKER,topic:'other',message:'Help',status:'open',createdAt:serverTimestamp()}));
+        for (const context of [env.unauthenticatedContext(), env.authenticatedContext(SEEKER)]) await assertFails(setDoc(doc(context.firestore() as unknown as Firestore, 'supportTickets', 'browser-bypass'), { userId: SEEKER, topic: 'other', message: 'Help', status: 'open', createdAt: serverTimestamp() }));
     });
-    it('own malformed preferences and direct V2 revisions require the validated command',async()=>{
-        for(const patch of [{personalLifestyle:{version:1,answers:{smoking:'invalid'}}},{housingPreferences:{budgetMax:-1}},{preferencesV2:{schemaVersion:2,revision:999,answers:{}}}])await assertFails(updateDoc(doc(seekerDb(),'users',SEEKER),patch));
+    it('own malformed preferences and direct V2 revisions require the validated command', async () => {
+        for (const patch of [{ personalLifestyle: { version: 1, answers: { smoking: 'invalid' } } }, { housingPreferences: { budgetMax: -1 } }, { preferencesV2: { schemaVersion: 2, revision: 999, answers: {} } }]) await assertFails(updateDoc(doc(seekerDb(), 'users', SEEKER), patch));
     });
-    it('prompt dismissal is owner-only and uses the server clock',async()=>{
-        const path=['users',SEEKER,'preferencePromptState','browse'];
-        await assertSucceeds(setDoc(doc(seekerDb(),...path),{schemaVersion:2,dismissedAt:serverTimestamp()}));
-        await assertFails(getDoc(doc(ownerDb(),...path)));
-        await assertFails(setDoc(doc(seekerDb(),...path),{schemaVersion:2,dismissedAt:123}));
+    it('prompt dismissal is owner-only and uses the server clock', async () => {
+        const path = ['users', SEEKER, 'preferencePromptState', 'browse'];
+        await assertSucceeds(setDoc(doc(seekerDb(), ...path), { schemaVersion: 2, dismissedAt: serverTimestamp() }));
+        await assertFails(getDoc(doc(ownerDb(), ...path)));
+        await assertFails(setDoc(doc(seekerDb(), ...path), { schemaVersion: 2, dismissedAt: 123 }));
     });
 
     // ── Owner Verification Security Gate ───────────────────────────
@@ -1071,7 +1071,7 @@ d('Firestore security rules (emulator)', () => {
             await assertFails(addDoc(collection(ownerDb(), 'listings'), validListing({ ownerId: OTHER_OWNER })));
         });
 
-        it('listing views may only be incremented one at a time', async () => {
+        it('listing views require auth and may only be incremented one at a time', async () => {
             const listingId = 'listing-view-counter';
             await seedDisabled(async (db) => {
                 await setDoc(doc(db, 'listings', listingId), {
@@ -1079,32 +1079,39 @@ d('Firestore security rules (emulator)', () => {
                 });
             });
             const guestDb = env.unauthenticatedContext().firestore() as unknown as Firestore;
-            await assertSucceeds(updateDoc(doc(guestDb, 'listings', listingId), { views: 1 }));
-            await assertFails(updateDoc(doc(guestDb, 'listings', listingId), { views: 0 }));
-            await assertFails(updateDoc(doc(guestDb, 'listings', listingId), { views: 3 }));
-            await assertFails(updateDoc(doc(guestDb, 'listings', listingId), { views: 99 }));
+            const authDb = seekerDb();
+            await assertFails(updateDoc(doc(guestDb, 'listings', listingId), { views: 1 }));
+            await assertSucceeds(updateDoc(doc(authDb, 'listings', listingId), { views: 1 }));
+            await assertFails(updateDoc(doc(authDb, 'listings', listingId), { views: 0 }));
+            await assertFails(updateDoc(doc(authDb, 'listings', listingId), { views: 3 }));
+            await assertFails(updateDoc(doc(authDb, 'listings', listingId), { views: 99 }));
         });
 
-        it('daily listing-view records are listing-bound and append-only', async () => {
+        it('daily listing-view records require auth and are listing-bound and append-only', async () => {
             const date = '2026-10-13';
             const listingId = 'listing-owned-by-owner';
             const viewId = `${listingId}_${date}`;
             const guestDb = env.unauthenticatedContext().firestore() as unknown as Firestore;
+            const authDb = seekerDb();
 
-            await assertFails(setDoc(doc(guestDb, 'listingViews', `missing-listing_${date}`), {
+            await assertFails(setDoc(doc(guestDb, 'listingViews', viewId), {
+                listingId, ownerId: OWNER, date, count: 1,
+            }));
+            await assertFails(setDoc(doc(authDb, 'listingViews', `missing-listing_${date}`), {
                 listingId: 'missing-listing', ownerId: OWNER, date, count: 1,
             }));
-            await assertFails(setDoc(doc(guestDb, 'listingViews', `wrong_${date}`), {
+            await assertFails(setDoc(doc(authDb, 'listingViews', `wrong_${date}`), {
                 listingId, ownerId: OWNER, date, count: 1,
             }));
-            await assertFails(setDoc(doc(guestDb, 'listingViews', viewId), {
+            await assertFails(setDoc(doc(authDb, 'listingViews', viewId), {
                 listingId, ownerId: OTHER_OWNER, date, count: 1,
             }));
-            await assertSucceeds(setDoc(doc(guestDb, 'listingViews', viewId), {
+            await assertSucceeds(setDoc(doc(authDb, 'listingViews', viewId), {
                 listingId, ownerId: OWNER, date, count: 1,
             }));
-            await assertFails(updateDoc(doc(guestDb, 'listingViews', viewId), { count: 99 }));
-            await assertSucceeds(updateDoc(doc(guestDb, 'listingViews', viewId), { count: 2 }));
+            await assertFails(updateDoc(doc(guestDb, 'listingViews', viewId), { count: 2 }));
+            await assertFails(updateDoc(doc(authDb, 'listingViews', viewId), { count: 99 }));
+            await assertSucceeds(updateDoc(doc(authDb, 'listingViews', viewId), { count: 2 }));
         });
 
         it('Owner CANNOT activate an unverified listing via updateDoc', async () => {

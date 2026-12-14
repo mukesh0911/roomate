@@ -26,6 +26,7 @@ import {
   addDoc,
   setDoc,
   updateDoc,
+  deleteDoc,
   query,
   where,
   orderBy,
@@ -492,6 +493,20 @@ export async function fetchBoundedExploreListings(options: {
   const targetPageSize = options.pageSize || 12;
   const maxReadBudget = options.maxReadBudget || 36;
   const currentUserProfile = options.currentUserProfile;
+  const activeFilters = options.filters;
+  const hasClientFilters = Boolean(
+    activeFilters && (
+      activeFilters.q?.trim() ||
+      (activeFilters.min || 0) > 0 ||
+      (activeFilters.max != null && activeFilters.max > 0 && activeFilters.max < 100000) ||
+      activeFilters.ver ||
+      activeFilters.furn ||
+      activeFilters.types?.length ||
+      activeFilters.propertyType ||
+      (activeFilters.gender && activeFilters.gender !== 'Any') ||
+      (activeFilters.move != null && activeFilters.move < 999)
+    )
+  );
 
   const collectedRooms: RoomItem[] = [];
   const collectedPgs: PGItem[] = [];
@@ -503,7 +518,10 @@ export async function fetchBoundedExploreListings(options: {
 
   try {
     while (totalDocsRead < maxReadBudget) {
-      const batchLimit = Math.min(targetPageSize - collectedAll.length, maxReadBudget - totalDocsRead);
+      const remainingBudget = maxReadBudget - totalDocsRead;
+      const batchLimit = (hasClientFilters || category !== 'all')
+        ? remainingBudget
+        : Math.min(targetPageSize - collectedAll.length, remainingBudget);
       const snap = await gatewayPage('places', currentCursor, batchLimit, options.city);
       totalDocsRead += snap.scanned ?? snap.docs.length;
       if (!snap.docs.length) {
@@ -748,6 +766,7 @@ type ChatAttachment = { url: string; type: string; isImage: boolean };
 export class ChatAttachments {
   readonly urls = new Set<string>();
   private readonly loads = new Map<string, Promise<ChatAttachment | null>>();
+  private readonly loadedPaths = new Map<string, string>();
   private closed = false;
 
   load(path: string): Promise<ChatAttachment | null> {
@@ -760,6 +779,7 @@ export class ChatAttachments {
       if (this.closed || (!isImage && !ALLOWED_CHAT_FILE_TYPES.has(type))) return null;
       const url = URL.createObjectURL(blob);
       this.urls.add(url);
+      this.loadedPaths.set(path, url);
       return { url, type, isImage };
     }).catch(() => null).then(result => {
       if (!result) this.loads.delete(path);
@@ -769,9 +789,40 @@ export class ChatAttachments {
     return request;
   }
 
+  /** Revoke any cached object URLs whose storage path is no longer active. */
+  retainPaths(activePaths: Set<string>) {
+    for (const [path, url] of this.loadedPaths.entries()) {
+      if (!activePaths.has(path)) {
+        URL.revokeObjectURL(url);
+        this.urls.delete(url);
+        this.loadedPaths.delete(path);
+        this.loads.delete(path);
+      }
+    }
+  }
+
+  /** Revoke any cached object URLs no longer referenced by retained thread messages. */
+  retainUrls(activeUrls: Set<string>) {
+    for (const [path, url] of this.loadedPaths.entries()) {
+      if (!activeUrls.has(url)) {
+        URL.revokeObjectURL(url);
+        this.urls.delete(url);
+        this.loadedPaths.delete(path);
+        this.loads.delete(path);
+      }
+    }
+    for (const url of Array.from(this.urls)) {
+      if (!activeUrls.has(url)) {
+        URL.revokeObjectURL(url);
+        this.urls.delete(url);
+      }
+    }
+  }
+
   close() {
     this.closed = true;
     this.loads.clear();
+    this.loadedPaths.clear();
     this.urls.forEach(url => URL.revokeObjectURL(url));
     this.urls.clear();
   }
@@ -1072,7 +1123,7 @@ export function subscribeLiveUserChats(
 export function subscribeLiveNotifications(
   userId: string,
   onUpdate: (notifs: any[]) => void,
-  onError: (error: unknown) => void = () => {}
+  onError: (error: unknown) => void = () => { }
 ): () => void {
   try {
     const q = query(
@@ -1324,7 +1375,8 @@ export function subscribeOwnerListings(
  */
 export function subscribeLiveConnections(
   userId: string,
-  onUpdate: (connections: { accepted: any[]; received: any[]; sent: any[]; restricted: any[] }) => void
+  onUpdate: (connections: { accepted: any[]; received: any[]; sent: any[]; restricted: any[] }) => void,
+  onError: (error: unknown) => void = () => { }
 ): () => void {
   try {
     const q = query(
@@ -1386,22 +1438,35 @@ export function subscribeLiveConnections(
       resolvePendingListingScores([...sentConns, ...recvConns]);
     };
 
-    const unsub1 = onSnapshot(q, (snap) => {
-      sentConns = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      updateAll();
-    });
+    const unsub1 = onSnapshot(
+      q,
+      (snap) => {
+        sentConns = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        updateAll();
+      },
+      (err) => {
+        if (!disposed) onError(err);
+      }
+    );
 
-    const unsub2 = onSnapshot(q2, (snap) => {
-      recvConns = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      updateAll();
-    });
+    const unsub2 = onSnapshot(
+      q2,
+      (snap) => {
+        recvConns = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        updateAll();
+      },
+      (err) => {
+        if (!disposed) onError(err);
+      }
+    );
 
     return () => {
       disposed = true;
       unsub1();
       unsub2();
     };
-  } catch {
+  } catch (err) {
+    onError(err);
     onUpdate({ accepted: [], received: [], sent: [], restricted: [] });
     return () => { };
   }
@@ -1853,6 +1918,7 @@ export async function withdrawConnectionRequestBackend(connectionId: string): Pr
     if (snap.data().status !== 'pending') throw new Error('This request is no longer pending.');
     tx.update(ref, { status: 'withdrawn', updatedAt: serverTimestamp() });
   });
+  await deleteDoc(doc(db, 'notifications', `${connectionId}_pending`)).catch(() => null);
 }
 
 /**
@@ -2691,7 +2757,7 @@ export async function submitApplicationBackend(listingId: string, answers: Recor
   });
 }
 
-export function subscribeUserApplications(applicantId: string, onUpdate: (items: any[]) => void): () => void {
+export function subscribeUserApplications(applicantId: string, onUpdate: (items: any[]) => void, onError: (error: unknown) => void = () => { }): () => void {
   let disposed = false, generation = 0;
   const placeCache = new Map<string, any>();
   const q = query(collection(db, 'applications'), where('applicantId', '==', applicantId));
@@ -2769,10 +2835,12 @@ export function subscribeUserApplications(applicantId: string, onUpdate: (items:
       }));
       items.sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0));
       if (!disposed && version === generation) onUpdate(items);
-    } catch {
-      // keep existing state on transient error
+    } catch (err) {
+      if (!disposed) onError(err);
     }
-  }, () => { });
+  }, (err) => {
+    if (!disposed) onError(err);
+  });
   return () => {
     disposed = true;
     unsub();
@@ -2883,11 +2951,17 @@ export async function fetchPlaceByIdBackend(id: string, profile?: any): Promise<
   return isManagedAccommodation(snap.data()) ? mapFirestorePG(snap, profile) : mapFirestoreListing(snap, profile);
 }
 
-export async function loadOlderMessagesBackend(roomId: string, cursor: QueryDocumentSnapshot): Promise<{ messages: any[]; cursor: any; hasOlder: boolean; objectUrls: string[] }> {
+export async function loadOlderMessagesBackend(
+  roomId: string,
+  cursor: QueryDocumentSnapshot,
+  attachmentScope?: ChatAttachments
+): Promise<{ messages: any[]; cursor: any; hasOlder: boolean; objectUrls: string[] }> {
   const user = auth.currentUser;
   if (!user) throw new Error('Sign in required.');
   const page = await getDocs(query(collection(db, 'chatRooms', roomId, 'messages'), orderBy('createdAt', 'desc'), startAfter(cursor), limit(50)));
-  const attachments = new ChatAttachments();
+  const attachments = attachmentScope ?? new ChatAttachments();
+  const prevUrls = new Set(attachments.urls);
   const messages = await mapConcurrent([...page.docs].reverse(), 3, snap => mapLiveChatMessage(snap, user.uid, attachments));
-  return { messages, cursor: page.docs[page.docs.length - 1] || null, hasOlder: page.docs.length === 50, objectUrls: [...attachments.urls] };
+  const objectUrls = [...attachments.urls].filter(url => !prevUrls.has(url));
+  return { messages, cursor: page.docs[page.docs.length - 1] || null, hasOlder: page.docs.length === 50, objectUrls };
 }

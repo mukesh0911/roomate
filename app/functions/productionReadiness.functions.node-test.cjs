@@ -95,3 +95,73 @@ test('disabled deletion capabilities and job events cannot access privileged ser
   assert.deepEqual(await handlers.processAccountDeletionJob({ params: { uid: 'alice' } }), { blocked: true });
   assert.equal(dbAccesses(), 0);
 });
+
+test('abuseService rate limits readDiscovery, manageListingV2, submitRoomApplication, and manageNewsletterSubscription', async () => {
+  const crypto = require('node:crypto');
+  const rateDb = (() => {
+    const store = new Map();
+    const makeRef = (path) => ({ path });
+    return {
+      doc: makeRef,
+      async runTransaction(fn) {
+        const writes = [];
+        const tx = {
+          async get(ref) {
+            const val = store.get(ref.path);
+            return { exists: val !== undefined, data: () => val };
+          },
+          set(ref, value) { writes.push({ path: ref.path, value }); },
+        };
+        await fn(tx);
+        for (const w of writes) store.set(w.path, w.value);
+      },
+      seedCount(op, uid, count) {
+        const win = Math.floor(Date.now() / 60000);
+        const key = 'operationLimits/' + crypto.createHash('sha256').update(op + ':' + uid).digest('hex');
+        store.set(key, { window: win, count });
+      },
+    };
+  })();
+  class HttpsError extends Error { constructor(code, message) { super(message); this.code = code; } }
+  const stubs = {
+    './observability': { observed: (_name, handler) => handler },
+    './connectionService': require('./connectionService'),
+    './discoveryV2': require('./discoveryV2'),
+    './listingService': require('./listingService'),
+    './staffService': require('./staffService'),
+    './preferenceService': require('./preferenceService'),
+    './identityService': require('./identityService'),
+    './abuseService': require('./abuseService'),
+    './newsletterService': require('./newsletterService'),
+    './emailNotificationService': require('./emailNotificationService'),
+    './discoverySignals': require('./discoverySignals'),
+    'firebase-admin/app': { initializeApp() {} },
+    'firebase-admin/auth': { getAuth: () => ({ deleteUser: async () => {} }) },
+    'firebase-admin/firestore': { FieldValue: { serverTimestamp: () => 0 }, FieldPath: { documentId: () => '__name__' }, getFirestore: () => rateDb },
+    'firebase-admin/storage': { getStorage: () => ({ bucket: () => ({ deleteFiles: async () => {} }) }) },
+    'firebase-functions/v2/https': { HttpsError, onCall: (_options, handler) => handler },
+    'firebase-functions/v2/firestore': { onDocumentCreated: (_options, handler) => handler, onDocumentWritten: (_options, handler) => handler },
+    'firebase-functions/v2/scheduler': { onSchedule: (_options, handler) => handler },
+    './accountJobs': require('./accountJobs'),
+    './discoveryGateway': require('./discoveryGateway'),
+    './accountDeletionService': require('./accountDeletionService'),
+    './applicationChatService': require('./applicationChatService'),
+    './sharedCompatibilityV3': require('./sharedCompatibilityV3'),
+  };
+  const exports = {};
+  vm.runInNewContext(readFileSync(`${__dirname}/index.js`, 'utf8'), {
+    require: name => stubs[name],
+    exports,
+    process: { env: { GCLOUD_PROJECT: 'demo-nestmate-rate-limit' } },
+    Date,
+    console,
+  });
+  rateDb.seedCount('discovery', 'alice', 120);
+  rateDb.seedCount('listing_manage', 'alice', 30);
+  rateDb.seedCount('application_submit', 'alice', 20);
+  rateDb.seedCount('newsletter_subscription', 'alice', 10);
+  await assert.rejects(exports.readDiscovery({ auth: auth(), data: { action: 'places' } }), { code: 'resource-exhausted' });
+  await assert.rejects(exports.manageListingV2({ auth: auth(), data: {} }), { code: 'resource-exhausted' });
+  await assert.rejects(exports.submitRoomApplication({ auth: auth(), data: {} }), { code: 'resource-exhausted' });
+  await assert.rejects(exports.manageNewsletterSubscription({ auth: auth(), data: {} }), { code: 'resource-exhausted' });
+});
