@@ -8663,33 +8663,42 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         (!hasPublishableListing && isCurrentAdmin ? '<div style="margin-top:8px"><button type="button" class="chip" data-n="admin" style="font-size:12px;color:var(--brand);font-weight:600">Review Listings in Admin Portal →</button></div>' : '') +
                         '</div></div></div>';
                 } else if (!isKycPending && !isKycRejected) {
-                    h += '<div class="ver-banner" style="background:var(--bs);border:1px solid rgba(240,84,30,0.3);border-radius:14px;padding:16px 20px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;box-shadow:0 2px 8px rgba(0,0,0,0.03)">' +
-                        '<div style="display:flex;gap:14px;align-items:center">' +
-                        '<span style="display:flex;width:40px;height:40px;border-radius:50%;background:rgba(240,84,30,0.16);align-items:center;justify-content:center;color:var(--brand);flex-shrink:0">' +
-                        '<svg style="width:22px;height:22px;fill:currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>' +
-                        '</span><div>' +
-                        '<b style="font-size:14.5px;color:var(--brandt);display:block">Verification required to publish your rooms</b>' +
-                        '<span style="font-size:13px;color:var(--ink2)">Your room listing cannot appear in discovery until your identity is verified.</span>' +
-                        '</div></div>' +
-                        '<button type="button" class="ml-btn ml-btn-primary" data-n="profile" data-as="verify" style="height:38px;padding:0 20px;font-size:13px;width:auto"><em>Verify now</em></button>' +
+                    h += '<div class="ver-banner ml-ver-notice" role="status">' +
+                        '<div class="ml-ver-notice-main">' +
+                        '<span class="ml-ver-notice-icon" aria-hidden="true">' +
+                        '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12.5"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>' +
+                        '</span>' +
+                        '<div class="ml-ver-notice-copy">' +
+                        '<b class="ml-ver-notice-title">Verification required to publish your rooms</b>' +
+                        '<span class="ml-ver-notice-desc">Your room listing cannot appear in discovery until your identity is verified.</span>' +
+                        '</div>' +
+                        '</div>' +
+                        '<button type="button" class="ml-ver-notice-btn" data-n="profile" data-as="verify">Verify now</button>' +
                         '</div>';
                 } else if (isKycPending) {
-                    h += '<div class="ver-banner" style="background:rgba(25,113,194,0.1);border:1px solid rgba(25,113,194,0.3);border-radius:14px;padding:16px 20px;margin-bottom:8px;display:flex;align-items:center;gap:14px;box-shadow:0 2px 8px rgba(0,0,0,0.03)">' +
-                        '<span style="display:flex;width:40px;height:40px;border-radius:50%;background:rgba(25,113,194,0.16);align-items:center;justify-content:center;color:#339af0;flex-shrink:0">' +
-                        '<svg style="width:22px;height:22px;fill:currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>' +
-                        '</span><div>' +
-                        '<b style="font-size:14.5px;color:var(--ink);display:block">Verification under review</b>' +
-                        '<span style="font-size:13px;color:var(--ink2)">Your identity documents are being reviewed. Your listing will be activated once verified.</span>' +
-                        '</div></div>';
+                    h += '<div class="ver-banner ml-ver-notice is-pending" role="status">' +
+                        '<div class="ml-ver-notice-main">' +
+                        '<span class="ml-ver-notice-icon" aria-hidden="true">' +
+                        '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7.5 12 12 15 13.5"/></svg>' +
+                        '</span>' +
+                        '<div class="ml-ver-notice-copy">' +
+                        '<b class="ml-ver-notice-title">Verification under review</b>' +
+                        '<span class="ml-ver-notice-desc">Your identity documents are being reviewed. Your listing will be activated once verified.</span>' +
+                        '</div>' +
+                        '</div>' +
+                        '</div>';
                 } else if (isKycRejected) {
-                    h += '<div class="ver-banner" style="background:rgba(224,36,36,0.1);border:1px solid rgba(224,36,36,0.3);border-radius:14px;padding:16px 20px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;box-shadow:0 2px 8px rgba(0,0,0,0.03)">' +
-                        '<div style="display:flex;gap:14px;align-items:center">' +
-                        '<span style="display:flex;width:40px;height:40px;border-radius:50%;background:rgba(224,36,36,0.16);align-items:center;justify-content:center;color:#f03e3e;flex-shrink:0">✕</span>' +
-                        '<div>' +
-                        '<b style="font-size:14.5px;color:#f03e3e;display:block">Verification needs attention</b>' +
-                        '<span style="font-size:13px;color:var(--ink2)">' + (rejReason ? 'Reason: ' + esc(rejReason) : 'Your previous document could not be verified.') + ' Re-submit to publish your room listing.</span>' +
-                        '</div></div>' +
-                        '<button type="button" class="ml-btn" data-n="profile" data-as="verify" style="height:38px;padding:0 20px;font-size:13px;width:auto;background:#e02424;color:#fff"><em>Re-verify now</em></button>' +
+                    h += '<div class="ver-banner ml-ver-notice is-rejected" role="status">' +
+                        '<div class="ml-ver-notice-main">' +
+                        '<span class="ml-ver-notice-icon" aria-hidden="true">' +
+                        '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>' +
+                        '</span>' +
+                        '<div class="ml-ver-notice-copy">' +
+                        '<b class="ml-ver-notice-title">Verification needs attention</b>' +
+                        '<span class="ml-ver-notice-desc">' + (rejReason ? 'Reason: ' + esc(rejReason) : 'Your previous document could not be verified.') + ' Re-submit to publish your room listing.</span>' +
+                        '</div>' +
+                        '</div>' +
+                        '<button type="button" class="ml-ver-notice-btn is-danger" data-n="profile" data-as="verify">Re-verify now</button>' +
                         '</div>';
                 }
             }
@@ -8851,7 +8860,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     } else if (isKycRejected) {
                         pri = '<button type="button" class="ml-btn-compact-pri" data-n="profile" data-as="verify" style="background:#e02424">Re-verify now</button>';
                     } else {
-                        pri = '<button type="button" class="ml-btn-compact-pri" data-n="profile" data-as="verify">Verify to publish</button>';
+                        pri = '';
                     }
                 } else {
                     pri = '<button type="button" class="ml-btn-compact-pri" data-la="apl" data-q="' + k + '">Applicants (' + n + ')</button>';
