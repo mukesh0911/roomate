@@ -88,7 +88,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             pill.id = "nm-offline-pill";
             pill.className = "nm-offline-pill";
             pill.setAttribute("role", "status");
-            pill.innerHTML = sanitizeRenderedHtml('<span>⚠️ You are offline. Some updates may be unavailable.</span>');
+            pill.innerHTML = sanitizeRenderedHtml('<span style="display:inline-flex;align-items:center;gap:8px"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>You are offline. Some updates may be unavailable.</span>');
             document.body.appendChild(pill);
         }
     }
@@ -3025,7 +3025,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 try {
                     if (r.length > 0 && !localStorage.getItem('nm_match_hint_dismissed')) {
                         matchHintHtml = '<div class="nm-match-hint-banner" id="nm-match-hint" role="region" aria-label="Match percentage guide">' +
-                            '<div class="nm-match-hint-icon">🎯</div>' +
+                            '<div class="nm-match-hint-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></div>' +
                             '<div class="nm-match-hint-content">' +
                             '<b>How Match % Works:</b> We score 5 factors — Budget (25), Location (20), Gender (20), House Rules &amp; Habits (20), and Room &amp; Occupancy (15). Tap any match badge to see the full breakdown!' +
                             '</div>' +
@@ -3068,8 +3068,13 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             $("n").removeAttribute("title");
             if (N === "explore") {
-                $("n").textContent += " loaded";
-                $("n").title = "Search, filters and price order apply to loaded results. Load more to expand them.";
+                const isFetchingInitial = !r.length && (RMODE ? PAGINATION_STATE.roommatesLoading : PAGINATION_STATE.placesLoading);
+                if (isFetchingInitial) {
+                    $("n").textContent = "Loading " + (RMODE ? "roommates" : "places") + "...";
+                } else {
+                    $("n").textContent += " loaded";
+                    $("n").title = "Search, filters and price order apply to loaded results. Load more to expand them.";
+                }
             }
             $("cats").style.display = N == "explore" ? "flex" : "none";
             $("ctl").style.display = N == "explore" ? "flex" : "none";
@@ -5674,7 +5679,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 (peerDeleted ? '<div class="hn">' + av(c.p, c) + '<b class="hd2-name">Deleted member</b></div>' : '<button class="hn" data-vp="' + esc(c.p) + '" aria-label="Open profile">' + av(c.p, c) + '<div class="hd2-info"><b class="hd2-name">' + esc(x[1]) + '</b><div class="hd2-sub">' + contextSub + '</div></div></button>') +
                 '<span class="sp3"></span>' +
                 (peerDeleted ? "" : '<div class="th-actions">' +
-                '<button class="visit-primary-btn schedule-visit-btn" data-open-tour-scheduler="1" title="Schedule Room Visit">📅 <span>Visit</span></button>' +
+                '<button class="visit-primary-btn schedule-visit-btn" data-open-tour-scheduler="1" title="Schedule Room Visit"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><span>Visit</span></button>' +
                 '<button class="icon-tool-btn agreement-btn" data-open-agreement="1" title="Generate Flatmate Agreement"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg></button>' +
                 '<button class="icon-tool-btn" data-toggle-profile-panel="1" title="Toggle Profile Details"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></button>' +
                 '<button class="icon-tool-btn" data-hd-more-toggle="1" title="More options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1.5"/><circle cx="6" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/></svg></button>' +
@@ -5747,10 +5752,10 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     const isGroupLast = !isNextSameSender;
                     const groupCls = isGroupLast ? " group-last" : " group-middle";
                     const isOptPending = Boolean(m[9]);
-                    const tickHtml = m[0] === "me" ? (isOptPending ? '<span class="b2-tick is-sending">⏳</span>' : '<span class="b2-tick" aria-label="Sent" title="Sent">✓</span>') : '';
+                    const tickHtml = m[0] === "me" ? (isOptPending ? '<span class="b2-tick is-sending" aria-label="Sending"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>' : '<span class="b2-tick" aria-label="Sent" title="Sent">✓</span>') : '';
                     const filePayload = (m[7] === "file" && m[8] && m[8].fileUrl) ? m[8] : null;
                     const fileChipHtml = filePayload
-                        ? '<a class="chat-file-pill" href="' + esc(filePayload.fileUrl) + '" download="' + esc(filePayload.fileName || "attachment") + '" target="_blank" rel="noopener noreferrer"><span>📎</span><span>' + esc(filePayload.fileName || m[1] || "Attachment") + '</span></a>'
+                        ? '<a class="chat-file-pill" href="' + esc(filePayload.fileUrl) + '" download="' + esc(filePayload.fileName || "attachment") + '" target="_blank" rel="noopener noreferrer"><span style="display:inline-flex;align-items:center"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></span><span>' + esc(filePayload.fileName || m[1] || "Attachment") + '</span></a>'
                         : '';
                     h += '<div class="b2' + (m[0] == "me" ? " me" : "") + (isOptPending ? " is-pending" : "") + groupCls + '">' +
                         (m[2] ? '<img src="' + esc(m[2]) + '" alt="">' : '') +
@@ -5822,7 +5827,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     "Would love to connect and discuss flat hunting!"
                 ];
                 h += '<div class="nm-icebreakers">' +
-                    '<span class="nm-icebreaker-title">⚡ Quick Suggestions</span>' +
+                    '<span class="nm-icebreaker-title"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>Quick Suggestions</span></span>' +
                     '<div class="nm-icebreaker-chips">' +
                     starterChips.map(function (q) {
                         return '<button type="button" class="nm-icebreaker-chip" data-qr="' + esc(q) + '">' + esc(q) + '</button>';
@@ -6679,7 +6684,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '<button type="button" class="intent-card" data-intent="find_room" style="display:flex;flex-direction:column;padding:16px;border-radius:18px;border:2px solid ' + (isFindRoom ? 'var(--brand)' : 'var(--line)') + ';background:' + (isFindRoom ? 'rgba(240,84,30,0.04)' : 'var(--sf)') + ';cursor:pointer;transition:all .18s ease;text-align:left;font:inherit">' +
                 '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;width:100%">' +
                 '<div style="display:flex;align-items:center;gap:10px">' +
-                '<div style="width:38px;height:38px;border-radius:12px;background:' + (isFindRoom ? 'var(--bs)' : 'var(--sunk)') + ';display:grid;place-items:center;font-size:20px">🔍</div>' +
+                '<div style="width:38px;height:38px;border-radius:12px;background:' + (isFindRoom ? 'var(--bs)' : 'var(--sunk)') + ';color:' + (isFindRoom ? 'var(--brand)' : 'var(--ink2)') + ';display:grid;place-items:center"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></div>' +
                 '<div><b style="font-size:15px;display:block;color:var(--ink)">Find a room</b><span style="font-size:12px;color:var(--ink2)">Room Seeker</span></div>' +
                 '</div>' +
                 '<div style="width:22px;height:22px;border-radius:50%;border:2px solid ' + (isFindRoom ? 'var(--brand)' : 'var(--line)') + ';background:' + (isFindRoom ? 'var(--brand)' : 'var(--sf)') + ';display:grid;place-items:center;color:#fff;font-size:12px;font-weight:700">' + (isFindRoom ? '✓' : '') + '</div>' +
@@ -6690,7 +6695,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '<button type="button" class="intent-card" data-intent="team_up" style="display:flex;flex-direction:column;padding:16px;border-radius:18px;border:2px solid ' + (isTeamUp ? 'var(--brand)' : 'var(--line)') + ';background:' + (isTeamUp ? 'rgba(240,84,30,0.04)' : 'var(--sf)') + ';cursor:pointer;transition:all .18s ease;text-align:left;font:inherit">' +
                 '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;width:100%">' +
                 '<div style="display:flex;align-items:center;gap:10px">' +
-                '<div style="width:38px;height:38px;border-radius:12px;background:' + (isTeamUp ? 'var(--bs)' : 'var(--sunk)') + ';display:grid;place-items:center;font-size:20px">🤝</div>' +
+                '<div style="width:38px;height:38px;border-radius:12px;background:' + (isTeamUp ? 'var(--bs)' : 'var(--sunk)') + ';color:' + (isTeamUp ? 'var(--brand)' : 'var(--ink2)') + ';display:grid;place-items:center"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>' +
                 '<div><b style="font-size:15px;display:block;color:var(--ink)">Team up</b><span style="font-size:12px;color:var(--ink2)">Flatmate Partner</span></div>' +
                 '</div>' +
                 '<div style="width:22px;height:22px;border-radius:50%;border:2px solid ' + (isTeamUp ? 'var(--brand)' : 'var(--line)') + ';background:' + (isTeamUp ? 'var(--brand)' : 'var(--sf)') + ';display:grid;place-items:center;color:#fff;font-size:12px;font-weight:700">' + (isTeamUp ? '✓' : '') + '</div>' +
@@ -6701,7 +6706,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '<button type="button" class="intent-card" data-intent="have_room" style="display:flex;flex-direction:column;padding:16px;border-radius:18px;border:2px solid ' + (isHaveRoom ? 'var(--brand)' : 'var(--line)') + ';background:' + (isHaveRoom ? 'rgba(240,84,30,0.04)' : 'var(--sf)') + ';cursor:pointer;transition:all .18s ease;text-align:left;font:inherit">' +
                 '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;width:100%">' +
                 '<div style="display:flex;align-items:center;gap:10px">' +
-                '<div style="width:38px;height:38px;border-radius:12px;background:' + (isHaveRoom ? 'var(--bs)' : 'var(--sunk)') + ';display:grid;place-items:center;font-size:20px">🛋️</div>' +
+                '<div style="width:38px;height:38px;border-radius:12px;background:' + (isHaveRoom ? 'var(--bs)' : 'var(--sunk)') + ';color:' + (isHaveRoom ? 'var(--brand)' : 'var(--ink2)') + ';display:grid;place-items:center"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg></div>' +
                 '<div><b style="font-size:15px;display:block;color:var(--ink)">Offer a spare room</b><span style="font-size:12px;color:var(--ink2)">Live-in Host</span></div>' +
                 '</div>' +
                 '<div style="width:22px;height:22px;border-radius:50%;border:2px solid ' + (isHaveRoom ? 'var(--brand)' : 'var(--line)') + ';background:' + (isHaveRoom ? 'var(--brand)' : 'var(--sf)') + ';display:grid;place-items:center;color:#fff;font-size:12px;font-weight:700">' + (isHaveRoom ? '✓' : '') + '</div>' +
@@ -6712,7 +6717,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '<button type="button" class="intent-card" data-intent="landlord" style="display:flex;flex-direction:column;padding:16px;border-radius:18px;border:2px solid ' + (isLandlord ? 'var(--brand)' : 'var(--line)') + ';background:' + (isLandlord ? 'rgba(240,84,30,0.04)' : 'var(--sf)') + ';cursor:pointer;transition:all .18s ease;text-align:left;font:inherit">' +
                 '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;width:100%">' +
                 '<div style="display:flex;align-items:center;gap:10px">' +
-                '<div style="width:38px;height:38px;border-radius:12px;background:' + (isLandlord ? 'var(--bs)' : 'var(--sunk)') + ';display:grid;place-items:center;font-size:20px">🏢</div>' +
+                '<div style="width:38px;height:38px;border-radius:12px;background:' + (isLandlord ? 'var(--bs)' : 'var(--sunk)') + ';color:' + (isLandlord ? 'var(--brand)' : 'var(--ink2)') + ';display:grid;place-items:center"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/></svg></div>' +
                 '<div><b style="font-size:15px;display:block;color:var(--ink)">Property Landlord</b><span style="font-size:12px;color:var(--ink2)">Owner / Broker</span></div>' +
                 '</div>' +
                 '<div style="width:22px;height:22px;border-radius:50%;border:2px solid ' + (isLandlord ? 'var(--brand)' : 'var(--line)') + ';background:' + (isLandlord ? 'var(--brand)' : 'var(--sf)') + ';display:grid;place-items:center;color:#fff;font-size:12px;font-weight:700">' + (isLandlord ? '✓' : '') + '</div>' +
@@ -6732,7 +6737,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
                 (isDiscoverable
                     ? '<span style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:20px;background:#e6fcf5;color:#0ca678;font-size:13px;font-weight:700">● Visible in ' + esc(cityName) + ' Roommates</span><button type="button" class="ghb" data-toggle-discover="0" style="height:36px;padding:0 16px;font-size:13px">Hide from search</button>'
-                    : '<span style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:20px;background:#f1f3f5;color:#495057;font-size:13px;font-weight:600">🔒 Hidden from Discovery</span><button type="button" class="msgb" data-toggle-discover="1" style="height:36px;padding:0 16px;font-size:13px;width:auto"><em>Make visible</em></button>'
+                    : '<span style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:20px;background:#f1f3f5;color:#495057;font-size:13px;font-weight:600"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Hidden from Discovery</span><button type="button" class="msgb" data-toggle-discover="1" style="height:36px;padding:0 16px;font-size:13px;width:auto"><em>Make visible</em></button>'
                 ) +
                 '</div>' +
                 '</div>' +
@@ -7442,7 +7447,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const rawPg = x[18] || {};
             const actPg = getActiveStatus(rawPg.updatedAt || rawPg.createdAt);
             const pgRecentBadge = (actPg && (actPg.status === 'online' || actPg.status === 'recent'))
-                ? '<span class="nm-recent-badge">🟢 ' + esc(actPg.text) + '</span>'
+                ? '<span class="nm-recent-badge"><span class="nm-recent-dot" aria-hidden="true"></span>' + esc(actPg.text) + '</span>'
                 : '';
             return '<article class="card" data-g="' + i + '"><div class="ph">' + coverImg + '<span class="tag">' + esc(x[10]) + '</span>' + (x[8] ? '<span class="vb" title="Verified">' + IC.chk + '</span>' : '') + matchPillHtml(x[9], 'pg_' + i) + '</div><div class="bd"><div class="tr"><div class="t">' + esc(x[0]) + '</div>' + pgRecentBadge + '<button class="ib sv" data-id="p' + i + '" aria-pressed="' + (isPgSaved(x, i) ? "true" : "false") + '" aria-label="Save" title="Save">' + IC.heart + '</button></div><div class="loc">' + IC.pin + esc(x[1]) + ' · ' + esc(x[7]) + '</div><div class="fx"><div title="Sharing">' + IC.bed + esc(x[3]) + '</div><div title="For">' + IC.usr + esc(x[5]) + '</div><div title="Food">' + IC.meal + esc(x[4]) + '</div><div title="Deposit">' + IC.wal + cf(x[6]) + ' deposit</div></div><div class="ft"><div class="pr"><b>' + fmt(x[2]) + '</b><span>/bed</span></div>' + listingCommunicationButtons('p', i) + '</div></div></article>';
         }
@@ -8275,10 +8280,10 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 h += '<div class="ap-dt-section">' +
                     '<h3 class="ap-dt-sec-title">Lifestyle & habits</h3>' +
                     '<div class="ap-dt-tags">' +
-                    (rx[1] ? '<span class="ap-dt-tag">🚬 ' + esc(rx[1]) + '</span>' : '') +
-                    (rx[2] ? '<span class="ap-dt-tag">🌙 ' + esc(rx[2]) + '</span>' : '') +
-                    (rx[3] ? '<span class="ap-dt-tag">👥 ' + esc(rx[3]) + '</span>' : '') +
-                    (rx[4] ? '<span class="ap-dt-tag">🧹 ' + esc(rx[4]) + '</span>' : '') +
+                    (rx[1] ? '<span class="ap-dt-tag"><b>Habits:</b> ' + esc(rx[1]) + '</span>' : '') +
+                    (rx[2] ? '<span class="ap-dt-tag"><b>Schedule:</b> ' + esc(rx[2]) + '</span>' : '') +
+                    (rx[3] ? '<span class="ap-dt-tag"><b>Guests:</b> ' + esc(rx[3]) + '</span>' : '') +
+                    (rx[4] ? '<span class="ap-dt-tag"><b>Cleaning:</b> ' + esc(rx[4]) + '</span>' : '') +
                     '</div>' +
                     '</div>';
             }
@@ -8364,7 +8369,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const name = (isOpen && RM[declineIdx] && RM[declineIdx][1]) || 'this applicant';
             return '<div class="ov' + (isOpen ? ' o' : '') + '" id="ap-decline-modal" role="dialog" aria-modal="true" aria-label="Confirm decline">' +
                 '<div class="sh ap-decline-modal-card">' +
-                '<div class="ap-decline-icon">⚠️</div>' +
+                '<div class="ap-decline-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>' +
                 '<h3 class="ap-decline-title">Decline Application?</h3>' +
                 '<p class="ap-decline-desc">Are you sure you want to decline <b>' + esc(name) + '</b>? They will be moved to the Declined tab.</p>' +
                 '<div class="ap-decline-acts">' +
@@ -8788,18 +8793,18 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '<button type="button" class="ghb" data-so="1" style="font-size:12px;padding:4px 12px;border-radius:999px;cursor:pointer">Sign in with a different account</button>' +
                         (isCurrentAdmin ? '<button type="button" class="chip" data-n="admin" style="font-size:12px;color:var(--brand);font-weight:600;margin-top:4px">View All Listings in Admin Portal →</button>' : '') +
                         '</div>' : '') +
-                    '<button type="button" class="ml-btn-post-desktop" data-open-post="1" style="display:inline-flex;margin:0 auto">+ Post your first room</button>' +
+                    '<button type="button" class="ml-btn-post-desktop" data-open-post="1" data-ml-empty-cta="1">+ Post your first room</button>' +
                     '<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:16px;max-width:800px;margin:36px auto 0;text-align:left">' +
                     '<div style="padding:16px;border-radius:16px;background:var(--sunk);border:1px solid var(--line)">' +
-                    '<b style="display:block;font-size:13.5px;color:var(--ink);margin-bottom:4px">📸 High-quality photos</b>' +
+                    '<div class="ml-empty-tip-head"><span class="ml-empty-tip-ic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg></span><b>High-quality photos</b></div>' +
                     '<span style="font-size:12.5px;color:var(--ink2)">Listings with 3+ clear photos help seekers evaluate your place faster and reply with confidence.</span>' +
                     '</div>' +
                     '<div style="padding:16px;border-radius:16px;background:var(--sunk);border:1px solid var(--line)">' +
-                    '<b style="display:block;font-size:13.5px;color:var(--ink);margin-bottom:4px">🛡️ Verified Host badge</b>' +
+                    '<div class="ml-empty-tip-head"><span class="ml-empty-tip-ic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span><b>Verified Host badge</b></div>' +
                     '<span style="font-size:12.5px;color:var(--ink2)">Verifying your government ID builds instant trust with room seekers.</span>' +
                     '</div>' +
                     '<div style="padding:16px;border-radius:16px;background:var(--sunk);border:1px solid var(--line)">' +
-                    '<b style="display:block;font-size:13.5px;color:var(--ink);margin-bottom:4px">⚡ Clear preferences</b>' +
+                    '<div class="ml-empty-tip-head"><span class="ml-empty-tip-ic"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span><b>Clear preferences</b></div>' +
                     '<span style="font-size:12.5px;color:var(--ink2)">Setting food, smoking, and sleep habits helps our match engine find the best fit.</span>' +
                     '</div>' +
                     '</div>' +
@@ -8918,7 +8923,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 h += '<div class="ml-single-column">' +
                     renderCompactListingCard(a) +
                     '<div class="ml-tip-card">' +
-                    '<div class="ml-tip-icon">💡</div>' +
+                    '<div class="ml-tip-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></div>' +
                     '<div class="ml-tip-body">' +
                     '<b class="ml-tip-title">Share your listing to get more applicants</b>' +
                     '<p class="ml-tip-desc">Share your listing link directly with local groups and contacts so qualified seekers can apply.</p>' +
@@ -9715,8 +9720,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     return;
                 const hasPersonConnection = LIVE_CONNS.accepted.some(function (c) { return !c.listingId && (c.fromUserId === chat.p || c.toUserId === chat.p); });
                 const menuRows = [];
-                menuRows.push('<button class="opt2" data-open-tour-scheduler="1">📅 Schedule Room Visit</button>');
-                menuRows.push('<button class="opt2" data-open-agreement="1">📄 Generate Flatmate Agreement</button>');
+                menuRows.push('<button class="opt2" data-open-tour-scheduler="1">Schedule Room Visit</button>');
+                menuRows.push('<button class="opt2" data-open-agreement="1">Generate Flatmate Agreement</button>');
                 if (hasPersonConnection) {
                     menuRows.push('<button class="opt2" data-disconnect="' + esc(chat.p) + '">Disconnect person connection</button>');
                 }

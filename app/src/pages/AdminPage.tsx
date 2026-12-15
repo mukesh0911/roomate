@@ -2156,6 +2156,7 @@ export default function AdminPage() {
           {openReportsCount > 0 && <span className="n">{openReportsCount}</span>}
         </button>
         <button className="nv" data-n="support" aria-current={nav === 'support'}>
+          <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(P('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>')) }} />
           Support tickets
         </button>
         {adminRole === 'Admin' && <>

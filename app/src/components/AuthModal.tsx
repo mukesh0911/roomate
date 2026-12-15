@@ -3,7 +3,7 @@ import { toUserFriendlyError } from '@/lib/errorMessage';
 import { useAuth } from '@/hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { X, Sparkles, User, Building2, ShieldCheck, Loader2, Eye, EyeOff } from 'lucide-react';
+import { X, Sparkles, User, Building2, ShieldCheck, Loader2, Eye, EyeOff, BedDouble, Users, Home, Layers, Compass, ChevronRight } from 'lucide-react';
 import { DEMO_MODE_ENABLED } from '@/lib/runtimeConfig';
 import { updateUserProfileBackend } from '@/lib/nestmateBackend';
 import { getSafeReturnDestination } from '@/lib/roleNavigation';
@@ -200,25 +200,34 @@ export default function AuthModal({
         {mode === 'intent' ? (
           <div className="space-y-2.5" aria-label="Choose your starting goal">
             {[
-              ['find_room', 'Find a room', 'Set your city, budget, and matching preferences.'],
-              ['team_up', 'Team up with roommates', 'Build your preferences and appear in roommate discovery.'],
-              ['have_room', 'List a room or flat', 'Create a listing and manage interested applicants.'],
-              ['both', 'Find a room and host too', 'Start with room preferences; list a place whenever you are ready.'],
-              ['explore', 'Explore first', 'Browse rooms now and choose a goal later.'],
-            ].map(([value, label, description]) => (
-              <button
-                key={value}
-                type="button"
-                disabled={intentBusy}
-                onClick={() => void chooseIntent(value as 'find_room' | 'team_up' | 'have_room' | 'both' | 'explore')}
-                className="w-full rounded-2xl border border-border p-3.5 text-left hover:border-fire hover:bg-fire/5 disabled:opacity-60"
-              >
-                <span className="block text-sm font-bold text-ink">{label}</span>
-                <span className="mt-0.5 block text-xs text-ink/60">{description}</span>
-              </button>
-            ))}
+              ['find_room', 'Find a room', 'Set your city, budget, and matching preferences.', BedDouble],
+              ['team_up', 'Team up with roommates', 'Build your preferences and appear in roommate discovery.', Users],
+              ['have_room', 'List a room or flat', 'Create a listing and manage interested applicants.', Home],
+              ['both', 'Find a room and host too', 'Start with room preferences; list a place whenever you are ready.', Layers],
+              ['explore', 'Explore first', 'Browse rooms now and choose a goal later.', Compass],
+            ].map(([value, label, description, Icon]) => {
+              const IconComponent = Icon as typeof BedDouble;
+              return (
+                <button
+                  key={value as string}
+                  type="button"
+                  disabled={intentBusy}
+                  onClick={() => void chooseIntent(value as 'find_room' | 'team_up' | 'have_room' | 'both' | 'explore')}
+                  className="group w-full flex items-center gap-3.5 rounded-2xl border border-[#E7E2DA] bg-white p-3.5 text-left hover:border-[#F0541E] hover:bg-[#FFF8F5] transition-all disabled:opacity-60"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF1EA] text-[#F0541E] group-hover:bg-[#F0541E] group-hover:text-white transition-colors">
+                    <IconComponent className="h-4.5 w-4.5" aria-hidden="true" />
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-sm font-bold text-[#14171F]">{label as string}</span>
+                    <span className="mt-0.5 block text-xs text-[#525866] leading-snug">{description as string}</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[#9CA3AF] group-hover:text-[#F0541E] transition-colors" aria-hidden="true" />
+                </button>
+              );
+            })}
             {intentBusy && <p role="status" className="text-center text-xs text-ink/60">Saving your choice…</p>}
-            {authError && <p role="alert" className="text-xs text-red-600">{authError}</p>}
+            {authError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{authError}</p>}
           </div>
         ) : <>
 
@@ -273,7 +282,7 @@ export default function AuthModal({
             {mode === 'signup' && (
               <label className="block text-xs font-semibold text-ink">Full Name
                 <input
-                  className="mt-1 w-full rounded-xl border border-border p-3 text-base sm:text-sm"
+                  className="mt-1 w-full rounded-xl border border-[#D8CFC3] bg-white p-3 text-base sm:text-sm focus:border-[#F0541E] focus:outline-none focus:ring-2 focus:ring-[#F0541E]/15"
                   type="text"
                   autoComplete="name"
                   minLength={2}
@@ -286,12 +295,12 @@ export default function AuthModal({
               </label>
             )}
             <label className="block text-xs font-semibold text-ink">Email
-              <input className="mt-1 w-full rounded-xl border border-border p-3 text-base sm:text-sm" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
+              <input className="mt-1 w-full rounded-xl border border-[#D8CFC3] bg-white p-3 text-base sm:text-sm focus:border-[#F0541E] focus:outline-none focus:ring-2 focus:ring-[#F0541E]/15" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
             </label>
             {mode !== 'reset' && <label className="block text-xs font-semibold text-ink">Password
               <div className="relative mt-1">
                 <input
-                  className="w-full rounded-xl border border-border p-3 pr-12 text-base sm:text-sm"
+                  className="w-full rounded-xl border border-[#D8CFC3] bg-white p-3 pr-12 text-base sm:text-sm focus:border-[#F0541E] focus:outline-none focus:ring-2 focus:ring-[#F0541E]/15"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
                   minLength={mode === 'signup' ? 8 : undefined}
@@ -309,8 +318,8 @@ export default function AuthModal({
                 </button>
               </div>
             </label>}
-            {authError && <p role="alert" className="text-xs text-red-700 font-medium">{authError}</p>}
-            <button disabled={signInBusy} className="w-full min-h-[44px] py-3 rounded-xl bg-ink text-white text-sm font-bold disabled:opacity-60" type="submit">{authBusy ? 'Please wait…' : mode === 'signup' ? 'Create account' : mode === 'reset' ? 'Send reset email' : 'Sign in with email'}</button>
+            {authError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 font-medium">{authError}</p>}
+            <button disabled={signInBusy} className="w-full min-h-[44px] py-3 rounded-xl bg-ink text-white text-sm font-bold hover:bg-black transition-colors disabled:opacity-60" type="submit">{authBusy ? 'Please wait…' : mode === 'signup' ? 'Create account' : mode === 'reset' ? 'Send reset email' : 'Sign in with email'}</button>
             <div className="flex justify-between gap-2 text-xs">
               <button type="button" disabled={signInBusy} className="min-h-[44px] px-2 text-left text-ink/80 hover:text-ink font-medium underline-offset-2 hover:underline" onClick={() => { setMode(mode === 'signup' ? 'signin' : 'signup'); setAuthError(''); }}>{mode === 'signup' ? 'Already have an account? Sign in' : 'Create an account'}</button>
               <button type="button" disabled={signInBusy} className="min-h-[44px] px-2 text-right text-ink/80 hover:text-ink font-medium underline-offset-2 hover:underline" onClick={() => { setMode(mode === 'reset' ? 'signin' : 'reset'); setAuthError(''); }}>{mode === 'reset' ? 'Back to sign in' : 'Forgot password?'}</button>

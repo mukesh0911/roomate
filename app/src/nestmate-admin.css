@@ -1105,3 +1105,173 @@
   object-fit: cover;
   border-radius: 8px;
 }
+
+/* Support Tickets Queue */
+.nm-admin-root .sq-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.nm-admin-root .sq-head h2 {
+  margin: 0 0 4px;
+}
+
+.nm-admin-root .sq-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 190px;
+}
+
+.nm-admin-root .sq-filter span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+
+.nm-admin-root .sq-select {
+  height: 40px;
+}
+
+.nm-admin-root .sq-status,
+.nm-admin-root .sq-notice {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--sunk);
+  border: 1px solid var(--line);
+  font-size: 13.5px;
+  color: var(--ink);
+  margin: 10px 0;
+}
+
+.nm-admin-root .sq-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--errb);
+  color: var(--errt);
+  border: 1px solid var(--err);
+  font-size: 13.5px;
+  margin: 10px 0;
+}
+
+.nm-admin-root .sq-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.nm-admin-root .sq-ticket {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.nm-admin-root .sq-ticket:last-child {
+  border-bottom: none;
+}
+
+.nm-admin-root .sq-ticket-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.nm-admin-root .sq-ticket-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  text-transform: capitalize;
+  color: var(--ink);
+}
+
+.nm-admin-root .sq-ticket-ref {
+  font-size: 12px;
+  color: var(--ink2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  margin-top: 2px;
+}
+
+.nm-admin-root .sq-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--sunk);
+  color: var(--ink2);
+}
+
+.nm-admin-root .sq-badge.is-open {
+  background: var(--bs);
+  color: var(--brandt);
+}
+
+.nm-admin-root .sq-badge.is-in_review {
+  background: #e7f5ff;
+  color: #1971c2;
+}
+
+.nm-admin-root .sq-badge.is-resolved {
+  background: #e4f5ee;
+  color: var(--ok);
+}
+
+.nm-admin-root .sq-ticket-msg {
+  margin: 0 0 10px;
+  white-space: pre-wrap;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.nm-admin-root .sq-prev-note {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--sunk);
+  font-size: 13px;
+  color: var(--ink2);
+  margin-bottom: 12px;
+}
+
+.nm-admin-root .sq-ticket-acts {
+  margin-top: 8px;
+}
+
+.nm-admin-root .sq-form {
+  margin-top: 12px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--sunk);
+  border: 1px solid var(--line);
+  max-width: 38rem;
+}
+
+.nm-admin-root .sq-form-acts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nm-admin-root .sq-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}

@@ -390,7 +390,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
           </div>
           <div className="nm-breakdown-footer">
             <button type="button" className="ghb" data-action="fast-prefs">Refine my preferences</button>
-            <button type="button" className="msgb" data-close-breakdown="1" style={{ width: 'auto', padding: '0 24px' }}><em>Done</em></button>
+            <button type="button" className="msgb" data-close-breakdown="1" style={{ width: 'auto', padding: '0 24px' }}>Done</button>
           </div>
         </div>
       </div>
@@ -407,8 +407,14 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
           <div className="nm-tour-modal-body">
             <label className="nm-tour-label">Tour Type</label>
             <div className="nm-tour-type-chips">
-              <button type="button" className="chip active" data-tour-type="in_person">🏡 In-Person Visit</button>
-              <button type="button" className="chip" data-tour-type="video_tour">📱 Live Video Tour</button>
+              <button type="button" className="chip active" data-tour-type="in_person">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>
+                <span>In-Person Visit</span>
+              </button>
+              <button type="button" className="chip" data-tour-type="video_tour">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><polygon points="22 8 16 12 22 16 22 8"/></svg>
+                <span>Live Video Tour</span>
+              </button>
             </div>
 
             <label className="nm-tour-label" htmlFor="nm-tour-date-input">Preferred Date</label>
@@ -427,7 +433,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
           </div>
           <div className="nm-breakdown-footer">
             <button type="button" className="ghb" data-close-tour-scheduler="1">Cancel</button>
-            <button type="button" className="msgb" data-submit-tour="1" style={{ width: 'auto', padding: '0 24px' }}><em>Propose Visit</em></button>
+            <button type="button" className="msgb" data-submit-tour="1" style={{ width: 'auto', padding: '0 24px' }}>Propose Visit</button>
           </div>
         </div>
       </div>
@@ -493,7 +499,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
             </div>
             <div className="nm-breakdown-footer" style={{ marginTop: '16px' }}>
               <button type="button" className="ghb" data-close-agreement="1">Cancel</button>
-              <button type="button" className="msgb" data-ag-to-preview="1" style={{ width: 'auto', padding: '0 24px' }}><em>Generate Preview &rarr;</em></button>
+              <button type="button" className="msgb" data-ag-to-preview="1" style={{ width: 'auto', padding: '0 24px' }}>Generate Preview &rarr;</button>
             </div>
           </div>
 
@@ -501,8 +507,14 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
             <div className="nm-ag-doc" id="nm-ag-doc-content"></div>
             <div className="nm-breakdown-footer" style={{ marginTop: '16px' }}>
               <button type="button" className="ghb" data-ag-back-config="1">&larr; Edit Terms</button>
-              <button type="button" className="ghb" data-ag-copy="1">📋 Copy Text</button>
-              <button type="button" className="msgb" data-ag-print="1" style={{ width: 'auto', padding: '0 24px' }}><em>🖨️ Print / Save PDF</em></button>
+              <button type="button" className="ghb" data-ag-copy="1">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span>Copy Text</span>
+              </button>
+              <button type="button" className="msgb" data-ag-print="1" style={{ width: 'auto', padding: '0 24px' }}>
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                <span>Print / Save PDF</span>
+              </button>
             </div>
           </div>
         </div>

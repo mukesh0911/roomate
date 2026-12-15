@@ -1652,7 +1652,15 @@
   }
 
   .nm-explore-root .hero .cats {
-    margin-top: 16px
+    margin-top: 16px;
+    gap: 6px;
+    padding-right: 12px;
+  }
+
+  .nm-explore-root .hero .chip {
+    height: 32px;
+    padding: 0 11px;
+    font-size: 12.5px;
   }
 }
 
@@ -12016,9 +12024,11 @@ html.lock {
   margin: 0;
 }
 
+.nm-explore-root button em { font-style: normal !important; }
+
 .nm-explore-root .nm-chooser-close {
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   border: 1px solid var(--line);
   background: var(--bg);
@@ -12306,9 +12316,34 @@ html.lock {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
   margin-top: 20px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
+}
+
+.nm-explore-root .nm-breakdown-footer .msgb,
+.nm-explore-root .nm-breakdown-footer .ghb {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.nm-explore-root .nm-tour-type-chips .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nm-explore-root .nm-recent-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #0ca678;
+  flex-shrink: 0;
 }
 
 /* Recently Active Badge */
@@ -12334,7 +12369,9 @@ html.lock {
 }
 
 .nm-explore-root .nm-icebreaker-title {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 11.5px;
   font-weight: 700;
   color: var(--ink2);
@@ -13436,7 +13473,45 @@ html.lock {
 }
 
 .nm-explore-root .ml-tip-icon {
-  font-size: 22px;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--bs, #fff1ea);
+  color: var(--brand, #f0541e);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.nm-explore-root .ml-btn-post-desktop[data-ml-empty-cta="1"] {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
+  height: 44px;
+  padding: 0 22px;
+  border-radius: 999px;
+}
+
+.nm-explore-root .ml-empty-tip-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.nm-explore-root .ml-empty-tip-ic {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--bs, #fff1ea);
+  color: var(--brand, #f0541e);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
 }
 
@@ -15600,7 +15675,14 @@ html.lock {
 }
 
 .nm-explore-root .ap-hint-icon {
-  font-size: 20px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(240, 84, 30, 0.12);
+  color: var(--brand, #f0541e);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
 }
 
@@ -16154,8 +16236,15 @@ html.lock {
 }
 
 .nm-explore-root .ap-decline-icon {
-  font-size: 36px;
-  margin-bottom: 10px;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 12px;
+  border-radius: 14px;
+  background: rgba(217, 45, 32, 0.1);
+  color: #d92d20;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .nm-explore-root .ap-decline-title {
@@ -16255,7 +16344,14 @@ html.lock {
 }
 
 .nm-match-hint-icon {
-  font-size: 20px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(240, 84, 30, 0.12);
+  color: var(--brand);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
 }
 
