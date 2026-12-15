@@ -14827,28 +14827,42 @@ html.lock {
 .nm-explore-root .ap-hdr-sub {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   font-size: 12px;
   color: var(--ink2);
-  margin-top: 1px;
+  margin-top: 2px;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.nm-explore-root .ap-hdr-status-inline {
+  display: none;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+
 .nm-explore-root .ap-hdr-rent {
   font-weight: 600;
   color: var(--ink);
+  flex-shrink: 0;
 }
 
 .nm-explore-root .ap-hdr-sep {
   opacity: 0.6;
+  flex-shrink: 0;
 }
 
 .nm-explore-root .ap-hdr-loc {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .nm-explore-root .ap-hdr-right {
@@ -14943,8 +14957,8 @@ html.lock {
 /* 5. Horizontally Scrollable Segmented Stage Tabs with edge fade */
 .nm-explore-root .ap-stage-dock-v2 {
   position: relative;
-  margin: 10px -16px 8px;
-  padding: 0 16px;
+  margin: 10px -12px 10px;
+  padding: 0 12px;
 }
 
 .nm-explore-root .ap-stage-dock-v2::after {
@@ -14953,7 +14967,7 @@ html.lock {
   top: 0;
   right: 0;
   bottom: 0;
-  width: 24px;
+  width: 14px;
   pointer-events: none;
   background: linear-gradient(to right, rgba(255, 255, 255, 0), var(--bg, #f8f9fa));
 }
@@ -14968,9 +14982,10 @@ html.lock {
   align-items: center;
   gap: 6px;
   overflow-x: auto;
+  scroll-padding-inline: 24px;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
-  padding: 2px 20px 6px 0;
+  padding: 2px 24px 6px 0;
 }
 
 .nm-explore-root .ap-stage-scroller::-webkit-scrollbar {
@@ -14978,17 +14993,17 @@ html.lock {
 }
 
 .nm-explore-root .ap-stage-chip {
-  height: 34px;
-  padding: 0 12px;
+  height: 32px;
+  padding: 0 10px;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--sf);
   color: var(--ink2);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   white-space: nowrap;
   flex-shrink: 0;
   cursor: pointer;
@@ -15407,6 +15422,85 @@ html.lock {
     padding: 0 4px 80px !important;
   }
 
+  .nm-explore-root .ap-slim-header {
+    height: auto !important;
+    min-height: 56px;
+    margin: 0 -10px;
+    padding: 9px 12px;
+    gap: 8px;
+  }
+
+  .nm-explore-root .ap-hdr-left {
+    gap: 8px;
+  }
+
+  .nm-explore-root .ap-back-btn {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+  }
+
+  .nm-explore-root .ap-hdr-thumb {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+  }
+
+  .nm-explore-root .ap-hdr-title {
+    font-size: 14.5px;
+  }
+
+  .nm-explore-root .ap-hdr-sub {
+    flex-wrap: wrap;
+    white-space: normal;
+    overflow: visible;
+    row-gap: 4px;
+    column-gap: 5px;
+    margin-top: 3px;
+  }
+
+  .nm-explore-root .ap-hdr-status-inline {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .nm-explore-root .ap-hdr-right .stp {
+    display: none;
+  }
+
+  .nm-explore-root .ap-hdr-icon-btn {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+  }
+
+  .nm-explore-root .ap-stage-dock-v2 {
+    margin: 8px -10px 8px;
+    padding: 0 10px;
+  }
+
+  .nm-explore-root .ap-stage-scroller {
+    gap: 5px;
+    padding: 2px 24px 6px 0;
+  }
+
+  .nm-explore-root .ap-stage-chip {
+    height: 32px;
+    padding: 0 10px;
+    font-size: 12.5px;
+    gap: 5px;
+  }
+
+  .nm-explore-root .ap-empty-state {
+    padding: 28px 18px 32px;
+    border-radius: 16px;
+  }
+
+  .nm-explore-root .ap-empty-icon svg {
+    width: 148px;
+  }
+
   .nm-explore-root .card.rm.apc {
     padding: 10px 12px !important;
     border-radius: 14px !important;
@@ -15574,41 +15668,60 @@ html.lock {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: 48px 20px;
+  padding: 36px 24px 40px;
   background: var(--sf);
-  border: 1px dashed var(--line);
-  border-radius: 16px;
-  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 2px 12px rgba(22, 22, 22, 0.03);
+  margin-top: 6px;
 }
 
 .nm-explore-root .ap-empty-icon {
-  font-size: 32px;
-  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.nm-explore-root .ap-empty-icon svg {
+  width: 168px;
+  height: auto;
+  display: block;
 }
 
 .nm-explore-root .ap-empty-title {
   margin: 0;
   font-size: 16px;
   font-weight: 700;
+  letter-spacing: -0.015em;
   color: var(--ink);
 }
 
 .nm-explore-root .ap-empty-sub {
-  margin: 4px 0 12px;
-  font-size: 13px;
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
   color: var(--ink2);
-  max-width: 280px;
+  max-width: 300px;
 }
 
 .nm-explore-root .ap-clear-empty-btn {
-  height: 34px;
-  padding: 0 16px;
+  margin-top: 14px;
+  height: 36px;
+  padding: 0 18px;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--sf);
+  color: var(--ink);
   font-weight: 600;
-  font-size: 12.5px;
+  font-size: 13px;
   cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.nm-explore-root .ap-clear-empty-btn:hover {
+  border-color: var(--ink2);
+  background: var(--sunk);
 }
 
 /* 11. Desktop Detail Card (>=1024px) */
@@ -15625,15 +15738,40 @@ html.lock {
 
 .nm-explore-root .ap-detail-empty {
   background: var(--sf);
-  border: 1px dashed var(--line);
+  border: 1px solid var(--line);
   border-radius: 20px;
-  padding: 60px 24px;
+  box-shadow: 0 2px 12px rgba(22, 22, 22, 0.03);
+  padding: 52px 28px;
   text-align: center;
 }
 
 .nm-explore-root .ap-detail-empty-icon {
-  font-size: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   margin-bottom: 12px;
+}
+
+.nm-explore-root .ap-detail-empty-icon svg {
+  width: 176px;
+  height: auto;
+  display: block;
+}
+
+.nm-explore-root .ap-detail-empty h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.nm-explore-root .ap-detail-empty p {
+  margin: 0 auto;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink2);
+  max-width: 320px;
 }
 
 .nm-explore-root .ap-dt-header {

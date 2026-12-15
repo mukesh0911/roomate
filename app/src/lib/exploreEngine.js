@@ -3107,8 +3107,13 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const actChip = document.querySelector(".ap-stage-chip.active");
                 if (AF.st === "New" && scroller) {
                     scroller.scrollLeft = 0;
-                } else if (actChip && actChip.scrollIntoView) {
-                    try { actChip.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" }); } catch (e) { /* ignore */ }
+                } else if (actChip && scroller) {
+                    const viewRight = scroller.scrollLeft + scroller.clientWidth;
+                    const chipRight = actChip.offsetLeft + actChip.offsetWidth + 24;
+                    let nextLeft = scroller.scrollLeft;
+                    if (actChip.offsetLeft < scroller.scrollLeft + 8) nextLeft = Math.max(0, actChip.offsetLeft - 8);
+                    else if (chipRight > viewRight) nextLeft = Math.max(0, chipRight - scroller.clientWidth);
+                    scroller.scrollLeft = nextLeft;
                 }
             }
             $("ap").textContent = r.length
@@ -8179,7 +8184,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const x = RM[i];
             if (!x) {
                 return '<div class="ap-detail-empty">' +
-                    '<div class="ap-detail-empty-icon">👤</div>' +
+                    '<div class="ap-detail-empty-icon">' + EMPTY_CONNECTIONS_SVG + '</div>' +
                     '<h3>Select an applicant</h3>' +
                     '<p>Click on any applicant card from the list to view their full profile, answers, and compatibility match.</p>' +
                     '</div>';
@@ -8451,9 +8456,10 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '<div class="ap-hdr-meta">' +
                 '<h1 class="ap-hdr-title">' + esc(l.t) + '</h1>' +
                 '<div class="ap-hdr-sub">' +
-                '<span class="ap-hdr-rent">' + (l.rent ? fmt(l.rent) + ' / mo' : 'Rent not set') + '</span>' +
+                '<span class="ap-hdr-rent">' + (l.rent ? fmt(l.rent) + '/mo' : 'Rent not set') + '</span>' +
                 '<span class="ap-hdr-sep">·</span>' +
                 '<span class="ap-hdr-loc">' + esc(l.loc || (l.f && l.f.city) || 'Location not set') + '</span>' +
+                (l.st ? '<span class="ap-hdr-status-inline stp st-' + esc(l.st) + '">' + esc(l.st) + '</span>' : '') +
                 '</div>' +
                 '</div>' +
                 '</div>' +
@@ -8539,10 +8545,15 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     emptyMsg = "No declined applicants";
                     emptySub = "Applicants you decline will appear in this archive tab.";
                 }
+                const emptySvg = hasActiveFilters
+                    ? EMPTY_SEARCH_SVG
+                    : f.st === "Shortlisted"
+                        ? EMPTY_SAVED_SVG
+                        : f.st === "Selected"
+                            ? EMPTY_LISTINGS_SVG
+                            : EMPTY_CONNECTIONS_SVG;
                 h += '<div class="ap-empty-state">' +
-                    '<div class="ap-empty-icon">' +
-                    (f.st === "Shortlisted" ? '⭐' : f.st === "Selected" ? '🎉' : '👥') +
-                    '</div>' +
+                    '<div class="ap-empty-icon">' + emptySvg + '</div>' +
                     '<h3 class="ap-empty-title">' + esc(emptyMsg) + '</h3>' +
                     '<p class="ap-empty-sub">' + esc(emptySub) + '</p>' +
                     (hasActiveFilters ? '<button type="button" class="ap-clear-empty-btn" data-apcf="1">Clear filters</button>' : '') +
@@ -8555,7 +8566,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 // Dynamic 1-applicant hint card
                 if (ids.length === 1 && f.st !== "Declined") {
                     h += '<div class="ap-hint-card">' +
-                        '<div class="ap-hint-icon">💡</div>' +
+                        '<div class="ap-hint-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></div>' +
                         '<div class="ap-hint-body">' +
                         '<b>Share your listing to get more applicants</b>' +
                         '<p>Share your room listing link on WhatsApp or flatmate groups to find compatible seekers faster.</p>' +
