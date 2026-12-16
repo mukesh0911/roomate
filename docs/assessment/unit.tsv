@@ -1,0 +1,680 @@
+id	file	status	case
+U000	src/hooks/useListings.filters.test.ts	passed	applyClientFilters — Sprint 4B locality truth fixes no filters returns the input unchanged
+U001	src/hooks/useListings.filters.test.ts	passed	applyClientFilters — Sprint 4B locality truth fixes locality filter matches case-insensitively (hero search "hsr layout")
+U002	src/hooks/useListings.filters.test.ts	passed	applyClientFilters — Sprint 4B locality truth fixes locality filter matches as a substring in both directions
+U003	src/hooks/useListings.filters.test.ts	passed	applyClientFilters — Sprint 4B locality truth fixes locality filter excludes listings in other localities/cities
+U004	src/hooks/useListings.filters.test.ts	passed	applyClientFilters — Sprint 4B locality truth fixes empty or whitespace-only locality arrays do not filter anything
+U005	src/hooks/useListings.filters.test.ts	passed	applyClientFilters — Sprint 4B locality truth fixes city and locality combine (AND semantics)
+U006	src/hooks/useListings.filters.test.ts	passed	applyClientFilters — Sprint 4B locality truth fixes listings with missing locality never match a locality query (fail-safe)
+U007	src/hooks/useListings.filters.test.ts	passed	applyClientFilters — Sprint 4B locality truth fixes budget filters still work on partnerShare/totalRent
+U008	src/hooks/useListings.filters.test.ts	passed	applyClientFilters — Sprint 4B locality truth fixes matches city using common aliases (Bengaluru <-> Bangalore, Mumbai <-> Bombay)
+U009	src/hooks/useListings.filters.test.ts	passed	applyClientFilters — flatType category-aware matching exact flatType match works (1BHK, 2BHK, Studio)
+U010	src/hooks/useListings.filters.test.ts	passed	applyClientFilters — flatType category-aware matching PG filter also matches Hostel listings (same managed-accommodation category)
+U011	src/hooks/useListings.filters.test.ts	passed	applyClientFilters — flatType category-aware matching Hostel filter also matches PG listings
+U012	src/hooks/useListings.filters.test.ts	passed	applyClientFilters — flatType category-aware matching Coliving filter only matches Coliving listings
+U013	src/hooks/useListings.filters.test.ts	passed	applyClientFilters — flatType category-aware matching Private Room filter also matches 1BHK and Studio (single-occupancy types)
+U014	src/hooks/useListings.filters.test.ts	passed	applyClientFilters — flatType category-aware matching Shared Room filter also matches 2BHK and 3BHK (multi-occupancy types)
+U015	src/hooks/useListings.filters.test.ts	passed	applyClientFilters — flatType category-aware matching multiple flatType categories work together (OR semantics)
+U016	src/hooks/useListings.filters.test.ts	passed	applyClientFilters — flatType category-aware matching case-insensitive normalization: "pg" matches "PG"
+U017	src/hooks/useListings.filters.test.ts	passed	applyClientFilters — flatType category-aware matching whitespace normalization: "1 BHK" matches listing flatType "1BHK"
+U018	src/hooks/useListings.filters.test.ts	passed	applyClientFilters — flatType category-aware matching no flatType filter returns all listings
+U019	src/lib/accountJobsAvailability.test.ts	passed	rejects unavailable export/broadcast actions before making a backend request
+U020	src/lib/analytics.test.ts	passed	event validation accepts a valid event
+U021	src/lib/analytics.test.ts	passed	event validation rejects unknown event names
+U022	src/lib/analytics.test.ts	passed	event validation rejects missing/empty actor
+U023	src/lib/analytics.test.ts	passed	event validation rejects oversized fields and negative resultCount
+U024	src/lib/analytics.test.ts	passed	event validation exposes a closed taxonomy
+U025	src/lib/analytics.test.ts	passed	privacy restrictions flags contexts containing PII keys as unsafe
+U026	src/lib/analytics.test.ts	passed	funnel calculations — never fabricated returns null rates when denominators are zero
+U027	src/lib/analytics.test.ts	passed	funnel calculations — never fabricated computes real conversion rates from real counts
+U028	src/lib/analytics.test.ts	passed	discovery metrics no-result rate is null with zero searches
+U029	src/lib/analytics.test.ts	passed	discovery metrics no-result rate computes correctly
+U030	src/lib/analytics.test.ts	passed	discovery metrics average results is null with zero searches, else rounded to 1dp
+U031	src/lib/analytics.test.ts	passed	city aggregation aggregates counts by city and skips missing cities
+U032	src/lib/analytics.test.ts	passed	supply metrics classifies freshness correctly using Sprint 2A semantics
+U033	src/lib/analytics.test.ts	passed	supply metrics counts zero-interest listings and average interest honestly
+U034	src/lib/analytics.test.ts	passed	supply metrics avgInterest is null when no active supply
+U035	src/lib/analytics.test.ts	passed	computeMarketplaceMetrics counts events by name within the window
+U036	src/lib/analytics.test.ts	passed	computeMarketplaceMetrics excludes events older than the window
+U037	src/lib/analytics.test.ts	passed	computeMarketplaceMetrics returns null acceptRate when no interests were sent (never fabricates)
+U038	src/lib/analytics.test.ts	passed	computeMarketplaceMetrics computes accept rate as a rounded percentage
+U039	src/lib/analytics.test.ts	passed	computeMarketplaceMetrics aggregates top cities from search events only, descending
+U040	src/lib/analytics.test.ts	passed	computeMarketplaceMetrics handles empty input with zero counts and null rates
+U041	src/lib/analytics.test.ts	passed	computeMarketplaceMetrics filters expired createdAt events outside windowDays
+U042	src/lib/analytics.test.ts	passed	idempotency (duplicate protection) logs once per key within the window, then suppresses
+U043	src/lib/analytics.test.ts	passed	idempotency (duplicate protection) different keys are independent
+U044	src/lib/applicantRanking.test.ts	passed	evaluateApplicantFit — signals are data-backed only gives reasons for a genuinely strong applicant
+U045	src/lib/applicantRanking.test.ts	passed	evaluateApplicantFit — signals are data-backed only caps cross-city scores and states the mismatch as a caveat
+U046	src/lib/applicantRanking.test.ts	passed	evaluateApplicantFit — signals are data-backed only flags budget mismatch honestly
+U047	src/lib/applicantRanking.test.ts	passed	evaluateApplicantFit — signals are data-backed only states missing data instead of inventing signal
+U048	src/lib/applicantRanking.test.ts	passed	evaluateApplicantFit — signals are data-backed only shows trust reasons ONLY from real verification fields
+U049	src/lib/applicantRanking.test.ts	passed	evaluateApplicantFit — signals are data-backed only adds a recency caveat for week-old requests without changing the score
+U050	src/lib/applicantRanking.test.ts	passed	rankApplicants — ordering + stability ranks higher-compatibility applicants first
+U051	src/lib/applicantRanking.test.ts	passed	rankApplicants — ordering + stability preserves chronological order for ties (stable sort)
+U052	src/lib/applicantRanking.test.ts	passed	rankApplicants — ordering + stability returns an empty array for an empty inbox
+U053	src/lib/applicantRanking.test.ts	passed	rankApplicants — ordering + stability does not mutate the input array
+U054	src/lib/applicantRanking.test.ts	passed	rankApplicants — ordering + stability ranks applicants accurately when owner has no quiz answers (landlord mode)
+U055	src/lib/applicantsRedesignLayout.test.ts	passed	Applicants Page Redesign — Dynamic Layouts (0, 1, 3, 12, 30 applicants) contains mobile-first slim header rules and removes redundant mobile top bar
+U056	src/lib/applicantsRedesignLayout.test.ts	passed	Applicants Page Redesign — Dynamic Layouts (0, 1, 3, 12, 30 applicants) contains horizontally scrollable stage tabs with edge gradient fade
+U057	src/lib/applicantsRedesignLayout.test.ts	passed	Applicants Page Redesign — Dynamic Layouts (0, 1, 3, 12, 30 applicants) verifies compact applicant card styling (~110-130px height target) and actions bar
+U058	src/lib/applicantsRedesignLayout.test.ts	passed	Applicants Page Redesign — Dynamic Layouts (0, 1, 3, 12, 30 applicants) supports match % coloring by score tiers
+U059	src/lib/applicantsRedesignLayout.test.ts	passed	Applicants Page Redesign — Dynamic Layouts (0, 1, 3, 12, 30 applicants) enforces desktop 2-pane layout (>=1024px) with sticky right detail pane
+U060	src/lib/applicantsRedesignLayout.test.ts	passed	Applicants Page Redesign — Dynamic Layouts (0, 1, 3, 12, 30 applicants) verifies bottom nav hides center FAB and spaces 4 navigation tabs evenly on applicants
+U061	src/lib/applicantsRedesignLayout.test.ts	passed	Applicants Page Redesign — Dynamic Layouts (0, 1, 3, 12, 30 applicants) verifies dynamic layout for 0 applicants (friendly empty state per tab)
+U062	src/lib/applicantsRedesignLayout.test.ts	passed	Applicants Page Redesign — Dynamic Layouts (0, 1, 3, 12, 30 applicants) verifies dynamic layout for 1 applicant (single card + hint card to share listing)
+U063	src/lib/applicantsRedesignLayout.test.ts	passed	Applicants Page Redesign — Dynamic Layouts (0, 1, 3, 12, 30 applicants) verifies dynamic layout for 2-8 applicants (simple list, search toggle hidden)
+U064	src/lib/applicantsRedesignLayout.test.ts	passed	Applicants Page Redesign — Dynamic Layouts (0, 1, 3, 12, 30 applicants) verifies dynamic layout for 9+ and 30 applicants (search icon, pagination / load more)
+U065	src/lib/applicantsRedesignLayout.test.ts	passed	Applicants Page Redesign — Dynamic Layouts (0, 1, 3, 12, 30 applicants) verifies optimistic UI decision flow with Undo toast and decline confirmation
+U066	src/lib/applicantsRedesignLayout.test.ts	passed	Applicants Page Redesign — Dynamic Layouts (0, 1, 3, 12, 30 applicants) verifies mobile swipe gestures for Shortlist (right) and Decline (left)
+U067	src/lib/applicationWorkflow.test.ts	passed	Room application send/receive workflows throws clear Listing unavailable error when listing record is missing
+U068	src/lib/applicationWorkflow.test.ts	passed	Room application send/receive workflows requires verbatim screening question keys and persists answers, moveIn, note, lock, and owner notification
+U069	src/lib/applicationWorkflow.test.ts	passed	Room application send/receive workflows keeps owner listing subscription resilient when an applicant person lookup throws
+U070	src/lib/applicationWorkflow.test.ts	passed	Room application send/receive workflows subscribes to seeker applications sorted newest-first and tolerates unavailable listing metadata
+U071	src/lib/applicationWorkflow.test.ts	passed	Room application send/receive workflows tracks chat-first application submission, decision, live messages, and deep-linked notifications
+U072	src/lib/canonicalCompatibilitySync.test.ts	passed	Canonical compatibility consistency across Seeker Explore, Owner Applicants, and Owner Inbox keeps Explore, Server viewerCompatibility, and Profile Fingerprint invalidation in exact sync
+U073	src/lib/canonicalCompatibilitySync.test.ts	passed	Canonical compatibility consistency across Seeker Explore, Owner Applicants, and Owner Inbox never uses wrong owner-vs-seeker person score (34%) in Owner Applicants or Owner Inbox
+U074	src/lib/canonicalCompatibilitySync.test.ts	passed	Canonical compatibility consistency across Seeker Explore, Owner Applicants, and Owner Inbox handles missing/invalid inputs safely and exposes consistent engine version
+U075	src/lib/canonicalCompatibilitySync.test.ts	passed	Canonical compatibility consistency across Seeker Explore, Owner Applicants, and Owner Inbox infers listing ownership in calculateProfileCompatibility when role is omitted and enriches subscribeLiveConnections with canonical matchScore
+U076	src/lib/canonicalCompatibilitySync.test.ts	passed	Canonical compatibility consistency across Seeker Explore, Owner Applicants, and Owner Inbox guarantees identical match score between Room Seeker Explore and Room Owner Inbox Requests, auto-healing legacy 34%
+U077	src/lib/cityNormalization.test.ts	passed	cityNormalization correctly maps common Indian city aliases
+U078	src/lib/cityNormalization.test.ts	passed	cityNormalization matches identical city names
+U079	src/lib/cityNormalization.test.ts	passed	cityNormalization returns false for different, non-aliased cities
+U080	src/lib/cityNormalization.test.ts	passed	cityNormalization getCityAlias returns canonical alias or null
+U081	src/lib/cityNormalization.test.ts	passed	cityNormalization builds case-tolerant Firestore query values including aliases
+U082	src/lib/cityNormalization.test.ts	passed	cityNormalization citiesMatch relates Delhi NCR with Delhi, Noida, Gurgaon, and Gurugram without mutating aliases
+U083	src/lib/clickAndNotificationAudit.test.ts	passed	Click handlers, keyboard accessibility, and notification email contracts handles PG listing buttons (data-g) inside button click delegation and guards data-n="signin"
+U084	src/lib/clickAndNotificationAudit.test.ts	passed	Click handlers, keyboard accessibility, and notification email contracts wires data-chat-report in header more menu and disconnect+block flow across listing and person chats
+U085	src/lib/clickAndNotificationAudit.test.ts	passed	Click handlers, keyboard accessibility, and notification email contracts removes dev-only restricted preview toggle from Profile UI and keeps Explore filter reset (data-rs)
+U086	src/lib/clickAndNotificationAudit.test.ts	passed	Click handlers, keyboard accessibility, and notification email contracts preserves pr-name on city change and keeps Applicant comparison reachable via data-aptop and data-apsel
+U087	src/lib/clickAndNotificationAudit.test.ts	passed	Click handlers, keyboard accessibility, and notification email contracts persists email alert opt-in across Settings Notifications and notification banner
+U088	src/lib/clickAndNotificationAudit.test.ts	passed	Click handlers, keyboard accessibility, and notification email contracts provides id="nm-explore-root" on ExplorePage and keyboard-accessible Admin rows
+U089	src/lib/compatibility.test.ts	passed	calculateCompatibility returns 100 for identical numeric answers
+U090	src/lib/compatibility.test.ts	passed	calculateCompatibility requires exact token match on quiz answers
+U091	src/lib/compatibility.test.ts	passed	calculateCompatibility returns 0 for non-matching answer on a single question
+U092	src/lib/compatibility.test.ts	passed	calculateCompatibility returns 0 when neither side has answers
+U093	src/lib/compatibility.test.ts	passed	calculateCompatibility uses exact string match when values are non-numeric
+U094	src/lib/compatibility.test.ts	passed	calculateCompatibility is symmetric
+U095	src/lib/compatibility.test.ts	passed	calculateCompatibility calculates identical match percentage for listing ownerQuizAnswers as owner profile quizAnswers
+U096	src/lib/compatibility.test.ts	passed	getActiveStatus marks <15 min as online
+U097	src/lib/compatibility.test.ts	passed	getActiveStatus marks <24h as recent
+U098	src/lib/compatibility.test.ts	passed	getActiveStatus marks older as offline
+U099	src/lib/compatibility.test.ts	passed	getActiveStatus handles missing timestamp
+U100	src/lib/compatibility.test.ts	passed	calculateRoomCompatibility & getRoomMatchReasons (5-Factor Engine) scores only evidenced dimensions without inventing absent room or occupancy preferences
+U101	src/lib/compatibility.test.ts	passed	calculateRoomCompatibility & getRoomMatchReasons (5-Factor Engine) penalizes significant budget shortfall
+U102	src/lib/compatibility.test.ts	passed	calculateRoomCompatibility & getRoomMatchReasons (5-Factor Engine) caps explicit gender mismatch to max 40%
+U103	src/lib/compatibility.test.ts	passed	calculateRoomCompatibility & getRoomMatchReasons (5-Factor Engine) flags diet and smoking conflicts honestly
+U104	src/lib/compatibility.test.ts	passed	calculateRoomCompatibility & getRoomMatchReasons (5-Factor Engine) caps cross-city matches at 60%
+U105	src/lib/compatibility.test.ts	passed	calculateRoomCompatibility & getRoomMatchReasons (5-Factor Engine) keeps identity verification separate from compatibility
+U106	src/lib/compatibility.test.ts	passed	calculateRoomCompatibility & getRoomMatchReasons (5-Factor Engine) correctly ranks a high-match room above a low-match room
+U107	src/lib/compatibility.test.ts	passed	calculateProfileCompatibility & synthesizeQuizFromProfile synthesizes quiz tokens from householdExpectations and houseRules
+U108	src/lib/compatibility.test.ts	passed	calculateProfileCompatibility & synthesizeQuizFromProfile calculates dynamic score for Seeker viewing Owner with Listing
+U109	src/lib/compatibility.test.ts	passed	calculateProfileCompatibility & synthesizeQuizFromProfile calculates dynamic score for Seeker ↔ Seeker pair
+U110	src/lib/compatibility.test.ts	passed	calculateProfileCompatibility & synthesizeQuizFromProfile returns 0 and honest caveats when neither user has provided preferences
+U111	src/lib/compatibility.test.ts	passed	calculateProfileCompatibility & synthesizeQuizFromProfile treats official city aliases (Bengaluru/Bangalore, Gurgaon/Gurugram) as the same city
+U112	src/lib/compatibilityV3.test.ts	passed	versioned evidence-based fit uses null for insufficient evidence and preserves actual zero mismatches
+U113	src/lib/compatibilityV3.test.ts	passed	versioned evidence-based fit requires three known factors and does not rescale missing weights
+U114	src/lib/compatibilityV3.test.ts	passed	versioned evidence-based fit never treats unconfirmed legacy answers or owner personality as household evidence
+U115	src/lib/compatibilityV3.test.ts	passed	versioned evidence-based fit counts lifestyle only after five actual comparisons
+U116	src/lib/compatibilityV3.test.ts	passed	versioned evidence-based fit compares household facts separately from personal habits
+U117	src/lib/compatibilityV3.test.ts	passed	versioned evidence-based fit keeps person fit symmetric and verification-independent
+U118	src/lib/compatibilityV3.test.ts	passed	versioned evidence-based fit normalizes supported city aliases and produces no raw answers in output
+U119	src/lib/compatibilityV3.test.ts	passed	versioned evidence-based fit compares every declared search city independently of selection order
+U120	src/lib/compatibilityV3.test.ts	passed	versioned evidence-based fit keeps unanswered search cities unknown and uses the actual listing location
+U121	src/lib/compatibilityV3.test.ts	passed	versioned evidence-based fit changes evidence revisions for preference saves and timestamps within the same second
+U122	src/lib/compatibilityV3.test.ts	passed	versioned evidence-based fit scales non-resident commercial listings without penalizing absent household habits
+U123	src/lib/compatibilityV3.test.ts	passed	versioned evidence-based fit supports expanded city aliases and desired.pets vs petsOwnership in team-up fit
+U124	src/lib/connectionGuards.test.ts	passed	findExistingConnectionId finds forward direction
+U125	src/lib/connectionGuards.test.ts	passed	findExistingConnectionId finds reverse direction
+U126	src/lib/connectionGuards.test.ts	passed	findExistingConnectionId returns null when no pair exists
+U127	src/lib/connectionGuards.test.ts	passed	canSendConnect allows unlimited free when flag set
+U128	src/lib/connectionGuards.test.ts	passed	canSendConnect allows premium always
+U129	src/lib/connectionGuards.test.ts	passed	canSendConnect blocks free users at limit
+U130	src/lib/connectionGuards.test.ts	passed	canSendConnect allows free users under limit
+U131	src/lib/connectionGuards.test.ts	passed	countConnectionsSince counts only timestamps in the current month window
+U132	src/lib/demoUsers.test.ts	passed	demo user quarantine detects demo emails by prefix
+U133	src/lib/demoUsers.test.ts	passed	demo user quarantine handles missing/malformed emails safely
+U134	src/lib/demoUsers.test.ts	passed	demo user quarantine detects demo profiles via explicit flag
+U135	src/lib/demoUsers.test.ts	passed	demo user quarantine detects legacy demo profiles via email even without the flag
+U136	src/lib/demoUsers.test.ts	passed	demo user quarantine never flags real users
+U137	src/lib/demoUsers.test.ts	passed	demo user quarantine exposes the canonical prefix so writers stay in sync
+U138	src/lib/discoveryGateway.test.ts	passed	discovery request isolation and recovery waits for a restored session before capturing the reader account
+U139	src/lib/discoveryGateway.test.ts	passed	discovery request isolation and recovery waits for session restoration before requiring sign-in for a mutation
+U140	src/lib/discoveryGateway.test.ts	passed	discovery request isolation and recovery does not invoke a callable when session initialization fails
+U141	src/lib/discoveryGateway.test.ts	passed	discovery request isolation and recovery shares concurrent identical reads but fetches fresh data afterwards
+U142	src/lib/discoveryGateway.test.ts	passed	discovery request isolation and recovery never shares a private request or response across account changes
+U143	src/lib/discoveryGateway.test.ts	passed	discovery request isolation and recovery retries a transient read once and does not retry permission denials
+U144	src/lib/discoveryGateway.test.ts	passed	discovery request isolation and recovery rejects malformed pagination instead of looping or declaring a false empty feed
+U145	src/lib/discoveryGateway.test.ts	passed	discovery request isolation and recovery preserves host_listing records when scanned user count is 0
+U146	src/lib/discoveryGateway.test.ts	passed	discovery request isolation and recovery treats the signal listener as optional and preserves normal polling
+U147	src/lib/discoveryGateway.test.ts	passed	discovery request isolation and recovery recovers from a temporary callable internal error on the next poll
+U148	src/lib/discoveryGateway.test.ts	passed	discovery request isolation and recovery does not publish a read that finishes after the view is disposed
+U149	src/lib/displayTruth.test.ts	passed	listing photos (truth) missing images array yields NO photos and hasRealPhotos=false
+U150	src/lib/displayTruth.test.ts	passed	listing photos (truth) empty images array yields NO photos
+U151	src/lib/displayTruth.test.ts	passed	listing photos (truth) malformed entries (nulls/blanks) are filtered out
+U152	src/lib/displayTruth.test.ts	passed	listing photos (truth) real images pass through unchanged
+U153	src/lib/displayTruth.test.ts	passed	deposit formatting (truth) missing deposit renders "Not specified" — never an estimate
+U154	src/lib/displayTruth.test.ts	passed	deposit formatting (truth) malformed deposit renders neutral state
+U155	src/lib/displayTruth.test.ts	passed	deposit formatting (truth) real deposit renders the real value
+U156	src/lib/displayTruth.test.ts	passed	owner preferences gate (truth) missing/empty owner quiz reports no preferences
+U157	src/lib/displayTruth.test.ts	passed	owner preferences gate (truth) real quiz answers report preferences present
+U158	src/lib/displayTruth.test.ts	passed	owner preferences gate (truth) compatibility engine itself yields 0 against empty answers (unchanged algorithm)
+U159	src/lib/displayTruth.test.ts	passed	active manual identity display (truth) requires the real approval flag, not level, upload, name or completeness
+U160	src/lib/displayTruth.test.ts	passed	budget formatting (truth) missing budget renders "Budget not provided" — never ₹10,000
+U161	src/lib/displayTruth.test.ts	passed	budget formatting (truth) real budget renders the real value
+U162	src/lib/displayTruth.test.ts	passed	budget overlap (truth) missing either budget yields null — never a fabricated 50%
+U163	src/lib/displayTruth.test.ts	passed	budget overlap (truth) identical real budgets yield 100%
+U164	src/lib/displayTruth.test.ts	passed	budget overlap (truth) divergent real budgets yield a truthful low value
+U165	src/lib/displayTruth.test.ts	passed	match explanation sufficiency (truth) no overlapping data produces ZERO reasons (neutral state required)
+U166	src/lib/displayTruth.test.ts	passed	match explanation sufficiency (truth) missing budgets/cities produce caveats, not invented reasons
+U167	src/lib/displayTruth.test.ts	passed	index.html global claims (truth) does NOT claim AI-powered matching
+U168	src/lib/displayTruth.test.ts	passed	index.html global claims (truth) does NOT claim verified profiles
+U169	src/lib/displayTruth.test.ts	passed	index.html global claims (truth) does NOT claim digital agreements (feature not shipped)
+U170	src/lib/dynamicTraits.test.ts	passed	dynamicTraits - 100% Dynamic Real Data Verification formatLocationString & resolveState correctly maps known Indian cities to their respective states
+U171	src/lib/dynamicTraits.test.ts	passed	dynamicTraits - 100% Dynamic Real Data Verification formatLocationString & resolveState formats location with city and resolved state without hardcoded Karnataka
+U172	src/lib/dynamicTraits.test.ts	passed	dynamicTraits - 100% Dynamic Real Data Verification formatLocationString & resolveState respects explicitly provided state and does not duplicate it
+U173	src/lib/dynamicTraits.test.ts	passed	dynamicTraits - 100% Dynamic Real Data Verification formatLocationString & resolveState handles missing or blank location gracefully
+U174	src/lib/dynamicTraits.test.ts	passed	dynamicTraits - 100% Dynamic Real Data Verification getDynamicPreferences returns empty array when user has not specified any quiz answers or expectations
+U175	src/lib/dynamicTraits.test.ts	passed	dynamicTraits - 100% Dynamic Real Data Verification getDynamicPreferences extracts Early Bird for early wake times
+U176	src/lib/dynamicTraits.test.ts	passed	dynamicTraits - 100% Dynamic Real Data Verification getDynamicPreferences extracts Night Owl for late wake times
+U177	src/lib/dynamicTraits.test.ts	passed	dynamicTraits - 100% Dynamic Real Data Verification getDynamicPreferences extracts Vegetarian from quizAnswers or houseRules
+U178	src/lib/dynamicTraits.test.ts	passed	dynamicTraits - 100% Dynamic Real Data Verification getDynamicPreferences extracts Non-Smoker from smoking: "never" or householdExpectations
+U179	src/lib/dynamicTraits.test.ts	passed	dynamicTraits - 100% Dynamic Real Data Verification getDynamicPreferences extracts WFH / Remote for remote workers
+U180	src/lib/dynamicTraits.test.ts	passed	dynamicTraits - 100% Dynamic Real Data Verification getDynamicPreferences does not duplicate badges even if multiple signals match
+U181	src/lib/dynamicTraits.test.ts	passed	dynamicTraits - 100% Dynamic Real Data Verification getRoomHighlights includes Verified Property when isVerified is true
+U182	src/lib/dynamicTraits.test.ts	passed	dynamicTraits - 100% Dynamic Real Data Verification getRoomHighlights only flags attached washroom if actually present in amenities or description
+U183	src/lib/dynamicTraits.test.ts	passed	dynamicTraits - 100% Dynamic Real Data Verification getUserHighlights derives authentic user highlights from profile data
+U184	src/lib/e2eDataUniverse.test.ts	passed	Controlled E2E Data Universe — Mathematical Score & Ranking Validation Phase 3: validates exact mathematical compatibility scores for all candidates
+U185	src/lib/e2eDataUniverse.test.ts	passed	Controlled E2E Data Universe — Mathematical Score & Ranking Validation Phase 3: validates match explanation reasons & caveats
+U186	src/lib/e2eDataUniverse.test.ts	passed	Controlled E2E Data Universe — Mathematical Score & Ranking Validation Phase 4: validates compatibility ranking order for Seeker Dashboard
+U187	src/lib/e2eDataUniverse.test.ts	passed	Controlled E2E Data Universe — Mathematical Score & Ranking Validation Phase 4: validates filtering listings by city, budget, and amenities
+U188	src/lib/e2eFlatmatesAndDiscovery.test.ts	passed	E2E Flatmates & People Discovery Integrity Suite Seeker discovers live-in owner-flatmate in Flatmates discovery
+U189	src/lib/e2eFlatmatesAndDiscovery.test.ts	passed	E2E Flatmates & People Discovery Integrity Suite Owner discovers seeker in Flatmates discovery
+U190	src/lib/e2eFlatmatesAndDiscovery.test.ts	passed	E2E Flatmates & People Discovery Integrity Suite Guest discovers all eligible flatmates (both seekers and owner-flatmates)
+U191	src/lib/e2eFlatmatesAndDiscovery.test.ts	passed	E2E Flatmates & People Discovery Integrity Suite Computes evidence-based compatibility without awarding missing preferences
+U192	src/lib/e2eFlatmatesAndDiscovery.test.ts	passed	E2E Flatmates & People Discovery Integrity Suite Preserves seekers without listings when filtering by flatType/furnishing/amenities
+U193	src/lib/e2eOwnerSeekerJourney.test.ts	passed	E2E Owner & Seeker Unified User Journey Verification Scenario 1 & 2: Seeker Discovery Journey directs seekers to room discovery by default
+U194	src/lib/e2eOwnerSeekerJourney.test.ts	passed	E2E Owner & Seeker Unified User Journey Verification Scenario 1 & 2: Seeker Discovery Journey does not require seekers to complete an owner profile to browse rooms
+U195	src/lib/e2eOwnerSeekerJourney.test.ts	passed	E2E Owner & Seeker Unified User Journey Verification Scenario 3: Seeker Access to "Post a Room" Without Logging Out navigates seamlessly to /explore?post=1 without requiring role switch in Settings
+U196	src/lib/e2eOwnerSeekerJourney.test.ts	passed	E2E Owner & Seeker Unified User Journey Verification Scenario 3: Seeker Access to "Post a Room" Without Logging Out prompts unauthenticated users to log in with direct /explore?post=1 redirect
+U197	src/lib/e2eOwnerSeekerJourney.test.ts	passed	E2E Owner & Seeker Unified User Journey Verification Scenario 4 & 8: Shared Listing Creation & Publication Flow validates that required listing creation fields match for both roles
+U198	src/lib/e2eOwnerSeekerJourney.test.ts	passed	E2E Owner & Seeker Unified User Journey Verification Scenario 4 & 8: Shared Listing Creation & Publication Flow both Owner and Seeker enter the identical creation route /explore?post=1
+U199	src/lib/e2eOwnerSeekerJourney.test.ts	passed	E2E Owner & Seeker Unified User Journey Verification Scenario 5 & 6: Post-Publication Direct CTAs and Ownership Validation provides direct link to view the public listing detail
+U200	src/lib/e2eOwnerSeekerJourney.test.ts	passed	E2E Owner & Seeker Unified User Journey Verification Scenario 5 & 6: Post-Publication Direct CTAs and Ownership Validation provides direct link to manage the published listing
+U201	src/lib/e2eOwnerSeekerJourney.test.ts	passed	E2E Owner & Seeker Unified User Journey Verification Scenario 5 & 6: Post-Publication Direct CTAs and Ownership Validation confirms that the listing belongs strictly to the authenticated creator
+U202	src/lib/e2eOwnerSeekerJourney.test.ts	passed	E2E Owner & Seeker Unified User Journey Verification Scenario 7 & 9: Returning Later & Security Isolation allows a user who created a listing to return and manage it via /listings
+U203	src/lib/e2eOwnerSeekerJourney.test.ts	passed	E2E Owner & Seeker Unified User Journey Verification Scenario 7 & 9: Returning Later & Security Isolation ensures users cannot modify listings owned by others
+U204	src/lib/e2eOwnerSeekerJourney.test.ts	passed	E2E Owner & Seeker Unified User Journey Verification Scenario 10 & 11: Owner Journey & Freedom to Explore allows owners to freely explore public rooms without forced bounce
+U205	src/lib/e2eOwnerSeekerJourney.test.ts	passed	E2E Owner & Seeker Unified User Journey Verification Scenario 10 & 11: Owner Journey & Freedom to Explore allows owners to browse room seeker profiles
+U206	src/lib/environmentGuard.test.ts	passed	Environment Guard Production Protection (Fail-Closed Gateways) SEC-01: Fails closed when NODE_ENV is production
+U207	src/lib/environmentGuard.test.ts	passed	Environment Guard Production Protection (Fail-Closed Gateways) SEC-02: Fails closed when NEST_ENV is production
+U208	src/lib/environmentGuard.test.ts	passed	Environment Guard Production Protection (Fail-Closed Gateways) SEC-03: Fails closed on any forbidden production project ID
+U209	src/lib/environmentGuard.test.ts	passed	Environment Guard Production Protection (Fail-Closed Gateways) SEC-04: Fails closed on any zero-touch protected production account
+U210	src/lib/environmentGuard.test.ts	passed	Environment Guard Production Protection (Fail-Closed Gateways) SEC-05: Passes cleanly when in isolated test environment targeting demo-nestmate
+U211	src/lib/errorMessage.test.ts	passed	errorMessage sanitization maps Firebase error codes to human-friendly messages without leaking raw details
+U212	src/lib/errorMessage.test.ts	passed	errorMessage sanitization strips stack traces, HTTP dumps, and raw FirebaseError strings to fallback
+U213	src/lib/errorMessage.test.ts	passed	errorMessage sanitization preserves clean single-sentence validation messages
+U214	src/lib/exploreMatchingAndPostingChooser.test.ts	passed	Explore Engine: Matching, Intent Switching, and Direct Routing Direct Action Routing Contract routes post room directly to wizard and matching preferences directly to /profile?section=prefs
+U215	src/lib/exploreMatchingAndPostingChooser.test.ts	passed	Explore Engine: Matching, Intent Switching, and Direct Routing Fast 2-Step Budget & Locality Calibration detects uncalibrated seeker profiles missing budget or localities
+U216	src/lib/exploreMatchingAndPostingChooser.test.ts	passed	Explore Engine: Matching, Intent Switching, and Direct Routing Fast 2-Step Budget & Locality Calibration buildMatchingPreferencesUpdate calibrates seeker without contaminating host listings
+U217	src/lib/exploreMatchingAndPostingChooser.test.ts	passed	Explore Engine: Matching, Intent Switching, and Direct Routing 5-Factor Compatibility Breakdown Calculation returns exact transparent 5-factor point breakdown summing to canonical score
+U218	src/lib/exploreMatchingAndPostingChooser.test.ts	passed	Explore Engine: Matching, Intent Switching, and Direct Routing Active Recently Indicator & Freshness Sorting formats active status labels accurately based on last activity timestamp
+U219	src/lib/exploreMatchingAndPostingChooser.test.ts	passed	Explore Engine: Matching, Intent Switching, and Direct Routing Phase 2 Interaction & Navigation Contracts routes post buttons directly to post room wizard without intermediate modal
+U220	src/lib/exploreMatchingAndPostingChooser.test.ts	passed	Explore Engine: Matching, Intent Switching, and Direct Routing Phase 2 Interaction & Navigation Contracts defines complete 4-item HUB view navigation with correct destinations
+U221	src/lib/exploreMatchingAndPostingChooser.test.ts	passed	Explore Engine: Matching, Intent Switching, and Direct Routing Phase 2 Interaction & Navigation Contracts ensures room cards use data-apply-place for uncontacted listings instead of direct chat initialization
+U222	src/lib/exploreMatchingAndPostingChooser.test.ts	passed	Explore Engine: Matching, Intent Switching, and Direct Routing Phase 2 Interaction & Navigation Contracts verifies city switcher supports All Cities and exact city selection
+U223	src/lib/exploreNavigation.test.ts	passed	canonical discovery navigation round trips every supported filter without dropping locality or category
+U224	src/lib/exploreNavigation.test.ts	passed	canonical discovery navigation uses stable property and person IDs rather than page indices
+U225	src/lib/exploreNavigation.test.ts	passed	canonical discovery navigation keeps selected conversation, received requests and settings destinations
+U226	src/lib/exploreNavigation.test.ts	passed	canonical discovery navigation accepts the existing hero move-in values and rejects invalid numeric filters
+U227	src/lib/exploreNavigation.test.ts	passed	canonical discovery navigation round trips inboxBox and appId deep-link params without altering plain chat URLs
+U228	src/lib/explorePageTabsAndLayout.test.ts	passed	ExplorePage Unified Portal & Layout Architecture Tab Routing & Classification supports all essential discovery, saved, and connection categories
+U229	src/lib/explorePageTabsAndLayout.test.ts	passed	ExplorePage Unified Portal & Layout Architecture Tab Routing & Classification defaults to rooms when rawTab query param is absent or unrecognized
+U230	src/lib/explorePageTabsAndLayout.test.ts	passed	ExplorePage Unified Portal & Layout Architecture Saved Listings & Flatmates Aggregation accurately calculates total saved badge count from rooms and flatmates
+U231	src/lib/explorePageTabsAndLayout.test.ts	passed	ExplorePage Unified Portal & Layout Architecture Saved Listings & Flatmates Aggregation filters saved rooms by search query in title, locality, or city
+U232	src/lib/explorePageTabsAndLayout.test.ts	passed	ExplorePage Unified Portal & Layout Architecture Saved Listings & Flatmates Aggregation filters saved flatmates by search query across name, profession, and locality
+U233	src/lib/explorePageTabsAndLayout.test.ts	passed	ExplorePage Unified Portal & Layout Architecture Connections Management Logic correctly partitions accepted, received, and sent connection requests
+U234	src/lib/explorePageTabsAndLayout.test.ts	passed	ExplorePage Unified Portal & Layout Architecture Connections Management Logic aggregates connection badge count for pending received requests and active connections
+U235	src/lib/explorePageTabsAndLayout.test.ts	passed	ExplorePage Unified Portal & Layout Architecture Desktop Layout Geometry Specifications verifies 2-column sidebar + main content layout responsiveness
+U236	src/lib/explorePageTabsAndLayout.test.ts	passed	ExplorePage Unified Portal & Layout Architecture Desktop Layout Geometry Specifications keeps .cfm modals bounded and scrollable on desktop and unifies direct message routing without modal form clutter
+U237	src/lib/explorePageTabsAndLayout.test.ts	passed	ExplorePage Unified Portal & Layout Architecture Desktop Layout Geometry Specifications fixes sidebar Withdraw button width blowout and enforces persisted end-to-end room applications
+U238	src/lib/explorePageTabsAndLayout.test.ts	passed	ExplorePage Unified Portal & Layout Architecture Desktop Layout Geometry Specifications renders host Applicants with a cohesive control panel and Roommates-matched mobile-first cards
+U239	src/lib/explorePageTabsAndLayout.test.ts	passed	ExplorePage Unified Portal & Layout Architecture Desktop Layout Geometry Specifications renders Inbox chat-first controls, mobile full-screen .nm-explore-root.chat rule, application cards, system timeline & inline decision dock
+U240	src/lib/explorePageTabsAndLayout.test.ts	passed	ExplorePage Unified Portal & Layout Architecture Explore Toolbar and Preferences Banner Redesign moves 70%+ Best matches to Filters dialog and places Edit preferences in the toolbar slot
+U241	src/lib/explorePageTabsAndLayout.test.ts	passed	ExplorePage Unified Portal & Layout Architecture Explore Toolbar and Preferences Banner Redesign keeps Post a Room 5-step header, footer alignment, preview sheet, and completion CTAs mobile-consistent
+U242	src/lib/listingFreshness.test.ts	passed	listing freshness — state derivation brand-new listing (confirmed today) is available
+U243	src/lib/listingFreshness.test.ts	passed	listing freshness — state derivation listing confirmed within stale threshold is available
+U244	src/lib/listingFreshness.test.ts	passed	listing freshness — state derivation listing confirmed beyond stale threshold needs confirmation
+U245	src/lib/listingFreshness.test.ts	passed	listing freshness — state derivation listing confirmed beyond expiry threshold is expired
+U246	src/lib/listingFreshness.test.ts	passed	listing freshness — state derivation owner never confirms → legacy fallback uses updatedAt, not createdAt
+U247	src/lib/listingFreshness.test.ts	passed	listing freshness — state derivation closed and filled statuses map to closed regardless of timestamps
+U248	src/lib/listingFreshness.test.ts	passed	listing freshness — state derivation paused status maps to paused
+U249	src/lib/listingFreshness.test.ts	passed	listing freshness — state derivation malformed/unknown status values are treated as not actively available
+U250	src/lib/listingFreshness.test.ts	passed	listing freshness — discovery behavior available and needs_confirmation listings are discoverable
+U251	src/lib/listingFreshness.test.ts	passed	listing freshness — discovery behavior expired listings are NOT discoverable
+U252	src/lib/listingFreshness.test.ts	passed	listing freshness — discovery behavior closed listings never appear in active discovery
+U253	src/lib/listingFreshness.test.ts	passed	listing freshness — discovery behavior freshness anchor prefers lastConfirmedAt over updatedAt over createdAt
+U254	src/lib/listingFreshness.test.ts	passed	listing freshness — UI helpers labels match product copy
+U255	src/lib/listingFreshness.test.ts	passed	listing freshness — UI helpers relative day formatting handles today/yesterday/N days
+U256	src/lib/listingFreshness.test.ts	passed	listing freshness — UI helpers timezone-independent: uses absolute millis, not local date parsing
+U257	src/lib/mapFirestoreUser.test.ts	passed	mapFirestoreUser canonical data integrity & non-fabrication suite preserves machine-readable housingIntent enum and attaches resolvedIntent for explicit find_room
+U258	src/lib/mapFirestoreUser.test.ts	passed	mapFirestoreUser canonical data integrity & non-fabrication suite preserves machine-readable team_up enum
+U259	src/lib/mapFirestoreUser.test.ts	passed	mapFirestoreUser canonical data integrity & non-fabrication suite never fabricates find_room for commercial landlords without housingIntent
+U260	src/lib/mapFirestoreUser.test.ts	passed	mapFirestoreUser canonical data integrity & non-fabrication suite retains all legacy fields and quiz attributes intact
+U261	src/lib/mapFirestoreUser.test.ts	passed	mapFirestoreUser canonical data integrity & non-fabrication suite Regression: 7 Intent Fallback & Incomplete User Cases Case 1: User with no housingIntent, no hasRoom, and no roommateSeekingType returns undefined and needs completion
+U262	src/lib/mapFirestoreUser.test.ts	passed	mapFirestoreUser canonical data integrity & non-fabrication suite Regression: 7 Intent Fallback & Incomplete User Cases Case 2: User with housingIntent: undefined returns undefined and never fabricates find_room
+U263	src/lib/mapFirestoreUser.test.ts	passed	mapFirestoreUser canonical data integrity & non-fabrication suite Regression: 7 Intent Fallback & Incomplete User Cases Case 3: User with unknown legacy intent preserves raw string but resolves to empty activeIntents
+U264	src/lib/mapFirestoreUser.test.ts	passed	mapFirestoreUser canonical data integrity & non-fabrication suite Regression: 7 Intent Fallback & Incomplete User Cases Case 4: User with explicit hasRoom: true resolves to have_room without fabricating housingIntent field
+U265	src/lib/mapFirestoreUser.test.ts	passed	mapFirestoreUser canonical data integrity & non-fabrication suite Regression: 7 Intent Fallback & Incomplete User Cases Case 5: User with explicit roommateSeekingType: roommate_for_my_room resolves to have_room
+U266	src/lib/mapFirestoreUser.test.ts	passed	mapFirestoreUser canonical data integrity & non-fabrication suite Regression: 7 Intent Fallback & Incomplete User Cases Case 6: User with explicit housingIntent: find_room preserves stored enum and resolves to find_room
+U267	src/lib/mapFirestoreUser.test.ts	passed	mapFirestoreUser canonical data integrity & non-fabrication suite Regression: 7 Intent Fallback & Incomplete User Cases Case 7: User with conflicting legacy fields (find_room + hasRoom: true) resolves to empty activeIntents and needs completion
+U268	src/lib/marketplaceVisibility.test.ts	passed	isPubliclyVisibleListing (demo exclusion + freshness exclusion + owner verification gate) shows an active, recently confirmed listing
+U269	src/lib/marketplaceVisibility.test.ts	passed	isPubliclyVisibleListing (demo exclusion + freshness exclusion + owner verification gate) hides paused / filled / closed listings
+U270	src/lib/marketplaceVisibility.test.ts	passed	isPubliclyVisibleListing (demo exclusion + freshness exclusion + owner verification gate) SECURITY: hides pending_verification listings regardless of freshness
+U271	src/lib/marketplaceVisibility.test.ts	passed	isPubliclyVisibleListing (demo exclusion + freshness exclusion + owner verification gate) SECURITY: hides listings with ownerVerified=false (new unverified listings)
+U272	src/lib/marketplaceVisibility.test.ts	passed	isPubliclyVisibleListing (demo exclusion + freshness exclusion + owner verification gate) SECURITY: shows listings with ownerVerified=true (admin-approved)
+U273	src/lib/marketplaceVisibility.test.ts	passed	isPubliclyVisibleListing (demo exclusion + freshness exclusion + owner verification gate) GRACE PERIOD: shows legacy listings with no ownerVerified field (grandfathered)
+U274	src/lib/marketplaceVisibility.test.ts	passed	isPubliclyVisibleListing (demo exclusion + freshness exclusion + owner verification gate) still shows stale-but-unexpired listings (14–45 days, needs_confirmation state)
+U275	src/lib/marketplaceVisibility.test.ts	passed	isPubliclyVisibleListing (demo exclusion + freshness exclusion + owner verification gate) hides listings past the 45-day expiry window
+U276	src/lib/marketplaceVisibility.test.ts	passed	isPubliclyVisibleListing (demo exclusion + freshness exclusion + owner verification gate) rejects malformed input safely
+U277	src/lib/marketplaceVisibility.test.ts	passed	isPubliclyVisibleProfile (demo exclusion + account status) shows a real onboarded active profile
+U278	src/lib/marketplaceVisibility.test.ts	passed	isPubliclyVisibleProfile (demo exclusion + account status) hides demo-flagged profiles
+U279	src/lib/marketplaceVisibility.test.ts	passed	isPubliclyVisibleProfile (demo exclusion + account status) hides legacy demo accounts identified by the "demo." email prefix
+U280	src/lib/marketplaceVisibility.test.ts	passed	isPubliclyVisibleProfile (demo exclusion + account status) hides suspended and banned accounts
+U281	src/lib/marketplaceVisibility.test.ts	passed	isPubliclyVisibleProfile (demo exclusion + account status) hides incomplete-onboarding profiles
+U282	src/lib/marketplaceVisibility.test.ts	passed	isPubliclyVisibleProfile (demo exclusion + account status) treats legacy docs without status/onboardingComplete fields as visible
+U283	src/lib/marketplaceVisibility.test.ts	passed	isPubliclyVisibleProfile (demo exclusion + account status) hides ghost accounts with missing or empty display names
+U284	src/lib/marketplaceVisibility.test.ts	passed	isPubliclyVisibleProfile (demo exclusion + account status) rejects malformed input safely
+U285	src/lib/marketplaceVisibility.test.ts	passed	orphan handling policy flags listings whose owner document is missing as orphans (hidden)
+U286	src/lib/marketplaceVisibility.test.ts	passed	orphan handling policy does not flag listings whose owner document exists
+U287	src/lib/marketplaceVisibility.test.ts	passed	cross-surface consistency "active fresh listing" gets an identical verdict on every surface
+U288	src/lib/marketplaceVisibility.test.ts	passed	cross-surface consistency "expired listing" gets an identical verdict on every surface
+U289	src/lib/marketplaceVisibility.test.ts	passed	cross-surface consistency "demo profile" gets an identical verdict on every surface
+U290	src/lib/marketplaceVisibility.test.ts	passed	cross-surface consistency "banned profile" gets an identical verdict on every surface
+U291	src/lib/matchEngine.test.ts	passed	NestMate Core Match Engine (computeMatch) returns null score and unknown level when fewer than 3 factors are known
+U292	src/lib/matchEngine.test.ts	passed	NestMate Core Match Engine (computeMatch) caps match at 95% when only 3 factors are known and matching (100% requires >= 4 factors)
+U293	src/lib/matchEngine.test.ts	passed	NestMate Core Match Engine (computeMatch) allows 100% high match only when at least 4 factors are known and all align perfectly
+U294	src/lib/matchEngine.test.ts	passed	NestMate Core Match Engine (computeMatch) strictly caps the score at 30 when there is a hard two-way gender conflict
+U295	src/lib/matchEngine.test.ts	passed	NestMate Core Match Engine (computeMatch) evaluates budget overlap accurately: within 15% yields partial
+U296	src/lib/matchEngine.test.ts	passed	NestMate Core Match Engine (computeMatch) evaluates budget mismatch when rent exceeds budget by > 15%
+U297	src/lib/matchEngine.test.ts	passed	NestMate Core Match Engine (computeMatch) excludes unknown factors from weights instead of penalizing as a mismatch
+U298	src/lib/matchEngine.test.ts	passed	NestMate Core Match Engine (computeMatch) evaluates roommate seeker-to-seeker budget ranges overlap
+U299	src/lib/matchEngine.test.ts	passed	NestMate Core Match Engine (computeMatch) evaluates move-in date proximity correctly
+U300	src/lib/matchEngine.test.ts	passed	NestMate Core Match Engine (computeMatch) normalizes lifestyle habit variations cleanly
+U301	src/lib/matchEngine.test.ts	passed	NestMate Core Match Engine (computeMatch) evaluates host/listing viewing applicant correctly
+U302	src/lib/matchEngine.test.ts	passed	NestMate Core Match Engine (computeMatch) evaluates budget edge at exactly 15% gap correctly
+U303	src/lib/matchEngine.test.ts	passed	NestMate Core Match Engine (computeMatch) evaluates move-in timeline at exactly 15 days and 45 days boundaries
+U304	src/lib/matchEngine.test.ts	passed	NestMate Core Match Engine (computeMatch) handles blank city fallback cleanly from counterpart listing or profile
+U305	src/lib/matchEngine.test.ts	passed	NestMate Core Match Engine (computeMatch) evaluates host-viewing-applicant: returns null score if only rent and ID verified are known (<3 factors)
+U306	src/lib/matchEngine.test.ts	passed	NestMate Core Match Engine (computeMatch) evaluates host-viewing-applicant: returns verified match when >=3 factors are known
+U307	src/lib/matchEngine.test.ts	passed	NestMate Core Match Engine (computeMatch) renders rich factor breakdown HTML with icons and detail text
+U308	src/lib/matchEngine.test.ts	passed	NestMate Core Match Engine (computeMatch) returns null for missing or unparseable move-in timelines and parses standard windows
+U309	src/lib/matchEngine.test.ts	passed	NestMate Core Match Engine (computeMatch) escapes unsafe HTML characters in match breakdown markup
+U310	src/lib/matchingAudit.test.ts	passed	evidence-based weighted compatibility requires evidence across every dimension for 100 and is symmetric
+U311	src/lib/matchingAudit.test.ts	passed	evidence-based weighted compatibility does not turn one shared answer into a 100 percent match
+U312	src/lib/matchingAudit.test.ts	passed	evidence-based weighted compatibility normalizes stored preference aliases consistently
+U313	src/lib/matchingAudit.test.ts	passed	evidence-based weighted compatibility changes rank for actual budget, location, room and occupancy conflicts
+U314	src/lib/matchingAudit.test.ts	passed	keeps legacy mixed-schema display answers and malformed preference lists safe
+U315	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation resolveSeekerBudget prefers housingPreferences.budgetMax
+U316	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation resolveSeekerBudget falls back to top-level budget and budgetMin
+U317	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation resolveSeekerBudget returns 0 when budget is missing or zero
+U318	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation resolveSeekerCity prefers housingPreferences.preferredCities
+U319	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation resolveSeekerCity falls back to top-level city
+U320	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation resolveSeekerCity returns empty string when missing or invalid
+U321	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation resolveSeekerLocalities prefers housingPreferences.preferredLocalities and deduplicates
+U322	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation resolveSeekerLocalities falls back to top-level localities or locality
+U323	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation resolveSeekerLocalities returns empty array when missing or empty
+U324	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation hasActiveSeekerIntent returns true when activeIntents contains find_room or team_up
+U325	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation hasActiveSeekerIntent returns false for pure hosts with activeIntents [have_room]
+U326	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation hasActiveSeekerIntent checks singular housingIntent when activeIntents is not present
+U327	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation hasActiveSeekerIntent detects legacy hosts who have isLandlord: true or active listings without seeker intent
+U328	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation hasActiveSeekerIntent defaults to true for legacy seekers without host markers
+U329	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation isHostOnlyWithoutSeekerPrefs returns true for a pure host without seeker budget or localities
+U330	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation isHostOnlyWithoutSeekerPrefs returns false for pure seekers or users without host markers
+U331	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation isHostOnlyWithoutSeekerPrefs returns false for dual-intent users who also configured seeker preferences
+U332	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation isHostOnlyWithoutSeekerPrefs returns true for dual-intent users who declared find_room but never configured budget or localities
+U333	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation isUserMatchingCalibrated returns true for a fully specified seeker
+U334	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation isUserMatchingCalibrated returns false when onboardingComplete is false
+U335	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation isUserMatchingCalibrated returns false when user is a dedicated host without seeker intent
+U336	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation isUserMatchingCalibrated returns false when budget is 0 or missing
+U337	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation isUserMatchingCalibrated returns false when city is missing or empty
+U338	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation isUserMatchingCalibrated returns false when localities is empty
+U339	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation isUserMatchingCalibrated returns true for dual-intent users who are both hosts and room seekers
+U340	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation getRoomMatchReasons & Uncalibrated State reports calibrated: false and score: 0 when seeker is uncalibrated
+U341	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation getRoomMatchReasons & Uncalibrated State reports calibrated: true and calculates honest compatibility for calibrated seekers
+U342	src/lib/matchingCalibrationDecoupling.test.ts	passed	Decoupled Matching Calibration & Intent Separation getRoomMatchReasons & Uncalibrated State computes consistent canonical fingerprints for cache validation
+U343	src/lib/matchQuality.test.ts	passed	scoring determinism & missing data (Phase 4/18) is deterministic for identical inputs
+U344	src/lib/matchQuality.test.ts	passed	scoring determinism & missing data (Phase 4/18) identical answers score 100
+U345	src/lib/matchQuality.test.ts	passed	scoring determinism & missing data (Phase 4/18) maximally different answers score 0
+U346	src/lib/matchQuality.test.ts	passed	scoring determinism & missing data (Phase 4/18) missing keys are ignored, not penalized (partial overlap)
+U347	src/lib/matchQuality.test.ts	passed	scoring determinism & missing data (Phase 4/18) empty answers yield 0 — no fabricated compatibility
+U348	src/lib/matchQuality.test.ts	passed	scoring determinism & missing data (Phase 4/18) cross-city scores are capped at 60
+U349	src/lib/matchQuality.test.ts	passed	match explanation accuracy (Phase 8) reports same-city reason only when both cities known and equal
+U350	src/lib/matchQuality.test.ts	passed	match explanation accuracy (Phase 8) caveats — never fabricates reasons from missing data
+U351	src/lib/matchQuality.test.ts	passed	match explanation accuracy (Phase 8) budget reason appears only when both budgets known and close
+U352	src/lib/matchQuality.test.ts	passed	match explanation accuracy (Phase 8) counts genuinely shared lifestyle answers
+U353	src/lib/matchQuality.test.ts	passed	match explanation accuracy (Phase 8) flags low-confidence when few overlapping answers
+U354	src/lib/matchQuality.test.ts	passed	eligibility before ranking (Phases 5/6/14/16) fresh confirmed listing is discoverable
+U355	src/lib/matchQuality.test.ts	passed	eligibility before ranking (Phases 5/6/14/16) expired listing is excluded even with status active
+U356	src/lib/matchQuality.test.ts	passed	eligibility before ranking (Phases 5/6/14/16) closed and paused listings are excluded
+U357	src/lib/matchQuality.test.ts	passed	eligibility before ranking (Phases 5/6/14/16) legacy listing without confirmation data still discoverable (no false exclusion)
+U358	src/lib/matchQuality.test.ts	passed	eligibility before ranking (Phases 5/6/14/16) suspended/banned accounts are ineligible candidates
+U359	src/lib/mobileNavAndExploreControlBar.test.ts	passed	current route and landing search integration defines actual current destinations for existing member navigation
+U360	src/lib/mobileNavAndExploreControlBar.test.ts	passed	current route and landing search integration hands off explicit query, budget and move-in through the URL
+U361	src/lib/mobileNavAndExploreControlBar.test.ts	passed	current route and landing search integration dynamically hides mobile bottom nav (and Post FAB) on downward scroll and reveals on upward scroll
+U362	src/lib/myListingsRedesignArchitecture.test.ts	passed	My Listings & Applicants Architectural Simplification Suite Page 1: My Listings Re-architecture 1. Replaces 3 oversized stat cards with ONE slim summary strip
+U363	src/lib/myListingsRedesignArchitecture.test.ts	passed	My Listings & Applicants Architectural Simplification Suite Page 1: My Listings Re-architecture 2. Shows tabs ONLY if the user has 2+ listings in different states
+U364	src/lib/myListingsRedesignArchitecture.test.ts	passed	My Listings & Applicants Architectural Simplification Suite Page 1: My Listings Re-architecture 3. Shows search input (#lq) ONLY when > 6 listings
+U365	src/lib/myListingsRedesignArchitecture.test.ts	passed	My Listings & Applicants Architectural Simplification Suite Page 1: My Listings Re-architecture 4. Uses dynamic layout for 1 listing: full-width single column + tip card
+U366	src/lib/myListingsRedesignArchitecture.test.ts	passed	My Listings & Applicants Architectural Simplification Suite Page 1: My Listings Re-architecture 5. Uses compact listing card with 72px thumbnail, status dot, and ONE primary button + overflow menu
+U367	src/lib/myListingsRedesignArchitecture.test.ts	passed	My Listings & Applicants Architectural Simplification Suite Page 1: My Listings Re-architecture 6. Desktop header displays + Post a room, hidden on mobile viewports
+U368	src/lib/myListingsRedesignArchitecture.test.ts	passed	My Listings & Applicants Architectural Simplification Suite Page 1: My Listings Re-architecture 7. Container expands cleanly across available width without dead margins
+U369	src/lib/myListingsRedesignArchitecture.test.ts	passed	My Listings & Applicants Architectural Simplification Suite Page 2: Applicants Re-architecture 1. Enforces ONE slim sticky header and hides default .top bar on all viewports
+U370	src/lib/myListingsRedesignArchitecture.test.ts	passed	My Listings & Applicants Architectural Simplification Suite Page 2: Applicants Re-architecture 2. Shows search icon ONLY when > 8 applicants
+U371	src/lib/myListingsRedesignArchitecture.test.ts	passed	My Listings & Applicants Architectural Simplification Suite Page 2: Applicants Re-architecture 3. Uses horizontally scrollable segmented stage tabs with edge gradient fade
+U372	src/lib/myListingsRedesignArchitecture.test.ts	passed	My Listings & Applicants Architectural Simplification Suite Page 2: Applicants Re-architecture 4. Compact applicant card with 44px avatar, headline, and STRICTLY NO DUPLICATION of occupation in chips
+U373	src/lib/myListingsRedesignArchitecture.test.ts	passed	My Listings & Applicants Architectural Simplification Suite Page 2: Applicants Re-architecture 5. Applicant actions in ONE row: Orange Message button + 3 circular icon buttons
+U374	src/lib/myListingsRedesignArchitecture.test.ts	passed	My Listings & Applicants Architectural Simplification Suite Page 2: Applicants Re-architecture 6. Desktop 2-pane layout (>=1024px) with sticky right detail pane, max-width 1200px
+U375	src/lib/myListingsRedesignArchitecture.test.ts	passed	My Listings & Applicants Architectural Simplification Suite Page 2: Applicants Re-architecture 7. Instant decline write with 5-second Undo toast revert
+U376	src/lib/onboardingWorkflow.test.ts	passed	Room Seeker Matching Preferences & Personalization Workflow Return destination safety for /profile?section=prefs redirects preserves safe internal return paths from room cards and explore feed
+U377	src/lib/onboardingWorkflow.test.ts	passed	Room Seeker Matching Preferences & Personalization Workflow Return destination safety for /profile?section=prefs redirects rejects external or protocol-relative redirect targets
+U378	src/lib/onboardingWorkflow.test.ts	passed	Room Seeker Matching Preferences & Personalization Workflow Matching Preferences save payload (buildMatchingPreferencesUpdate & lifestyle patch) unlocks onboardingComplete when city and existing Google profile name exist without duplicating name
+U379	src/lib/onboardingWorkflow.test.ts	passed	Room Seeker Matching Preferences & Personalization Workflow Matching Preferences save payload (buildMatchingPreferencesUpdate & lifestyle patch) accepts inline name for email signups missing stored profile name and validates limits
+U380	src/lib/onboardingWorkflow.test.ts	passed	Room Seeker Matching Preferences & Personalization Workflow Matching Preferences save payload (buildMatchingPreferencesUpdate & lifestyle patch) maps selected seeker habits canonically without fake defaults and clears deselected traits
+U381	src/lib/onboardingWorkflow.test.ts	passed	Room Seeker Matching Preferences & Personalization Workflow Automatic match % calibration after saving Matching Preferences transitions a new Google seeker from 0% uncalibrated to ranked high vs low scores
+U382	src/lib/onboardingWorkflow.test.ts	passed	Room Seeker Matching Preferences & Personalization Workflow Automatic match % calibration after saving Matching Preferences supports explicit Roommates Team-Up visibility opt-in and opt-out in Matching Preferences
+U383	src/lib/onboardingWorkflow.test.ts	passed	Room Seeker Matching Preferences & Personalization Workflow Automatic match % calibration after saving Matching Preferences preserves multi-locality arrays up to 3 and updates canonical quiz traits including pets, guests, and clean in buildMatchingPreferencesUpdate
+U384	src/lib/onboardingWorkflow.test.ts	passed	Room Seeker Matching Preferences & Personalization Workflow buildProfileEditorUpdate locality preservation & quiz traits preserves up to 3 localities when editing profile within same city
+U385	src/lib/onboardingWorkflow.test.ts	passed	Room Seeker Matching Preferences & Personalization Workflow buildProfileEditorUpdate locality preservation & quiz traits resets localities when user switches city in profile editor
+U386	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Verification State Machine Transitions & Labels NOT_STARTED is not approved and cannot publish
+U387	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Verification State Machine Transitions & Labels SUBMITTED is not approved and cannot publish
+U388	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Verification State Machine Transitions & Labels UNDER_REVIEW is not approved and cannot publish
+U389	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Verification State Machine Transitions & Labels APPROVED is approved and CAN publish
+U390	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Verification State Machine Transitions & Labels REJECTED is not approved and cannot publish
+U391	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Verification State Machine Transitions & Labels RESUBMISSION_REQUIRED is not approved and cannot publish
+U392	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Verification State Machine Transitions & Labels null/undefined status fails safely to unverified
+U393	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Mandatory Security Failure Cases (A–M) Case A: New owner creates listing without verification -> MUST NOT become public
+U394	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Mandatory Security Failure Cases (A–M) Case B: Owner manually changes UI status to active while ownerVerified is false -> MUST NOT be visible
+U395	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Mandatory Security Failure Cases (A–M) Case C: Owner directly attempts Firestore update to active with ownerVerified=false -> MUST NOT be visible
+U396	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Mandatory Security Failure Cases (A–M) Case D: Owner attempts to set ownerVerified=true without admin approval -> fails state machine canOwnerPublishListing
+U397	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Mandatory Security Failure Cases (A–M) Case E: Seeker direct URL access to unverified listing -> unverified listing is blocked
+U398	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Mandatory Security Failure Cases (A–M) Case F: State persistence — SUBMITTED status remains unapproved across sessions
+U399	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Mandatory Security Failure Cases (A–M) Case G: Owner submits verification -> status is SUBMITTED (under review)
+U400	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Mandatory Security Failure Cases (A–M) Case H: Admin rejects verification -> Listing MUST remain non-public
+U401	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Mandatory Security Failure Cases (A–M) Case I: Admin requests resubmission -> Owner can resubmit and listing remains non-public
+U402	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Mandatory Security Failure Cases (A–M) Case J: Admin approves verification -> Only then may the listing become public
+U403	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Mandatory Security Failure Cases (A–M) Case K: Seeker searches Explore -> Unverified/pending listings MUST NOT appear
+U404	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Mandatory Security Failure Cases (A–M) Case L: Seeker uses Map -> Unverified/pending listings MUST NOT appear
+U405	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Mandatory Security Failure Cases (A–M) Case M: Existing direct links / cache / stale UI -> MUST NOT expose an unverified listing
+U406	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Cross-Surface Discoverability Consistency enforces uniform verdict: "New pending_verification listing" -> HIDDEN
+U407	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Cross-Surface Discoverability Consistency enforces uniform verdict: "Active listing with explicit ownerVerified=false" -> HIDDEN
+U408	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Cross-Surface Discoverability Consistency enforces uniform verdict: "Active listing with ownerVerified=true (Approved & Live)" -> VISIBLE
+U409	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Cross-Surface Discoverability Consistency enforces uniform verdict: "Paused listing with ownerVerified=true" -> HIDDEN
+U410	src/lib/ownerVerificationSecurity.test.ts	passed	Owner Verification State Machine & Security Boundary Cross-Surface Discoverability Consistency enforces uniform verdict: "Closed listing with ownerVerified=true" -> HIDDEN
+U411	src/lib/performanceStressScale.test.ts	passed	NestMate Performance, Concurrency, and Scale Certification Suite Section A: Benchmarks Matching Engine Throughput & Latency (10,000 evaluations)
+U412	src/lib/performanceStressScale.test.ts	passed	NestMate Performance, Concurrency, and Scale Certification Suite Section A: Benchmarks Listing Filtering Pipeline across 1,000 listings (1,000 filter passes)
+U413	src/lib/performanceStressScale.test.ts	passed	NestMate Performance, Concurrency, and Scale Certification Suite Section A: Benchmarks Applicant Ranking Engine across 100 applicants
+U414	src/lib/performanceStressScale.test.ts	passed	NestMate Performance, Concurrency, and Scale Certification Suite Section C: Concurrency Simulation — 50 simultaneous connection attempts to same listing
+U415	src/lib/performanceStressScale.test.ts	passed	NestMate Performance, Concurrency, and Scale Certification Suite Section E: Stress & Memory Soak Simulation (10,000 state mutations across 500 rooms)
+U416	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 1. verifies toast supports HTML and Undo actions with 5-second duration
+U417	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 2. verifies one-time dismissible match % explanation banner with local storage key
+U418	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 3. verifies offline and online connectivity listeners and floating indicator
+U419	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 4. verifies destructive actions require confirm dialogs while harmless actions do not
+U420	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 5. verifies optimistic applicant decision with 5-second Undo capability
+U421	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 6. verifies applicants desktop 2-column layout and mobile bottom sheets in apl()
+U422	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 7. verifies notification dot is hidden initially and controlled strictly by unread count
+U423	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 8. verifies icon-only buttons include both aria-label and title for accessibility tooltips
+U424	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 9. verifies Post a Room disabled button explains why when required fields are missing
+U425	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 10. verifies immediate decline backend write without deferred loss, and instant undo revert
+U426	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 11. verifies touch devices support long-press tooltips for icon-only buttons
+U427	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 12. verifies My Listings redesign contains slim header, compact 3-metric stats, dynamic layouts, and overflow menu
+U428	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 13. verifies Edit preferences toolbar button is available for all authenticated users on Roommates tab or when calibrated
+U429	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 14. verifies loadRoommatesPage guards people discovery behind authenticated onboardingComplete
+U430	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 15. verifies My Listings requires contentApprovedVersion before offering self-publish for V2 pending listings
+U431	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 16. verifies canonical scoring and guided preference banners/pills in exploreEngine
+U432	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 17. verifies differentiated intent flows, Team-Up setup, Inbox withdraw, and Roommate tab reload flags
+U433	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 18. verifies duplicate content headings are removed when top bar #mtt already displays the page title
+U434	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 19. verifies Roommates role sub-filters, honest data-conn CTA, and Step 4 live-in residence chooser
+U435	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 20. verifies My Listings exposes direct Edit button, opens overflow dropdown downward, and shows Residence in Review
+U436	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 21. preserves original horizontal sliding mobile tabs and profile card while refining promo/card spacing
+U437	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 22. compacts Your Team-Up profile is live bar cleanly on <=640px mobile viewports
+U438	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 23. configures mobile Roommates toolbar with role dropdown, Filters Sort by, and Team-Up sheet
+U439	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 24. treats any saved non-empty bio as complete and persists profile reminder dismissal
+U440	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 25. fixes Saved index double-counting, renders all Connections with fallback, supports chat document attachments, and optimizes button responsiveness & discovery queries
+U441	src/lib/phase3ProductionUx.test.ts	passed	Phase 3 Production UX Suite 26. unifies V2 and personalLifestyle trait syncing into ME/PR, syncs SV deletions, debounces search, and removes unverified 3x/hardcoded city claims
+U442	src/lib/phoneAuth.test.ts	passed	Phone Authentication Decommission Status & Contact Formatting Suite MVP Authentication Scope Policy Phone OTP authentication is intentionally removed / OUT OF SCOPE for MVP
+U443	src/lib/phoneAuth.test.ts	passed	Phone Authentication Decommission Status & Contact Formatting Suite Indian Mobile Number Format Validation (Profile Contact Info Only) accepts valid 10-digit Indian numbers starting with 6, 7, 8, or 9
+U444	src/lib/phoneAuth.test.ts	passed	Phone Authentication Decommission Status & Contact Formatting Suite Indian Mobile Number Format Validation (Profile Contact Info Only) rejects numbers starting with invalid digits (0-5)
+U445	src/lib/phoneAuth.test.ts	passed	Phone Authentication Decommission Status & Contact Formatting Suite Indian Mobile Number Format Validation (Profile Contact Info Only) rejects numbers with invalid lengths or non-numeric characters
+U446	src/lib/phoneAuth.test.ts	passed	Phone Authentication Decommission Status & Contact Formatting Suite E.164 Phone Formatting for User Profiles formats 10-digit local number into standard E.164 format
+U447	src/lib/phoneShare.test.ts	passed	assignSharedPhones maps owner requester correctly
+U448	src/lib/phoneShare.test.ts	passed	assignSharedPhones maps seeker requester correctly
+U449	src/lib/preferenceSchema.test.ts	passed	explicit preference evidence and invitation policy rejects unknown fields, invalid enum values, impossible dates and invented applicability
+U450	src/lib/preferenceSchema.test.ts	passed	explicit preference evidence and invitation policy preserves No preference as an explicit answer and stamps skips on the server
+U451	src/lib/preferenceSchema.test.ts	passed	explicit preference evidence and invitation policy does not turn residence location, unconfirmed quiz or ambiguous pets into search or personal evidence
+U452	src/lib/preferenceSchema.test.ts	passed	explicit preference evidence and invitation policy keeps search and personal locations independent
+U453	src/lib/preferenceSchema.test.ts	passed	explicit preference evidence and invitation policy suppresses optional invitations for a session, seven-day dismissal and thirty-day per-question skip
+U454	src/lib/preferenceSchema.test.ts	passed	explicit preference evidence and invitation policy reports only known room/occupancy coverage without changing factor weights
+U455	src/lib/preferenceSchema.test.ts	passed	explicit preference evidence and invitation policy requires explicit ownership before declaring a no-pets conflict
+U456	src/lib/preferenceSchema.test.ts	passed	explicit preference evidence and invitation policy uses canonical states instead of stale mirrors and honours explicit unrestricted room choices
+U457	src/lib/preferenceSchema.test.ts	passed	explicit preference evidence and invitation policy does not score an explicit No preference as a lifestyle mismatch
+U458	src/lib/privacyContracts.test.ts	passed	privacy contracts creates an allowlisted opt-in discovery card only
+U459	src/lib/privacyContracts.test.ts	passed	privacy contracts does not publish legacy or opted-out accounts
+U460	src/lib/privacyContracts.test.ts	passed	privacy contracts projects an active verified listing without private fields
+U461	src/lib/privacyContracts.test.ts	passed	privacy contracts does not project pending or unverified listings
+U462	src/lib/productionReadinessAuth.test.ts	passed	shared auth profile isolation cannot restore a profile after sign-out while its read is pending
+U463	src/lib/productionReadinessAuth.test.ts	passed	shared auth profile isolation ignores a failed read from an old account after a new account loads
+U464	src/lib/productionReadinessAuth.test.ts	passed	shared auth profile isolation does not hydrate another user as the signed-in profile during refresh
+U465	src/lib/productionReadinessAuth.test.ts	passed	shared auth profile isolation an earlier missing-profile read cannot erase a completed signup profile
+U466	src/lib/productionReadinessAuth.test.ts	passed	shared auth profile isolation loading or refreshing a Google photo never writes or clears legacy contact data
+U467	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior keeps a newly arrived unseen message unread when an older thread was rendered
+U468	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior keeps the last notifications available when the live listener fails
+U469	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior reports a live chat subscription failure without replacing known conversations with an empty list
+U470	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior flags unavailable message history instead of treating it as an empty successful conversation
+U471	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior releases a closed thread without creating URLs from late attachment downloads
+U472	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior hydrates several conversations concurrently with bounded requests and stable order
+U473	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior uses one current peer context for identity and communication permission
+U474	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior ignores an older chat hydration that finishes after a newer snapshot
+U475	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior does not deliver async chat hydration after unsubscribe
+U476	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior continues after the last consumed user when a later batch fills the page early
+U477	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior read budget limits scan size and exhaustion preserves continuation
+U478	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior hydrates a canonical have-room candidate even when role is seeker and legacy intent is absent
+U479	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior continues past a server page containing only hidden records
+U480	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior applies category and city text predicates before collecting the page
+U481	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior a failed discovery query rejects instead of reporting an empty final page
+U482	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior does not fabricate visitor compatibility, budget uplift, location or availability
+U483	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior preserves stored room type and permits removing the last image via manageListingV2
+U484	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior delegates request creation to sendConnectionRequestV2 without local quota writes
+U485	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior reuses server-decided connection results for competing requests without local quota writes
+U486	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior commits a message, unread summary and deterministic recipient event together
+U487	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior cannot self grant identity verification through deprecated helper
+U488	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior creates a trusted draft via manageListingV2 without mutating personal quiz preferences
+U489	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior delegates identity review to reviewPublisherIdentityV2 without browser writes
+U490	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior propagates server rejection from reviewPublisherIdentityV2 and validates listing review via reviewListingV2
+U491	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior resubmits rejected identity privately and commits both submission mirrors together
+U492	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior pending identity cannot be overwritten, and previews fetch authenticated bytes only
+U493	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior serializes new room identity and keeps concurrent metadata intact
+U494	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior indexes an authorized legacy room without rewriting its history or identity
+U495	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior reserves an owned draft before photos upload, normalizes Full flat & Now, and submits real URLs
+U496	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior failed photo upload leaves a recoverable draft and never confirms submission
+U497	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior editing listing photos uploads data URLs and saves via manageListingV2 without updating user quizAnswers
+U498	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior surfaces chat-first application thread metadata and special message kinds in subscribeLiveUserChats
+U499	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior normalizes Entire flat / Full flat room filter variants uniformly
+U500	src/lib/productionReadinessBackend.test.ts	passed	production readiness backend behavior normalizes report reasons to canonical enums when submitting reports
+U501	src/lib/productionReadinessPrivacy.test.ts	passed	profile reads never migrate production data hydrates private fields without copying or deleting legacy public data
+U502	src/lib/productionReadinessPrivacy.test.ts	passed	profile reads never migrate production data preserves owner profile on private read failure without performing writes
+U503	src/lib/productionReadinessPrivacy.test.ts	passed	profile reads never migrate production data allows explicit saves only for private contact keys
+U504	src/lib/productionReadinessProfile.test.ts	passed	actual profile/onboarding form mapping completes a real location/name profile without fabricating lifestyle, role or trust
+U505	src/lib/productionReadinessProfile.test.ts	passed	actual profile/onboarding form mapping preserves multiple explicit intents and consent without inferring a resident host
+U506	src/lib/productionReadinessProfile.test.ts	passed	actual profile/onboarding form mapping allows property-only accounts without inventing roommate intent or discovery consent
+U507	src/lib/productionReadinessProfile.test.ts	passed	actual profile/onboarding form mapping rejects missing location and unsupported intents, preserving existing canonical association and quiz
+U508	src/lib/productionReadinessProfile.test.ts	passed	actual profile/onboarding form mapping persists all supported matching controls and preserves lifestyle answers and intents
+U509	src/lib/profileEligibility.test.ts	passed	shared profile and roommate-discovery eligibility requires name, city, and a preferred locality for shared completion
+U510	src/lib/profileEligibility.test.ts	passed	shared profile and roommate-discovery eligibility requires an explicit opt-in for a new profile
+U511	src/lib/profileEligibility.test.ts	passed	shared profile and roommate-discovery eligibility keeps completed legacy seeker profiles private until consent is recorded
+U512	src/lib/profileEligibility.test.ts	passed	shared profile and roommate-discovery eligibility never makes a listing owner discoverable merely because they own a listing
+U513	src/lib/profileLocalities.test.ts	passed	mergePreferredLocalities keeps onboarding selections when the primary locality changes
+U514	src/lib/profileLocalities.test.ts	passed	mergePreferredLocalities does not erase existing preferred localities when the single editor field is empty
+U515	src/lib/profileLocalities.test.ts	passed	mergePreferredLocalities normalizes duplicate values and removes invalid entries
+U516	src/lib/relationshipState.test.ts	passed	relationship actions across cards and profile details distinguishes sent and incoming pending requests by participant identity
+U517	src/lib/relationshipState.test.ts	passed	relationship actions across cards and profile details does not use an unrelated relationship to authorize a message action
+U518	src/lib/relationshipState.test.ts	passed	relationship actions across cards and profile details gives a block precedence over a stale accepted or pending record
+U519	src/lib/relationshipState.test.ts	passed	relationship actions across cards and profile details uses an accepted relationship despite older declined records
+U520	src/lib/relationshipState.test.ts	passed	relationship actions across cards and profile details preserves declined history while allowing a new request after terminal states
+U521	src/lib/relationshipState.test.ts	passed	relationship actions across cards and profile details uses authorized listing communication without inventing a person connection
+U522	src/lib/relationshipState.test.ts	passed	relationship actions across cards and profile details handles anonymous, own and missing profiles without a fabricated relationship
+U523	src/lib/roleFiltering.test.ts	passed	filterProfilesByRole Owner login -> sees 1 Seeker profile (0 Owners, excluding self)
+U524	src/lib/roleFiltering.test.ts	passed	filterProfilesByRole Seeker login -> sees 2 Owner profiles (0 Seekers, excluding self)
+U525	src/lib/roleFiltering.test.ts	passed	filterProfilesByRole Excludes logged-in owner from listing if owner is in candidates list
+U526	src/lib/roleFiltering.test.ts	passed	filterFlatmateProfiles (DISC-03 discovery logic) Seeker login -> discovers OTHER Seekers (excludes self and excludes owners)
+U527	src/lib/roleFiltering.test.ts	passed	filterFlatmateProfiles (DISC-03 discovery logic) Owner login -> discovers Seekers on the seekers tab (excludes owners and self)
+U528	src/lib/roleFiltering.test.ts	passed	filterFlatmateProfiles (DISC-03 discovery logic) Handles case-insensitivity in seeker role field
+U529	src/lib/roleFiltering.test.ts	passed	filterFlatmateProfiles (DISC-03 discovery logic) Returns empty array if no other seekers exist
+U530	src/lib/roleFiltering.test.ts	passed	filterFlatmateProfiles (DISC-03 discovery logic) Seeker discovers live-in owner_flatmate
+U531	src/lib/roleNavigation.test.ts	passed	roleNavigation utilities getDashboardRoute redirects unauthenticated users to /login
+U532	src/lib/roleNavigation.test.ts	passed	roleNavigation utilities getDashboardRoute routes users to /explore or /listings
+U533	src/lib/roleNavigation.test.ts	passed	roleNavigation utilities getDashboardRoute routes Seeker to /explore with or without tab
+U534	src/lib/roleNavigation.test.ts	passed	roleNavigation utilities getBrowseSeekersRoute (Unified discovery) routes all users to Consumer Flatmate Explore (/explore?tab=roommates)
+U535	src/lib/roleNavigation.test.ts	passed	roleNavigation utilities getBrowseRoomsRoute routes both Owner and Seeker to Rooms Explore tab (/explore?tab=rooms)
+U536	src/lib/roleNavigation.test.ts	passed	roleNavigation utilities resolveOwnerExploreRedirect allows Owner to freely browse rooms and roommates without forced redirect
+U537	src/lib/roleNavigation.test.ts	passed	roleNavigation utilities resolveOwnerExploreRedirect does not redirect Seeker on roommates tab
+U538	src/lib/roleNavigation.test.ts	passed	roleNavigation utilities getLogoDestination returns / for all users to reach the home discovery experience
+U539	src/lib/roleNavigation.test.ts	passed	roleNavigation utilities resolvePostRoomAction (Unified Account & Listing Creation) prompts auth with redirect to /explore?post=1 when unauthenticated
+U540	src/lib/roleNavigation.test.ts	passed	roleNavigation utilities resolvePostRoomAction (Unified Account & Listing Creation) navigates directly to /explore?post=1 for Owners
+U541	src/lib/roleNavigation.test.ts	passed	roleNavigation utilities resolvePostRoomAction (Unified Account & Listing Creation) navigates seamlessly to /explore?post=1 for Seekers without requiring role switch
+U542	src/lib/roleNavigation.test.ts	passed	roleNavigation utilities Listing Management & Detail Routes returns the standard management route /listings
+U543	src/lib/roleNavigation.test.ts	passed	roleNavigation utilities Listing Management & Detail Routes returns the public room detail route for a given listing ID
+U544	src/lib/roleNavigation.test.ts	passed	roleNavigation utilities onboarding return destinations preserves valid local destinations and rejects unsafe or looping paths
+U545	src/lib/roleNavigation.test.ts	passed	roleNavigation utilities onboarding return destinations uses the return destination first, otherwise follows the selected intent
+U546	src/lib/roommatesDiscoveryPhase2.test.ts	passed	Phase 2 — Final Security & Occupancy Verification Regression Suite Req 3.1: Team-Up seeker is eligible for roommate discovery without owning a listing
+U547	src/lib/roommatesDiscoveryPhase2.test.ts	passed	Phase 2 — Final Security & Occupancy Verification Regression Suite Req 3.2: Live-in Host with explicit association and reliable occupancy evidence (isLiveInRoom) is eligible
+U548	src/lib/roommatesDiscoveryPhase2.test.ts	passed	Phase 2 — Final Security & Occupancy Verification Regression Suite Req 3.3: Unverified resident declaration (owner_flatmate role or have_room without isLiveInRoom) is excluded
+U549	src/lib/roommatesDiscoveryPhase2.test.ts	passed	Phase 2 — Final Security & Occupancy Verification Regression Suite Req 3.4: Commercial landlord is excluded even with a private-room listing
+U550	src/lib/roommatesDiscoveryPhase2.test.ts	passed	Phase 2 — Final Security & Occupancy Verification Regression Suite Req 3.5: Commercial landlord with genuine Team-Up intent remains eligible as Team-Up seeker
+U551	src/lib/roommatesDiscoveryPhase2.test.ts	passed	Phase 2 — Final Security & Occupancy Verification Regression Suite Req 3.6: Multiple candidate listings without explicit association are marked ambiguous and excluded
+U552	src/lib/roommatesDiscoveryPhase2.test.ts	passed	Phase 2 — Final Security & Occupancy Verification Regression Suite Req 3.7a: Foreign listing association (owned by another UID) is excluded
+U553	src/lib/roommatesDiscoveryPhase2.test.ts	passed	Phase 2 — Final Security & Occupancy Verification Regression Suite Req 3.7b: Deleted listing association is excluded
+U554	src/lib/roommatesDiscoveryPhase2.test.ts	passed	Phase 2 — Final Security & Occupancy Verification Regression Suite Req 3.7c: Inactive listing association (closed/paused/draft) is excluded
+U555	src/lib/roommatesDiscoveryPhase2.test.ts	passed	Phase 2 — Final Security & Occupancy Verification Regression Suite Req 3.8: Discovery processing pipeline excludes own profile while admitting eligible peers
+U556	src/lib/roommatesDiscoveryPhase2.test.ts	passed	Phase 2 — Final Security & Occupancy Verification Regression Suite Admin, banned, suspended, and inactive users are excluded
+U557	src/lib/roommatesDiscoveryPhase2.test.ts	passed	Phase 2 — Final Security & Occupancy Verification Regression Suite Multiple active intents (find_room + team_up) qualify user via Team-Up
+U558	src/lib/RouteErrorBoundary.test.ts	passed	RouteErrorBoundary captures render errors via static lifecycle and clears failure when resetKey changes
+U559	src/lib/RouteErrorBoundary.test.ts	passed	RouteErrorBoundary renders an accessible #main-content fallback view when failed is true
+U560	src/lib/sanitizeProfile.test.ts	passed	sanitizePublicProfile clears phone, email, workEmail, and whatsappNumber
+U561	src/lib/screeningQuestions.test.ts	passed	Screening Questions Engine & Validation Suite contains curated questions covering all 10 distinct question types
+U562	src/lib/screeningQuestions.test.ts	passed	Screening Questions Engine & Validation Suite YES_NO questions accepts true or false
+U563	src/lib/screeningQuestions.test.ts	passed	Screening Questions Engine & Validation Suite YES_NO questions rejects undefined or null when required
+U564	src/lib/screeningQuestions.test.ts	passed	Screening Questions Engine & Validation Suite MULTI_CHOICE questions accepts array with at least one item
+U565	src/lib/screeningQuestions.test.ts	passed	Screening Questions Engine & Validation Suite MULTI_CHOICE questions rejects empty array when required
+U566	src/lib/screeningQuestions.test.ts	passed	Screening Questions Engine & Validation Suite NUMBER & BUDGET questions accepts numbers within min and max
+U567	src/lib/screeningQuestions.test.ts	passed	Screening Questions Engine & Validation Suite NUMBER & BUDGET questions rejects numbers below min or above max
+U568	src/lib/screeningQuestions.test.ts	passed	Screening Questions Engine & Validation Suite NUMBER & BUDGET questions rejects NaN inputs
+U569	src/lib/screeningQuestions.test.ts	passed	Screening Questions Engine & Validation Suite PREFERENCE_SCALE questions accepts ratings 1 through 10
+U570	src/lib/screeningQuestions.test.ts	passed	Screening Questions Engine & Validation Suite PREFERENCE_SCALE questions rejects out-of-range scale ratings
+U571	src/lib/screeningQuestions.test.ts	passed	Screening Questions Engine & Validation Suite TEXT questions accepts valid length text
+U572	src/lib/screeningQuestions.test.ts	passed	Screening Questions Engine & Validation Suite TEXT questions rejects text shorter than min characters
+U573	src/lib/screeningQuestions.test.ts	passed	Screening Questions Engine & Validation Suite TEXT questions rejects text exceeding max characters
+U574	src/lib/security.test.ts	passed	validateReport accepts a valid report (SUCCESS CASE)
+U575	src/lib/security.test.ts	passed	validateReport rejects a spoofed reporterId (UNAUTHORIZED CASE)
+U576	src/lib/security.test.ts	passed	validateReport rejects unauthenticated submissions (UNAUTHENTICATED CASE)
+U577	src/lib/security.test.ts	passed	validateReport rejects self-reports (INVALID CASE)
+U578	src/lib/security.test.ts	passed	validateReport rejects missing target (INVALID CASE)
+U579	src/lib/security.test.ts	passed	validateReport rejects invalid reasons (INVALID CASE)
+U580	src/lib/security.test.ts	passed	validateReport rejects over-long descriptions (INVALID CASE)
+U581	src/lib/security.test.ts	passed	validateReport exposes the canonical reason list used by rules and UI
+U582	src/lib/security.test.ts	passed	isAccountActive treats active and legacy/missing status as active (SUCCESS CASE)
+U583	src/lib/security.test.ts	passed	isAccountActive blocks suspended users (ENFORCEMENT CASE)
+U584	src/lib/security.test.ts	passed	isAccountActive blocks banned users (ENFORCEMENT CASE)
+U585	src/lib/security.test.ts	passed	blockedStatusMessage returns null for active accounts
+U586	src/lib/security.test.ts	passed	blockedStatusMessage returns an explanation for suspended accounts
+U587	src/lib/security.test.ts	passed	blockedStatusMessage returns an explanation for banned accounts
+U588	src/lib/seekerDashboardTabsAndLayout.test.ts	passed	SeekerDashboard Tabs & Layout Architecture Part 1: Saved Sub-Tabs Specifications correctly aggregates badge count for saved flatmates and saved rooms
+U589	src/lib/seekerDashboardTabsAndLayout.test.ts	passed	SeekerDashboard Tabs & Layout Architecture Part 1: Saved Sub-Tabs Specifications filters saved flatmates by search query across name, city, and profession
+U590	src/lib/seekerDashboardTabsAndLayout.test.ts	passed	SeekerDashboard Tabs & Layout Architecture Part 1: Saved Sub-Tabs Specifications filters saved rooms by search query across title, locality, and city
+U591	src/lib/seekerDashboardTabsAndLayout.test.ts	passed	SeekerDashboard Tabs & Layout Architecture Part 2: Connections Sub-Tabs Specifications correctly categorizes connections into accepted, received, and sent requests
+U592	src/lib/seekerDashboardTabsAndLayout.test.ts	passed	SeekerDashboard Tabs & Layout Architecture Part 2: Connections Sub-Tabs Specifications extracts all counterpart UIDs to ensure no connection renders as a blank screen
+U593	src/lib/seekerDashboardTabsAndLayout.test.ts	passed	SeekerDashboard Tabs & Layout Architecture Part 3: Dynamic Seeker Card Integrity properly normalizes rent display with currency formatting
+U594	src/lib/seekerDashboardTabsAndLayout.test.ts	passed	SeekerDashboard Tabs & Layout Architecture Part 3: Dynamic Seeker Card Integrity maps gender preference safely with fallback to Any
+U595	src/lib/trustSignals.test.ts	passed	active trust and discovery signals does not infer government verification from supplied documents or phone providers
+U596	src/lib/trustSignals.test.ts	passed	active trust and discovery signals does not convert find-room alone into team-up or infer a resident from account role
+U597	src/lib/trustSignals.test.ts	passed	review/vouch integrity (T3/T6) accepts a valid vouch from the signed-in user about someone else
+U598	src/lib/trustSignals.test.ts	passed	review/vouch integrity (T3/T6) rejects spoofed reviewer identity
+U599	src/lib/trustSignals.test.ts	passed	review/vouch integrity (T3/T6) rejects self-reviews
+U600	src/lib/trustSignals.test.ts	passed	review/vouch integrity (T3/T6) rejects unauthenticated submissions
+U601	src/lib/trustSignals.test.ts	passed	review/vouch integrity (T3/T6) rejects out-of-range and non-integer ratings
+U602	src/lib/trustSignals.test.ts	passed	review/vouch integrity (T3/T6) rejects over-long text
+U603	src/lib/trustSignals.test.ts	passed	review/vouch integrity (T3/T6) rejects missing target
+U604	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario A – Find a Room classifies user with find_room as Room Seeker and not Team-Up or Live-in Host
+U605	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario B – Team-Up & Rent Together classifies user with team_up as Team-Up Seeker without requiring a room listing
+U606	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario C – Live-in Host / Resident Flatmate classifies user with have_room as Live-in Host only when verified active listing exists
+U607	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario C – Live-in Host / Resident Flatmate rejects Live-in Host classification if no active listing is verified
+U608	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario D – Multiple Concurrent Intents preserves both find_room and team_up simultaneously without discarding either
+U609	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario E – Commercial Landlord vs Live-in Host classifies commercial landlord as Property Host and excludes from roommate discovery
+U610	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario F – Incomplete Legacy Profile marks profile as needsIntentCompletion without fabricating default intents
+U611	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario G – Invalid & Legacy Values Normalization normalizes legacy find_room string
+U612	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario G – Invalid & Legacy Values Normalization normalizes legacy team_up string
+U613	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario G – Invalid & Legacy Values Normalization normalizes legacy have_room string
+U614	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario G – Invalid & Legacy Values Normalization normalizes legacy roommate_for_my_room string
+U615	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario G – Invalid & Legacy Values Normalization normalizes legacy room_and_roommate string into both find_room and team_up
+U616	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario G – Invalid & Legacy Values Normalization handles empty and null values safely
+U617	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario G – Invalid & Legacy Values Normalization flags completely unknown strings as ambiguous without crashing
+U618	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario H – Listing Integrity & Ownership Security rejects listing owned by another user
+U619	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario H – Listing Integrity & Ownership Security rejects deleted listings
+U620	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario H – Listing Integrity & Ownership Security rejects inactive or draft listings
+U621	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario H – Listing Integrity & Ownership Security accepts genuine, active owned listings
+U622	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario I – Moderation & Administrative Guard excludes banned users from discovery eligibility
+U623	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario I – Moderation & Administrative Guard excludes suspended users from discovery eligibility
+U624	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario I – Moderation & Administrative Guard excludes administrators from discovery eligibility
+U625	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario I – Moderation & Administrative Guard strictly excludes administrators even if they have preferences or listings configured
+U626	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario I – Moderation & Administrative Guard excludes users who have toggled isActivelySearching = false
+U627	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario J – Housing Preferences Validation validates correct preferences successfully
+U628	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario J – Housing Preferences Validation rejects budgetMin greater than budgetMax
+U629	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario J – Housing Preferences Validation rejects negative budgets
+U630	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario J – Housing Preferences Validation rejects unrecognized intent enums
+U631	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario K – Migration Helper: buildCanonicalPreferencesFromLegacy constructs well-formed preferences from a legacy profile without data loss
+U632	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests getUserIntent (Legacy Adapter) correctly classifies a room seeker without listing
+U633	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests getUserIntent (Legacy Adapter) correctly classifies a team-up room seeker
+U634	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests getUserIntent (Legacy Adapter) correctly classifies an owner-flatmate offering a room
+U635	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests getUserIntent (Legacy Adapter) correctly classifies a seeker who has an active listing attached
+U636	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests getUserIntent (Legacy Adapter) correctly classifies an absentee landlord / property host
+U637	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests getPreferredRoommateGender returns Any Gender when seeker has roommate_gender = any (never falls back to user male gender)
+U638	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests getPreferredRoommateGender returns Female Only when seeker quiz answers roommate_gender = female
+U639	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests getPreferredRoommateGender returns Male Only when owner has householdExpectations genderPref = male
+U640	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests getPreferredRoommateGender prioritizes listing preferredGender if provided
+U641	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests getPreferredRoommateGender defaults truthfully to Any Gender when no preference is recorded (never guesses user gender)
+U642	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests getUserInitials extracts two initials from first and last name
+U643	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests getUserInitials extracts two characters for single word names
+U644	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests getUserInitials handles empty or missing names gracefully
+U645	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario I – Intent Fallback & Non-Fabrication Regression (7 Cases) Case 1: User with no housingIntent, no hasRoom, and no roommateSeekingType returns empty intents and needs completion
+U646	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario I – Intent Fallback & Non-Fabrication Regression (7 Cases) Case 2: User with housingIntent: undefined returns empty intents and never defaults to find_room
+U647	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario I – Intent Fallback & Non-Fabrication Regression (7 Cases) Case 3: User with unknown legacy intent returns empty intents and needs completion
+U648	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario I – Intent Fallback & Non-Fabrication Regression (7 Cases) Case 4: User with explicit hasRoom: true resolves to have_room
+U649	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario I – Intent Fallback & Non-Fabrication Regression (7 Cases) Case 5: User with explicit roommateSeekingType: roommate_for_my_room resolves to have_room
+U650	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario I – Intent Fallback & Non-Fabrication Regression (7 Cases) Case 6: User with explicit housingIntent: find_room resolves to find_room
+U651	src/lib/userIntent.test.ts	passed	User Intent & Semantic Clarity Unit Tests Scenario I – Intent Fallback & Non-Fabrication Regression (7 Cases) Case 7: User with conflicting legacy fields resolves to empty activeIntents and needs completion
+U652	src/lib/viewsAnalytics.test.ts	passed	Views & Analytics Logic (Industry Standard) getLocalDateString formats date correctly as YYYY-MM-DD in local time
+U653	src/lib/viewsAnalytics.test.ts	passed	Views & Analytics Logic (Industry Standard) getLocalDateString pads single-digit months and days with leading zeros
+U654	src/lib/viewsAnalytics.test.ts	passed	Views & Analytics Logic (Industry Standard) getLocalDateString does not shift dates across UTC boundaries
+U655	src/lib/viewsAnalytics.test.ts	passed	Views & Analytics Logic (Industry Standard) Trailing 7-Day Range Generation always generates exactly 7 days
+U656	src/lib/viewsAnalytics.test.ts	passed	Views & Analytics Logic (Industry Standard) Trailing 7-Day Range Generation marks the last item as isToday = true and previous items as false
+U657	src/lib/viewsAnalytics.test.ts	passed	Views & Analytics Logic (Industry Standard) Trailing 7-Day Range Generation maintains strict chronological order from 6 days ago to today
+U658	src/lib/viewsAnalytics.test.ts	passed	Views & Analytics Logic (Industry Standard) Multi-Listing Portfolio Aggregation correctly aggregates daily views across multiple listings
+U659	src/lib/viewsAnalytics.test.ts	passed	Views & Analytics Logic (Industry Standard) Deduplication and Owner Self-View Exclusion identifies owner self-view correctly to prevent metric inflation
+U660	src/lib/viewsAnalytics.test.ts	passed	Views & Analytics Logic (Industry Standard) Deduplication and Owner Self-View Exclusion generates deterministic session key for visitor deduplication
+U661	src/lib/whatsappPrivacy.test.ts	passed	WhatsApp Privacy & Contact Access Scenarios (A - H) SCENARIO A: User A has WhatsApp number, User B has not connected -> User B cannot access WhatsApp number
+U662	src/lib/whatsappPrivacy.test.ts	passed	WhatsApp Privacy & Contact Access Scenarios (A - H) SCENARIO B: User B sends request to User A (pending) -> WhatsApp number remains strictly hidden
+U663	src/lib/whatsappPrivacy.test.ts	passed	WhatsApp Privacy & Contact Access Scenarios (A - H) SCENARIO C: User A accepts User B request -> WhatsApp number becomes accessible to the connected party
+U664	src/lib/whatsappPrivacy.test.ts	passed	WhatsApp Privacy & Contact Access Scenarios (A - H) SCENARIO D: User A rejects User B request -> WhatsApp number remains hidden
+U665	src/lib/whatsappPrivacy.test.ts	passed	WhatsApp Privacy & Contact Access Scenarios (A - H) SCENARIO E: User A removes WhatsApp number -> Connected user no longer sees the number (returns empty/undefined)
+U666	src/lib/whatsappPrivacy.test.ts	passed	WhatsApp Privacy & Contact Access Scenarios (A - H) SCENARIO F: User A changes WhatsApp number -> Connected user immediately receives updated number
+U667	src/lib/whatsappPrivacy.test.ts	passed	WhatsApp Privacy & Contact Access Scenarios (A - H) SCENARIO G: Unauthenticated/public user attempts to access profile data -> WhatsApp number is never exposed in public documents
+U668	src/lib/whatsappPrivacy.test.ts	passed	WhatsApp Privacy & Contact Access Scenarios (A - H) SCENARIO H: Direct Firestore access by an unauthorized user or guest is blocked
+U669	src/lib/whatsappPrivacy.test.ts	passed	WhatsApp Deep Link Generator formats standard 10-digit Indian numbers with country code 91
+U670	src/lib/whatsappPrivacy.test.ts	passed	WhatsApp Deep Link Generator handles formatted Indian phone numbers with spaces, hyphens, and +91 prefix
+U671	src/lib/whatsappPrivacy.test.ts	passed	WhatsApp Deep Link Generator preserves international country codes for non-Indian numbers
+U672	src/lib/whatsappPrivacy.test.ts	passed	WhatsApp Deep Link Generator appends URL-encoded custom pre-filled message if provided
+U673	src/lib/whatsappPrivacy.test.ts	passed	WhatsApp Deep Link Generator returns empty string safely when phone is empty, undefined, or invalid
+U674	src/lib/workflowContracts.test.ts	passed	existing workflow contracts adapts actual prices and never fabricates active status or missing rent
+U675	src/lib/workflowContracts.test.ts	passed	existing workflow contracts keeps terminal applications closed and enforces the deciding actor
+U676	src/lib/workflowContracts.test.ts	passed	existing workflow contracts preserves undisplayed localities during an unrelated basic profile edit
+U677	src/lib/workflowContracts.test.ts	passed	disconnect invalidates old person aliases but preserves separate listing consent
+U678	src/components/illustrations/emptyStateSvgs.test.ts	passed	emptyStateSvgs architectural contracts defines valid monoline SVG spot illustrations with unique gradient IDs

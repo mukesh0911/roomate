@@ -8,6 +8,7 @@
 2. [Five gaps and proposed corrections](DECISIONS.md) separates approved requirements, evidence and policy questions.
 3. [Feature crosswalk](features.tsv) links historical features to [workflow checks](workflows.tsv). An entry indicates related evidence only.
 4. [Visibility cases](visibility.csv) and [request and scoring observations](observations.json) describe locally reproduced behavior.
+5. [Remaining feature review](reconciliation.tsv) documents source, browser or [unit evidence](unit.tsv) and open acceptance checks for all 43 rows without a directly mapped workflow. Unit IDs are local to this frozen run.
 
 ### Why the passing tests are insufficient
 

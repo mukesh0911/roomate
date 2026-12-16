@@ -13,6 +13,8 @@ const rows=(name,delimiter='\t')=>{
 };
 const checks=rows('workflows.tsv');
 const features=rows('features.tsv');
+const remaining=rows('reconciliation.tsv');
+const units=rows('unit.tsv');
 const visibility=rows('visibility.csv',',');
 const screens=rows('surfaces.tsv');
 const controls=JSON.parse(read('controls.json'));
@@ -22,6 +24,11 @@ const unique=(records,key,count)=>{
   assert.equal(new Set(records.map(key)).size,count);
 };
 unique(features,x=>x.id,81);
+unique(units,x=>x.id,679);
+assert.deepEqual(remaining.map(x=>x.feature),features.filter(x=>x.relatedWorkflow==='unmapped').map(x=>x.id));
+for(const r of remaining) {
+  for(const id of r.currentEvidence.match(/U\d{3}/g)||[]) assert.ok(units.some(u=>u.id===id && u.status==='passed'),id);
+}
 unique(checks,x=>x.id,40);
 unique(visibility,x=>[x.intents,x.listing,x.visibility].join(':'),72);
 unique(screens,x=>x.requested+' '+x.width,34*7);
