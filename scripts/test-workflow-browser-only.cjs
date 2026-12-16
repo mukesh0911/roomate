@@ -20,6 +20,10 @@ const hashes=()=>Object.fromEntries(files.map(f=>[f,crypto.createHash('sha256').
  try{
   const {results,pageErrors}=await browserChecks(env,sdk);
   const sourceChangedDuringRun=JSON.stringify(sourceHashes)!==JSON.stringify(hashes());
+  if(process.argv.includes('--surface-only')){
+   if(results.length || pageErrors.length || sourceChangedDuringRun) throw Error(JSON.stringify({results,pageErrors,sourceChangedDuringRun}));
+   return;
+  }
   const report={project:projectId,results,pageErrors,sourceHashes,sourceChangedDuringRun};
   fs.writeFileSync('docs/workflow-correction/'+(process.argv.includes('--security-only')?'browser-security-results.json':'browser-only-results.json'),JSON.stringify(report,null,2));
   if(sourceChangedDuringRun||pageErrors.length||results.some(r=>r.status!=='PASS'))process.exitCode=1;
