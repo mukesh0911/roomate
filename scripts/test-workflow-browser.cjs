@@ -69,7 +69,8 @@ module.exports=async function browserChecks(env,sdk){
   }
   const [a,b]=pages;
   if (process.argv.includes('--surface-only')) {
-   await require('../tests/integration/surface-inventory.cjs')(a);
+   if (process.argv.includes('--phase17')) await require('../tests/integration/phase17.cjs')({a,b,env,sdk});
+   else await require('../tests/integration/surface-inventory.cjs')(a);
    return {results, pageErrors:errors};
   }
   const step=async(name,fn)=>{if(process.argv.includes('--security-only')&&!name.startsWith('Untrusted listing'))return;progress(name);try{await fn();results.push({name,status:'PASS'});progress(name+' complete');}catch(e){results.push({name,status:'FAIL',error:e.message});progress(name+' failed');throw e;}};
