@@ -1,0 +1,44 @@
+id	assessment	currentEvidence	outstandingAcceptance
+F01	Observed	Welcome shows guest or member controls. Listing URL depends on UID. Mobile-0 and desktop-0.	Keyboard menu and return after provider callback
+F02	Observed	Pune selected on mobile. Follow-up search URL and hero-blocked capture show Pune.	City alias and reset with older links
+F03	Replaced	Welcome calls destinations.discovery with city and max. Old free-text hero absent.	Preserve locality in Explore deep links
+F04	Legacy	No hero move-in control in Welcome. U226 still tests URL parsing.	Legacy move-in reload
+F05	Observed	₹10000 ceiling excluded the only ₹12000 room in Pune. Follow-up hero-blocked is the filtered state.	Exact ceiling with mixed PG units
+F06	Source	Landing mounts Spaces with four option controls. Existing controls.json records them.	Click every category and check keyboard carousel
+F09	Source	Stats gateway exists. Current landing composition does not prove a displayed aggregate.	Verify any count claims before publication
+F10	Observed	Trust and Help routes visible. Listing publisher ID review is distinct from tenancy.	Check explanatory copy against review approval
+F11	Legacy	No dedicated story module mounted in LandingPage.	Preserve historical references without adding fabricated users
+F12	Observed	Steps mounted. Route 30 shows How NestMate works. Fit copy references move timing.	Correct explanation to match applicable factors
+F13	Legacy	No standalone FAQ mounted. Help provides guide and contact form.	Product review of relocated answers
+F15	Observed	Public routes 26–32 all render guide sections. Footer supplies destinations.	Deep link headings and focus
+F16	Legacy	Current landing footer has internal navigation and credits. No supported social destination established.	No dead links or guessed handles
+F17	Verified path	Both browser fixtures sign in with email. Guest inbox shows sign-in gate.	Expired credentials and session changes
+F18	Verified path	Fresh emulator sign-up led to five intent choices. Admin later counted three active users.	Duplicate and interrupted signup
+F19	Partial	Reset form reached. Delivery not exercised.	Authorized email and expired link
+F20	External	AuthModal delegates Google with local return destination. Real provider not exercised.	Hosted OAuth callback and cancellation
+F21	Observed	Evaluation shortcuts appear in the demo-only login screenshot. runtimeConfig requires DEV plus emulator flag.	Release bundle absence
+F23	Source	U144 guards invalid continuation. Host supplement bypasses normal people cursor.	Sparse multi-page visibility and duplicates
+F26	Verified desktop	Recovery captures show grid and list with distinct query state. Mobile list toggle unavailable.	Return from detail to prior scroll position
+F28	Observed	Share sheet contains listing ID URL, copy, WhatsApp and email. No messages sent.	Expired, unavailable and guest links
+F32	Verified path	Saved person returned by ID in Saved roommates after navigation.	Withdraw visibility in another session
+F40	Partial	Accepted thread shows profile action and profile aside in desktop-0.	Historical minimal identity and deleted user
+F41	Observed	Unread filter showed the empty unread state after receiving the message in the open thread. U467 covers stale read.	Concurrent arrivals in a different thread
+F47	Partial	Edit listing opens review with invalid-field links. U497 covers uploads.	Ownership and rejected revision retain approved gallery
+F51	Partial	Compare visible on desktop applicant view. U086 covers control reachability.	Two applicants and live withdrawal
+F53	Partial	Fresh signup offers seek, team, list, dual and explore first. U513 covers locality.	Resume and skip across all eight intent sets
+F55	Verified write	Preference slider update persisted 25000. Mobile preference and comparison budget displays disagree.	Cross-session revisions and affected prompts
+F56	Partial	Verification form and admin queue inspected. U492 and C19 cover protected previews and review.	Isolated synthetic upload through resubmission
+F57	Partial	Account displays change email and password controls.	Reauthentication and hosted email callback
+F59	Verified path	Confirmation followed by logout. Returning to Messages displayed the authentication gate. U462 covers stale reads.	Switch identities while uploads are pending
+F62	Observed	Ordinary account 403, moderator reports and admin dashboard captured separately.	Role revocation during session
+F63	Verified path	Keyboard inspect, suspend, restricted member view and reinstatement observed in edges. Both user changes verified in Firestore.	Active session restriction and pending action races
+F67	Observed	Admin counts match three fixture members and one paused room. Baner shows 0.0 demand per listing despite zero active supply.	Define denominator and no-supply copy
+F70	Legacy	No purge or factory reset action identified in current admin navigation or renderer. No destructive operation attempted.	Preserve restriction
+F71	Legacy	Old geocoding hook absent. Current Welcome uses city options. No current geolocation consumer established.	No location permission required
+F73	Source	Functions exports getDiscoveryCompatibility. Current client read paths use readDiscovery. No matching client reference to old name found.	Check external consumers before retiring
+F75	Legacy	Review validation and rating rules exist. Old hook absent. U598–599 cover actor checks.	No visible review flow assumed
+F76	Source	useListings owns view counters. Active component call not established.	Do not present counts as complete analytics
+F77	Source	useListings references useAnalytics. Search found no active useListings invocation outside its declaration.	Instrument current gateway independently
+F78	Partial	main registers sw.js with push listener. Old hook absent. Registration alone does not prove subscription.	Hosted notification consent and delivery
+F79	Legacy	No locale selector in current Welcome controls or sampled footer.	Keep terminology consistent
+F81	Source	Sitemap paths /, /explore and /help have public route declarations. robots excludes admin and refers to sitemap.	Hosted canonical origin and crawler response

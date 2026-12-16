@@ -1,0 +1,1615 @@
+{
+  "thresholds": [
+    {
+      "min": 60,
+      "incomplete": 13,
+      "avoid": 7,
+      "include": 3,
+      "review": 15
+    },
+    {
+      "min": 70,
+      "incomplete": 13,
+      "avoid": 7,
+      "include": 3,
+      "review": 15
+    },
+    {
+      "min": 75,
+      "incomplete": 11,
+      "avoid": 7,
+      "include": 3,
+      "review": 14
+    },
+    {
+      "min": 80,
+      "incomplete": 8,
+      "avoid": 5,
+      "include": 3,
+      "review": 14
+    },
+    {
+      "min": 85,
+      "incomplete": 5,
+      "avoid": 5,
+      "include": 3,
+      "review": 11
+    },
+    {
+      "min": 90,
+      "incomplete": 5,
+      "avoid": 3,
+      "include": 3,
+      "review": 9
+    },
+    {
+      "min": 95,
+      "incomplete": 1,
+      "avoid": 3,
+      "include": 3,
+      "review": 5
+    },
+    {
+      "min": 100,
+      "incomplete": 1,
+      "avoid": 0,
+      "include": 3,
+      "review": 3
+    }
+  ],
+  "cases": [
+    {
+      "kind": "team",
+      "name": "All relevant inputs aligned",
+      "expectation": "include",
+      "score": 100,
+      "missing": [],
+      "conflicts": [],
+      "card": null,
+      "weights": [
+        [
+          "location",
+          25,
+          25
+        ],
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "lifestyle",
+          30,
+          30
+        ],
+        [
+          "room",
+          10,
+          10
+        ],
+        [
+          "occupancy",
+          10,
+          10
+        ]
+      ]
+    },
+    {
+      "kind": "team",
+      "name": "Missing budget",
+      "expectation": "incomplete",
+      "score": 75,
+      "missing": [
+        "Budget"
+      ],
+      "conflicts": [],
+      "card": null,
+      "weights": [
+        [
+          "location",
+          25,
+          25
+        ],
+        [
+          "budget",
+          25,
+          0
+        ],
+        [
+          "lifestyle",
+          30,
+          30
+        ],
+        [
+          "room",
+          10,
+          10
+        ],
+        [
+          "occupancy",
+          10,
+          10
+        ]
+      ]
+    },
+    {
+      "kind": "team",
+      "name": "Missing city",
+      "expectation": "incomplete",
+      "score": 75,
+      "missing": [
+        "Location"
+      ],
+      "conflicts": [],
+      "card": null,
+      "weights": [
+        [
+          "location",
+          25,
+          0
+        ],
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "lifestyle",
+          30,
+          30
+        ],
+        [
+          "room",
+          10,
+          10
+        ],
+        [
+          "occupancy",
+          10,
+          10
+        ]
+      ]
+    },
+    {
+      "kind": "team",
+      "name": "Missing occupancy",
+      "expectation": "incomplete",
+      "score": 90,
+      "missing": [
+        "Occupancy"
+      ],
+      "conflicts": [],
+      "card": null,
+      "weights": [
+        [
+          "location",
+          25,
+          25
+        ],
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "lifestyle",
+          30,
+          30
+        ],
+        [
+          "room",
+          10,
+          10
+        ],
+        [
+          "occupancy",
+          10,
+          0
+        ]
+      ]
+    },
+    {
+      "kind": "team",
+      "name": "Missing room type",
+      "expectation": "incomplete",
+      "score": 90,
+      "missing": [
+        "Room preferences"
+      ],
+      "conflicts": [],
+      "card": null,
+      "weights": [
+        [
+          "location",
+          25,
+          25
+        ],
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "lifestyle",
+          30,
+          30
+        ],
+        [
+          "room",
+          10,
+          0
+        ],
+        [
+          "occupancy",
+          10,
+          10
+        ]
+      ]
+    },
+    {
+      "kind": "team",
+      "name": "Four comparisons",
+      "expectation": "incomplete",
+      "score": 70,
+      "missing": [
+        "Lifestyle"
+      ],
+      "conflicts": [],
+      "card": null,
+      "weights": [
+        [
+          "location",
+          25,
+          25
+        ],
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "lifestyle",
+          30,
+          0
+        ],
+        [
+          "room",
+          10,
+          10
+        ],
+        [
+          "occupancy",
+          10,
+          10
+        ]
+      ]
+    },
+    {
+      "kind": "team",
+      "name": "No comparisons",
+      "expectation": "incomplete",
+      "score": 70,
+      "missing": [
+        "Lifestyle"
+      ],
+      "conflicts": [],
+      "card": null,
+      "weights": [
+        [
+          "location",
+          25,
+          25
+        ],
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "lifestyle",
+          30,
+          0
+        ],
+        [
+          "room",
+          10,
+          10
+        ],
+        [
+          "occupancy",
+          10,
+          10
+        ]
+      ]
+    },
+    {
+      "kind": "team",
+      "name": "Different cities",
+      "expectation": "avoid",
+      "score": 45,
+      "missing": [],
+      "conflicts": [
+        "Different cities"
+      ],
+      "card": null,
+      "weights": [
+        [
+          "location",
+          25,
+          0
+        ],
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "lifestyle",
+          30,
+          30
+        ],
+        [
+          "room",
+          10,
+          10
+        ],
+        [
+          "occupancy",
+          10,
+          10
+        ]
+      ]
+    },
+    {
+      "kind": "team",
+      "name": "Different localities",
+      "expectation": "review",
+      "score": 90,
+      "missing": [],
+      "conflicts": [],
+      "card": null,
+      "weights": [
+        [
+          "location",
+          25,
+          15
+        ],
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "lifestyle",
+          30,
+          30
+        ],
+        [
+          "room",
+          10,
+          10
+        ],
+        [
+          "occupancy",
+          10,
+          10
+        ]
+      ]
+    },
+    {
+      "kind": "team",
+      "name": "Conflicting preferences",
+      "expectation": "review",
+      "score": 80,
+      "missing": [],
+      "conflicts": [],
+      "card": null,
+      "weights": [
+        [
+          "location",
+          25,
+          25
+        ],
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "lifestyle",
+          30,
+          30
+        ],
+        [
+          "room",
+          10,
+          0
+        ],
+        [
+          "occupancy",
+          10,
+          0
+        ]
+      ]
+    },
+    {
+      "kind": "team",
+      "name": "Five lifestyle disagreements",
+      "expectation": "review",
+      "score": 70,
+      "missing": [],
+      "conflicts": [],
+      "card": null,
+      "weights": [
+        [
+          "location",
+          25,
+          25
+        ],
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "lifestyle",
+          30,
+          0
+        ],
+        [
+          "room",
+          10,
+          10
+        ],
+        [
+          "occupancy",
+          10,
+          10
+        ]
+      ]
+    },
+    {
+      "kind": "team",
+      "name": "Budget 6000",
+      "expectation": "review",
+      "score": 88,
+      "missing": [],
+      "conflicts": [],
+      "card": null,
+      "weights": [
+        [
+          "location",
+          25,
+          25
+        ],
+        [
+          "budget",
+          25,
+          12.5
+        ],
+        [
+          "lifestyle",
+          30,
+          30
+        ],
+        [
+          "room",
+          10,
+          10
+        ],
+        [
+          "occupancy",
+          10,
+          10
+        ]
+      ]
+    },
+    {
+      "kind": "team",
+      "name": "Budget 8999",
+      "expectation": "review",
+      "score": 94,
+      "missing": [],
+      "conflicts": [],
+      "card": null,
+      "weights": [
+        [
+          "location",
+          25,
+          25
+        ],
+        [
+          "budget",
+          25,
+          18.747916666666665
+        ],
+        [
+          "lifestyle",
+          30,
+          30
+        ],
+        [
+          "room",
+          10,
+          10
+        ],
+        [
+          "occupancy",
+          10,
+          10
+        ]
+      ]
+    },
+    {
+      "kind": "team",
+      "name": "Budget 9000",
+      "expectation": "review",
+      "score": 94,
+      "missing": [],
+      "conflicts": [],
+      "card": null,
+      "weights": [
+        [
+          "location",
+          25,
+          25
+        ],
+        [
+          "budget",
+          25,
+          18.75
+        ],
+        [
+          "lifestyle",
+          30,
+          30
+        ],
+        [
+          "room",
+          10,
+          10
+        ],
+        [
+          "occupancy",
+          10,
+          10
+        ]
+      ]
+    },
+    {
+      "kind": "team",
+      "name": "Budget 10199",
+      "expectation": "review",
+      "score": 96,
+      "missing": [],
+      "conflicts": [],
+      "card": null,
+      "weights": [
+        [
+          "location",
+          25,
+          25
+        ],
+        [
+          "budget",
+          25,
+          21.247916666666665
+        ],
+        [
+          "lifestyle",
+          30,
+          30
+        ],
+        [
+          "room",
+          10,
+          10
+        ],
+        [
+          "occupancy",
+          10,
+          10
+        ]
+      ]
+    },
+    {
+      "kind": "team",
+      "name": "Budget 10200",
+      "expectation": "review",
+      "score": 96,
+      "missing": [],
+      "conflicts": [],
+      "card": null,
+      "weights": [
+        [
+          "location",
+          25,
+          25
+        ],
+        [
+          "budget",
+          25,
+          21.25
+        ],
+        [
+          "lifestyle",
+          30,
+          30
+        ],
+        [
+          "room",
+          10,
+          10
+        ],
+        [
+          "occupancy",
+          10,
+          10
+        ]
+      ]
+    },
+    {
+      "kind": "team",
+      "name": "Budget 11999",
+      "expectation": "review",
+      "score": 100,
+      "missing": [],
+      "conflicts": [],
+      "card": null,
+      "weights": [
+        [
+          "location",
+          25,
+          25
+        ],
+        [
+          "budget",
+          25,
+          24.997916666666665
+        ],
+        [
+          "lifestyle",
+          30,
+          30
+        ],
+        [
+          "room",
+          10,
+          10
+        ],
+        [
+          "occupancy",
+          10,
+          10
+        ]
+      ]
+    },
+    {
+      "kind": "team",
+      "name": "Budget 12001",
+      "expectation": "review",
+      "score": 100,
+      "missing": [],
+      "conflicts": [],
+      "card": null,
+      "weights": [
+        [
+          "location",
+          25,
+          25
+        ],
+        [
+          "budget",
+          25,
+          24.99791684026331
+        ],
+        [
+          "lifestyle",
+          30,
+          30
+        ],
+        [
+          "room",
+          10,
+          10
+        ],
+        [
+          "occupancy",
+          10,
+          10
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "All relevant inputs aligned",
+      "expectation": "include",
+      "score": 100,
+      "missing": [],
+      "conflicts": [],
+      "card": 100,
+      "weights": [
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "location",
+          20,
+          20
+        ],
+        [
+          "eligibility",
+          20,
+          20
+        ],
+        [
+          "household",
+          20,
+          20
+        ],
+        [
+          "preferences",
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "Missing budget",
+      "expectation": "incomplete",
+      "score": 75,
+      "missing": [
+        "Budget"
+      ],
+      "conflicts": [],
+      "card": null,
+      "weights": [
+        [
+          "budget",
+          25,
+          0
+        ],
+        [
+          "location",
+          20,
+          20
+        ],
+        [
+          "eligibility",
+          20,
+          20
+        ],
+        [
+          "household",
+          20,
+          20
+        ],
+        [
+          "preferences",
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "Missing city",
+      "expectation": "incomplete",
+      "score": 80,
+      "missing": [
+        "Location"
+      ],
+      "conflicts": [],
+      "card": null,
+      "weights": [
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "location",
+          20,
+          0
+        ],
+        [
+          "eligibility",
+          20,
+          20
+        ],
+        [
+          "household",
+          20,
+          20
+        ],
+        [
+          "preferences",
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "Missing occupancy",
+      "expectation": "incomplete",
+      "score": 93,
+      "missing": [
+        "Occupancy preferences"
+      ],
+      "conflicts": [],
+      "card": 93,
+      "weights": [
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "location",
+          20,
+          20
+        ],
+        [
+          "eligibility",
+          20,
+          20
+        ],
+        [
+          "household",
+          20,
+          20
+        ],
+        [
+          "preferences",
+          15,
+          8
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "Missing room type",
+      "expectation": "incomplete",
+      "score": 92,
+      "missing": [
+        "Room preferences"
+      ],
+      "conflicts": [],
+      "card": 92,
+      "weights": [
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "location",
+          20,
+          20
+        ],
+        [
+          "eligibility",
+          20,
+          20
+        ],
+        [
+          "household",
+          20,
+          20
+        ],
+        [
+          "preferences",
+          15,
+          7
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "Four comparisons",
+      "expectation": "incomplete",
+      "score": 80,
+      "missing": [
+        "Household lifestyle"
+      ],
+      "conflicts": [],
+      "card": 80,
+      "weights": [
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "location",
+          20,
+          20
+        ],
+        [
+          "eligibility",
+          20,
+          20
+        ],
+        [
+          "household",
+          20,
+          0
+        ],
+        [
+          "preferences",
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "No comparisons",
+      "expectation": "incomplete",
+      "score": 80,
+      "missing": [
+        "Household lifestyle"
+      ],
+      "conflicts": [],
+      "card": 80,
+      "weights": [
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "location",
+          20,
+          20
+        ],
+        [
+          "eligibility",
+          20,
+          20
+        ],
+        [
+          "household",
+          20,
+          0
+        ],
+        [
+          "preferences",
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "Different cities",
+      "expectation": "avoid",
+      "score": 48,
+      "missing": [],
+      "conflicts": [
+        "Different cities"
+      ],
+      "card": 48,
+      "weights": [
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "location",
+          20,
+          0
+        ],
+        [
+          "eligibility",
+          20,
+          20
+        ],
+        [
+          "household",
+          20,
+          20
+        ],
+        [
+          "preferences",
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "Different localities",
+      "expectation": "review",
+      "score": 94,
+      "missing": [],
+      "conflicts": [],
+      "card": 94,
+      "weights": [
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "location",
+          20,
+          14
+        ],
+        [
+          "eligibility",
+          20,
+          20
+        ],
+        [
+          "household",
+          20,
+          20
+        ],
+        [
+          "preferences",
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "Conflicting preferences",
+      "expectation": "review",
+      "score": 85,
+      "missing": [],
+      "conflicts": [],
+      "card": 85,
+      "weights": [
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "location",
+          20,
+          20
+        ],
+        [
+          "eligibility",
+          20,
+          20
+        ],
+        [
+          "household",
+          20,
+          20
+        ],
+        [
+          "preferences",
+          15,
+          0
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "Five lifestyle disagreements",
+      "expectation": "review",
+      "score": 80,
+      "missing": [],
+      "conflicts": [],
+      "card": 80,
+      "weights": [
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "location",
+          20,
+          20
+        ],
+        [
+          "eligibility",
+          20,
+          20
+        ],
+        [
+          "household",
+          20,
+          0
+        ],
+        [
+          "preferences",
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "Budget 6000",
+      "expectation": "avoid",
+      "score": 75,
+      "missing": [],
+      "conflicts": [],
+      "card": 75,
+      "weights": [
+        [
+          "budget",
+          25,
+          0
+        ],
+        [
+          "location",
+          20,
+          20
+        ],
+        [
+          "eligibility",
+          20,
+          20
+        ],
+        [
+          "household",
+          20,
+          20
+        ],
+        [
+          "preferences",
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "Budget 8999",
+      "expectation": "avoid",
+      "score": 75,
+      "missing": [],
+      "conflicts": [],
+      "card": 75,
+      "weights": [
+        [
+          "budget",
+          25,
+          0
+        ],
+        [
+          "location",
+          20,
+          20
+        ],
+        [
+          "eligibility",
+          20,
+          20
+        ],
+        [
+          "household",
+          20,
+          20
+        ],
+        [
+          "preferences",
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "Budget 9000",
+      "expectation": "avoid",
+      "score": 87,
+      "missing": [],
+      "conflicts": [],
+      "card": 87,
+      "weights": [
+        [
+          "budget",
+          25,
+          12
+        ],
+        [
+          "location",
+          20,
+          20
+        ],
+        [
+          "eligibility",
+          20,
+          20
+        ],
+        [
+          "household",
+          20,
+          20
+        ],
+        [
+          "preferences",
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "Budget 10199",
+      "expectation": "avoid",
+      "score": 87,
+      "missing": [],
+      "conflicts": [],
+      "card": 87,
+      "weights": [
+        [
+          "budget",
+          25,
+          12
+        ],
+        [
+          "location",
+          20,
+          20
+        ],
+        [
+          "eligibility",
+          20,
+          20
+        ],
+        [
+          "household",
+          20,
+          20
+        ],
+        [
+          "preferences",
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "Budget 10200",
+      "expectation": "avoid",
+      "score": 95,
+      "missing": [],
+      "conflicts": [],
+      "card": 95,
+      "weights": [
+        [
+          "budget",
+          25,
+          20
+        ],
+        [
+          "location",
+          20,
+          20
+        ],
+        [
+          "eligibility",
+          20,
+          20
+        ],
+        [
+          "household",
+          20,
+          20
+        ],
+        [
+          "preferences",
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "Budget 11999",
+      "expectation": "avoid",
+      "score": 95,
+      "missing": [],
+      "conflicts": [],
+      "card": 95,
+      "weights": [
+        [
+          "budget",
+          25,
+          20
+        ],
+        [
+          "location",
+          20,
+          20
+        ],
+        [
+          "eligibility",
+          20,
+          20
+        ],
+        [
+          "household",
+          20,
+          20
+        ],
+        [
+          "preferences",
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "Budget 12001",
+      "expectation": "review",
+      "score": 100,
+      "missing": [],
+      "conflicts": [],
+      "card": 100,
+      "weights": [
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "location",
+          20,
+          20
+        ],
+        [
+          "eligibility",
+          20,
+          20
+        ],
+        [
+          "household",
+          20,
+          20
+        ],
+        [
+          "preferences",
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "Listing restriction conflict",
+      "expectation": "avoid",
+      "score": 40,
+      "missing": [],
+      "conflicts": [
+        "Listing gender requirement differs"
+      ],
+      "card": 40,
+      "weights": [
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "location",
+          20,
+          20
+        ],
+        [
+          "eligibility",
+          20,
+          0
+        ],
+        [
+          "household",
+          20,
+          20
+        ],
+        [
+          "preferences",
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "Explicit smoke-free conflict",
+      "expectation": "avoid",
+      "score": 96,
+      "missing": [],
+      "conflicts": [
+        "Smoking conflicts with house rules"
+      ],
+      "card": 96,
+      "weights": [
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "location",
+          20,
+          20
+        ],
+        [
+          "eligibility",
+          20,
+          20
+        ],
+        [
+          "household",
+          20,
+          16
+        ],
+        [
+          "preferences",
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "Nonresident without lifestyle",
+      "expectation": "include",
+      "score": 100,
+      "missing": [
+        "Household lifestyle"
+      ],
+      "conflicts": [],
+      "card": 100,
+      "weights": [
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "location",
+          20,
+          20
+        ],
+        [
+          "eligibility",
+          20,
+          20
+        ],
+        [
+          "household",
+          20,
+          0
+        ],
+        [
+          "preferences",
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "Nonresident with one satisfied rule",
+      "expectation": "review",
+      "score": 80,
+      "missing": [
+        "Household lifestyle"
+      ],
+      "conflicts": [],
+      "card": 80,
+      "weights": [
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "location",
+          20,
+          20
+        ],
+        [
+          "eligibility",
+          20,
+          20
+        ],
+        [
+          "household",
+          20,
+          0
+        ],
+        [
+          "preferences",
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "Unknown pet ownership, no pets rule",
+      "expectation": "incomplete",
+      "score": 100,
+      "missing": [],
+      "conflicts": [],
+      "card": 100,
+      "weights": [
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "location",
+          20,
+          20
+        ],
+        [
+          "eligibility",
+          20,
+          20
+        ],
+        [
+          "household",
+          20,
+          20
+        ],
+        [
+          "preferences",
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "kind": "room",
+      "name": "Missing host preferences",
+      "expectation": "incomplete",
+      "score": null,
+      "missing": [
+        "Declared eligibility",
+        "Household lifestyle",
+        "Room preferences",
+        "Occupancy preferences"
+      ],
+      "conflicts": [],
+      "card": 45,
+      "weights": [
+        [
+          "budget",
+          25,
+          25
+        ],
+        [
+          "location",
+          20,
+          20
+        ],
+        [
+          "eligibility",
+          20,
+          0
+        ],
+        [
+          "household",
+          20,
+          0
+        ],
+        [
+          "preferences",
+          15,
+          0
+        ]
+      ]
+    }
+  ]
+}

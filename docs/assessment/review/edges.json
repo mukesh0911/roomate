@@ -1,0 +1,86 @@
+{
+  "timings": [],
+  "errors": [],
+  "samples": [
+    {
+      "name": "discussion-1440",
+      "route": "/messages?chat=e___f",
+      "heading": "Inbox",
+      "controls": 25,
+      "smallTargets": 3,
+      "overflow": 0
+    },
+    {
+      "name": "visit-1440",
+      "route": "/messages?chat=e___f",
+      "heading": "Inbox",
+      "controls": 33,
+      "smallTargets": 3,
+      "overflow": 0
+    },
+    {
+      "name": "agreement-1440",
+      "route": "/messages?chat=e___f",
+      "heading": "Inbox",
+      "controls": 38,
+      "smallTargets": 3,
+      "overflow": 0
+    },
+    {
+      "name": "admin-settings-1440",
+      "route": "/admin",
+      "heading": "Settings",
+      "controls": 16,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "admin-settings-390",
+      "route": "/admin",
+      "heading": "Settings",
+      "controls": 7,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "inspect-1440",
+      "route": "/admin",
+      "heading": "Users",
+      "controls": 21,
+      "smallTargets": 2,
+      "overflow": 0
+    },
+    {
+      "name": "suspend-confirm-1440",
+      "route": "/admin",
+      "heading": "Users",
+      "controls": 23,
+      "smallTargets": 2,
+      "overflow": 0
+    },
+    {
+      "name": "restricted-390",
+      "route": "/profile",
+      "heading": "Account",
+      "controls": 21,
+      "smallTargets": 5,
+      "overflow": 0
+    },
+    {
+      "name": "reinstated-1440",
+      "route": "/admin",
+      "heading": "Users",
+      "controls": 21,
+      "smallTargets": 2,
+      "overflow": 0
+    },
+    {
+      "name": "signed-out-1440",
+      "route": "/explore",
+      "heading": "Sign in to continue",
+      "controls": 32,
+      "smallTargets": 1,
+      "overflow": 0
+    }
+  ]
+}

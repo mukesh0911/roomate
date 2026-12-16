@@ -1,6 +1,6 @@
 # NestMate assessment • 16 December 2026
 
-**Architecture review is open.** Application baseline `3cf6d82`. Tests and inventory only. The source under app, protected deployment configuration and live data are unchanged.
+**[Open the consolidated Phase 17 review](review/README.md).** The pages below preserve the initial checkpoint. Application baseline `3cf6d82`. Tests and inventory only. The source under app, protected deployment configuration and live data are unchanged.
 
 ## Start here
 
@@ -71,10 +71,10 @@ $env:RUN_SECURITY_ATTACK_TESTS='1'
 firebase.cmd emulators:exec --config firebase.e2e.json --only firestore,storage --project demo-nestmate "node node_modules/vitest/vitest.mjs run productionReadiness.security.test.ts security.attacks.test.ts --maxWorkers=1"
 ```
 
-## What remains before sign-off
+## Open items at the initial checkpoint
 
 - Validate the 43 unmapped historical feature rows, conditional controls, administrative screens and legacy behavior. Finish the end-to-end requirement links, detailed screen specifications and visual wireframes.
-- Resolve historical consent provenance, Team Up intent while hidden, inactive-listing communication, score prerequisites and monthly allowance reconciliation. Confirm these decisions before changing the underlying model.
+- These original policy questions have since been resolved. See the current issue register for the approved decisions.
 - Complete the approved corrections in dependency order. Add target assertions alongside characterization evidence and repeat dependent workflows after each change.
 - Measure performance and mobile interactions, complete hosted provider, storage and trigger validation, UAT and release planning. Local workflows use an HTTP callable host and local job dispatcher.
 - Development checks passed. Emulator business acceptance remains open. Hosted staging is blocked by the project lock. Beta and production are unqualified. The local evidence checker does not authorize release.
