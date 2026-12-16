@@ -1,0 +1,239 @@
+requested	resolved	width	overflowPx	visibleControls	disabled	dialogs	firstHeading
+/	/	320	0	69	2	0	Find your people. Find your place.
+/	/	360	0	69	2	0	Find your people. Find your place.
+/	/	390	0	69	2	0	Find your people. Find your place.
+/	/	430	0	69	2	0	Find your people. Find your place.
+/	/	768	0	69	2	0	Find your people. Find your place.
+/	/	1024	0	69	2	0	Find your people. Find your place.
+/	/	1440	0	74	2	0	Find your people. Find your place.
+/login	/explore?tab=rooms	320	0	69	2	0	Find your people. Find your place.
+/login	/explore?tab=rooms	360	0	69	2	0	Find your people. Find your place.
+/login	/explore?tab=rooms	390	0	69	2	0	Find your people. Find your place.
+/login	/explore?tab=rooms	430	0	69	2	0	Find your people. Find your place.
+/login	/explore?tab=rooms	768	0	69	2	0	Find your people. Find your place.
+/login	/explore?tab=rooms	1024	0	69	2	0	Find your people. Find your place.
+/login	/explore?tab=rooms	1440	0	25	0	0	Explore rooms and roommates
+/explore	/explore	320	0	27	0	0	Explore rooms and roommates
+/explore	/explore	360	0	27	0	0	Explore rooms and roommates
+/explore	/explore	390	0	27	0	0	Explore rooms and roommates
+/explore	/explore	430	0	27	0	0	Explore rooms and roommates
+/explore	/explore	768	0	27	0	0	Explore rooms and roommates
+/explore	/explore	1024	0	30	0	0	Explore rooms and roommates
+/explore	/explore	1440	0	30	0	0	Explore rooms and roommates
+/explore?tab=rooms	/explore?tab=rooms	320	0	27	0	0	Explore rooms and roommates
+/explore?tab=rooms	/explore?tab=rooms	360	0	27	0	0	Explore rooms and roommates
+/explore?tab=rooms	/explore?tab=rooms	390	0	27	0	0	Explore rooms and roommates
+/explore?tab=rooms	/explore?tab=rooms	430	0	27	0	0	Explore rooms and roommates
+/explore?tab=rooms	/explore?tab=rooms	768	0	27	0	0	Explore rooms and roommates
+/explore?tab=rooms	/explore?tab=rooms	1024	0	30	0	0	Explore rooms and roommates
+/explore?tab=rooms	/explore?tab=rooms	1440	0	30	0	0	Explore rooms and roommates
+/explore?tab=roommates	/explore?tab=roommates	320	0	24	0	0	Explore rooms and roommates
+/explore?tab=roommates	/explore?tab=roommates	360	0	24	0	0	Explore rooms and roommates
+/explore?tab=roommates	/explore?tab=roommates	390	0	24	0	0	Explore rooms and roommates
+/explore?tab=roommates	/explore?tab=roommates	430	0	24	0	0	Explore rooms and roommates
+/explore?tab=roommates	/explore?tab=roommates	768	0	29	0	0	Explore rooms and roommates
+/explore?tab=roommates	/explore?tab=roommates	1024	0	32	0	0	Explore rooms and roommates
+/explore?tab=roommates	/explore?tab=roommates	1440	0	32	0	0	Explore rooms and roommates
+/explore?tab=pg	/explore?tab=pg	320	0	23	0	0	Explore rooms and roommates
+/explore?tab=pg	/explore?tab=pg	360	0	23	0	0	Explore rooms and roommates
+/explore?tab=pg	/explore?tab=pg	390	0	23	0	0	Explore rooms and roommates
+/explore?tab=pg	/explore?tab=pg	430	0	23	0	0	Explore rooms and roommates
+/explore?tab=pg	/explore?tab=pg	768	0	23	0	0	Explore rooms and roommates
+/explore?tab=pg	/explore?tab=pg	1024	0	26	0	0	Explore rooms and roommates
+/explore?tab=pg	/explore?tab=pg	1440	0	26	0	0	Explore rooms and roommates
+/explore?room=f-browser-place	/explore?room=f-browser-place	320	0	11	0	0	Room details
+/explore?room=f-browser-place	/explore?room=f-browser-place	360	0	11	0	0	Room details
+/explore?room=f-browser-place	/explore?room=f-browser-place	390	0	11	0	0	Room details
+/explore?room=f-browser-place	/explore?room=f-browser-place	430	0	11	0	0	Room details
+/explore?room=f-browser-place	/explore?room=f-browser-place	768	0	11	0	0	Room details
+/explore?room=f-browser-place	/explore?room=f-browser-place	1024	0	17	0	0	Room details
+/explore?room=f-browser-place	/explore?room=f-browser-place	1440	0	17	0	0	Room details
+/explore?person=f	/explore?person=f	320	0	6	0	0	Roommate profile
+/explore?person=f	/explore?person=f	360	0	6	0	0	Roommate profile
+/explore?person=f	/explore?person=f	390	0	6	0	0	Roommate profile
+/explore?person=f	/explore?person=f	430	0	6	0	0	Roommate profile
+/explore?person=f	/explore?person=f	768	0	6	0	0	Roommate profile
+/explore?person=f	/explore?person=f	1024	0	12	0	0	Roommate profile
+/explore?person=f	/explore?person=f	1440	0	12	0	0	Roommate profile
+/saved	/saved	320	0	10	0	0	Saved places
+/saved	/saved	360	0	10	0	0	Saved places
+/saved	/saved	390	0	10	0	0	Saved places
+/saved	/saved	430	0	10	0	0	Saved places
+/saved	/saved	768	0	10	0	0	Saved places
+/saved	/saved	1024	0	10	0	0	Saved places
+/saved	/saved	1440	0	10	0	0	Saved places
+/saved?sub=1	/saved?sub=1	320	0	10	0	0	Saved places
+/saved?sub=1	/saved?sub=1	360	0	10	0	0	Saved places
+/saved?sub=1	/saved?sub=1	390	0	10	0	0	Saved places
+/saved?sub=1	/saved?sub=1	430	0	10	0	0	Saved places
+/saved?sub=1	/saved?sub=1	768	0	10	0	0	Saved places
+/saved?sub=1	/saved?sub=1	1024	0	10	0	0	Saved places
+/saved?sub=1	/saved?sub=1	1440	0	10	0	0	Saved places
+/messages	/messages	320	0	2	0	0	Inbox
+/messages	/messages	360	0	2	0	0	Inbox
+/messages	/messages	390	0	2	0	0	Inbox
+/messages	/messages	430	0	2	0	0	Inbox
+/messages	/messages	768	0	2	0	0	Inbox
+/messages	/messages	1024	0	2	0	0	Inbox
+/messages	/messages	1440	0	2	0	0	Inbox
+/messages?box=requests	/messages?box=requests	320	0	2	0	0	Inbox
+/messages?box=requests	/messages?box=requests	360	0	2	0	0	Inbox
+/messages?box=requests	/messages?box=requests	390	0	2	0	0	Inbox
+/messages?box=requests	/messages?box=requests	430	0	2	0	0	Inbox
+/messages?box=requests	/messages?box=requests	768	0	2	0	0	Inbox
+/messages?box=requests	/messages?box=requests	1024	0	2	0	0	Inbox
+/messages?box=requests	/messages?box=requests	1440	0	2	0	0	Inbox
+/messages?box=closed	/messages?box=closed	320	0	2	0	0	Inbox
+/messages?box=closed	/messages?box=closed	360	0	2	0	0	Inbox
+/messages?box=closed	/messages?box=closed	390	0	2	0	0	Inbox
+/messages?box=closed	/messages?box=closed	430	0	2	0	0	Inbox
+/messages?box=closed	/messages?box=closed	768	0	2	0	0	Inbox
+/messages?box=closed	/messages?box=closed	1024	0	2	0	0	Inbox
+/messages?box=closed	/messages?box=closed	1440	0	2	0	0	Inbox
+/connections	/messages?box=requests	320	0	2	0	0	Inbox
+/connections	/messages?box=requests	360	0	2	0	0	Inbox
+/connections	/messages?box=requests	390	0	2	0	0	Inbox
+/connections	/messages?box=requests	430	0	2	0	0	Inbox
+/connections	/messages?box=requests	768	0	2	0	0	Inbox
+/connections	/messages?box=requests	1024	0	2	0	0	Inbox
+/connections	/messages?box=requests	1440	0	2	0	0	Inbox
+/notifications	/notifications	320	0	14	0	0	Notifications
+/notifications	/notifications	360	0	14	0	0	Notifications
+/notifications	/notifications	390	0	14	0	0	Notifications
+/notifications	/notifications	430	0	14	0	0	Notifications
+/notifications	/notifications	768	0	14	0	0	Notifications
+/notifications	/notifications	1024	0	14	0	0	Notifications
+/notifications	/notifications	1440	0	14	0	0	Notifications
+/listings	/listings	320	0	10	0	0	My listings
+/listings	/listings	360	0	10	0	0	My listings
+/listings	/listings	390	0	10	0	0	My listings
+/listings	/listings	430	0	10	0	0	My listings
+/listings	/listings	768	0	10	0	0	My listings
+/listings	/listings	1024	0	10	0	0	My listings
+/listings	/listings	1440	0	10	0	0	My listings
+/profile	/profile	320	0	20	0	0	Account
+/profile	/profile	360	0	20	0	0	Account
+/profile	/profile	390	0	20	0	0	Account
+/profile	/profile	430	0	20	0	0	Account
+/profile	/profile	768	0	20	0	0	Account
+/profile	/profile	1024	0	21	0	0	Account
+/profile	/profile	1440	0	21	0	0	Account
+/profile?section=edit	/profile?section=edit	320	0	44	0	0	Account
+/profile?section=edit	/profile?section=edit	360	0	44	0	0	Account
+/profile?section=edit	/profile?section=edit	390	0	44	0	0	Account
+/profile?section=edit	/profile?section=edit	430	0	44	0	0	Account
+/profile?section=edit	/profile?section=edit	768	0	44	0	0	Account
+/profile?section=edit	/profile?section=edit	1024	0	45	0	0	Account
+/profile?section=edit	/profile?section=edit	1440	0	45	0	0	Account
+/profile?section=prefs	/profile?section=prefs	320	0	70	0	0	Account
+/profile?section=prefs	/profile?section=prefs	360	0	70	0	0	Account
+/profile?section=prefs	/profile?section=prefs	390	0	70	0	0	Account
+/profile?section=prefs	/profile?section=prefs	430	0	70	0	0	Account
+/profile?section=prefs	/profile?section=prefs	768	0	70	0	0	Account
+/profile?section=prefs	/profile?section=prefs	1024	0	71	0	0	Account
+/profile?section=prefs	/profile?section=prefs	1440	0	71	0	0	Account
+/profile?section=verify	/profile?section=verify	320	0	18	0	0	Account
+/profile?section=verify	/profile?section=verify	360	0	18	0	0	Account
+/profile?section=verify	/profile?section=verify	390	0	18	0	0	Account
+/profile?section=verify	/profile?section=verify	430	0	18	0	0	Account
+/profile?section=verify	/profile?section=verify	768	0	18	0	0	Account
+/profile?section=verify	/profile?section=verify	1024	0	19	0	0	Account
+/profile?section=verify	/profile?section=verify	1440	0	19	0	0	Account
+/profile?section=settings	/profile?section=settings	320	0	23	0	0	Account
+/profile?section=settings	/profile?section=settings	360	0	23	0	0	Account
+/profile?section=settings	/profile?section=settings	390	0	23	0	0	Account
+/profile?section=settings	/profile?section=settings	430	0	23	0	0	Account
+/profile?section=settings	/profile?section=settings	768	0	23	0	0	Account
+/profile?section=settings	/profile?section=settings	1024	0	24	0	0	Account
+/profile?section=settings	/profile?section=settings	1440	0	24	0	0	Account
+/profile?section=settings&settingsTab=1	/profile?section=settings&settingsTab=1	320	0	18	0	0	Account
+/profile?section=settings&settingsTab=1	/profile?section=settings&settingsTab=1	360	0	18	0	0	Account
+/profile?section=settings&settingsTab=1	/profile?section=settings&settingsTab=1	390	0	18	0	0	Account
+/profile?section=settings&settingsTab=1	/profile?section=settings&settingsTab=1	430	0	18	0	0	Account
+/profile?section=settings&settingsTab=1	/profile?section=settings&settingsTab=1	768	0	18	0	0	Account
+/profile?section=settings&settingsTab=1	/profile?section=settings&settingsTab=1	1024	0	19	0	0	Account
+/profile?section=settings&settingsTab=1	/profile?section=settings&settingsTab=1	1440	0	19	0	0	Account
+/profile?section=settings&settingsTab=2	/profile?section=settings&settingsTab=2	320	0	24	0	0	Account
+/profile?section=settings&settingsTab=2	/profile?section=settings&settingsTab=2	360	0	24	0	0	Account
+/profile?section=settings&settingsTab=2	/profile?section=settings&settingsTab=2	390	0	24	0	0	Account
+/profile?section=settings&settingsTab=2	/profile?section=settings&settingsTab=2	430	0	24	0	0	Account
+/profile?section=settings&settingsTab=2	/profile?section=settings&settingsTab=2	768	0	24	0	0	Account
+/profile?section=settings&settingsTab=2	/profile?section=settings&settingsTab=2	1024	0	25	0	0	Account
+/profile?section=settings&settingsTab=2	/profile?section=settings&settingsTab=2	1440	0	25	0	0	Account
+/account/delete	/account/delete	320	0	6	1	0	Delete your account
+/account/delete	/account/delete	360	0	6	1	0	Delete your account
+/account/delete	/account/delete	390	0	6	1	0	Delete your account
+/account/delete	/account/delete	430	0	6	1	0	Delete your account
+/account/delete	/account/delete	768	0	6	1	0	Delete your account
+/account/delete	/account/delete	1024	0	6	1	0	Delete your account
+/account/delete	/account/delete	1440	0	6	1	0	Delete your account
+/newsletter	/newsletter	320	0	5	0	0	NestMate newsletter
+/newsletter	/newsletter	360	0	5	0	0	NestMate newsletter
+/newsletter	/newsletter	390	0	5	0	0	NestMate newsletter
+/newsletter	/newsletter	430	0	5	0	0	NestMate newsletter
+/newsletter	/newsletter	768	0	5	0	0	NestMate newsletter
+/newsletter	/newsletter	1024	0	5	0	0	NestMate newsletter
+/newsletter	/newsletter	1440	0	5	0	0	NestMate newsletter
+/admin	/admin	320	0	3	0	0	Access Denied (403)
+/admin	/admin	360	0	3	0	0	Access Denied (403)
+/admin	/admin	390	0	3	0	0	Access Denied (403)
+/admin	/admin	430	0	3	0	0	Access Denied (403)
+/admin	/admin	768	0	3	0	0	Access Denied (403)
+/admin	/admin	1024	0	3	0	0	Access Denied (403)
+/admin	/admin	1440	0	3	0	0	Access Denied (403)
+/help	/help	320	0	15	0	0	Help, safety & platform guide
+/help	/help	360	0	15	0	0	Help, safety & platform guide
+/help	/help	390	0	15	0	0	Help, safety & platform guide
+/help	/help	430	0	15	0	0	Help, safety & platform guide
+/help	/help	768	0	15	0	0	Help, safety & platform guide
+/help	/help	1024	0	15	0	0	Help, safety & platform guide
+/help	/help	1440	0	15	0	0	Help, safety & platform guide
+/about	/about	320	0	15	0	0	Help, safety & platform guide
+/about	/about	360	0	15	0	0	Help, safety & platform guide
+/about	/about	390	0	15	0	0	Help, safety & platform guide
+/about	/about	430	0	15	0	0	Help, safety & platform guide
+/about	/about	768	0	15	0	0	Help, safety & platform guide
+/about	/about	1024	0	15	0	0	Help, safety & platform guide
+/about	/about	1440	0	15	0	0	Help, safety & platform guide
+/safety	/safety	320	0	15	0	0	Help, safety & platform guide
+/safety	/safety	360	0	15	0	0	Help, safety & platform guide
+/safety	/safety	390	0	15	0	0	Help, safety & platform guide
+/safety	/safety	430	0	15	0	0	Help, safety & platform guide
+/safety	/safety	768	0	15	0	0	Help, safety & platform guide
+/safety	/safety	1024	0	15	0	0	Help, safety & platform guide
+/safety	/safety	1440	0	15	0	0	Help, safety & platform guide
+/trust	/trust	320	0	15	0	0	Help, safety & platform guide
+/trust	/trust	360	0	15	0	0	Help, safety & platform guide
+/trust	/trust	390	0	15	0	0	Help, safety & platform guide
+/trust	/trust	430	0	15	0	0	Help, safety & platform guide
+/trust	/trust	768	0	15	0	0	Help, safety & platform guide
+/trust	/trust	1024	0	15	0	0	Help, safety & platform guide
+/trust	/trust	1440	0	15	0	0	Help, safety & platform guide
+/how-it-works	/how-it-works	320	0	15	0	0	Help, safety & platform guide
+/how-it-works	/how-it-works	360	0	15	0	0	Help, safety & platform guide
+/how-it-works	/how-it-works	390	0	15	0	0	Help, safety & platform guide
+/how-it-works	/how-it-works	430	0	15	0	0	Help, safety & platform guide
+/how-it-works	/how-it-works	768	0	15	0	0	Help, safety & platform guide
+/how-it-works	/how-it-works	1024	0	15	0	0	Help, safety & platform guide
+/how-it-works	/how-it-works	1440	0	15	0	0	Help, safety & platform guide
+/privacy	/privacy	320	0	15	0	0	Help, safety & platform guide
+/privacy	/privacy	360	0	15	0	0	Help, safety & platform guide
+/privacy	/privacy	390	0	15	0	0	Help, safety & platform guide
+/privacy	/privacy	430	0	15	0	0	Help, safety & platform guide
+/privacy	/privacy	768	0	15	0	0	Help, safety & platform guide
+/privacy	/privacy	1024	0	15	0	0	Help, safety & platform guide
+/privacy	/privacy	1440	0	15	0	0	Help, safety & platform guide
+/terms	/terms	320	0	15	0	0	Help, safety & platform guide
+/terms	/terms	360	0	15	0	0	Help, safety & platform guide
+/terms	/terms	390	0	15	0	0	Help, safety & platform guide
+/terms	/terms	430	0	15	0	0	Help, safety & platform guide
+/terms	/terms	768	0	15	0	0	Help, safety & platform guide
+/terms	/terms	1024	0	15	0	0	Help, safety & platform guide
+/terms	/terms	1440	0	15	0	0	Help, safety & platform guide
+/unmatched-audit-path	/unmatched-audit-path	320	0	5	0	0	This door isn't on our map
+/unmatched-audit-path	/unmatched-audit-path	360	0	5	0	0	This door isn't on our map
+/unmatched-audit-path	/unmatched-audit-path	390	0	5	0	0	This door isn't on our map
+/unmatched-audit-path	/unmatched-audit-path	430	0	5	0	0	This door isn't on our map
+/unmatched-audit-path	/unmatched-audit-path	768	0	5	0	0	This door isn't on our map
+/unmatched-audit-path	/unmatched-audit-path	1024	0	5	0	0	This door isn't on our map
+/unmatched-audit-path	/unmatched-audit-path	1440	0	5	0	0	This door isn't on our map

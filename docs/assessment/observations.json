@@ -1,0 +1,40 @@
+{
+  "optedOut": {
+    "people": 1,
+    "detail": true
+  },
+  "optedIn": {
+    "people": 1,
+    "detail": true
+  },
+  "sameContextReused": true,
+  "otherListingWhilePending": {
+    "status": "pending",
+    "sameId": true
+  },
+  "otherListingAfterAcceptance": {
+    "status": "accepted",
+    "sameId": true
+  },
+  "requests": [
+    "A"
+  ],
+  "used": 1,
+  "roomWithoutBudget": {
+    "score": 53,
+    "coverage": 48,
+    "missingFactors": [
+      "Budget",
+      "Household lifestyle",
+      "Occupancy preferences"
+    ]
+  },
+  "teamWithoutLifestyle": {
+    "score": 58,
+    "coverage": 60,
+    "missingFactors": [
+      "Lifestyle",
+      "Occupancy"
+    ]
+  }
+}
