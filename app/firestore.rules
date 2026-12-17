@@ -214,10 +214,10 @@ service cloud.firestore {
     }
 
     function governedProfileUnchanged() {
-      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['preferencesV2','housingPreferences','housingIntent','personalLifestyle','desiredRoommatePreferences','budget','budgetMin','budgetMax','moveInDate','preferredRoomTypes','occupancyPreference','name','city','localities','bio','profession','gender','avatar','roommateDiscoveryEnabled']);
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['roommateDiscoveryConsentVersion','preferencesV2','housingPreferences','housingIntent','personalLifestyle','desiredRoommatePreferences','budget','budgetMin','budgetMax','moveInDate','preferredRoomTypes','occupancyPreference','name','city','localities','bio','profession','gender','avatar','roommateDiscoveryEnabled']);
     }
     function initialPreferencesSafe() {
-      return !request.resource.data.keys().hasAny(['preferencesV2','housingPreferences','personalLifestyle','desiredRoommatePreferences'])
+      return !request.resource.data.keys().hasAny(['roommateDiscoveryConsentVersion','preferencesV2','housingPreferences','personalLifestyle','desiredRoommatePreferences'])
         && request.resource.data.get('budget',0) == 0;
     }
     match /users/{uid}/preferencePromptState/{context} {
@@ -307,6 +307,7 @@ service cloud.firestore {
     function discoverySourceActive(userId) {
       return exists(/databases/$(database)/documents/users/$(userId))
         && get(/databases/$(database)/documents/users/$(userId)).data.get('onboardingComplete', false) == true
+        && get(/databases/$(database)/documents/users/$(userId)).data.get('roommateDiscoveryConsentVersion', 0) == 1
         && get(/databases/$(database)/documents/users/$(userId)).data.get('roommateDiscoveryEnabled', false) == true
         && get(/databases/$(database)/documents/users/$(userId)).data.get('status', 'active') == 'active';
     }

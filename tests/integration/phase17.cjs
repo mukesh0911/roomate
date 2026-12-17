@@ -4,8 +4,8 @@ const path = require('node:path');
 const origin = 'http://127.0.0.1:4186';
 module.exports = async ({a,b,env,sdk})=>{
   if(process.env.GCLOUD_PROJECT!=='demo-nestmate-workflows'||process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:18180') throw Error('Dedicated emulator required');
-  const dir=path.resolve('docs/assessment/review');
-  const photos=path.resolve(require('node:os').tmpdir(),'nestmate-phase17');
+  const dir=path.resolve(process.env.NESTMATE_EVIDENCE_DIR || 'docs/assessment/review');
+  const photos=path.resolve(require('node:os').tmpdir(),process.env.NESTMATE_EVIDENCE_DIR?'nestmate-qualification':'nestmate-phase17');
   for(const p of [dir,photos])fs.mkdirSync(p,{recursive:true});
   const extra=process.argv.includes('--follow-up');
   const recovery=process.argv.includes('--recovery');
@@ -93,8 +93,8 @@ module.exports = async ({a,b,env,sdk})=>{
       await nav(b,'/connections');
       await begin(b.locator('[data-conn-chat="accepted"]').first());
       await b.locator('#cin').waitFor();await stats(b,'accept');
-      await nav(a,'/explore?tab=roommates');
-      await begin(a.locator('article [data-msg]').first());await a.locator('#cin').waitFor();await stats(a,'message');
+      await nav(a,'/explore?tab=rooms');
+      await begin(a.getByRole('button',{name:'Message the poster'}).first());await a.locator('#cin').waitFor();await stats(a,'message');
       await a.locator('#cin').fill('Can we visit this week?');await begin(a.locator('#csd'));
       await b.locator('.ms').getByText('Can we visit this week?',{exact:false}).first().waitFor();await stats(a,'send');
       await snap(b,'discussion');
@@ -167,9 +167,11 @@ module.exports = async ({a,b,env,sdk})=>{
       });
       await a.locator('[data-sv]:visible').first().click();
       await snap(a,'unconfirmed');
+      if(await a.getByText(/profile saved/i).count())throw Error('Premature save confirmation');
       await a.waitForTimeout(2600);await snap(a,'failed-save');
       observations.push({draftRetained:(await a.locator('#ed-bio').inputValue()).includes('Preserve this draft')});
       await a.unroute('**/updatePreferencesV2');
+      if(!observations.at(-1).draftRetained)throw Error('Failed profile save lost the draft');
     });
     await trial('listen',a,async()=>{
       await nav(a,'/explore?tab=rooms');
@@ -180,8 +182,7 @@ module.exports = async ({a,b,env,sdk})=>{
       await nav(b,'/connections');await b.locator('[data-conn-chat="accepted"]').first().click();
       await card.getByRole('button',{name:'Message the poster'}).waitFor({timeout:12000});
       await snap(a,'peer-updated');
-      await nav(a,'/explore?tab=roommates');
-      await a.locator('article').filter({hasText:'Browser Host'}).first().locator('[data-msg]').first().click();
+      await card.getByRole('button',{name:'Message the poster'}).click();
       await a.locator('#cin').fill('Delivery confirmation');
       await nav(b,'/messages');
       await time(a,'Delivery',a.locator('#csd'),()=>a.locator('.ms').getByText('Delivery confirmation',{exact:false}).first().waitFor(),()=>b.getByText(/Delivery confirmation/).first().waitFor());
@@ -243,6 +244,11 @@ module.exports = async ({a,b,env,sdk})=>{
       await snap(b,'paused');
       await nav(a,'/explore?tab=rooms');await snap(a,'after-pause');
       await b.locator('[data-la=menu]:visible').first().click();
+      await text(b,/approval required to resume/i);
+      if(await b.locator('[data-la=pz]:visible').count())throw Error('Unapproved resume offered');
+      await snap(b,'resume-blocked');
+      await env.withSecurityRulesDisabled(async ctx=>sdk.updateDoc(sdk.doc(ctx.firestore(),'listings','f-browser-place'),{ownerVerified:true}));
+      await nav(b,'/listings');await b.locator('[data-la=menu]:visible').first().click();
       await time(b,'Resume',b.locator('[data-la=pz]:visible').first(),()=>text(b,/listing resumed/i),()=>persisted('listings',(d,id)=>id==='f-browser-place'&&d.status==='active'));
       await b.locator('[data-la=menu]:visible').first().click();
       await b.locator('[data-la=edit]:visible').first().click();await snap(b,'edit-listing');
@@ -286,7 +292,11 @@ module.exports = async ({a,b,env,sdk})=>{
     await time(b,'Accept',b.locator('[data-conn-chat="accepted"]').first(),()=>text(b,/Connection.*accepted/i),()=>persisted('connections',d=>d.fromUserId==='e'&&d.status==='accepted'));
     await snap(b,'accepted');
     await nav(a,'/explore?tab=roommates');
-    const peer=a.locator('article').filter({hasText:'Browser Host'}).first();
+    await a.locator('article').filter({hasText:'Browser Host'}).first().locator('[data-conn]').waitFor();
+    await snap(a,'personal-consent');
+    await nav(a,'/explore?tab=rooms');
+    const peer=a.locator('article').filter({hasText:'Browser Fixture Room'}).first();
+    await peer.getByRole('button',{name:'Message the poster'}).waitFor();
     await time(a,'Message',peer.locator('[data-msg]').first(),()=>a.locator('.hn').filter({hasText:'Browser Host'}).waitFor(),()=>a.locator('#cin').waitFor());
     await a.locator('#cin').fill('Phase 17 handoff');
     await time(a,'Send',a.locator('#csd'),()=>a.locator('.ms').getByText('Phase 17 handoff',{exact:false}).first().waitFor(),()=>persisted('chatRooms',d=>d.lastMessage==='Phase 17 handoff'));

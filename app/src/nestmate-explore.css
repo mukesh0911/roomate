@@ -16855,3 +16855,23 @@ button.nm-teamup-row:active {
 .nm-explore-root[data-cat="3"] .nm-room-type-filter {
   display: none;
 }
+
+/* Keep the selected account section and the primary action reachable on small screens. */
+.nm-explore-root :is(button, a, [tabindex]):focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
+.nm-explore-root button[aria-busy=true] { cursor: progress; opacity: .8; }
+@media (max-width: 700px) {
+  .nm-explore-root .acc { position: relative; gap: 8px; overflow-x: auto; scroll-padding-inline: 16px; padding-block: 6px; }
+  .nm-explore-root .acc .chip { flex: 0 0 auto; white-space: nowrap; }
+  .nm-explore-root :is(.acc .chip, .msgb, .ghb, .ml-menu-item, .nm-match-hint-dismiss, .pr-popup-x, .ob-banner-btn) { min-height: 44px; }
+  .nm-explore-root :is(.nm-match-hint-dismiss, .pr-popup-x) { min-width: 44px; }
+  .nm-explore-root .acm { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+  .nm-explore-root .acm :is(input, textarea, select) { font-size: 16px; scroll-margin-block: 96px 160px; }
+  .nm-explore-root .card.rm .bd { min-width: 0; }
+  .nm-explore-root .card.rm :is(.fx, .ft, .tg) { display: flex; gap: 8px; flex-wrap: wrap; height: auto; }
+  .nm-explore-root .card.rm :is(.fx > div, .loc span, .tg > span, .t) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; height: auto; line-height: 1.4; }
+  .nm-explore-root .card.rm .ft { align-items: center; justify-content: space-between; padding-top: 12px; }
+  .nm-explore-root .card.rm .ft .msgb { flex: 1 0 110px; }
+  .nm-explore-root .nm-match-hint-banner { gap: 8px; align-items: flex-start; padding: 12px; }
+  .nm-explore-root .nm-match-hint-content { font-size: 14px; line-height: 1.5; }
+  .nm-explore-root .pr-actions { gap: 8px; flex-wrap: wrap; }
+}

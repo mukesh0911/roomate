@@ -1,4 +1,4 @@
-// Generated from src/lib/compatibilityV3.ts (5ff588060ba40d25592c4f306147e4ad2f7388d6c67dfaefd283e5b2556317f6).
+// Generated from src/lib/compatibilityV3.ts (f33d070030dfe6551abf1cc308ca3adb1da07fad66e1bbfd4540e545a396a2ce).
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -24,7 +24,7 @@ __export(stdin_exports, {
   teamUpFit: () => teamUpFit
 });
 module.exports = __toCommonJS(stdin_exports);
-const FIT_VERSION = "canonical-v3.2-evidence";
+const FIT_VERSION = "canonical-v3.3-requirements";
 const norm = (v) => typeof v === "string" ? v.trim().toLowerCase() : "";
 const positive = (v) => Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0;
 const v2 = (p) => p.preferencesV2?.schemaVersion === 2;
@@ -74,17 +74,19 @@ function revision(p) {
   ]);
 }
 function finish(kind, factors, conflicts, inputs, nonResidentWeightPool = 0) {
+  const missingFactors = factors.flatMap((f) => f.missingEvidence || (!f.known ? [f.label] : []));
   const known = factors.filter((f) => f.known);
   let score = nonResidentWeightPool > 0 && known.length >= 3 ? Math.round(known.reduce((n, f) => n + f.points, 0) / nonResidentWeightPool * 100) : Math.round(known.reduce((n, f) => n + f.points, 0));
   if (conflicts.includes("Different cities")) score = Math.min(60, Math.round(score * 0.6));
   if (conflicts.includes("Listing gender requirement differs")) score = Math.min(40, score);
   return {
     kind,
-    score: known.length >= 3 ? Math.max(0, Math.min(100, score)) : null,
+    meetsRequirements: !missingFactors.length && !conflicts.length,
+    score: !missingFactors.length ? Math.max(0, Math.min(100, score)) : null,
     factors,
     conflicts,
     coverage: known.reduce((n, f) => n + (f.evidenceWeight ?? f.weight), 0),
-    missingFactors: factors.flatMap((f) => f.missingEvidence || (!f.known ? [f.label] : [])),
+    missingFactors,
     engineVersion: FIT_VERSION,
     sourceRevision: inputs.map(revision).join(":"),
     reasons: known.filter((f) => f.points > 0).map((f) => f.explanation),
@@ -103,9 +105,14 @@ function roomFit(seeker = {}, listing = {}) {
   const habits = confirmedHabits(seeker);
   const rules = Array.isArray(listing.houseRules) ? listing.houseRules.map(norm) : [];
   const comparisons = [];
+  const missingRules = [];
   const comparedKeys = /* @__PURE__ */ new Set();
   const compare = (key, requiredRule, ans, expected, conflict) => {
-    if (!requiredRule || !ans) return;
+    if (!requiredRule) return;
+    if (!ans) {
+      missingRules.push(key);
+      return;
+    }
     comparedKeys.add(key);
     comparisons.push(ans === expected);
     if (ans !== expected) conflicts.push(conflict);
@@ -114,7 +121,7 @@ function roomFit(seeker = {}, listing = {}) {
   compare("smoking", rules.some((r) => ["non-smoker", "no smoking", "smoke-free"].includes(r)), habits.smoking, "never", "Smoking conflicts with house rules");
   const ownership = v2(seeker) ? answer(seeker, "personal.petsOwnership") : seeker.personalLifestyle?.version === 1 ? seeker.personalLifestyle.answers?.petsOwnership : void 0;
   const hasExplicitOwnership = ["none", "has_pets"].includes(ownership);
-  compare("pets", rules.includes("no pets"), hasExplicitOwnership ? ownership : void 0, "none", "Pets conflict with house rules");
+  compare("pets", rules.includes("no pets") || ["no_pets", "none"].includes(norm(listing.householdLifestyle?.pets)), hasExplicitOwnership ? ownership : void 0, "none", "Pets conflict with house rules");
   const household = listing.householdLifestyle?.answers || {};
   for (const key of ["diet", "smoking", "sleep", "cleanliness", "guests"]) {
     if (!comparedKeys.has(key) && habits[key] && norm(household[key])) {
@@ -136,7 +143,10 @@ function roomFit(seeker = {}, listing = {}) {
   const typeKnown = !!roomType && (preferred.length > 0 || anyType), occupancyKnown = (!!occupancy(seeker) || anyOccupancy) && !!occupancy(listing);
   const budgetKnown = !!b && !!rent;
   const eligibilityKnown = !!required && !!mine || ["any", "co-ed", "coed"].includes(gender);
-  const isNonResidentNoRules = listing.isLiveInRoom === false && comparisons.length === 0;
+  if (budgetKnown && rent > b) conflicts.push("Rent exceeds budget");
+  if (typeKnown && !anyType && !preferred.includes(roomType)) conflicts.push("Different room type");
+  if (occupancyKnown && !anyOccupancy && occupancy(seeker) !== occupancy(listing)) conflicts.push("Different occupancy");
+  const nonResident = listing.isLiveInRoom === false;
   const factors = [
     { key: "budget", label: "Budget", weight: 25, known: budgetKnown, points: budgetKnown ? b >= rent ? 25 : b >= rent * 0.85 ? 20 : b >= rent * 0.75 ? 12 : 0 : 0, explanation: !budgetKnown ? "Budget not fully specified" : b >= rent ? "Rent fits your budget" : "Rent exceeds your budget" },
     { key: "location", label: "Location", weight: 20, known: locationKnown, points: sameCity ? areas(seeker).includes(norm(listing.locality)) ? 20 : 14 : 0, explanation: !locationKnown ? "Location not fully specified" : sameCity ? "Same target city" : "Different target cities" },
@@ -144,7 +154,8 @@ function roomFit(seeker = {}, listing = {}) {
     { key: "household", label: "Household lifestyle", weight: 20, known: comparisons.length >= 5, points: comparisons.length >= 5 ? 20 * comparisons.filter(Boolean).length / comparisons.length : 0, explanation: "Confirmed habits compared with this household" },
     { key: "preferences", label: "Room and occupancy", weight: 15, known: typeKnown || occupancyKnown, evidenceWeight: (typeKnown ? 8 : 0) + (occupancyKnown ? 7 : 0), missingEvidence: [...!typeKnown ? ["Room preferences"] : [], ...!occupancyKnown ? ["Occupancy preferences"] : []], points: (typeKnown && (anyType || preferred.includes(roomType)) ? 8 : 0) + (occupancyKnown && (anyOccupancy || occupancy(seeker) === occupancy(listing)) ? 7 : 0), explanation: "Room and occupancy preferences compared" }
   ];
-  return finish("room", factors, conflicts, [seeker, listing], isNonResidentNoRules ? 80 : 0);
+  if (missingRules.length) factors[2].missingEvidence = [...!eligibilityKnown ? ["Declared eligibility"] : [], ...missingRules];
+  return finish("room", nonResident ? factors.filter((f) => f.key !== "household") : factors, conflicts, [seeker, listing], nonResident ? 80 : 0);
 }
 function teamUpFit(a = {}, b = {}) {
   const ac = searchCities(a), bc = searchCities(b), ab = budget(a), bb = budget(b);
@@ -180,5 +191,5 @@ function teamUpFit(a = {}, b = {}) {
     { key: "lifestyle", label: "Lifestyle", weight: 30, known: lifestyleCount >= 5, points: lifestyleCount >= 5 ? 30 * comparisons.reduce((n, v) => n + v, 0) / lifestyleCount : 0, explanation: "Confirmed habits and declared roommate preferences compared in both directions" },
     { key: "room", label: "Room preferences", weight: 10, known: roomKnown, points: roomAgrees ? 10 : 0, explanation: !roomKnown ? "Room preferences not fully specified" : roomAgrees ? "Room preferences overlap" : "Different room preferences" },
     { key: "occupancy", label: "Occupancy", weight: 10, known: occupancyKnown, points: occupancyAgrees ? 10 : 0, explanation: !occupancyKnown ? "Occupancy preferences not fully specified" : occupancyAgrees ? "Occupancy preferences align" : "Different occupancy preferences" }
-  ], locationKnown && !sameCity ? ["Different cities"] : [], [a, b]);
+  ], [...locationKnown && !sameCity ? ["Different cities"] : [], ...roomKnown && !roomAgrees ? ["Different room types"] : [], ...occupancyKnown && !occupancyAgrees ? ["Different occupancy"] : []], [a, b].sort((x, y) => revision(x).localeCompare(revision(y))));
 }

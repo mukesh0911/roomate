@@ -1,4 +1,4 @@
-// Characterize current behavior. A review label concerns high-match inclusion only.
+// Verify the Phase 17 cases against the approved requirements filter.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {roomFit,teamUpFit}=require('../../app/functions/sharedCompatibilityV3');
@@ -14,7 +14,12 @@ function review(kind,name,expectation,changes={},property={}){
   const fit=kind==='room'?roomFit(a,b):teamUpFit(a,b);
   if(kind==='team')assert.equal(fit.score,teamUpFit(b,a).score,name);
   const projected=kind==='room'?resolveCanonicalRoomCompatibility(a,{...b,viewerCompatibility:{...fit,seekerFingerprint:canonicalSeekerFingerprint(a)}}):null;
-  cases.push({kind,name,expectation,score:fit.score,missing:fit.missingFactors,conflicts:fit.conflicts,
+  if (expectation === 'incomplete') assert.equal(fit.score,null,name);
+  if (['avoid','incomplete'].includes(expectation) || name === 'Conflicting preferences') assert.equal(fit.meetsRequirements,false,name);
+  if (expectation === 'include') assert.equal(fit.meetsRequirements,true,name);
+  if (kind === 'room') assert.equal(projected.calibrated ? projected.score : null,fit.score,name);
+  if (kind === 'team') assert.equal(fit.meetsRequirements,teamUpFit(b,a).meetsRequirements,name);
+  cases.push({kind,name,expectation,meetsRequirements:fit.meetsRequirements,score:fit.score,missing:fit.missingFactors,conflicts:fit.conflicts,
     card:projected?.calibrated?projected.score:null,weights:fit.factors.map(f=>[f.key,f.weight,f.points])});
 }
 for(const kind of ['team','room']){
@@ -41,7 +46,7 @@ const thresholds=[60,70,75,80,85,90,95,100].map(min=>{
   const group=label=>cases.filter(c=>c.expectation===label&&c.score!==null&&c.score>=min).length;
   return {min,incomplete:group('incomplete'),avoid:group('avoid'),include:group('include'),review:group('review')};
 });
-fs.mkdirSync('docs/assessment/review',{recursive:true});
-fs.writeFileSync('docs/assessment/review/fit.json',JSON.stringify({thresholds,cases},null,2)+'\n');
+fs.mkdirSync('docs/verification',{recursive:true});
+fs.writeFileSync('docs/verification/fit.json',JSON.stringify({thresholds,cases},null,2)+'\n');
 console.table(thresholds);
 console.table(cases.map(({kind,name,score,card})=>({kind,name,score,card})));

@@ -151,17 +151,8 @@ function buildManageListingFields(listingData: any, imagesOverride?: string[]): 
     fields.occupancy = fields.roomType === 'Shared room' ? 'shared' : 'single';
   }
   if (listingData.isLiveInRoom === true) {
-    const ruleTags = Array.isArray(listingData.lf) ? listingData.lf.map((r: unknown) => String(r || '').trim().toLowerCase()) : [];
-    const rawAnswers = { ...(listingData.householdLifestyle?.answers || {}) };
-    if (!rawAnswers.diet && ruleTags.includes('vegetarian')) rawAnswers.diet = 'veg';
-    if (!rawAnswers.smoking && ruleTags.includes('non-smoker')) rawAnswers.smoking = 'never';
-    if (!rawAnswers.sleep) {
-      if (ruleTags.includes('early riser')) rawAnswers.sleep = 'early';
-      else if (ruleTags.includes('night owl')) rawAnswers.sleep = 'late';
-    }
-    if (!rawAnswers.guests && ruleTags.includes('no parties')) rawAnswers.guests = 'rarely';
-    if (!rawAnswers.pets && ruleTags.includes('pet friendly')) rawAnswers.pets = 'pet_friendly';
-    fields.householdLifestyle = { answers: rawAnswers };
+    // Listing restrictions and the residents’ routines are separate evidence.
+    fields.householdLifestyle = { answers: { ...listingData.householdLifestyle?.answers } };
   }
   if (imagesOverride !== undefined) {
     fields.images = imagesOverride;
@@ -209,7 +200,7 @@ export interface RoomItem {
   isFurnished: number;
   isOwnerVerified: number;
   preferredGender: string;
-  matchPct: number;
+  matchPct: number | null;
   images: string[];
   amenities: string[];
   houseRules: string[];
@@ -234,7 +225,7 @@ export interface RoommateItem {
   budgetStr: string;
   moveInStr: string;
   isVerified: number;
-  matchPct: number;
+  matchPct: number | null;
   tags: string[];
   diet: string;
   smoking: string;
@@ -264,7 +255,7 @@ export interface PGItem {
   deposit: number;
   availableFrom: string;
   isVerified: number;
-  matchPct: number;
+  matchPct: number | null;
   tag: string;
   raw: any;
   images?: string[];
@@ -291,7 +282,7 @@ export function mapFirestoreListing(d: any, currentUserProfile?: any): RoomItem 
   const isOwnerVerified = data.ownerVerified || data.isOwnerVerified ? 1 : 0;
 
   // Truthful dynamic multi-factor canonical compatibility calculation
-  let matchPct = 0;
+  let matchPct: number | null = null;
   try {
     if (currentUserProfile) {
       const listingSignal = {
@@ -303,11 +294,11 @@ export function mapFirestoreListing(d: any, currentUserProfile?: any): RoomItem 
         genderPreference: data.preferredGender || data.genderPreference,
         houseRules: Array.isArray(data.houseRules) ? data.houseRules : [],
       };
-      const res = resolveCanonicalRoomCompatibility(currentUserProfile, listingSignal).score;
-      if (typeof res === 'number' && Number.isFinite(res) && res >= 0) matchPct = res;
+      const res = resolveCanonicalRoomCompatibility(currentUserProfile, listingSignal);
+      if (res.calibrated && Number.isFinite(res.score)) matchPct = res.score;
     }
   } catch {
-    matchPct = 0;
+    matchPct = null;
   }
 
   const parsedMoveDays = parseMoveInDays(data.availableFrom);
@@ -373,19 +364,7 @@ export function mapFirestoreUser(d: any, currentUserProfile?: any, userListings?
   const budget = Number(data.budget || 0);
   const budgetStr = budget > 0 ? `\u20b9${budget.toLocaleString('en-IN')}` : 'Not provided';
 
-  let matchPct = 0;
-  try {
-    if (currentUserProfile) {
-      const res: any = calculateProfileCompatibility(currentUserProfile, data);
-      if (res && typeof res.score === 'number' && Number.isFinite(res.score) && res.score >= 0) {
-        matchPct = res.score;
-      }
-    }
-  } catch {
-    matchPct = 0;
-  }
-
-  if (typeof data.compatibilityScore === 'number') matchPct = data.compatibilityScore;
+  const matchPct = Number.isFinite(data.compatibilityScore) ? data.compatibilityScore : null;
   const tags: string[] = [];
   if (smoking === 'Non-smoker') tags.push('Non-smoker');
   if (diet && ['veg', 'vegetarian'].includes(diet.toLowerCase())) tags.push('Vegetarian');
@@ -439,14 +418,14 @@ export function mapFirestorePG(docSnap: any, currentUserProfile?: any): PGItem {
   const data = (docSnap && docSnap.data) ? docSnap.data() : (docSnap || {});
   const isVerified = data.ownerVerified || data.isOwnerVerified ? 1 : 0;
   const rent = listingRent(data) ?? 0;
-  let matchPct = 0;
+  let matchPct: number | null = null;
   try {
     if (currentUserProfile) {
-      const res = resolveCanonicalRoomCompatibility(currentUserProfile, { ...data, monthlyRent: rent, partnerShare: rent }).score;
-      if (typeof res === 'number' && Number.isFinite(res) && res >= 0) matchPct = res;
+      const res = resolveCanonicalRoomCompatibility(currentUserProfile, { ...data, monthlyRent: rent, partnerShare: rent });
+      if (res.calibrated && Number.isFinite(res.score)) matchPct = res.score;
     }
   } catch {
-    matchPct = 0;
+    matchPct = null;
   }
   const flatType = [data.flatType, data.propertyType].filter(Boolean).join(' ').toLowerCase();
   return {
@@ -994,7 +973,7 @@ export function subscribeLiveUserChats(
           let liveApplicantBudget = 0;
           const contextApplicantId = data.applicantId || (data.ownerId && data.ownerId !== userId ? userId : (data.ownerId === userId ? otherUserId : ''));
           if (!peerDeleted && contextListingId && (contextApplicantId || otherUserId)) {
-            const compatKey = `${contextListingId}::${contextApplicantId || otherUserId}`;
+            const compatKey = JSON.stringify([data.updatedAt?.seconds, data.updatedAt?.nanoseconds, data.latestApplicationId]) + `${contextListingId}::${contextApplicantId || otherUserId}`;
             const cachedCompat = compatCache.get(compatKey);
             if (cachedCompat) {
               liveMatchScore = cachedCompat.score;
@@ -1048,15 +1027,15 @@ export function subscribeLiveUserChats(
               msgs = await mapConcurrent([...msgSnap.docs].reverse(), 3, m =>
                 mapLiveChatMessage(m, userId, attachments)
               );
-              if (liveMatchScore !== null) {
+              if (contextListingId) {
                 msgs = msgs.map((m) => {
-                  if (m && m[7] === 'application_card' && m[8] && typeof m[8] === 'object') {
+                  if (m && m[7] === 'application_card' && m[8] && typeof m[8] === 'object' && (!m[8].listingId || m[8].listingId === contextListingId)) {
                     return [
                       ...m.slice(0, 8),
                       {
                         ...m[8],
                         matchScore: liveMatchScore,
-                        matchReasons: liveMatchReasons.length ? liveMatchReasons : (m[8].matchReasons || []),
+                        matchReasons: liveMatchReasons,
                         ...(liveApplicantBudget > 0 ? { applicantBudget: liveApplicantBudget } : {}),
                       },
                     ];
@@ -1249,50 +1228,7 @@ export function subscribeOwnerListings(
               user = null;
             }
           }
-          let calculatedRoomScore: number | null = null;
-          let calculatedRoomReasons: string[] = [];
-          let calculatedRoomCompat: any = null;
-          if (canonicalCompat?.score == null) {
-            try {
-              const rawSeeker = (user && user.raw) || (user ? {
-                name: user.name,
-                city: user.city || '',
-                locality: user.locality || '',
-                localities: user.locality ? [user.locality] : [],
-                budget: Number(user.budget || (user.budgetStr ? parseInt(user.budgetStr.replace(/\D/g, ''), 10) : 0)),
-                gender: user.gender || (user.raw && user.raw.gender) || 'Any',
-                onboardingComplete: true,
-              } : {});
-              const placeData = d.data() || {};
-              const rentVal = Number(placeData.rent || placeData.monthlyRent || placeData.partnerShare || 0);
-              const roomSignal = {
-                ...placeData,
-                id: d.id,
-                monthlyRent: rentVal,
-                partnerShare: rentVal,
-                rent: rentVal,
-                locality: placeData.locality || placeData.loc || '',
-                city: placeData.city || '',
-                roomType: placeData.roomType || placeData.type || 'Full flat',
-                preferredGender: placeData.preferredGender || placeData.genderPreference || 'Any',
-              };
-              const fit = calculateCanonicalRoomCompatibility(rawSeeker, roomSignal, placeData.ownerProfile || {});
-              if (typeof fit.score === 'number' && Number.isFinite(fit.score) && fit.score > 0) {
-                calculatedRoomScore = fit.score;
-                calculatedRoomReasons = Array.isArray(fit.reasons) ? fit.reasons : [];
-                calculatedRoomCompat = fit;
-              }
-            } catch {
-              // ignore
-            }
-          }
-          const canonicalScore = typeof canonicalCompat?.score === 'number' && Number.isFinite(canonicalCompat.score)
-            ? Math.max(0, Math.min(100, Math.round(canonicalCompat.score)))
-            : (typeof calculatedRoomScore === 'number' && calculatedRoomScore > 0
-              ? calculatedRoomScore
-              : (typeof a.matchScore === 'number' && Number.isFinite(a.matchScore) && a.matchScore > 0 && a.matchScore !== 34
-                ? Math.max(0, Math.min(100, Math.round(a.matchScore)))
-                : (typeof user?.matchPct === 'number' && Number.isFinite(user.matchPct) ? user.matchPct : 0)));
+          const canonicalScore = Number.isFinite(canonicalCompat?.score) ? canonicalCompat.score : null;
           if (!user && summary) {
             user = mapFirestoreUser({ id: a.fromUserId, data: () => ({ ...summary, uid: a.fromUserId, compatibilityScore: canonicalScore }) });
           } else if (user) {
@@ -1319,8 +1255,8 @@ export function subscribeOwnerListings(
           return {
             ...a,
             matchScore: canonicalScore,
-            matchReasons: Array.isArray(canonicalCompat?.reasons) ? canonicalCompat.reasons : (calculatedRoomReasons.length ? calculatedRoomReasons : (Array.isArray(a.matchReasons) ? a.matchReasons : [])),
-            matchBreakdown: canonicalCompat || calculatedRoomCompat || null,
+            matchReasons: Array.isArray(canonicalCompat?.reasons) ? canonicalCompat.reasons : [],
+            matchBreakdown: canonicalCompat || null,
             note: typeof a.note === 'string' ? a.note : '',
             moveIn: typeof a.moveIn === 'string' ? a.moveIn : '',
             roomId: a.roomId || (a.fromUserId && ownerId ? deterministicChatRoomId(a.fromUserId, ownerId) : ''),
@@ -1391,16 +1327,16 @@ export function subscribeLiveConnections(
     let sentConns: any[] = [];
     let recvConns: any[] = [];
     let disposed = false;
-    const scoreCache = new Map<string, number>();
+    let generation = 0;
+    const scoreCache = new Map<string, number | null>();
     const inflightScores = new Set<string>();
 
     const enrichWithScores = (list: any[]) =>
       list.map((c) => {
-        if (typeof c.matchScore === 'number' && Number.isFinite(c.matchScore) && c.matchScore > 0 && c.matchScore !== 34) return c;
         if (!c?.listingId) return c;
         const applicantId = c.fromUserId || userId;
-        const cached = scoreCache.get(`${c.listingId}:${applicantId}`);
-        return cached !== undefined ? { ...c, matchScore: cached } : c;
+        const cached = scoreCache.get(JSON.stringify([generation, c.listingId, applicantId]));
+        return { ...c, matchScore: cached ?? null };
       });
 
     const emit = () => {
@@ -1415,21 +1351,22 @@ export function subscribeLiveConnections(
     const resolvePendingListingScores = (conns: any[]) => {
       for (const c of conns) {
         if (!c?.listingId) continue;
-        if (typeof c.matchScore === 'number' && Number.isFinite(c.matchScore) && c.matchScore > 0 && c.matchScore !== 34) continue;
         const applicantId = c.fromUserId || userId;
-        const key = `${c.listingId}:${applicantId}`;
+        const revision = generation;
+        const key = JSON.stringify([revision, c.listingId, applicantId]);
         if (scoreCache.has(key) || inflightScores.has(key)) continue;
         inflightScores.add(key);
         void readDiscovery({ action: 'listingCompatibility', listingId: c.listingId, applicantId })
           .then((res: any) => {
-            if (disposed) return;
+            if (disposed || revision !== generation) return;
             const score = res?.compatibility?.score;
-            if (typeof score === 'number' && Number.isFinite(score)) {
+            if (score === null || Number.isFinite(score)) {
               scoreCache.set(key, score);
               emit();
             }
           })
-          .catch(() => null);
+          .catch(() => null)
+          .finally(() => inflightScores.delete(key));
       }
     };
 
@@ -1438,6 +1375,13 @@ export function subscribeLiveConnections(
       resolvePendingListingScores([...sentConns, ...recvConns]);
     };
 
+    let initialRefresh = true;
+    const stopRefresh = subscribeDiscovery(async () => generation, () => {
+      if (initialRefresh) { initialRefresh = false; return; }
+      generation++;
+      scoreCache.clear();
+      updateAll();
+    }, () => {}, ["rooms_all", "people_all"]);
     const unsub1 = onSnapshot(
       q,
       (snap) => {
@@ -1462,6 +1406,7 @@ export function subscribeLiveConnections(
 
     return () => {
       disposed = true;
+      stopRefresh();
       unsub1();
       unsub2();
     };
@@ -1479,10 +1424,9 @@ export async function fetchListingApplicantsBackend(listingId: string): Promise<
   try {
     const uid = auth.currentUser?.uid || '';
     if (!uid) return [];
-    const [appSnap, connSnap, placeSnap] = await Promise.all([
+    const [appSnap, connSnap] = await Promise.all([
       getDocs(query(collection(db, 'applications'), where('listingId', '==', listingId), where('ownerId', '==', uid))),
       getDocs(query(collection(db, 'connections'), where('listingId', '==', listingId), where('toUserId', '==', uid))),
-      readDiscovery({ action: 'place', id: listingId }).then(r => gatewayDocument(r.record)).catch(() => null),
     ]);
 
     const related = appSnap.docs.map(d => ({ id: d.id, ...d.data(), fromUserId: d.data().applicantId, applicationId: d.id }));
@@ -1504,47 +1448,16 @@ export async function fetchListingApplicantsBackend(listingId: string): Promise<
       }
     }
 
-    const listingData = placeSnap?.exists() ? placeSnap.data() : null;
-    let ownerProfileData: any = {};
-    if (listingData?.ownerId) {
-      try {
-        const ownerRec = gatewayDocument((await readDiscovery({ action: 'person', id: listingData.ownerId })).record);
-        if (ownerRec.exists()) ownerProfileData = ownerRec.data() || {};
-      } catch {
-        ownerProfileData = {};
-      }
-    }
     const applicants: any[] = [];
     for (const item of latest.values()) {
-      const userSnap = gatewayDocument((await readDiscovery({ action: 'person', id: item.fromUserId })).record);
+      const userSnap = compatByApplicant[item.fromUserId]?.applicantSummary ? null : gatewayDocument((await readDiscovery({ action: "person", id: item.fromUserId })).record);
       const entry = compatByApplicant[item.fromUserId];
       const canonicalCompat = entry?.compatibility;
       const summary = entry?.applicantSummary;
 
-      let dynamicRoomScore: number | undefined;
-      let dynamicRoomReasons: string[] = [];
-      if (listingData && userSnap.exists()) {
-        try {
-          const fit = calculateCanonicalRoomCompatibility(userSnap.data(), { ...listingData, id: listingId }, ownerProfileData);
-          if (typeof fit?.score === 'number' && Number.isFinite(fit.score) && fit.score > 0) {
-            dynamicRoomScore = fit.score;
-            dynamicRoomReasons = fit.reasons || [];
-          }
-        } catch {
-          // Graceful fallback
-        }
-      }
-
-      const canonicalScore = typeof canonicalCompat?.score === 'number' && Number.isFinite(canonicalCompat.score) && canonicalCompat.score > 0
-        ? Math.max(0, Math.min(100, Math.round(canonicalCompat.score)))
-        : (dynamicRoomScore !== undefined
-          ? dynamicRoomScore
-          : (typeof item.matchScore === 'number' && Number.isFinite(item.matchScore) && item.matchScore > 0
-            ? Math.max(0, Math.min(100, Math.round(item.matchScore)))
-            : undefined));
-
-      if (userSnap.exists() || summary) {
-        const mappedUser = userSnap.exists()
+      const canonicalScore = Number.isFinite(canonicalCompat?.score) ? canonicalCompat.score : null;
+      if (userSnap?.exists() || summary) {
+        const mappedUser = userSnap?.exists()
           ? mapFirestoreUser(userSnap)
           : mapFirestoreUser({ id: item.fromUserId, data: () => ({ ...summary, uid: item.fromUserId }) });
         if (canonicalScore !== undefined) mappedUser.matchPct = canonicalScore;
@@ -1554,12 +1467,11 @@ export async function fetchListingApplicantsBackend(listingId: string): Promise<
           connectionId: item.id,
           status: stage === 'shortlisted' ? 'Shortlisted' : (stage === 'selected' ? 'Selected' : (stage === 'rejected' ? 'Declined' : 'New')),
           connectionStatus: item.status,
-          matchScore: canonicalScore !== undefined ? canonicalScore : mappedUser.matchPct,
+          matchScore: canonicalScore,
+          matchBreakdown: canonicalCompat || null,
           matchReasons: Array.isArray(canonicalCompat?.reasons) && canonicalCompat.reasons.length > 0
             ? canonicalCompat.reasons
-            : (dynamicRoomReasons.length > 0
-              ? dynamicRoomReasons
-              : (Array.isArray(item.matchReasons) ? item.matchReasons : [])),
+            : [],
           user: mappedUser,
           screeningAnswers: item.screeningAnswers || {},
           note: item.note || '',
@@ -1842,7 +1754,7 @@ export async function sendConnectionRequestBackend(
 ): Promise<string> {
   const user = auth.currentUser;
   if (!user || !toUserId || user.uid === toUserId) throw new Error('Choose another member to connect with.');
-  const key = [user.uid, toUserId].sort().join('___');
+  const key = JSON.stringify([user.uid, toUserId, listingId || '']);
   if (inFlightConnectionRequests.has(key)) throw new Error('Request in progress.');
   inFlightConnectionRequests.add(key);
   try {
@@ -2824,7 +2736,7 @@ export function subscribeUserApplications(applicantId: string, onUpdate: (items:
           screeningAnswers: data.screeningAnswers || {},
           matchScore: typeof listing?.viewerCompatibility?.score === 'number'
             ? listing.viewerCompatibility.score
-            : (typeof data.matchScore === 'number' && Number.isFinite(data.matchScore) ? data.matchScore : undefined),
+            : null,
           matchReasons: Array.isArray(listing?.viewerCompatibility?.reasons)
             ? listing.viewerCompatibility.reasons
             : (Array.isArray(data.matchReasons) ? data.matchReasons : []),

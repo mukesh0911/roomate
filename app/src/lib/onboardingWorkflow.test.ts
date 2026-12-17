@@ -214,6 +214,11 @@ describe('Room Seeker Matching Preferences & Personalization Workflow', () => {
         roommateDiscoveryEnabled: false,
       };
 
+      for (let mask=0; mask<8; mask++) {
+        const activeIntents = (['find_room','have_room','team_up'] as const).filter((_,i) => mask & (1<<i));
+        const hidden = buildMatchingPreferencesUpdate({city:'Pune',b:[10000,22000],areas:['Baner'],mv:'Next month',types:['Private room'],gd:'Any',teamUpDiscoverable:false},{...baseSeeker,housingPreferences:{activeIntents}});
+        expect(hidden.housingPreferences.activeIntents).toEqual(activeIntents);
+      }
       const optedIn = buildMatchingPreferencesUpdate(
         {
           city: 'Bengaluru',
@@ -222,7 +227,7 @@ describe('Room Seeker Matching Preferences & Personalization Workflow', () => {
           mv: 'Next month',
           types: ['Private room'],
           gd: 'Any',
-          teamUpDiscoverable: true,
+          teamUpDiscoverable: true, joinTeamUp:true,
         },
         baseSeeker,
       );
@@ -248,7 +253,7 @@ describe('Room Seeker Matching Preferences & Personalization Workflow', () => {
       );
 
       expect(optedOut.roommateDiscoveryEnabled).toBe(false);
-      expect(optedOut.housingPreferences.activeIntents).toEqual(['find_room']);
+      expect(optedOut.housingPreferences.activeIntents).toEqual(['find_room','team_up']);
 
       const untouched = buildMatchingPreferencesUpdate(
         {

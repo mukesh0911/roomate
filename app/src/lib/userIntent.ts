@@ -512,8 +512,7 @@ export function resolveUserHousingIntent(
   // Active searching flag
   const isActivelySearching =
     user.housingPreferences?.isActivelySearching !== false &&
-    user.isActivelySearching !== false &&
-    (user.roommateDiscoveryEnabled !== false || options?.allowFindRoomSeekers === true || Boolean(validLiveInListing));
+    user.isActivelySearching !== false;
 
   // Roommate discovery eligibility:
   // Include: Team-Up Seekers, Live-in Hosts, and Room Seekers (when allowFindRoomSeekers enabled)
@@ -546,6 +545,11 @@ export function resolveUserHousingIntent(
     }
   } else {
     discoveryIneligibilityReason = 'no_active_intent';
+  }
+
+  if (isDiscoveryEligible && (user.roommateDiscoveryEnabled !== true || user.roommateDiscoveryConsentVersion !== 1)) {
+    isDiscoveryEligible = false;
+    discoveryIneligibilityReason = 'inactive_search';
   }
 
   // Human-readable Display Badge (Default to Intent Needed, never fabricate Looking for a room)

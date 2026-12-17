@@ -48,7 +48,7 @@ import {
 } from './nestmateBackend';
 
 const person = (id: string, intent = 'team_up') => ({
-  id, data: () => ({ name: id, housingIntent: intent, status: 'active', role: 'seeker' }),
+  id, data: () => ({ roommateDiscoveryConsentVersion:1, roommateDiscoveryEnabled:true, name: id, housingIntent: intent, status: 'active', role: 'seeker' }),
 });
 const page = (docs: unknown[]) => ({ docs, empty: docs.length === 0 });
 
@@ -263,13 +263,13 @@ describe('production readiness backend behavior', () => {
 
   it('does not fabricate visitor compatibility, budget uplift, location or availability', () => {
     const user = mapFirestoreUser({ id: 'p', name: 'P', budget: 10000 });
-    expect(user.matchPct).toBe(0);
+    expect(user.matchPct).toBeNull();
     expect(user.budgetStr).toContain('10,000');
     expect(user.budgetStr).not.toContain('13');
     expect(user.city).toBe('');
     expect(user.moveInStr).toBe('Not provided');
-    expect(mapFirestoreListing({ id: 'r' }).matchPct).toBe(0);
-    expect(mapFirestorePG({ id: 'g' }).matchPct).toBe(0);
+    expect(mapFirestoreListing({ id: 'r' }).matchPct).toBeNull();
+    expect(mapFirestorePG({ id: 'g' }).matchPct).toBeNull();
     expect(mapFirestoreUser({ name: 'P', householdExpectations: { dietPref: 'non-veg' } }).tags).not.toContain('Vegetarian');
   });
 

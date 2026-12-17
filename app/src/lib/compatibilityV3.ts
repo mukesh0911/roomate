@@ -1,5 +1,5 @@
 /** Shared, pure evidence model. Private answers never belong in its output. */
-export const FIT_VERSION = 'canonical-v3.2-evidence';
+export const FIT_VERSION = 'canonical-v3.3-requirements';
 export type FitKind = 'room' | 'team_up';
 export interface FitFactor {
   key: string; label: string; weight: number; points: number;
@@ -7,7 +7,7 @@ export interface FitFactor {
   evidenceWeight?: number; missingEvidence?: string[];
 }
 export interface FitResult {
-  kind: FitKind; score: number | null; factors: FitFactor[];
+  kind: FitKind; meetsRequirements: boolean; score: number | null; factors: FitFactor[];
   missingFactors: string[]; conflicts: string[]; coverage: number;
   engineVersion: string; sourceRevision: string; reasons: string[]; caveats: string[];
 }
@@ -63,6 +63,7 @@ function revision(p: RecordLike): string {
     typeof v?.seconds === 'number' ? [v.seconds, v.nanoseconds ?? 0] : v?.toMillis?.() ?? v ?? null]);
 }
 function finish(kind: FitKind, factors: FitFactor[], conflicts: string[], inputs: RecordLike[], nonResidentWeightPool = 0): FitResult {
+  const missingFactors = factors.flatMap(f => f.missingEvidence || (!f.known ? [f.label] : []));
   const known = factors.filter(f => f.known);
   let score = nonResidentWeightPool > 0 && known.length >= 3
     ? Math.round((known.reduce((n, f) => n + f.points, 0) / nonResidentWeightPool) * 100)
@@ -70,9 +71,10 @@ function finish(kind: FitKind, factors: FitFactor[], conflicts: string[], inputs
   if (conflicts.includes('Different cities')) score = Math.min(60, Math.round(score * .6));
   if (conflicts.includes('Listing gender requirement differs')) score = Math.min(40, score);
   return {
-    kind, score: known.length >= 3 ? Math.max(0, Math.min(100, score)) : null, factors, conflicts,
+    kind, meetsRequirements: !missingFactors.length && !conflicts.length,
+    score: !missingFactors.length ? Math.max(0, Math.min(100, score)) : null, factors, conflicts,
     coverage: known.reduce((n, f) => n + (f.evidenceWeight ?? f.weight), 0),
-    missingFactors: factors.flatMap(f => f.missingEvidence || (!f.known ? [f.label] : [])),
+    missingFactors,
     engineVersion: FIT_VERSION, sourceRevision: inputs.map(revision).join(':'),
     reasons: known.filter(f => f.points > 0).map(f => f.explanation),
     caveats: [...conflicts, ...factors.filter(f => !f.known).map(f => `${f.label}: not enough information`)],
@@ -90,9 +92,11 @@ export function roomFit(seeker: RecordLike = {}, listing: RecordLike = {}): FitR
   const habits = confirmedHabits(seeker);
   const rules = Array.isArray(listing.houseRules) ? listing.houseRules.map(norm) : [];
   const comparisons: boolean[] = [];
+  const missingRules: string[] = [];
   const comparedKeys = new Set<string>();
   const compare = (key: string, requiredRule: boolean, ans: string | undefined, expected: string, conflict: string) => {
-    if (!requiredRule || !ans) return;
+    if (!requiredRule) return;
+    if (!ans) { missingRules.push(key); return; }
     comparedKeys.add(key);
     comparisons.push(ans === expected);
     if (ans !== expected) conflicts.push(conflict);
@@ -103,7 +107,7 @@ export function roomFit(seeker: RecordLike = {}, listing: RecordLike = {}): FitR
   // compared with a no-pets household requirement.
   const ownership = v2(seeker) ? answer(seeker,'personal.petsOwnership') : seeker.personalLifestyle?.version === 1 ? seeker.personalLifestyle.answers?.petsOwnership : undefined;
   const hasExplicitOwnership = ['none', 'has_pets'].includes(ownership);
-  compare('pets', rules.includes('no pets'), hasExplicitOwnership ? ownership : undefined, 'none', 'Pets conflict with house rules');
+  compare('pets', rules.includes('no pets') || ['no_pets','none'].includes(norm(listing.householdLifestyle?.pets)), hasExplicitOwnership ? ownership : undefined, 'none', 'Pets conflict with house rules');
   const household = listing.householdLifestyle?.answers || {};
   for (const key of ['diet', 'smoking', 'sleep', 'cleanliness', 'guests']) {
     if (!comparedKeys.has(key) && habits[key] && norm(household[key])) {
@@ -125,7 +129,10 @@ export function roomFit(seeker: RecordLike = {}, listing: RecordLike = {}): FitR
   const typeKnown = !!roomType && (preferred.length > 0||anyType), occupancyKnown = (!!occupancy(seeker)||anyOccupancy) && !!occupancy(listing);
   const budgetKnown = !!b && !!rent;
   const eligibilityKnown = (!!required && !!mine) || ['any', 'co-ed', 'coed'].includes(gender);
-  const isNonResidentNoRules = listing.isLiveInRoom === false && comparisons.length === 0;
+  if (budgetKnown && rent > b) conflicts.push('Rent exceeds budget');
+  if (typeKnown && !anyType && !preferred.includes(roomType)) conflicts.push('Different room type');
+  if (occupancyKnown && !anyOccupancy && occupancy(seeker) !== occupancy(listing)) conflicts.push('Different occupancy');
+  const nonResident = listing.isLiveInRoom === false;
   const factors: FitFactor[] = [
     { key: 'budget', label: 'Budget', weight: 25, known: budgetKnown, points: budgetKnown ? (b >= rent ? 25 : b >= rent * .85 ? 20 : b >= rent * .75 ? 12 : 0) : 0, explanation: !budgetKnown ? 'Budget not fully specified' : (b >= rent ? 'Rent fits your budget' : 'Rent exceeds your budget') },
     { key: 'location', label: 'Location', weight: 20, known: locationKnown, points: sameCity ? (areas(seeker).includes(norm(listing.locality)) ? 20 : 14) : 0, explanation: !locationKnown ? 'Location not fully specified' : (sameCity ? 'Same target city' : 'Different target cities') },
@@ -133,7 +140,8 @@ export function roomFit(seeker: RecordLike = {}, listing: RecordLike = {}): FitR
     { key: 'household', label: 'Household lifestyle', weight: 20, known: comparisons.length >= 5, points: comparisons.length >= 5 ? 20 * comparisons.filter(Boolean).length / comparisons.length : 0, explanation: 'Confirmed habits compared with this household' },
     { key: 'preferences', label: 'Room and occupancy', weight: 15, known: typeKnown || occupancyKnown, evidenceWeight: (typeKnown ? 8 : 0) + (occupancyKnown ? 7 : 0), missingEvidence: [...(!typeKnown ? ['Room preferences'] : []), ...(!occupancyKnown ? ['Occupancy preferences'] : [])], points: (typeKnown && (anyType||preferred.includes(roomType)) ? 8 : 0) + (occupancyKnown && (anyOccupancy||occupancy(seeker) === occupancy(listing)) ? 7 : 0), explanation: 'Room and occupancy preferences compared' },
   ];
-  return finish('room', factors, conflicts, [seeker, listing], isNonResidentNoRules ? 80 : 0);
+  if (missingRules.length) factors[2].missingEvidence = [...(!eligibilityKnown ? ['Declared eligibility'] : []), ...missingRules];
+  return finish('room', nonResident ? factors.filter(f => f.key !== 'household') : factors, conflicts, [seeker, listing], nonResident ? 80 : 0);
 }
 export function teamUpFit(a: RecordLike = {}, b: RecordLike = {}): FitResult {
   const ac = searchCities(a), bc = searchCities(b), ab = budget(a), bb = budget(b);
@@ -170,5 +178,5 @@ export function teamUpFit(a: RecordLike = {}, b: RecordLike = {}): FitResult {
     { key: 'lifestyle', label: 'Lifestyle', weight: 30, known: lifestyleCount >= 5, points: lifestyleCount >= 5 ? 30 * comparisons.reduce((n, v) => n + v, 0) / lifestyleCount : 0, explanation: 'Confirmed habits and declared roommate preferences compared in both directions' },
     { key: 'room', label: 'Room preferences', weight: 10, known: roomKnown, points: roomAgrees ? 10 : 0, explanation: !roomKnown ? 'Room preferences not fully specified' : (roomAgrees ? 'Room preferences overlap' : 'Different room preferences') },
     { key: 'occupancy', label: 'Occupancy', weight: 10, known: occupancyKnown, points: occupancyAgrees ? 10 : 0, explanation: !occupancyKnown ? 'Occupancy preferences not fully specified' : (occupancyAgrees ? 'Occupancy preferences align' : 'Different occupancy preferences') },
-  ], locationKnown && !sameCity ? ['Different cities'] : [], [a, b]);
+  ], [...(locationKnown && !sameCity ? ['Different cities'] : []), ...(roomKnown && !roomAgrees ? ['Different room types'] : []), ...(occupancyKnown && !occupancyAgrees ? ['Different occupancy'] : [])], [a, b].sort((x,y) => revision(x).localeCompare(revision(y))));
 }

@@ -20,7 +20,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
   describe('Scenario A – Find a Room', () => {
     it('classifies user with find_room as Room Seeker and not Team-Up or Live-in Host', () => {
       const user = {
-        uid: 'seeker_01',
+        uid: 'seeker_01', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
         name: 'Rohan Sharma',
         role: 'seeker' as const,
         status: 'active',
@@ -51,7 +51,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
   describe('Scenario B – Team-Up & Rent Together', () => {
     it('classifies user with team_up as Team-Up Seeker without requiring a room listing', () => {
       const user = {
-        uid: 'teamup_01',
+        uid: 'teamup_01', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
         name: 'Pooja Iyer',
         role: 'seeker' as const,
         status: 'active',
@@ -81,7 +81,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
   describe('Scenario C – Live-in Host / Resident Flatmate', () => {
     it('classifies user with have_room as Live-in Host only when verified active listing exists', () => {
       const user = {
-        uid: 'host_01',
+        uid: 'host_01', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
         name: 'Gowtham Pavan',
         role: 'owner' as const,
         ownerType: 'owner_flatmate',
@@ -113,7 +113,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
 
     it('rejects Live-in Host classification if no active listing is verified', () => {
       const userWithoutListing = {
-        uid: 'host_unverified',
+        uid: 'host_unverified', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
         name: 'Host Without Room',
         role: 'owner' as const,
         ownerType: 'owner_flatmate',
@@ -133,7 +133,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
   describe('Scenario D – Multiple Concurrent Intents', () => {
     it('preserves both find_room and team_up simultaneously without discarding either', () => {
       const user = {
-        uid: 'dual_01',
+        uid: 'dual_01', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
         name: 'Aditi Sharma',
         role: 'seeker' as const,
         status: 'active',
@@ -155,7 +155,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
   describe('Scenario E – Commercial Landlord vs Live-in Host', () => {
     it('classifies commercial landlord as Property Host and excludes from roommate discovery', () => {
       const landlord = {
-        uid: 'landlord_01',
+        uid: 'landlord_01', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
         name: 'Ramesh Gupta',
         role: 'owner' as const,
         ownerType: 'landlord',
@@ -183,7 +183,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
   describe('Scenario F – Incomplete Legacy Profile', () => {
     it('marks profile as needsIntentCompletion without fabricating default intents', () => {
       const incompleteUser = {
-        uid: 'incomplete_01',
+        uid: 'incomplete_01', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
         name: 'New Registered User',
         status: 'active',
       };
@@ -297,7 +297,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
   describe('Scenario I – Moderation & Administrative Guard', () => {
     it('excludes banned users from discovery eligibility', () => {
       const bannedUser = {
-        uid: 'banned_01',
+        uid: 'banned_01', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
         name: 'Banned Seeker',
         status: 'banned',
         housingIntent: 'find_room',
@@ -309,7 +309,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
 
     it('excludes suspended users from discovery eligibility', () => {
       const suspendedUser = {
-        uid: 'suspended_01',
+        uid: 'suspended_01', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
         name: 'Suspended Seeker',
         status: 'suspended',
         housingIntent: 'find_room',
@@ -321,7 +321,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
 
     it('excludes administrators from discovery eligibility', () => {
       const adminUser = {
-        uid: 'admin_01',
+        uid: 'admin_01', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
         name: 'NestMate Admin',
         role: 'admin',
         status: 'active',
@@ -333,7 +333,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
 
     it('strictly excludes administrators even if they have preferences or listings configured', () => {
       const adminWithPrefs = {
-        uid: 'admin_02',
+        uid: 'admin_02', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
         name: 'Mr Mukesh Ram',
         role: 'admin',
         isAdmin: true,
@@ -353,7 +353,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
 
     it('excludes users who have toggled isActivelySearching = false', () => {
       const inactiveUser = {
-        uid: 'inactive_01',
+        uid: 'inactive_01', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
         name: 'Settled Resident',
         status: 'active',
         housingPreferences: {
@@ -416,7 +416,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
   describe('Scenario K – Migration Helper: buildCanonicalPreferencesFromLegacy', () => {
     it('constructs well-formed preferences from a legacy profile without data loss', () => {
       const legacyProfile = {
-        uid: 'leg_01',
+        uid: 'leg_01', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
         housingIntent: 'find_room',
         budget: 18000,
         city: 'Bengaluru',
@@ -443,7 +443,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
   describe('getUserIntent (Legacy Adapter)', () => {
     it('correctly classifies a room seeker without listing', () => {
       const seeker = {
-        uid: 'user1',
+        uid: 'user1', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
         name: 'Mukeshram G',
         role: 'seeker' as const,
         budget: 6000,
@@ -461,7 +461,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
 
     it('correctly classifies a team-up room seeker', () => {
       const seeker = {
-        uid: 'user2',
+        uid: 'user2', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
         name: 'Aarav',
         role: 'seeker' as const,
         housingIntent: 'team_up',
@@ -477,7 +477,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
 
     it('correctly classifies an owner-flatmate offering a room', () => {
       const liveInHost = {
-        uid: 'host1',
+        uid: 'host1', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
         name: 'Gowtham Pavan',
         role: 'owner' as const,
         ownerType: 'owner_flatmate',
@@ -494,7 +494,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
 
     it('correctly classifies a seeker who has an active listing attached', () => {
       const seekerWithListing = {
-        uid: 'user3',
+        uid: 'user3', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
         name: 'Priya',
         role: 'seeker' as const,
       };
@@ -511,7 +511,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
 
     it('correctly classifies an absentee landlord / property host', () => {
       const landlord = {
-        uid: 'landlord1',
+        uid: 'landlord1', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
         name: 'Suresh Kumar',
         role: 'owner' as const,
         ownerType: 'landlord',
@@ -613,7 +613,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
   describe('Scenario I – Intent Fallback & Non-Fabrication Regression (7 Cases)', () => {
     // 1. User with no housingIntent, no hasRoom, and no roommateSeekingType
     it('Case 1: User with no housingIntent, no hasRoom, and no roommateSeekingType returns empty intents and needs completion', () => {
-      const user = { uid: 'u_reg_1', name: 'No Intent User', status: 'active' };
+      const user = { uid: 'u_reg_1', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1, name: 'No Intent User', status: 'active' };
       const resolved = resolveUserHousingIntent(user);
       expect(resolved.activeIntents).toEqual([]);
       expect(resolved.isLookingForRoom).toBe(false);
@@ -625,7 +625,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
 
     // 2. User with housingIntent: undefined
     it('Case 2: User with housingIntent: undefined returns empty intents and never defaults to find_room', () => {
-      const user = { uid: 'u_reg_2', name: 'Undefined Intent User', housingIntent: undefined, status: 'active' };
+      const user = { uid: 'u_reg_2', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1, name: 'Undefined Intent User', housingIntent: undefined, status: 'active' };
       const resolved = resolveUserHousingIntent(user);
       expect(resolved.activeIntents).toEqual([]);
       expect(resolved.isLookingForRoom).toBe(false);
@@ -635,7 +635,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
 
     // 3. User with an unknown legacy intent
     it('Case 3: User with unknown legacy intent returns empty intents and needs completion', () => {
-      const user = { uid: 'u_reg_3', name: 'Unknown Intent User', housingIntent: 'some_random_legacy_junk', status: 'active' };
+      const user = { uid: 'u_reg_3', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1, name: 'Unknown Intent User', housingIntent: 'some_random_legacy_junk', status: 'active' };
       const resolved = resolveUserHousingIntent(user);
       expect(resolved.activeIntents).toEqual([]);
       expect(resolved.isLookingForRoom).toBe(false);
@@ -645,7 +645,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
 
     // 4. User with explicit hasRoom: true
     it('Case 4: User with explicit hasRoom: true resolves to have_room', () => {
-      const user = { uid: 'u_reg_4', name: 'Has Room User', hasRoom: true, status: 'active' };
+      const user = { uid: 'u_reg_4', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1, name: 'Has Room User', hasRoom: true, status: 'active' };
       const resolved = resolveUserHousingIntent(user);
       expect(resolved.activeIntents).toEqual(['have_room']);
       expect(resolved.isLookingForRoom).toBe(false);
@@ -654,7 +654,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
 
     // 5. User with explicit roommateSeekingType: roommate_for_my_room
     it('Case 5: User with explicit roommateSeekingType: roommate_for_my_room resolves to have_room', () => {
-      const user = { uid: 'u_reg_5', name: 'Roommate Seeking User', roommateSeekingType: 'roommate_for_my_room', status: 'active' };
+      const user = { uid: 'u_reg_5', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1, name: 'Roommate Seeking User', roommateSeekingType: 'roommate_for_my_room', status: 'active' };
       const resolved = resolveUserHousingIntent(user);
       expect(resolved.activeIntents).toEqual(['have_room']);
       expect(resolved.isLookingForRoom).toBe(false);
@@ -663,7 +663,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
 
     // 6. User with explicit housingIntent: find_room
     it('Case 6: User with explicit housingIntent: find_room resolves to find_room', () => {
-      const user = { uid: 'u_reg_6', name: 'Room Seeker User', housingIntent: 'find_room', status: 'active' };
+      const user = { uid: 'u_reg_6', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1, name: 'Room Seeker User', housingIntent: 'find_room', status: 'active' };
       const resolved = resolveUserHousingIntent(user);
       expect(resolved.activeIntents).toEqual(['find_room']);
       expect(resolved.isLookingForRoom).toBe(true);
@@ -673,7 +673,7 @@ describe('User Intent & Semantic Clarity Unit Tests', () => {
 
     // 7. User with conflicting legacy fields
     it('Case 7: User with conflicting legacy fields resolves to empty activeIntents and needs completion', () => {
-      const user = { uid: 'u_reg_7', name: 'Conflicting User', housingIntent: 'find_room', hasRoom: true, status: 'active' };
+      const user = { uid: 'u_reg_7', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1, name: 'Conflicting User', housingIntent: 'find_room', hasRoom: true, status: 'active' };
       const resolved = resolveUserHousingIntent(user);
       expect(resolved.activeIntents).toEqual([]);
       expect(resolved.isLookingForRoom).toBe(false);

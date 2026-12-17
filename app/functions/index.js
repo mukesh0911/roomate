@@ -56,7 +56,7 @@ exports.getDiscoveryCompatibility = onCall({ ...CALLABLE_SECURITY, region: 'us-c
   const viewer = viewerAccount.data();
   const candidate = candidateAccount.data();
   if (viewer?.onboardingComplete !== true || candidate?.onboardingComplete !== true
-    || viewer?.roommateDiscoveryEnabled !== true || candidate?.roommateDiscoveryEnabled !== true
+    || viewer?.roommateDiscoveryEnabled !== true || candidate?.roommateDiscoveryConsentVersion !== 1 || candidate?.roommateDiscoveryEnabled !== true
     || (viewer?.status || 'active') !== 'active' || (candidate?.status || 'active') !== 'active'
     || (viewer.blockedUserIds || []).includes(candidateId) || (candidate.blockedUserIds || []).includes(request.auth.uid)) {
     throw new HttpsError('permission-denied', 'Discovery eligibility is required.');
@@ -100,7 +100,7 @@ const signalChange = require('./discoverySignals').createDiscoverySignals({ getD
 const invalidateDiscovery = (collection, event) => signalChange(collection, event.params.uid || event.params.id, event.data?.before?.data?.(), event.data?.after?.data?.());
 exports.invalidateConnectionDiscovery = onDocumentWritten({ document: 'connections/{id}', region: 'us-central1', retry: true }, event => invalidateDiscovery('connections', event));
 exports.invalidateApplicationDiscovery = onDocumentWritten({ document: 'applications/{id}', region: 'us-central1', retry: true }, event => invalidateDiscovery('applications', event));
-const COMPATIBILITY_LISTING_FIELDS = ['monthlyRent', 'partnerShare', 'totalRent', 'rent', 'city', 'locality', 'preferredGender', 'genderPreference', 'houseRules', 'roomType', 'occupancy', 'occupancyPreference', 'preferredOccupancy', 'ownerQuizAnswers', 'isLiveInRoom', 'householdLifestyle', 'priceUnit', 'title', 'images', 'status'];
+const COMPATIBILITY_LISTING_FIELDS = ['rentAmount', 'monthlyRent', 'partnerShare', 'totalRent', 'rent', 'city', 'locality', 'preferredGender', 'genderPreference', 'houseRules', 'roomType', 'occupancy', 'occupancyPreference', 'preferredOccupancy', 'ownerQuizAnswers', 'isLiveInRoom', 'householdLifestyle', 'priceUnit', 'title', 'images', 'status'];
 const COMPATIBILITY_USER_FIELDS = ['preferencesV2', 'budget', 'budgetMax', 'housingPreferences', 'city', 'localities', 'locality', 'gender', 'preferredRoomTypes', 'occupancyPreference', 'preferredOccupancy', 'quizAnswers', 'householdExpectations', 'personalLifestyle', 'desiredRoommatePreferences', 'occupancyPreference', 'onboardingComplete'];
 const compatFieldsChanged = (before, after, keys) => {
   if (!before || !after) return true;

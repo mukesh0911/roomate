@@ -1,4 +1,5 @@
-// Characterization only. The output describes observed behavior, not acceptance.
+// Isolated acceptance checks for consent, scoped inquiries and usage.
+const assert = require('node:assert/strict');
 const { initializeApp, deleteApp } = require('firebase-admin/app');
 const { FieldValue, getFirestore } = require('firebase-admin/firestore');
 const { createConnectionService } = require('../../app/functions/connectionService');
@@ -36,7 +37,12 @@ async function run() {
     };
     const optedOut = await visible();
     await db.doc('users/host').update({roommateDiscoveryEnabled:true});
+    const legacy = await visible();
+    assert.deepEqual(legacy,{people:0,detail:false});
+    assert.deepEqual(optedOut,legacy);
+    await db.doc('users/host').update({roommateDiscoveryConsentVersion:1});
     const optedIn = await visible();
+    assert.deepEqual(optedIn,{people:1,detail:true});
     const matrix = ['intents,listing,visibility,inPeople,detailReturned'];
     for (const state of ['resident','nonresident','paused']) {
       await db.doc('listings/A').update({isLiveInRoom:state!=='nonresident',status:state==='paused'?'paused':'active'});
@@ -48,11 +54,14 @@ async function run() {
             housingPreferences:{activeIntents,associatedListingId:'A'}
           });
           const {people,detail} = await visible();
+          assert.equal(people, Number(detail));
+          if(flag !== true)assert.equal(people,0);
+          if(flag === true && activeIntents.includes('team_up')) assert.equal(people,1);
           matrix.push([activeIntents.join('+')||'none',state,flag,people,detail].join(','));
         }
       }
     }
-    fs.writeFileSync('docs/assessment/visibility.csv',matrix.join('\n')+'\n');
+    fs.writeFileSync('docs/verification/visibility.csv',matrix.join('\n')+'\n');
     await db.doc('listings/A').update({status:'active'});
     await db.doc('users/host').update({roommateDiscoveryEnabled:true,housingPreferences:{activeIntents:['have_room'],associatedListingId:'A'}});
     const send = listingId => service.sendConnectionRequest({auth,data:{toUserId:'host',listingId,note:'Interested in '+listingId}});
@@ -65,7 +74,7 @@ async function run() {
     const seeker = {...member,preferredRoomTypes:['Private room']};
     const describe = ({score,coverage,missingFactors}) => ({score,coverage,missingFactors});
     const result = {
-      optedOut, optedIn,
+      optedOut, legacy, optedIn,
       sameContextReused:duplicate.connectionId===a.connectionId,
       otherListingWhilePending:{status:b.status,sameId:b.connectionId===a.connectionId},
       otherListingAfterAcceptance:{status:again.status,sameId:again.connectionId===a.connectionId},
@@ -73,7 +82,23 @@ async function run() {
       roomWithoutBudget:describe(roomFit(seeker,listing)),
       teamWithoutLifestyle:describe(teamUpFit({...seeker,budget:11000},{...seeker,budget:12000}))
     };
-    fs.writeFileSync('docs/assessment/observations.json',JSON.stringify(result,null,2)+'\n');
+    assert.equal(result.used,1);
+    assert.deepEqual(requests,['A','B']);
+    assert.equal(result.sameContextReused,true);
+    assert.equal(again.connectionId,b.connectionId);
+    assert.equal(again.status,'pending');
+    assert.equal(result.roomWithoutBudget.score,null);
+    assert.equal(result.teamWithoutLifestyle.score,null);
+    const interaction = listingId => gateway.interaction({auth,data:{targetUid:'host',listingId}});
+    assert.equal((await interaction('A')).accepted,true);
+    assert.equal((await interaction('B')).accepted,false);
+    assert.equal((await interaction()).accepted,false);
+    await db.doc('listings/A').update({status:'filled'});
+    await db.doc('listings/B').update({status:'closed'});
+    assert.equal((await send('A')).status,'accepted');
+    await assert.rejects(send('B'),{code:'failed-precondition'});
+    await assert.rejects(service.decideConnectionRequest({auth:{uid:'host'},data:{connectionId:b.connectionId,status:'accepted'}}),{code:'failed-precondition'});
+    fs.writeFileSync('docs/verification/observations.json',JSON.stringify(result,null,2)+'\n');
     console.log(result);
   } finally { await deleteApp(app); }
 }

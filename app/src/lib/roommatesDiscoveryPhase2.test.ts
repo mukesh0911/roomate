@@ -26,7 +26,7 @@ describe('Phase 2 — Final Security & Occupancy Verification Regression Suite',
   // ---------------------------------------------------------------------------
   it('Req 3.1: Team-Up seeker is eligible for roommate discovery without owning a listing', () => {
     const teamUpSeeker = {
-      uid: 'teamup_seeker_1',
+      uid: 'teamup_seeker_1', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
       name: 'Aarav Patel',
       role: 'seeker',
       status: 'active',
@@ -46,7 +46,7 @@ describe('Phase 2 — Final Security & Occupancy Verification Regression Suite',
   // ---------------------------------------------------------------------------
   it('Req 3.2: Live-in Host with explicit association and reliable occupancy evidence (isLiveInRoom) is eligible', () => {
     const liveInHostUser = {
-      uid: 'host_uid_01',
+      uid: 'host_uid_01', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
       name: 'Gowtham Pavan',
       role: 'owner',
       status: 'active',
@@ -78,7 +78,7 @@ describe('Phase 2 — Final Security & Occupancy Verification Regression Suite',
     };
 
     const hostWithOnlyDeclaration = {
-      uid: 'host_decl_01',
+      uid: 'host_decl_01', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
       name: 'Rohan DeclaredResident',
       role: 'owner',
       ownerType: 'owner_flatmate', // Merely a user-declared value
@@ -111,7 +111,7 @@ describe('Phase 2 — Final Security & Occupancy Verification Regression Suite',
     };
 
     const commercialLandlord = {
-      uid: 'commercial_landlord_uid',
+      uid: 'commercial_landlord_uid', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
       name: 'Commercial Real Estate Owner',
       role: 'owner',
       ownerType: 'landlord',
@@ -134,7 +134,7 @@ describe('Phase 2 — Final Security & Occupancy Verification Regression Suite',
   // ---------------------------------------------------------------------------
   it('Req 3.5: Commercial landlord with genuine Team-Up intent remains eligible as Team-Up seeker', () => {
     const commercialLandlordWithTeamUp = {
-      uid: 'landlord_teamup_uid',
+      uid: 'landlord_teamup_uid', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
       name: 'Sunil Verma',
       role: 'owner',
       ownerType: 'landlord',
@@ -172,7 +172,7 @@ describe('Phase 2 — Final Security & Occupancy Verification Regression Suite',
     };
 
     const userWithMultipleListings = {
-      uid: 'multi_host_uid',
+      uid: 'multi_host_uid', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
       name: 'Multi Property User',
       role: 'owner',
       ownerType: 'owner_flatmate',
@@ -203,7 +203,7 @@ describe('Phase 2 — Final Security & Occupancy Verification Regression Suite',
     };
 
     const imposterUser = {
-      uid: 'imposter_uid',
+      uid: 'imposter_uid', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
       name: 'Imposter Seeker',
       role: 'seeker',
       status: 'active',
@@ -229,7 +229,7 @@ describe('Phase 2 — Final Security & Occupancy Verification Regression Suite',
     };
 
     const hostWithDeleted = {
-      uid: 'host_uid_01',
+      uid: 'host_uid_01', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
       name: 'Gowtham Pavan',
       role: 'owner',
       status: 'active',
@@ -255,7 +255,7 @@ describe('Phase 2 — Final Security & Occupancy Verification Regression Suite',
     };
 
     const hostWithClosed = {
-      uid: 'host_uid_01',
+      uid: 'host_uid_01', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
       name: 'Gowtham Pavan',
       role: 'owner',
       status: 'active',
@@ -298,7 +298,7 @@ describe('Phase 2 — Final Security & Occupancy Verification Regression Suite',
       // 2. Eligible Team-Up Seeker
       {
         id: 'peer_teamup_uid',
-        uid: 'peer_teamup_uid',
+        uid: 'peer_teamup_uid', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
         name: 'Aarav Patel',
         role: 'seeker',
         status: 'active',
@@ -307,7 +307,7 @@ describe('Phase 2 — Final Security & Occupancy Verification Regression Suite',
       // 3. Eligible Live-in Host
       {
         id: 'peer_livein_uid',
-        uid: 'peer_livein_uid',
+        uid: 'peer_livein_uid', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
         name: 'Sneha Rao',
         role: 'owner',
         status: 'active',
@@ -319,7 +319,7 @@ describe('Phase 2 — Final Security & Occupancy Verification Regression Suite',
       // 4. Ineligible: Find Room Only
       {
         id: 'peer_findroom_uid',
-        uid: 'peer_findroom_uid',
+        uid: 'peer_findroom_uid', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
         name: 'Aditi Sharma',
         role: 'seeker',
         status: 'active',
@@ -328,7 +328,7 @@ describe('Phase 2 — Final Security & Occupancy Verification Regression Suite',
       // 5. Ineligible: Commercial Landlord
       {
         id: 'peer_landlord_uid',
-        uid: 'peer_landlord_uid',
+        uid: 'peer_landlord_uid', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
         name: 'Commercial Landlord',
         role: 'owner',
         ownerType: 'landlord',
@@ -369,10 +369,10 @@ describe('Phase 2 — Final Security & Occupancy Verification Regression Suite',
   // Additional validations: Moderation and Multi-Intent
   // ---------------------------------------------------------------------------
   it('Admin, banned, suspended, and inactive users are excluded', () => {
-    const admin = { uid: 'admin_1', name: 'Admin', role: 'admin', status: 'active' };
-    const banned = { uid: 'banned_1', name: 'Banned', status: 'banned', housingPreferences: { activeIntents: ['team_up' as const] } };
-    const suspended = { uid: 'susp_1', name: 'Suspended', status: 'suspended', housingPreferences: { activeIntents: ['team_up' as const] } };
-    const inactive = { uid: 'inact_1', name: 'Inactive', status: 'active', housingPreferences: { activeIntents: ['team_up' as const], isActivelySearching: false } };
+    const admin = { uid: 'admin_1', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1, name: 'Admin', role: 'admin', status: 'active' };
+    const banned = { uid: 'banned_1', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1, name: 'Banned', status: 'banned', housingPreferences: { activeIntents: ['team_up' as const] } };
+    const suspended = { uid: 'susp_1', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1, name: 'Suspended', status: 'suspended', housingPreferences: { activeIntents: ['team_up' as const] } };
+    const inactive = { uid: 'inact_1', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1, name: 'Inactive', status: 'active', housingPreferences: { activeIntents: ['team_up' as const], isActivelySearching: false } };
 
     expect(resolveUserHousingIntent(admin).discoveryIneligibilityReason).toBe('admin');
     expect(resolveUserHousingIntent(banned).discoveryIneligibilityReason).toBe('banned');
@@ -382,7 +382,7 @@ describe('Phase 2 — Final Security & Occupancy Verification Regression Suite',
 
   it('Multiple active intents (find_room + team_up) qualify user via Team-Up', () => {
     const dualSeeker = {
-      uid: 'dual_seeker_1',
+      uid: 'dual_seeker_1', roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
       name: 'Karan Mehra',
       role: 'seeker',
       status: 'active',

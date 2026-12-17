@@ -21,7 +21,7 @@ const V2_SMOKE: Record<string, string> = { 'Non-smoker': 'never', never: 'never'
 const V2_SLEEP: Record<string, string> = { 'Early riser': 'early', before_10: 'early', early: 'early', 'Night owl': 'late', after_12: 'late', late: 'late', Flexible: 'flexible', flexible: 'flexible' };
 const V2_GUESTS: Record<string, string> = { Often: 'often', often: 'often', Sometimes: 'sometimes', sometimes: 'sometimes', Rarely: 'rarely', rarely: 'rarely' };
 const V2_CLEAN: Record<string, string> = { 'Very tidy': 'high', very: 'high', high: 'high', 'Neat & regular': 'regular', regular: 'regular', Relaxed: 'relaxed', relaxed: 'relaxed' };
-const V2_PETS_OWNERSHIP: Record<string, string> = { 'Has pets': 'has_pets', has_pets: 'has_pets', 'No pets / allergic': 'none', no: 'none', none: 'none', 'Pet-friendly': 'none', yes: 'none' };
+const V2_PETS_OWNERSHIP: Record<string, string> = { 'Has pets': 'has_pets', has_pets: 'has_pets', 'No pets / allergic': 'none', no: 'none', none: 'none' };
 const V2_PETS_DESIRED: Record<string, string> = { 'No pets / allergic': 'not_accepts', no: 'not_accepts', not_accepts: 'not_accepts', 'Pet-friendly': 'accepts', yes: 'accepts', accepts: 'accepts', 'Has pets': 'accepts', has_pets: 'accepts', allergy: 'allergy' };
 const V2_DRINK: Record<string, string> = { Never: 'never', never: 'never', Occasionally: 'occasionally', occasionally: 'occasionally', Regularly: 'regularly', regularly: 'regularly' };
 const V2_LEVEL: Record<string, string> = { Low: 'low', low: 'low', Moderate: 'moderate', moderate: 'moderate', High: 'high', high: 'high' };
@@ -43,7 +43,7 @@ export function buildPersonalLifestylePatch(
   setOrDel('sleep', draft.sleep, V2_SLEEP);
   setOrDel('guests', draft.guests, V2_GUESTS);
   setOrDel('cleanliness', draft.clean, V2_CLEAN);
-  setOrDel('petsOwnership', draft.pets, V2_PETS_OWNERSHIP);
+  if (draft.pets !== 'Pet-friendly' && draft.pets !== 'yes') setOrDel('petsOwnership', draft.pets, V2_PETS_OWNERSHIP);
   setOrDel('drinking', draft.drinking, V2_DRINK);
   setOrDel('privacy', draft.privacy, V2_LEVEL);
   setOrDel('workFromHome', draft.workFromHome, V2_WFH);
@@ -206,6 +206,7 @@ export function buildMatchingPreferencesUpdate(
     noise?: string;
     occupancy?: string;
     teamUpDiscoverable?: boolean;
+    joinTeamUp?: boolean;
   },
   existing: ExistingProfile & { name?: string; onboardingComplete?: boolean; housingIntent?: string } = {},
 ) {
@@ -271,6 +272,7 @@ export function buildMatchingPreferencesUpdate(
     },
     existing.personalLifestyle?.answers || {},
   );
+  const existingIntents = existing.housingPreferences?.activeIntents ?? (existing.housingIntent ? [existing.housingIntent] : (existing.role === 'owner' || existing.isLandlord ? [] : ['find_room']));
   const desiredPrefs: Record<string, string> = {
     ...(existing.desiredRoommatePreferences || {}),
     gender: draft.gd.toLowerCase(),
@@ -298,11 +300,7 @@ export function buildMatchingPreferencesUpdate(
     desiredRoommatePreferences: desiredPrefs,
     housingPreferences: {
       ...existing.housingPreferences,
-      activeIntents: typeof draft.teamUpDiscoverable === 'boolean'
-        ? (draft.teamUpDiscoverable
-          ? Array.from(new Set([...(existing.housingPreferences?.activeIntents || []), ...(existing.housingIntent === 'find_room' || existing.housingIntent === 'have_room' ? [existing.housingIntent] : []), ...(!existing.housingPreferences?.activeIntents?.length && !existing.housingIntent && existing.role !== 'owner' && !existing.isLandlord ? ['find_room'] : []), 'team_up']))
-          : (existing.housingPreferences?.activeIntents || (existing.housingIntent ? [existing.housingIntent] : (existing.role === 'owner' || existing.isLandlord ? [] : ['find_room']))).filter((intent) => intent !== 'team_up'))
-        : (existing.housingPreferences?.activeIntents || (existing.housingIntent ? [existing.housingIntent] : (existing.role === 'owner' || existing.isLandlord ? [] : ['find_room']))),
+      activeIntents: draft.joinTeamUp ? Array.from(new Set([...existingIntents, 'team_up'])) : existingIntents,
       ...(effectiveCity ? { preferredCities: [effectiveCity] } : {}),
       budgetMin: minimum,
       budgetMax: maximum,

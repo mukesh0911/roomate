@@ -28,7 +28,10 @@ describe('relationship actions across cards and profile details', () => {
   });
   it('uses authorized listing communication without inventing a person connection', () => {
     const rooms = [{id:'listing-room', participants:['a','b'], authorized:true}];
-    expect(relationshipState('a','b',live([]),[],rooms)).toEqual({state:'accepted',conversationId:'listing-room'});
+    expect(relationshipState('a','b',live([]),[],rooms).state).toBe('none');
+    const scoped = live([{...record('accepted'),listingId:'L'}]);
+    expect(relationshipState('a','b',scoped,[],rooms,'other').state).toBe('none');
+    expect(relationshipState('a','b',scoped,[],rooms,'L')).toEqual({state:'accepted',conversationId:'listing-room'});
     expect(relationshipState('a','b',live([]),['b'],rooms).state).toBe('blocked');
     expect(relationshipState('a','b',live([]),[],[{...rooms[0],authorized:false}]).state).toBe('none');
   });

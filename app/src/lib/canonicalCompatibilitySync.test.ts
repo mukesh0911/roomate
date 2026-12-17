@@ -89,13 +89,34 @@ describe('Canonical compatibility consistency across Seeker Explore, Owner Appli
 
     // Profile preference update immediately invalidates old viewerCompatibility fingerprint on client
     const updatedSeeker = { ...seekerA, city: 'Chennai', budget: 9000 };
-    const expectedUpdated = calculateCanonicalRoomCompatibility(updatedSeeker, listingL).score;
     const recalculatedItem = mapFirestoreListing(
       { id: 'room_1', data: () => ({ ...listingL, viewerCompatibility: serverCompat }) },
       updatedSeeker
     );
-    expect(recalculatedItem.matchPct).toBe(expectedUpdated);
+    expect(recalculatedItem.matchPct).toBeNull();
     expect(recalculatedItem.matchPct).not.toBe(serverCompat.score);
+  });
+
+  it('retries a transient compatibility failure in the same subscription', async () => {
+    const callbacks: any[] = [];
+    fake.onSnapshot.mockImplementation((_q:any, cb:any) => { callbacks.push(cb); return () => {}; });
+    fake.readDiscovery.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({compatibility:{score:34}});
+    const updates: any[] = [];
+    const stop = subscribeLiveConnections('owner_b', c => updates.push(c));
+    const snapshot = {docs:[{id:'retry',data:()=>({fromUserId:'seeker_a',toUserId:'owner_b',listingId:'room_1',status:'pending'})}]};
+    try {
+      callbacks[1](snapshot);
+      await new Promise(resolve => setTimeout(resolve,0));
+      expect(updates.at(-1).received[0].matchScore).toBeNull();
+      callbacks[1](snapshot);
+      await vi.waitFor(() => expect(updates.at(-1).received[0].matchScore).toBe(34));
+    } finally { stop(); }
+  });
+
+  it.each([0,34,88,null])('preserves the authoritative score %s including null', score => {
+    const viewerCompatibility = {engineVersion:'canonical-v3.3-requirements',score, factors:[]};
+    const resolved = resolveCanonicalRoomCompatibility(seekerA, {...listingL,viewerCompatibility});
+    expect(resolved.calibrated ? resolved.score : null).toBe(score);
   });
 
   it('never uses wrong owner-vs-seeker person score (34%) in Owner Applicants or Owner Inbox', async () => {
@@ -224,7 +245,7 @@ describe('Canonical compatibility consistency across Seeker Explore, Owner Appli
     const empty = resolveCanonicalRoomCompatibility({}, {}, {});
     expect(empty.score).toBe(0);
     expect(empty.calibrated).toBe(false);
-    expect(empty.engineVersion).toBe(COMPATIBILITY_ENGINE_VERSION);
+    expect(empty.engineVersion).toBe('');
 
     const malformed = calculateCanonicalRoomCompatibility(
       { budget: Number.NaN, onboardingComplete: true } as any,

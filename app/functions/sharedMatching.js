@@ -1,4 +1,4 @@
-// Generated from src/lib/matching.ts (9d0ddb24102518d82b4befa32758ec2d46280f9dfec141acc8d8465c4e09fcbb).
+// Generated from src/lib/matching.ts (56f628dfdf082c54e6094d90facc35293b8889180b963766eac8a77f05068d8e).
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -393,8 +393,7 @@ function resolveCanonicalRoomCompatibility(seeker = {}, listing = {}, owner = {}
   const isV3Match = typeof precomputed?.engineVersion === "string" && precomputed.engineVersion.startsWith("canonical-v3");
   if (precomputed && typeof precomputed === "object" && (isV2Match || isV3Match) && (!precomputed.seekerFingerprint || precomputed.seekerFingerprint === canonicalSeekerFingerprint(seeker))) {
     if (isV3Match && Array.isArray(precomputed.factors)) {
-      const calibrated = isUserMatchingCalibrated(seeker);
-      if (calibrated && typeof precomputed.score === "number" && Number.isFinite(precomputed.score)) {
+      if (typeof precomputed.score === "number" && Number.isFinite(precomputed.score)) {
         const byKey = new Map(precomputed.factors.map((f) => [f.key, f]));
         const bF = byKey.get("budget"), lF = byKey.get("location"), eF = byKey.get("eligibility"), hF = byKey.get("household"), pF = byKey.get("preferences");
         return {
@@ -435,7 +434,23 @@ function resolveCanonicalRoomCompatibility(seeker = {}, listing = {}, owner = {}
       };
     }
   }
-  return getRoomMatchReasons(seeker, listing, owner);
+  return {
+    score: 0,
+    calibrated: false,
+    hasProfilePreferences: false,
+    engineVersion: String(precomputed?.engineVersion || ""),
+    budgetScore: 0,
+    locationScore: 0,
+    genderScore: 0,
+    rulesScore: 0,
+    preferenceScore: 0,
+    trustScore: 0,
+    budgetPct: null,
+    locationPct: null,
+    lifestylePct: null,
+    reasons: [],
+    caveats: ["Compatibility unavailable"]
+  };
 }
 function synthesizeQuizFromProfile(profile, listing) {
   const result = { ...profile?.quizAnswers || {} };

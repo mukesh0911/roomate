@@ -265,7 +265,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
             <div className="sec"><h3>Move-in</h3><div className="sg" data-g="move"><button data-v="999" aria-pressed="true">Any time</button><button data-v="7">Within 7 days</button><button data-v="15">Within 15 days</button><button data-v="30">Within 30 days</button></div></div>
             <div className="sec nm-room-type-filter" id="sec-place"><h3>Place</h3><div className="sg" id="types"><button data-v="Private room" aria-pressed="false">Private room</button><button data-v="Shared room" aria-pressed="false">Shared room</button><button data-v="Full flat" aria-pressed="false">Full flat</button></div></div>
             <div className="sec"><h3>Roommate gender</h3><div className="sg" data-g="gender"><button data-v="Any" aria-pressed="true">Any</button><button data-v="Female">Female</button><button data-v="Male">Male</button></div></div>
-            <div className="sec" id="sec-match-score"><h3>Match score</h3><div className="sg" id="match-opts"><button type="button" id="hm" data-k="himatch" aria-pressed="false">70%+ best matches</button></div></div>
+            <div className="sec" id="sec-match-score"><h3>Compatibility</h3><div className="sg" id="match-opts"><button type="button" id="hm" data-k="himatch" aria-pressed="false">Fits my requirements</button></div></div>
             <div className="sec" id="sec-good-to-have"><h3>Good to have</h3><div className="sg" id="opts"><button data-k="furn" id="opt-furn" aria-pressed="false">Fully furnished</button><button data-k="ver" aria-pressed="false">Verified only</button></div></div>
           </div>
           <footer><button className="ln" id="rs">Reset all</button><button className="apply" id="ap"></button></footer>
@@ -485,7 +485,8 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
               </div>
               <div>
                 <label className="nm-tour-label" htmlFor="nm-ag-notice">Notice Period</label>
-                <select id="nm-ag-notice" className="nm-tour-input" defaultValue="30 days">
+                <select id="nm-ag-notice" className="nm-tour-input" defaultValue="">
+                  <option value="">Choose a notice period</option>
                   <option value="15 days">15 days</option>
                   <option value="30 days">30 days (Standard)</option>
                   <option value="45 days">45 days</option>
@@ -494,11 +495,12 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
               </div>
               <div style={{ gridColumn: '1 / -1' }}>
                 <label className="nm-tour-label" htmlFor="nm-ag-utilities">Utility &amp; Maintenance Sharing</label>
-                <input type="text" id="nm-ag-utilities" className="nm-tour-input" defaultValue="Shared equally (Electricity, High-speed Wi-Fi, Water &amp; Maid)" />
+                <input type="text" id="nm-ag-utilities" className="nm-tour-input" placeholder="Enter the agreed split" />
               </div>
             </div>
             <div className="nm-breakdown-footer" style={{ marginTop: '16px' }}>
               <button type="button" className="ghb" data-close-agreement="1">Cancel</button>
+              <label><input type="checkbox" id="nm-ag-confirm" /> I checked the parties and terms</label>
               <button type="button" className="msgb" data-ag-to-preview="1" style={{ width: 'auto', padding: '0 24px' }}>Generate Preview &rarr;</button>
             </div>
           </div>

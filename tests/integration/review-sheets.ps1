@@ -2,6 +2,10 @@
 Add-Type -AssemblyName System.Drawing
 $folder = Join-Path $env:TEMP 'nestmate-phase17'
 $dest = 'docs/assessment/review'
+if ($env:NESTMATE_EVIDENCE_DIR) {
+  $dest = $env:NESTMATE_EVIDENCE_DIR
+  $folder = Join-Path $env:TEMP 'nestmate-qualification'
+}
 $items = @((Get-Content "$dest/browser.json" -Raw -Encoding UTF8 | ConvertFrom-Json).samples)
 $mode = 'baseline'
 if ($args.Count -gt 0) {

@@ -76,8 +76,7 @@ function createListingService({ getDb, fieldValue, HttpsError }) {
           const syncedCity = !account.city?.trim() && changes.city ? { city: changes.city } : {};
           const syncedLocs = !account.localities?.length && changes.locality ? { localities: [changes.locality] } : {};
           const readyComplete = Boolean(account.name?.trim() && (syncedCity.city || account.city?.trim()) && (syncedLocs.localities?.length || account.localities?.length));
-          const discoverEnable = account.roommateDiscoveryEnabled === undefined ? { roommateDiscoveryEnabled: true } : {};
-          tx.update(me.ref,{...syncedCity,...syncedLocs,...discoverEnable,...(readyComplete && account.onboardingComplete!==true?{onboardingComplete:true}:{}),housingPreferences:{...h,activeIntents:[...new Set([...(h.activeIntents||[]),'have_room'])],associatedListingId:h.associatedListingId||listingId},...(account.preferencesV2?{preferencesV2:{...account.preferencesV2,revision:account.preferencesV2.revision+1}}:{}),updatedAt:fieldValue.serverTimestamp()});
+          tx.update(me.ref,{...syncedCity,...syncedLocs,...(readyComplete && account.onboardingComplete!==true?{onboardingComplete:true}:{}),housingPreferences:{...h,activeIntents:[...new Set([...(h.activeIntents||[]),'have_room'])],associatedListingId:h.associatedListingId||listingId},...(account.preferencesV2?{preferencesV2:{...account.preferencesV2,revision:account.preferencesV2.revision+1}}:{}),updatedAt:fieldValue.serverTimestamp()});
         }
         return {listingId,version,status:'draft'};
       }
@@ -121,9 +120,8 @@ function createListingService({ getDb, fieldValue, HttpsError }) {
           const syncedCity = !account.city?.trim() && changes.city ? { city: changes.city } : {};
           const syncedLocs = !account.localities?.length && changes.locality ? { localities: [changes.locality] } : {};
           const readyComplete = Boolean(account.name?.trim() && (syncedCity.city || account.city?.trim()) && (syncedLocs.localities?.length || account.localities?.length));
-          const discoverEnable = changes.isLiveInRoom === true && account.roommateDiscoveryEnabled === undefined ? { roommateDiscoveryEnabled: true } : {};
-          if (!Array.isArray(h.activeIntents) || !h.activeIntents.includes('have_room') || (assocUpdate.associatedListingId && h.associatedListingId !== assocUpdate.associatedListingId) || Object.keys(syncedCity).length || Object.keys(syncedLocs).length || Object.keys(discoverEnable).length || (readyComplete && account.onboardingComplete !== true)) {
-            tx.update(me.ref, { ...syncedCity, ...syncedLocs, ...discoverEnable, ...(readyComplete && account.onboardingComplete !== true ? { onboardingComplete: true } : {}), housingPreferences: { ...h, activeIntents: nextIntents, ...assocUpdate }, ...(account.preferencesV2 ? { preferencesV2: { ...account.preferencesV2, revision: account.preferencesV2.revision + 1 } } : {}), updatedAt: fieldValue.serverTimestamp() });
+          if (!Array.isArray(h.activeIntents) || !h.activeIntents.includes('have_room') || (assocUpdate.associatedListingId && h.associatedListingId !== assocUpdate.associatedListingId) || Object.keys(syncedCity).length || Object.keys(syncedLocs).length || (readyComplete && account.onboardingComplete !== true)) {
+            tx.update(me.ref, { ...syncedCity, ...syncedLocs, ...(readyComplete && account.onboardingComplete !== true ? { onboardingComplete: true } : {}), housingPreferences: { ...h, activeIntents: nextIntents, ...assocUpdate }, ...(account.preferencesV2 ? { preferencesV2: { ...account.preferencesV2, revision: account.preferencesV2.revision + 1 } } : {}), updatedAt: fieldValue.serverTimestamp() });
           }
         }
         return { version, status: data.action === 'submit' ? 'pending' : 'draft' };
@@ -136,9 +134,8 @@ function createListingService({ getDb, fieldValue, HttpsError }) {
           const h = account.housingPreferences || {};
           const nextIntents = [...new Set([...(h.activeIntents || []), 'have_room'])];
           const assocUpdate = p.isLiveInRoom === true ? { associatedListingId: h.associatedListingId || listingId } : {};
-          const discoverEnable = p.isLiveInRoom === true && account.roommateDiscoveryEnabled === undefined ? { roommateDiscoveryEnabled: true } : {};
           if (!Array.isArray(h.activeIntents) || !h.activeIntents.includes('have_room') || (assocUpdate.associatedListingId && h.associatedListingId !== assocUpdate.associatedListingId) || Object.keys(discoverEnable).length) {
-            tx.update(me.ref, { ...discoverEnable, housingPreferences: { ...h, activeIntents: nextIntents, ...assocUpdate }, ...(account.preferencesV2 ? { preferencesV2: { ...account.preferencesV2, revision: account.preferencesV2.revision + 1 } } : {}), updatedAt: fieldValue.serverTimestamp() });
+            tx.update(me.ref, { housingPreferences: { ...h, activeIntents: nextIntents, ...assocUpdate }, ...(account.preferencesV2 ? { preferencesV2: { ...account.preferencesV2, revision: account.preferencesV2.revision + 1 } } : {}), updatedAt: fieldValue.serverTimestamp() });
           }
         }
         return { status: data.status };

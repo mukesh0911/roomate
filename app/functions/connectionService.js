@@ -1,3 +1,4 @@
+const { isPgFull } = require('./pgInventory');
 const { assertOperation } = require('./releasePolicy');
 const active = u => !!u && (u.status || 'active') === 'active';
 const { resolveUserHousingIntent } = require('./sharedUserIntent');
@@ -48,8 +49,8 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
           && (d.listingId || (created >= ms(sender.personCommunicationRevokedAt?.[d.toUserId]) && created >= ms(recipient.personCommunicationRevokedAt?.[d.fromUserId])));
       };
       const history = [...forward.docs, ...reverse.docs].sort((a, b) => ms(b.data().createdAt) - ms(a.data().createdAt));
-      const current = history.find(s => ['accepted', 'pending'].includes(s.data().status) && fresh(s.data()));
-      if (current) return { connectionId: current.id, status: current.data().status, reused: true, schemaVersion: 2 };
+      const current = history.find(s => (s.data().listingId || '') === (data.listingId || '') && ['accepted', 'pending'].includes(s.data().status) && fresh(s.data()));
+      if (current?.data().status === 'accepted') return { connectionId: current.id, status: current.data().status, reused: true, schemaVersion: 2 };
       const senderCity = a.city?.trim() || (Array.isArray(a.housingPreferences?.preferredCities) ? a.housingPreferences.preferredCities.find(c => typeof c === 'string' && c.trim()) : '');
       const senderLocs = (Array.isArray(a.localities) && a.localities.filter(l => typeof l === 'string' && l.trim())) || [];
       const senderPrefLocs = (Array.isArray(a.housingPreferences?.preferredLocalities) && a.housingPreferences.preferredLocalities.filter(l => typeof l === 'string' && l.trim())) || [];
@@ -59,7 +60,7 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
       if (data.listingId) {
         const p = listing?.data();
         const anchor = ms(p?.lastConfirmedAt) || ms(p?.updatedAt) || ms(p?.createdAt);
-        if (!p || p.ownerId !== target || p.status !== 'active' || p.isDeleted || p.ownerVerified === false || (p.publicationVersion === 2 && (!p.contentApprovedVersion || b.isVerified !== true)) || (anchor && now() - anchor >= 45 * 86400000) || (ms(p.expiresAt) && ms(p.expiresAt) <= now())) fail('failed-precondition', 'This listing is no longer available.');
+        if (!p || isPgFull(p) || p.ownerId !== target || p.status !== 'active' || p.isDeleted || p.ownerVerified === false || (p.publicationVersion === 2 && (!p.contentApprovedVersion || b.isVerified !== true)) || (anchor && now() - anchor >= 45 * 86400000) || (ms(p.expiresAt) && ms(p.expiresAt) <= now())) fail('failed-precondition', 'This listing is no longer available.');
       } else {
         const inventory = await tx.get(db.collection('listings').where('ownerId', '==', target).where('status', '==', 'active').limit(30));
         const validInventory = inventory.docs.map(s => ({ ...s.data(), id: s.id })).filter(p => {
@@ -69,12 +70,17 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
         const resolvedRecipient = resolveUserHousingIntent({ ...b, uid: target }, validInventory);
         const recCity = b.city?.trim() || (Array.isArray(b.housingPreferences?.preferredCities) ? b.housingPreferences.preferredCities.find(c => typeof c === 'string' && c.trim()) : '') || (validInventory[0]?.city || '').trim();
         const recHasLoc = Boolean((Array.isArray(b.localities) && b.localities.length) || (Array.isArray(b.housingPreferences?.preferredLocalities) && b.housingPreferences.preferredLocalities.length) || resolvedRecipient.isLiveInHost);
-        if (!b.name?.trim() || !recCity || !recHasLoc || !resolvedRecipient.isDiscoveryEligible || (!resolvedRecipient.isLiveInHost && b.roommateDiscoveryEnabled !== true)) {
+        if (b.roommateDiscoveryConsentVersion !== 1 || b.roommateDiscoveryEnabled !== true || !b.name?.trim() || !recCity || !recHasLoc || !resolvedRecipient.isDiscoveryEligible || (!resolvedRecipient.isLiveInHost && b.roommateDiscoveryEnabled !== true)) {
           fail('permission-denied', 'This member is not accepting discovery requests.');
         }
       }
       const used = ledger.exists ? ledger.data().used || 0 : 0;
-      if (used >= 5) fail('resource-exhausted', `Your five monthly requests are used. Your allowance renews ${new Date(window.renewsAt).toISOString()}.`);
+      if (current) return { connectionId: current.id, status: 'pending', reused: true, schemaVersion: 2 };
+      const counted = ledger.data()?.recipients?.includes(target) || (used > 0 && forward.docs.some(s => {
+        const c = s.data();
+        return c.schemaVersion === 2 && ms(c.createdAt) > 0 && monthWindow(ms(c.createdAt)).period === window.period;
+      }));
+      if (!counted && used >= 5) fail('resource-exhausted', `Your five monthly requests are used. Your allowance renews ${new Date(window.renewsAt).toISOString()}.`);
       const senderSummaryLocs = senderLocs.length ? senderLocs : (senderPrefLocs.length ? senderPrefLocs : (typeof a.locality === 'string' && a.locality.trim() ? [a.locality.trim()] : []));
       tx.set(connection, { fromUserId: uid, toUserId: target, status: 'pending', note,
         senderSummary: { name: a.name, city: senderCity, localities: senderSummaryLocs.slice(0, 3), profession: String(a.profession || '').slice(0, 64) },
@@ -82,7 +88,7 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
         createdAt: fieldValue.serverTimestamp(), updatedAt: fieldValue.serverTimestamp(), schemaVersion: 2 });
       const lock = { participants: [uid, target], connectionId: connection.id };
       tx.set(ownLock, lock); tx.set(reverseLock, lock);
-      tx.set(allowance, { used: used + 1, period: window.period, updatedAt: fieldValue.serverTimestamp() });
+      tx.set(allowance, { used: counted ? used : used + 1, recipients: fieldValue.arrayUnion(target), period: window.period, updatedAt: fieldValue.serverTimestamp() }, { merge: true });
       tx.set(db.doc(`notifications/${connection.id}_pending`), {
         userId: target, actorId: uid, connectionId: connection.id, type: 'connect', title: 'New Connection Request',
         description: note.slice(0, 120), ...(data.listingId ? { listingId: data.listingId } : {}),
@@ -117,6 +123,13 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
       if (index.exists && !indexed) fail('failed-precondition', 'Conversation index needs repair. Contact support.');
       const room = indexed || matches[0], roomId = room?.id || [peer, uid].sort().join('___');
       if (c.status === status) return { status, roomId: status === 'accepted' ? roomId : '', reused: true };
+      if (status === 'accepted') {
+        if (c.listingId) {
+          const p = (await tx.get(db.doc('listings/' + c.listingId))).data();
+          const anchor = ms(p?.lastConfirmedAt) || ms(p?.updatedAt) || ms(p?.createdAt);
+          if (!p || isPgFull(p) || p.ownerId !== uid || p.status !== 'active' || p.isDeleted || p.ownerVerified === false || (p.publicationVersion === 2 && (!p.contentApprovedVersion || b.isVerified !== true)) || (anchor && now() - anchor >= 45 * 86400000) || (ms(p.expiresAt) && ms(p.expiresAt) <= now())) fail('failed-precondition', 'This listing is no longer available.');
+        } else if (b.roommateDiscoveryConsentVersion !== 1 || !b.roommateDiscoveryEnabled) fail('failed-precondition', 'Confirm your Roommates visibility first.');
+      }
       tx.update(ref, { status, updatedAt: fieldValue.serverTimestamp() });
       if (status === 'accepted') {
         const registry = c.listingId ? 'listingPairs' : 'acceptedPairs';

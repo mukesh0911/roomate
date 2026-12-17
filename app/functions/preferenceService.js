@@ -19,10 +19,10 @@ function createPreferenceService({getDb,fieldValue,HttpsError,now=Date.now}) {
    const profile={};for(const [key,value]of Object.entries(data.profilePatch||{})){
     if(!PROFILE_FIELDS.includes(key))fail('invalid-argument','Unsupported profile field.');
     if(key==='localities'){if(!Array.isArray(value)||value.length>3||value.some(v=>typeof v!=='string'||!v.trim()||v.length>128))fail('invalid-argument','Check your localities.');profile[key]=value.map(v=>v.trim());}
-    else if(key==='roommateDiscoveryEnabled'){if(typeof value!=='boolean')fail('invalid-argument','Check profile visibility.');profile[key]=value;}
+    else if(key==='roommateDiscoveryEnabled'){if(typeof value!=='boolean')fail('invalid-argument','Check profile visibility.');profile[key]=value;profile.roommateDiscoveryConsentVersion=1;}
     else {const max={name:80,city:64,bio:280,profession:64,gender:30,avatar:4096}[key];if(typeof value!=='string'||value.length>max)fail('invalid-argument','Check your '+key+'.');profile[key]=value.trim();}
    }
-   const next={...p,...profile};if(next.roommateDiscoveryEnabled===true&&(!next.name?.trim()||!next.city?.trim()||!next.localities?.length||!next.bio?.trim()||!intents.some(i=>['team_up','have_room'].includes(i))))fail('failed-precondition','Add your introduction and a roommate goal before publishing.');
+   const next={...p,...profile};if(next.roommateDiscoveryConsentVersion===1&&next.roommateDiscoveryEnabled===true&&(!next.name?.trim()||!next.city?.trim()||!next.localities?.length||!next.bio?.trim()||!intents.some(i=>['team_up','have_room'].includes(i))))fail('failed-precondition','Add your introduction and a roommate goal before publishing.');
    if(data.searching!==undefined&&typeof data.searching!=='boolean')fail('invalid-argument','Check your search status.');
    const revision=data.expectedRevision+1;
    const outcome={};if(data.outcome!==undefined){if(!['housing_found','team_up_agreed','moved_in','still_looking'].includes(data.outcome))fail('invalid-argument','Choose a valid housing outcome.');outcome.housingOutcome={kind:data.outcome,source:'self_reported',declaredAt:fieldValue.serverTimestamp()};}
