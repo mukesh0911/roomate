@@ -1,6 +1,6 @@
 # Product review • Phase 17 issue register
 
-The approved decisions below supersede conflicting November proposals and earlier open questions. Review evidence is local to this branch. Every G entry remains open for corrective implementation. The five original observations remain below to preserve their audit context.
+Phase 17 was approved. See the [implementation and qualification record](../verification/README.md) for current status. This register preserves the original findings and decisions at assessment time.
 
 | Additional approved decision | Effect |
 |---|---|

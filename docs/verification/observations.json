@@ -1,0 +1,44 @@
+{
+  "optedOut": {
+    "people": 0,
+    "detail": false
+  },
+  "legacy": {
+    "people": 0,
+    "detail": false
+  },
+  "optedIn": {
+    "people": 1,
+    "detail": true
+  },
+  "sameContextReused": true,
+  "otherListingWhilePending": {
+    "status": "pending",
+    "sameId": false
+  },
+  "otherListingAfterAcceptance": {
+    "status": "pending",
+    "sameId": false
+  },
+  "requests": [
+    "A",
+    "B"
+  ],
+  "used": 1,
+  "roomWithoutBudget": {
+    "score": null,
+    "coverage": 48,
+    "missingFactors": [
+      "Budget",
+      "Occupancy preferences"
+    ]
+  },
+  "teamWithoutLifestyle": {
+    "score": null,
+    "coverage": 60,
+    "missingFactors": [
+      "Lifestyle",
+      "Occupancy"
+    ]
+  }
+}

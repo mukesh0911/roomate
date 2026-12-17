@@ -1,0 +1,100 @@
+[
+  {
+    "op": "readDiscovery",
+    "action": "places",
+    "at": 1797500854859
+  },
+  {
+    "op": "readDiscovery",
+    "action": "places",
+    "at": 1797500854862
+  },
+  {
+    "op": "readDiscovery",
+    "action": "people",
+    "at": 1797500856154
+  },
+  {
+    "op": "readDiscovery",
+    "action": "places",
+    "at": 1797500858557
+  },
+  {
+    "op": "updatePreferencesV2",
+    "action": "",
+    "at": 1797500859531
+  },
+  {
+    "draftRetained": true
+  },
+  {
+    "op": "readDiscovery",
+    "action": "places",
+    "at": 1797500863205
+  },
+  {
+    "op": "readDiscovery",
+    "action": "places",
+    "at": 1797500863207
+  },
+  {
+    "op": "readDiscovery",
+    "action": "people",
+    "at": 1797500863454
+  },
+  {
+    "op": "sendConnectionRequestV2",
+    "action": "",
+    "at": 1797500864451
+  },
+  {
+    "op": "readDiscovery",
+    "action": "listingCompatibility",
+    "at": 1797500864800
+  },
+  {
+    "op": "getInteractionContext",
+    "action": "",
+    "at": 1797500866748
+  },
+  {
+    "op": "readDiscovery",
+    "action": "listingCompatibility",
+    "at": 1797500866919
+  },
+  {
+    "op": "readDiscovery",
+    "action": "places",
+    "at": 1797500872885
+  },
+  {
+    "op": "readDiscovery",
+    "action": "places",
+    "at": 1797500872888
+  },
+  {
+    "op": "readDiscovery",
+    "action": "person",
+    "at": 1797500873266
+  },
+  {
+    "op": "readDiscovery",
+    "action": "listingCompatibility",
+    "at": 1797500873270
+  },
+  {
+    "op": "getInteractionContext",
+    "action": "",
+    "at": 1797500873289
+  },
+  {
+    "op": "readDiscovery",
+    "action": "people",
+    "at": 1797500873518
+  },
+  {
+    "op": "readDiscovery",
+    "action": "listingCompatibility",
+    "at": 1797500873617
+  }
+]
