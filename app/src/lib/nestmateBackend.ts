@@ -46,7 +46,6 @@ import {
 import { ref, uploadBytesResumable, getDownloadURL, getBlob } from 'firebase/storage';
 import { db, auth, storage } from './firebase';
 import {
-  calculateProfileCompatibility,
   calculateRoomCompatibility,
   calculateCanonicalRoomCompatibility,
   resolveCanonicalRoomCompatibility,
@@ -931,6 +930,7 @@ export function subscribeLiveUserChats(
             data.lastMessageId || '',
             data.lastMessageAt?.toMillis?.() || 0,
             data.updatedAt?.toMillis?.() || 0,
+            data.compatibilityUpdatedAt || null,
             data.latestApplicationStatus || '',
             data.unlocked === true,
             data.unreadBy?.[userId] || 0,
@@ -973,7 +973,7 @@ export function subscribeLiveUserChats(
           let liveApplicantBudget = 0;
           const contextApplicantId = data.applicantId || (data.ownerId && data.ownerId !== userId ? userId : (data.ownerId === userId ? otherUserId : ''));
           if (!peerDeleted && contextListingId && (contextApplicantId || otherUserId)) {
-            const compatKey = JSON.stringify([data.updatedAt?.seconds, data.updatedAt?.nanoseconds, data.latestApplicationId]) + `${contextListingId}::${contextApplicantId || otherUserId}`;
+            const compatKey = JSON.stringify([contextListingId, contextApplicantId || otherUserId, data.compatibilityUpdatedAt, data.latestApplicationId]);
             const cachedCompat = compatCache.get(compatKey);
             if (cachedCompat) {
               liveMatchScore = cachedCompat.score;
@@ -1335,7 +1335,7 @@ export function subscribeLiveConnections(
       list.map((c) => {
         if (!c?.listingId) return c;
         const applicantId = c.fromUserId || userId;
-        const cached = scoreCache.get(JSON.stringify([generation, c.listingId, applicantId]));
+        const cached = scoreCache.get(JSON.stringify([generation, c.listingId, applicantId, c.compatibilityUpdatedAt]));
         return { ...c, matchScore: cached ?? null };
       });
 
@@ -1350,10 +1350,10 @@ export function subscribeLiveConnections(
 
     const resolvePendingListingScores = (conns: any[]) => {
       for (const c of conns) {
-        if (!c?.listingId) continue;
+        if (!c?.listingId || !['pending','accepted'].includes(c.status)) continue;
         const applicantId = c.fromUserId || userId;
         const revision = generation;
-        const key = JSON.stringify([revision, c.listingId, applicantId]);
+        const key = JSON.stringify([revision, c.listingId, applicantId, c.compatibilityUpdatedAt]);
         if (scoreCache.has(key) || inflightScores.has(key)) continue;
         inflightScores.add(key);
         void readDiscovery({ action: 'listingCompatibility', listingId: c.listingId, applicantId })
@@ -1375,13 +1375,9 @@ export function subscribeLiveConnections(
       resolvePendingListingScores([...sentConns, ...recvConns]);
     };
 
-    let initialRefresh = true;
-    const stopRefresh = subscribeDiscovery(async () => generation, () => {
-      if (initialRefresh) { initialRefresh = false; return; }
-      generation++;
-      scoreCache.clear();
-      updateAll();
-    }, () => {}, ["rooms_all", "people_all"]);
+    // Firestore propagates the per-inquiry revision. Retry failed reads on reconnect.
+    const retryScores = () => resolvePendingListingScores([...sentConns, ...recvConns]);
+    if (typeof window !== 'undefined') window.addEventListener('online', retryScores);
     const unsub1 = onSnapshot(
       q,
       (snap) => {
@@ -1406,7 +1402,8 @@ export function subscribeLiveConnections(
 
     return () => {
       disposed = true;
-      stopRefresh();
+      generation++;
+      if (typeof window !== 'undefined') window.removeEventListener('online', retryScores);
       unsub1();
       unsub2();
     };

@@ -742,6 +742,22 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
         if (activeStatuses.includes(d.data()?.status)) appDocs.set(d.id, d);
       }
     }
+    // Inquiries can exist independently of applications. Invalidate only affected pairs.
+    const inquiries = await db.collection('connections').where(listingId ? 'listingId' : 'fromUserId', '==', listingId || userId).get();
+    for (const inquiry of inquiries.docs) {
+      if (!inquiry.data().listingId || !['pending','accepted'].includes(inquiry.data().status)) continue;
+      await db.runTransaction(async tx => {
+        const ref = db.doc('connections/' + inquiry.id);
+        const c = (await tx.get(ref)).data();
+        if (!c?.listingId || !['pending','accepted'].includes(c.status)) return;
+        const index = c.status === 'accepted' && (await tx.get(db.doc('conversationPairs/' + c.fromUserId + '___' + c.toUserId))).data();
+        const roomRef = index?.roomId ? db.doc('chatRooms/' + index.roomId) : null;
+        const room = roomRef && (await tx.get(roomRef)).data();
+        const signal = { compatibilityUpdatedAt: fieldValue.serverTimestamp() };
+        tx.set(ref, signal, {merge:true});
+        if (room?.participants?.includes(c.fromUserId) && room.participants.includes(c.toUserId) && room.listingContexts?.includes(c.listingId)) tx.set(roomRef, signal, {merge:true});
+      });
+    }
     if (!appDocs.size) return { updated: 0 };
 
     let updated = 0;
@@ -761,7 +777,7 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
         const match = safeMatchSummary(applicant, { ...place, id: app.listingId }, {}), snapshot = sanitizeListingSnapshot(app.listingId, place);
         tx.set(appRef, { matchScore: match.score, matchReasons: match.reasons, scoringVersion: match.scoringVersion, fit: match.fit, matchUpdatedAt: fieldValue.serverTimestamp() }, { merge: true });
         if (card?.exists) tx.set(cardRef, { payload: { ...card.data().payload, listingTitle: snapshot.title, listingRent: snapshot.rent, listingLocality: snapshot.locality, listingImage: snapshot.image, listingSnapshot: snapshot, applicantBudget: Number(applicant.housingPreferences?.budgetMax || applicant.budget || applicant.budgetMax || 0), matchScore: match.score, matchReasons: match.reasons, scoringVersion: match.scoringVersion, fit: match.fit } }, { merge: true });
-        if (listingId && room?.exists && room.data().listingId === listingId) tx.set(roomRef, { listingSnapshot: snapshot }, { merge: true });
+        if (room?.exists && room.data().listingId === app.listingId) tx.set(roomRef, { listingSnapshot: snapshot, compatibilityUpdatedAt: fieldValue.serverTimestamp() }, { merge: true });
         return true;
       });
       if (changed) updated++;

@@ -2,9 +2,8 @@ import { prepareAccountExportBackend, ACCOUNT_EXPORT_AVAILABLE } from './account
 import { readExploreLocation, buildExploreLocation } from './exploreNavigation';
 import { getSafeReturnDestination } from './roleNavigation';
 // Existing imperative renderer, isolated from the typed React lifecycle.
-import { getRoomMatchReasons, calculateRoomCompatibility, calculateProfileCompatibility, resolveCanonicalRoomCompatibility, calculateCanonicalRoomCompatibility, isUserMatchingCalibrated, hasActiveSeekerIntent, isHostOnlyWithoutSeekerPrefs, getActiveStatus, resolveSeekerCity, resolveSeekerBudget, resolveSeekerLocalities } from '@/lib/matching';
+import { resolveCanonicalRoomCompatibility, isUserMatchingCalibrated, hasActiveSeekerIntent, isHostOnlyWithoutSeekerPrefs, getActiveStatus, resolveSeekerCity, resolveSeekerBudget, resolveSeekerLocalities } from '@/lib/matching';
 import { parseNumber, parseMoveInDays } from '@/lib/matchEngine';
-import { roomFit, teamUpFit } from '@/lib/compatibilityV3';
 import { applicationLabels } from '@/lib/applicationState';
 import { relationshipState } from '@/lib/relationshipState';
 import { listingRent } from '@/lib/listingTruth';
@@ -838,7 +837,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     const simImg = (y[13] && y[13][0]) ? '<img src="' + esc(y[13][0]) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">' : '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:var(--bs);color:var(--brand)"><svg style="width:36px;height:36px" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 11 12 3l9 8v9H3z"/></svg></div>';
                     return '<div data-i="' + k + '" role="button" tabindex="0"><div class="ph">' + simImg + '</div><b>' + esc(y[1]) + '</b><small>' + esc(y[2]) + ' · ' + fmt(y[3]) + '</small></div>';
                 }).join("") + '</div></section>' : '') + '</div>' +
-                '<aside class="ra"><div class="rc2"><div class="rp"><b>' + fmt(x[3]) + '</b><span> / month</span></div><div class="sm">Deposit ' + fmt(x[4]) + ' · ' + (x[6] == "Now" ? "Available now" : "From " + esc(x[6])) + '</div>' + sideCtas + '<div class="who"><div class="av2">' + posterAvContent + '</div><div>' + esc(posterName) + (x[9] ? ' <span style="color:var(--ok)">✓</span>' : '') + '<small>Posted this room</small></div></div></div></aside></div>' +
+                '<aside class="ra"><div class="rc2"><div class="rp"><b>' + fmt(x[3]) + '</b><span> / month</span></div><div class="sm">Deposit ' + fmt(x[4]) + ' · ' + (x[6] == "Now" ? "Available now" : (!x[6] || x[6] === "Not provided" ? "Date unknown" : "From " + esc(x[6]))) + '</div>' + sideCtas + '<div class="who"><div class="av2">' + posterAvContent + '</div><div>' + esc(posterName) + (x[9] ? ' <span style="color:var(--ok)">✓</span>' : '') + '<small>Posted this room</small></div></div></div></aside></div>' +
                 '<div class="rbar"><div><b>' + fmt(x[3]) + '</b><span> / mo</span></div>' + bottomCta + '</div></div>';
         }
         const YOU = { b: [0, 0], areas: [], smoke: "", diet: "", sleep: "" };
@@ -2541,10 +2540,10 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 let guestHidden = false;
                 try { guestHidden = sessionStorage.getItem('nm_guest_prefs_hide') === '1'; } catch (_) { }
                 if (!guestHidden && S.cat !== 2) {
-                    sub = '<div class="nm-complete-prefs-banner" role="region" aria-label="Unlock match percentage">' +
-                        '<span class="nm-complete-prefs-text">Sign in and set your preferences in 30s to see your match % on every room</span>' +
+                    sub = '<div class="nm-complete-prefs-banner" role="region" aria-label="Match preferences">' +
+                        '<span class="nm-complete-prefs-text">Sign in and set your preferences to see match scores when enough details are available.</span>' +
                         '<div style="display:flex;align-items:center;gap:8px">' +
-                        '<button type="button" class="nm-complete-prefs-btn" data-go-prefs="1">Unlock Match %</button>' +
+                        '<button type="button" class="nm-complete-prefs-btn" data-go-prefs="1">Set preferences</button>' +
                         '<button type="button" class="ghb" data-dismiss-guest-prefs="1" aria-label="Dismiss" style="height:34px;padding:0 10px;font-size:12.5px">Dismiss</button>' +
                         '</div></div>';
                 }
@@ -2810,7 +2809,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     const cardActionBtn = isOwnListing
                         ? '<button class="msgb owner-edit-btn" data-la="edit" data-q="' + esc(x[12] || i) + '" style="background:var(--sf);color:var(--brand);border:1.5px solid var(--brand);box-shadow:none" aria-label="Edit listing">' + IC.edit + '<em>Edit</em></button>'
                         : listingCommunicationButtons('r', i);
-                    h += '<article class="card" tabindex="0" data-i="' + i + '"><div class="ph">' + coverImg + '<span class="tag">' + esc(x[0]) + '</span>' + (x[9] ? '<span class="vb" title="Verified">' + IC.chk + '</span>' : '') + matchPillHtml(x[11], i) + '</div><div class="bd"><div class="tr"><div class="t">' + esc(x[1]) + '</div>' + bookmarkButton(x[12], false) + '</div><div class="loc">' + IC.pin + esc(x[2]) + (x[8] ? ' · Furnished' : '') + '</div><div class="fx"><div title="Room type">' + IC.bed + esc(x[7]) + '</div><div title="Looking for">' + IC.usr + esc(x[21] && Number.isInteger(x[21].partnersNeeded) ? x[21].partnersNeeded + ' roommate(s)' : 'Not provided') + '</div><div title="Deposit">' + IC.wal + cf(x[4]) + ' deposit</div><div title="Available">' + IC.cal + (x[6] == "Now" ? "Available now" : "From " + esc(x[6])) + '</div></div><div class="ft"><div class="pr"><b>' + fmt(x[3]) + '</b><span>/mo</span></div>' + cardActionBtn + '</div></div></article>';
+                    h += '<article class="card" tabindex="0" data-i="' + i + '"><div class="ph">' + coverImg + '<span class="tag">' + esc(x[0]) + '</span>' + (x[9] ? '<span class="vb" title="Verified">' + IC.chk + '</span>' : '') + matchPillHtml(x[11], i) + '</div><div class="bd"><div class="tr"><div class="t">' + esc(x[1]) + '</div>' + bookmarkButton(x[12], false) + '</div><div class="loc">' + IC.pin + esc(x[2]) + (x[8] ? ' · Furnished' : '') + '</div><div class="fx"><div title="Room type">' + IC.bed + esc(x[7]) + '</div><div title="Looking for">' + IC.usr + esc(x[21] && Number.isInteger(x[21].partnersNeeded) ? x[21].partnersNeeded + ' roommate(s)' : 'Not provided') + '</div><div title="Deposit">' + IC.wal + (x[21]?.deposit == null ? 'Deposit unknown' : x[4] === 0 ? 'No deposit' : cf(x[4]) + ' deposit') + '</div><div title="Available">' + IC.cal + (x[6] == "Now" ? "Available now" : (!x[6] || x[6] === "Not provided" ? "Date unknown" : "From " + esc(x[6]))) + '</div></div><div class="ft"><div class="pr"><b>' + fmt(x[3]) + '</b><span>/mo</span></div>' + cardActionBtn + '</div></div></article>';
                 });
                 if (N === "explore" && PAGINATION_STATE.placesHasMore) {
                     h += '<div class="lm-wrap" style="grid-column:1/-1;display:flex;justify-content:center;padding:24px 0 32px"><button class="pill" data-act="load-more" style="height:44px;padding:0 24px;border-color:var(--brand);color:var(--brand);font-weight:600">' + (PAGINATION_STATE.placesLoading ? 'Loading...' : 'Load more places') + '</button></div>';
@@ -2974,10 +2973,14 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 editPrefsBtn.style.display = showEditBtn ? "inline-flex" : "none";
             }
             syncMobileNav();
-            if (N === "profile") {
-                const active = document.querySelector(".acc .chip[aria-pressed=true]");
-                if (active && active.offsetWidth) active.parentElement.scrollLeft = active.offsetLeft - (active.parentElement.clientWidth - active.offsetWidth) / 2;
-            }
+            if (N === 'profile' || N === 'explore') requestAnimationFrame(function () {
+                if (disposed) return;
+                const active = document.querySelector(N === 'profile' ? '.acc .chip[aria-pressed=true]' : '#cats .chip[aria-pressed=true]');
+                const strip = active?.parentElement;
+                if (!strip || strip.scrollWidth <= strip.clientWidth) return;
+                const bounds = active.getBoundingClientRect(), frame = strip.getBoundingClientRect();
+                if (bounds.left < frame.left + 12 || bounds.right > frame.right - 12) strip.scrollLeft += bounds.left - frame.left - (frame.width - bounds.width) / 2;
+            });
             const key = { me: "me", profile: "me", post: "post", applicants: "listings", compare: "listings" }[N] || N;
             document.querySelectorAll(".nv").forEach(function (b) { b.setAttribute("aria-current", b.dataset.n == key); });
             if (expRoot) expRoot.setAttribute("data-nav", N);
@@ -6463,7 +6466,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         const initHp = (currentProfile && currentProfile.housingPreferences) || {};
         const initMinRaw = (initHp.budgetMin !== undefined && initHp.budgetMin !== null) ? initHp.budgetMin : (currentProfile && currentProfile.budgetMin);
         const initMaxRaw = (initHp.budgetMax !== undefined && initHp.budgetMax !== null) ? initHp.budgetMax : (currentProfile && currentProfile.budget);
-        const defaultMinBudget = initMinRaw ? Number(initMinRaw) : 10000;
+        const defaultMinBudget = initMinRaw != null ? Number(initMinRaw) : initMaxRaw ? 0 : 10000;
         const defaultMaxBudget = initMaxRaw ? Number(initMaxRaw) : (defaultMinBudget > 25000 ? defaultMinBudget + 15000 : 35000);
         const initV2Ans = Object.assign({}, (currentProfile && currentProfile.preferencesV2 && currentProfile.preferencesV2.answers) || {}, (currentProfile && currentProfile.personalLifestyle && currentProfile.personalLifestyle.answers) || {});
         const initLocalities = Array.isArray(initHp.preferredLocalities) && initHp.preferredLocalities.length ? initHp.preferredLocalities : ((currentProfile && currentProfile.localities) || []);
@@ -6484,7 +6487,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             sleep: mapExistingTrait("sleep", currentProfile && currentProfile.quizAnswers, initV2Ans),
             guests: mapExistingTrait("guests", currentProfile && currentProfile.quizAnswers, initV2Ans) || (currentProfile && currentProfile.householdExpectations && currentProfile.householdExpectations.guestPolicy) || "",
             clean: mapExistingTrait("clean", currentProfile && currentProfile.quizAnswers, initV2Ans) || (currentProfile && currentProfile.householdExpectations && currentProfile.householdExpectations.cleanlinessPolicy) || "",
-            teamUpVisibility: ME.discover ? "Show me in Roommates" : ((!ME.discover) ? "Rooms only (keep hidden)" : "")
+            teamUpVisibility: ME.discover ? "Show me in Roommates" : "Rooms only (keep hidden)"
         };
         const TG = { vis: currentProfile?.roommateDiscoveryEnabled === true && currentProfile?.roommateDiscoveryConsentVersion === 1 ? "discoverable" : "hidden", bud: 1, broadcasts: currentProfile?.notificationPreferences?.broadcasts !== false, emailAlerts: currentProfile?.notificationPreferences?.emailAlerts !== false };
         const emailCategoryLabels = { message: "Messages", connect: "Connection requests", application: "Applications", listing: "Listing reviews", verification: "Verification updates" };
@@ -6542,7 +6545,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         function sv() { return '<div class="svb" id="svb" style="display:' + ((dty() && S.as !== "prefs") ? "flex" : "none") + '"><span>You have unsaved changes</span><div style="display:flex;gap:8px"><button class="ghb" data-ds="1" style="height:44px">Discard</button><button class="msgb" data-sv="1"><em>Save changes</em></button></div></div>'; }
         function swt(k, v, lock, label) { return '<button type="button" class="sw" role="switch" aria-label="' + esc(label) + '" aria-checked="' + (v ? "true" : "false") + '" data-sw="' + k + '"' + (lock ? " disabled" : "") + '></button>'; }
         function acP() {
-            const m = ME, p = ps(), lf = [["Diet", m.diet], ["Smoking", m.smoke], ["Sleep", m.sleep], ["Guests", m.guests], ["Cleanliness", m.clean], ["Budget", "₹" + PR.b[0] / 1000 + "k–" + PR.b[1] / 1000 + "k"]];
+            const m = ME, p = ps(), lf = [["Diet", m.diet], ["Smoking", m.smoke], ["Sleep", m.sleep], ["Guests", m.guests], ["Cleanliness", m.clean], ["Budget", getActiveUserSignal().bStr || "Not provided"]];
             const isEmailVerified = Boolean(authUser?.emailVerified);
             return '<div class="cd"><div class="phd pho">' + avm(m) + '<div style="flex:1;min-width:200px"><h1>' + esc(m.n) + '</h1><div class="loc" style="margin:0">' + IC.pin + esc(m.area) + ' · ' + esc(m.job) + '</div><div class="btns"><button class="msgb" data-as="edit"><em>Edit profile</em></button><button class="ghb" data-pvw="1">Preview</button><button class="ghb" data-shr="1">Share</button></div></div></div></div>' +
                 '<div class="cd"><div class="sr"><div class="pring" style="--m:' + p + '"><b>' + p + '%</b></div><div><h2 style="margin:0">' + (p < 100 ? "Complete your profile" : "Your profile is complete") + '</h2><div class="s2" style="margin:0">Complete profiles get more replies and better matches.</div></div></div>' + ck("Add a profile photo", m.ph, "edit") + ck("Write a short bio", Boolean((m.bio || "").trim()), "edit") + ck("Verify your ID", m.ver, "verify") + ck("Fill in your lifestyle", m.diet && m.smoke && m.sleep && m.guests && m.clean, "edit") + '</div>' +
@@ -6728,7 +6731,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         function acR() {
             if (!DR) DR = cl2(PR);
             const d = DR || {};
-            const budgetMin = (d.b && d.b[0]) ? d.b[0] : 10000;
+            const budgetMin = d.b?.[0] ?? 0;
             const budgetMax = (d.b && d.b[1]) ? d.b[1] : 35000;
             const sliderMax = Math.max(80000, budgetMax);
             const isHostWithListing = MY && MY.some(function (l) { return l && (l.st === "Active" || l.st === "Pending verification"); });
@@ -6769,7 +6772,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     '<button type="button" class="ob-banner-btn" data-prefs-back="1">' + (isTeamUpFlow ? 'Browse roommates →' : 'Browse matches →') + '</button>' +
                     '</div>'
                     : '');
-            return '<h1>Matching preferences</h1><div class="sub3">Tell us what you are looking for. Your match scores update automatically.</div>' + topBanner + hostNotice + '<div class="cd"><h3>Budget</h3><div class="s2">Monthly rent you are comfortable with.</div><div class="rg2"><div><label>Minimum · <b id="pl0">₹' + budgetMin.toLocaleString("en-IN") + '</b></label><input type="range" id="pb0" min="5000" max="' + sliderMax + '" step="1000" value="' + esc(budgetMin) + '"></div><div><label>Maximum · <b id="pl1">₹' + budgetMax.toLocaleString("en-IN") + '</b></label><input type="range" id="pb1" min="5000" max="' + sliderMax + '" step="1000" value="' + esc(budgetMax) + '"></div></div>' + (ER.b ? '<div class="er" style="display:block;color:#d92d20;font-size:13.5px;margin-top:6px">' + ER.b + '</div>' : '') + '</div>' +
+            return '<h1>Matching preferences</h1><div class="sub3">Tell us what you are looking for. Your match scores update automatically.</div>' + topBanner + hostNotice + '<div class="cd"><h3>Budget</h3><div class="s2">Monthly rent you are comfortable with.</div><div class="rg2"><div><label>Minimum · <b id="pl0">₹' + budgetMin.toLocaleString("en-IN") + '</b></label><input type="range" id="pb0" min="0" max="' + sliderMax + '" step="1000" value="' + esc(budgetMin) + '"></div><div><label>Maximum · <b id="pl1">₹' + budgetMax.toLocaleString("en-IN") + '</b></label><input type="range" id="pb1" min="5000" max="' + sliderMax + '" step="1000" value="' + esc(budgetMax) + '"></div></div>' + (ER.b ? '<div class="er" style="display:block;color:#d92d20;font-size:13.5px;margin-top:6px">' + ER.b + '</div>' : '') + '</div>' +
                 '<div class="cd">' + nameField + cityField + ff("areas", "Preferred areas", areaFieldHtml, "Pick 1 to 3 areas in " + esc(selectedCity) + ".") + ff("types", "Place type", chp("types", ["Private room", "Full flat", "PG / Coliving"], 1)) + ff("mv", "Move-in timeline", chp("mv", ["Immediately", "Within 2 weeks", "Next month", "Flexible"])) + ff("ug", "Your gender", chp("ug", ["Female", "Male", "Non-binary", "Prefer not to say"]), "Used only to score women-only or men-only listings accurately.") + ff("gd", "Roommate gender preference", chp("gd", ["Any", "Female", "Male"])) + '</div>' +
                 '<div class="cd"><h3>Your living habits</h3><div class="s2">Optional lifestyle details that power compatibility scores with flatmates and house rules.</div>' + ff("diet", "Diet", chp("diet", HABIT_OPTIONS.diet)) + ff("smoke", "Smoking", chp("smoke", HABIT_OPTIONS.smoke)) + ff("pets", "Pets", chp("pets", HABIT_OPTIONS.pets)) + ff("sleep", "Sleep schedule", chp("sleep", HABIT_OPTIONS.sleep)) + ff("guests", "Guests", chp("guests", HABIT_OPTIONS.guests)) + ff("clean", "Cleanliness", chp("clean", HABIT_OPTIONS.clean)) + '</div>' +
                 '<div class="cd"><h3>Roommates tab visibility</h3><div class="s2">Choose whether other members can discover your profile in the Roommates tab.</div>' + ff("teamUpVisibility", "Appear in Roommates", chp("teamUpVisibility", ["Show me in Roommates", "Rooms only (keep hidden)"]), "Hiding keeps your goals and preferences. Showing a seeker profile also joins Team Up.") + ((d.teamUpVisibility === "Show me in Roommates" && !(currentProfile && currentProfile.bio && currentProfile.bio.trim())) ? ff("prbio", "Short intro bio", '<textarea class="tx" id="pr-bio" maxlength="280" placeholder="A few lines about your routine and what you are looking for in a flatmate">' + esc(d.bio || '') + '</textarea>', "Required to appear in the public Roommates tab.") : '') + '</div>' +
@@ -9851,7 +9854,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 PR.sleep = resolvedProfileTraits.sleep || "";
                 PR.guests = resolvedProfileTraits.guests || "";
                 PR.clean = resolvedProfileTraits.clean || "";
-                PR.teamUpVisibility = ME.discover ? "Show me in Roommates" : ((!ME.discover) ? "Rooms only (keep hidden)" : "");
+                PR.teamUpVisibility = ME.discover ? "Show me in Roommates" : "Rooms only (keep hidden)";
             }
             for (const isProfile of [false, true]) {
                 const ids = new Set(bookmarkIds(isProfile));

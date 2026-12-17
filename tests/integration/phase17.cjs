@@ -23,7 +23,10 @@ module.exports = async ({a,b,env,sdk})=>{
     await p.screenshot({path:path.join(photos,name+'.jpg'),type:'jpeg',quality:78,animations:'disabled',timeout:15000});
     samples.push(await p.evaluate(name=>{
       const nodes=[...document.querySelectorAll('button,a[href],input,select,textarea,[role=button]')].filter(n=>n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden');
-      return {name,route:location.pathname+location.search,heading:document.querySelector('h1,h2,h3')?.innerText,
+      const selected = [...document.querySelectorAll('.acc button[aria-pressed=true], #cats button[aria-pressed=true]')].find(el => el.getClientRects().length);
+      const bounds = selected?.getBoundingClientRect();
+      const clippedTab = Boolean(bounds?.width && (bounds.left < -1 || bounds.right > innerWidth+1));
+      return {name,clippedTab,route:location.pathname+location.search,heading:document.querySelector('h1,h2,h3')?.innerText,
         controls:nodes.length,smallTargets:nodes.filter(n=>{const r=n.getBoundingClientRect();return r.width<24||r.height<24}).length,
         overflow:document.documentElement.scrollWidth-innerWidth};
     },name));write();
@@ -67,7 +70,7 @@ module.exports = async ({a,b,env,sdk})=>{
   if(edges){
     const audit=[];
     const stats=async(p,stage)=>{
-      const metrics=await p.evaluate(()=>window.auditTiming);
+      const metrics=await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(window.auditTiming)))));
       audit.push({stage,...metrics});
       fs.writeFileSync(path.join(dir,'latency.json'),JSON.stringify(audit,null,2)+'\n');
     };
@@ -103,6 +106,12 @@ module.exports = async ({a,b,env,sdk})=>{
       await trial(id,b,async()=>{
         await nav(b,'/messages?chat=e___f');
         await b.locator(selector+':visible').first().click();await snap(b,id);
+        if(id==='agreement') {
+          if(await b.locator('#nm-ag-movein').inputValue())throw Error('Unexpected move-in default');
+          if(await b.locator('#nm-ag-host-name').inputValue()==='Browser Applicant')throw Error('Parties reversed');
+          await b.locator('[data-ag-to-preview]').click();
+          if(await b.locator('#nm-ag-preview-panel').isVisible())throw Error('Unconfirmed preview allowed');
+        }
       });
     }
     await trial('editor',a,async()=>{
@@ -124,6 +133,29 @@ module.exports = async ({a,b,env,sdk})=>{
       await b.setViewportSize({width:390,height:844});await snap(b,'admin-settings');
     });
     await b.setViewportSize({width:1440,height:950});
+    await trial('verification-cycle',a,async()=>{
+      // Deliberately use a one-pixel synthetic image in the isolated emulator.
+      const upload=async attempt=>{
+        await nav(a,'/profile?section=verify');
+        await a.locator('#kyc-name').fill('Synthetic Applicant');
+        await a.locator('#kyc-file').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lZkAAAAASUVORK5CYII=','base64')});
+        await a.locator('#kyc-consent').check();
+        await a.locator('[data-kyc=submit]').click();
+        await persisted('verifications',(d,id)=>id==='e'&&d.status==='PENDING'&&d.resubmissionCount===attempt);
+        await snap(a,'identity-pending-'+attempt);
+        await nav(b,'/admin');await b.locator('.nv[data-n=verif]').click();
+        await b.locator('[data-i="v:e"]').press('Enter');
+      };
+      await upload(0);
+      await b.locator('[data-a=vrej][data-q=e]').click();
+      await b.getByRole('button',{name:'Reject',exact:true}).last().click();
+      await persisted('verifications',(d,id)=>id==='e'&&['REJECTED','RESUBMISSION_REQUIRED'].includes(d.status));
+      await nav(a,'/profile?section=verify');await snap(a,'identity-returned');
+      await upload(1);
+      await b.locator('[data-a=vok][data-q=e]').click();
+      await persisted('users',(d,id)=>id==='e'&&d.isVerified===true);
+      await nav(a,'/profile?section=verify');await snap(a,'identity-approved');
+    });
     await trial('moderation',b,async()=>{
       await b.locator('.nv[data-n=users]').click();
       const user=b.locator('[data-i="u:e"]').first();

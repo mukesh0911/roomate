@@ -16875,3 +16875,45 @@ button.nm-teamup-row:active {
   .nm-explore-root .nm-match-hint-content { font-size: 14px; line-height: 1.5; }
   .nm-explore-root .pr-actions { gap: 8px; flex-wrap: wrap; }
 }
+
+@media (max-width: 700px) {
+  .nm-explore-root .acc { mask-image: none; -webkit-mask-image: none; }
+  .nm-explore-root .card:not(.rm) .fx { grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 5px; }
+  .nm-explore-root .card:not(.rm) .fx > div { white-space: normal; height: auto; line-height: 1.35; overflow-wrap: anywhere; }
+  .nm-explore-root .card:not(.rm) .mp { max-width: calc(100% - 12px); white-space: normal; line-height: 1.2; }
+  .nm-explore-root .hero .cats { position: relative; scroll-padding-inline: 16px; }
+}
+
+@media (max-width: 700px) {
+  .nm-explore-root .acc {
+    margin: 0 0 12px;
+    padding: 4px 0;
+    flex-wrap: wrap;
+    gap: 6px;
+    overflow: visible;
+  }
+  .nm-explore-root .acc .chip {
+    min-width: 0;
+    flex: 1 0 auto;
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+  .nm-explore-root .hero #cats {
+    margin: 12px 0 0;
+    padding: 0;
+    flex-wrap: wrap;
+    overflow: visible;
+    gap: 6px;
+    mask-image: none;
+  }
+  .nm-explore-root .hero #cats .chip {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 0;
+    height: auto;
+    min-height: 44px;
+    white-space: normal;
+    justify-content: center;
+    padding: 6px 8px;
+    line-height: 1.25;
+  }
+}

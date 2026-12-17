@@ -178,6 +178,20 @@ function bugReproductionFixture() {
   };
 }
 
+test('an inquiry without an application invalidates only its own connection and conversation', async () => {
+  const { store, appChat } = makeUnifiedHarness({
+    ...bugReproductionFixture(),
+    'connections/inquiry': {fromUserId:'seeker_a',toUserId:'owner_b',listingId:'room_koramangala',status:'accepted'},
+    'connections/personal': {fromUserId:'seeker_a',toUserId:'owner_b',status:'accepted'},
+    'conversationPairs/seeker_a___owner_b': {roomId:'pair'},
+    'chatRooms/pair': {participants:['seeker_a','owner_b'],listingContexts:['room_koramangala']},
+  });
+  await appChat.syncCompatibilityForEntity({userId:'seeker_a'});
+  assert.ok(store.get('connections/inquiry').compatibilityUpdatedAt);
+  assert.ok(store.get('chatRooms/pair').compatibilityUpdatedAt);
+  assert.equal(store.get('connections/personal').compatibilityUpdatedAt,undefined);
+});
+
 test('Scenario A: Seeker Explore, Application Card, Owner Applicants & Owner Inbox resolve the exact same canonical score (never owner-vs-seeker)', async () => {
   const { store, gateway, appChat } = makeUnifiedHarness(bugReproductionFixture());
 
