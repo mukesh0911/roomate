@@ -657,7 +657,7 @@ d('Firestore security rules (emulator)', () => {
         }));
     });
 
-    it('legacy direct preference writer is denied: authenticated signup CAN create users/{uid} with status: active and explicit Team-Up opt-in', async () => {
+    it('denies a legacy direct signup write even with explicit Team Up intent and visibility', async () => {
         const uid = 'active-signup-seeker';
         const payload = buildMatchingPreferencesUpdate({
             name: 'Rohan Mehta',
@@ -668,6 +668,7 @@ d('Firestore security rules (emulator)', () => {
             types: ['Private room'],
             gd: 'Any',
             teamUpDiscoverable: true,
+            joinTeamUp: true,
         });
         expect(payload.roommateDiscoveryEnabled).toBe(true);
         expect(payload.housingPreferences.activeIntents).toEqual(['find_room', 'team_up']);

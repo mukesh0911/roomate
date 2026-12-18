@@ -26,7 +26,12 @@ module.exports = async ({a,b,env,sdk})=>{
       const selected = [...document.querySelectorAll('.acc button[aria-pressed=true], #cats button[aria-pressed=true]')].find(el => el.getClientRects().length);
       const bounds = selected?.getBoundingClientRect();
       const clippedTab = Boolean(bounds?.width && (bounds.left < -1 || bounds.right > innerWidth+1));
-      return {name,clippedTab,route:location.pathname+location.search,heading:document.querySelector('h1,h2,h3')?.innerText,
+      const targets=nodes.flatMap(n=>{
+        const r=n.getBoundingClientRect();
+        if(r.width>=24&&r.height>=24||!n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))return [];
+        return [[n.tagName,n.id||n.className||n.getAttribute('aria-label')||n.innerText.slice(0,35),Math.round(r.width),Math.round(r.height)]];
+      });
+      return {name,clippedTab,targets,route:location.pathname+location.search,heading:document.querySelector('h1,h2,h3')?.innerText,
         controls:nodes.length,smallTargets:nodes.filter(n=>{const r=n.getBoundingClientRect();return r.width<24||r.height<24}).length,
         overflow:document.documentElement.scrollWidth-innerWidth};
     },name));write();
@@ -270,11 +275,18 @@ module.exports = async ({a,b,env,sdk})=>{
       await nav(a,'/saved?sub=1');await snap(a,'saved-person');
     });
     await trial('listing',b,async()=>{
+      await nav(a,'/explore?tab=rooms');
+      const card=a.locator('article.card').filter({hasText:'Browser Fixture Room'}).first();
+      await card.waitFor();
+      const signal=async()=>env.withSecurityRulesDisabled(ctx=>sdk.setDoc(sdk.doc(ctx.firestore(),'discoverySignals','rooms_all'),{updatedAt:sdk.serverTimestamp()}));
       await nav(b,'/listings');
       await b.locator('[data-la=menu]:visible').first().click();await snap(b,'listing-menu');
       await time(b,'Pause',b.locator('[data-la=pz]:visible').first(),()=>text(b,/listing paused/i),()=>persisted('listings',(d,id)=>id==='f-browser-place'&&d.status==='paused'));
       await snap(b,'paused');
-      await nav(a,'/explore?tab=rooms');await snap(a,'after-pause');
+      // Local callable harness does not run deployed Firestore triggers.
+      await signal();
+      await card.waitFor({state:'detached'});
+      await snap(a,'after-pause');
       await b.locator('[data-la=menu]:visible').first().click();
       await text(b,/approval required to resume/i);
       if(await b.locator('[data-la=pz]:visible').count())throw Error('Unapproved resume offered');
@@ -282,8 +294,48 @@ module.exports = async ({a,b,env,sdk})=>{
       await env.withSecurityRulesDisabled(async ctx=>sdk.updateDoc(sdk.doc(ctx.firestore(),'listings','f-browser-place'),{ownerVerified:true}));
       await nav(b,'/listings');await b.locator('[data-la=menu]:visible').first().click();
       await time(b,'Resume',b.locator('[data-la=pz]:visible').first(),()=>text(b,/listing resumed/i),()=>persisted('listings',(d,id)=>id==='f-browser-place'&&d.status==='active'));
+      await signal();
+      await card.waitFor();
+      await snap(a,'after-resume');
       await b.locator('[data-la=menu]:visible').first().click();
       await b.locator('[data-la=edit]:visible').first().click();await snap(b,'edit-listing');
+    });
+    await trial('publish',b,async()=>{
+      const next=()=>b.locator('[data-p=nx]:visible').click();
+      const option=(key,val)=>b.locator('[data-pk="'+key+'"][data-pv="'+val+'"]:visible').first().click();
+      const send=async (edit)=>{
+        const title=edit?'Updated Garden Suite':'Garden Suite';
+        const submit=b.locator('[data-p=pub]:visible');
+        await snap(b,edit?'edit-review':'create-review');
+        await time(b,edit?'Edit listing':'Create listing',submit,
+          ()=>b.locator('[data-p=pub]:disabled').waitFor({state:'attached'}),
+          ()=>persisted('listingRevisions',d=>d.ownerId==='f'&&d.status==='pending'&&d.fields.title===title&&d.fields.deposit===0&&d.fields.images.length===1));
+        await text(b,/submitted for review/i);
+        await snap(b,edit?'edited':'created');
+        await nav(a,'/explore?tab=rooms');
+        await a.locator('article.card').filter({hasText:'Browser Fixture Room'}).first().waitFor();
+        if(await a.locator('article.card').filter({hasText:title}).count())throw Error('Unapproved listing reached another member');
+      };
+      await nav(b,'/explore?post=1');
+      await b.locator('#pfile').setInputFiles(path.resolve('app/public/assets/nestmate/photos/01-hero-woman.webp'));
+      await b.locator('[data-p=rm]').first().waitFor();
+      await next();
+      await option('type','Private room');await option('bhk','2 BHK');
+      await b.locator('#pcity').selectOption({label:'Pune'});
+      await b.locator('#ploc').fill('Baner');
+      await b.locator('#ptitle').fill('Garden Suite');
+      await b.locator('#pdesc').fill('Quiet room next to a garden.');
+      await next();
+      await b.locator('#prent').fill('12000');await b.locator('#pdep').fill('0');
+      await option('av','Now');await option('furn','Fully furnished');await next();
+      await b.locator('[data-set-livein="0"]').click();await next();
+      await send(false);
+      await nav(b,'/listings');
+      await b.getByRole('button',{name:/More options for .*Garden Suite/i}).first().click();
+      await b.locator('[data-la=edit]:visible').first().click();
+      await b.locator('[data-p=go][data-q="1"]:visible').first().click();
+      await b.locator('#ptitle').fill('Updated Garden Suite');
+      await next();await next();await next();await send(true);
     });
     await trial('staff',b,async()=>{
       for(const role of ['moderator','admin']){

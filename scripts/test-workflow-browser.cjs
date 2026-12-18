@@ -95,9 +95,29 @@ module.exports=async function browserChecks(env,sdk){
    await a.reload({waitUntil:'domcontentloaded'});
    await a.locator('article.card').filter({hasText:'Browser Fixture Room'}).waitFor();
    await a.goto('http://127.0.0.1:4186/',{waitUntil:'domcontentloaded'});
+   await a.locator('.nm-home main > div[aria-hidden="true"], .nm-live').last()
+     .evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
    await a.locator('.nm-live a').filter({hasText:'Browser Fixture Room'}).first().click();
    await a.locator('.rd [data-msg]:visible, .rd [data-apply-place]:visible').first().waitFor();
    if(new URL(a.url()).searchParams.get('room')!=='f-browser-place')throw Error('Featured card lost the actual listing ID');
+  });
+  await step('Removing a saved listing in a second tab persists on the original account',async()=>{
+   const second=await a.context().newPage();
+   try {
+    await second.goto('http://127.0.0.1:4186/explore?tab=rooms',{waitUntil:'domcontentloaded'});
+    const saved='article.card button[data-bookmark="f-browser-place"]';
+    await second.locator(saved+'[aria-pressed="true"]').first().click();
+    await second.locator(saved+'[aria-pressed="false"]:not([aria-disabled="true"])').first().waitFor();
+    await a.goto('http://127.0.0.1:4186/explore?tab=rooms',{waitUntil:'domcontentloaded'});
+    await a.locator(saved+'[aria-pressed="false"]').first().waitFor({timeout:15000});
+    await env.withSecurityRulesDisabled(async ctx=>{
+     const member=await sdk.getDoc(sdk.doc(ctx.firestore(),'users','e'));
+     if (!member.exists() || member.data().savedRoomIds?.includes('f-browser-place')) throw Error('Bookmark persisted after removal');
+    });
+    // The next journey follows this inquiry across Explore and Saved.
+    await a.locator(saved+'[aria-pressed="false"]').first().click();
+    await a.locator(saved+'[aria-pressed="true"]:not([aria-disabled="true"])').first().waitFor();
+   } finally {await second.close()}
   });
   await step('Rooms Message requests listing consent; poster accepts in existing Connections UI',async()=>{
    await a.goto('http://127.0.0.1:4186/explore?tab=rooms',{waitUntil:'domcontentloaded'});

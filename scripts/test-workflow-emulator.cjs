@@ -9,6 +9,9 @@ const out=path.resolve('app/.workflow-tests/backend.cjs');
 const results=[];
 const crypto=require('node:crypto');
 const evidenceFiles=['app/src/lib/exploreNavigation.ts','app/src/App.tsx','app/src/pages/HelpPage.tsx','app/src/lib/support.ts','app/src/components/landing/LandingFooter.tsx','app/src/lib/exploreEngine.js','app/src/lib/nestmateBackend.ts','app/src/pages/ExplorePage.tsx','app/src/nestmate-explore.css','app/src/pages/AdminPage.tsx','app/src/components/landing/FeaturedListingsSection.tsx','app/src/components/landing/LivingOptionsSection.tsx','app/src/components/landing/HeroSearchModule.tsx','app/src/lib/listingTruth.ts','app/src/lib/sanitizeRenderedHtml.ts','app/functions/discoveryGateway.js','app/functions/sharedUserIntent.js','app/functions/sharedMatching.js','app/src/lib/discoveryGateway.ts','app/src/lib/accountJobs.ts','app/functions/accountJobs.js','app/functions/index.js','app/functions/accountDeletion.js','app/functions/accountDeletionService.js','app/firestore.rules','app/storage.rules','app/package-lock.json'];
+evidenceFiles.push('app/functions/listingEligibility.js','app/functions/listingService.js','app/functions/applicationChatService.js',
+ 'app/functions/connectionService.js','app/functions/sharedCompatibilityV3.js','app/functions/discoverySignals.js',
+ 'app/src/nestmate-admin.css','app/src/sections/landing/Spaces.tsx');
 const hashes=()=>Object.fromEntries(evidenceFiles.map(f=>[f,crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex')]));
 async function main(){
  const startingSource=hashes();
