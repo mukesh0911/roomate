@@ -25,5 +25,5 @@ for(const file of files) {
 }
 assert.ok(conditionalCopy, 'Conditional guest match explanation missing');
 const result = {frontend, rules, releaseBundle: {scriptCount:files.length, excludedLabels:labels, conditionalCopy}};
-fs.writeFileSync(path.join(__dirname,'tests.json'),JSON.stringify(result,null,2)+'\n');
+fs.writeFileSync(path.join(__dirname,'dec18','tests.json'),JSON.stringify(result,null,2)+'\n');
 for (const [type, counts] of Object.entries({frontend, rules})) console.log(type,Object.values(counts).reduce((a,b)=>a+b,0));

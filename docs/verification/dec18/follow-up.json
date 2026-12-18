@@ -1,0 +1,438 @@
+{
+  "timings": [
+    {
+      "action": "Pause",
+      "confirmedMs": 604,
+      "feedbackMs": 762,
+      "calls": [
+        {
+          "name": "manageListingV2",
+          "ms": 625,
+          "status": 200
+        }
+      ],
+      "firstDomFrameMs": 11
+    },
+    {
+      "action": "Resume",
+      "confirmedMs": 559,
+      "feedbackMs": 1109,
+      "calls": [
+        {
+          "name": "manageListingV2",
+          "ms": 580,
+          "status": 200
+        }
+      ],
+      "firstDomFrameMs": 11
+    },
+    {
+      "action": "Create listing",
+      "feedbackMs": 249,
+      "confirmedMs": 1447,
+      "calls": [
+        {
+          "name": "manageListingV2",
+          "ms": 332,
+          "status": 200
+        },
+        {
+          "name": "manageListingV2",
+          "ms": 1430,
+          "status": 200
+        }
+      ],
+      "firstDomFrameMs": 10
+    },
+    {
+      "action": "Edit listing",
+      "feedbackMs": 227,
+      "confirmedMs": 650,
+      "calls": [],
+      "firstDomFrameMs": 7
+    }
+  ],
+  "errors": [],
+  "samples": [
+    {
+      "name": "signup-390",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/login",
+      "heading": "Create an account",
+      "controls": 78,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "signup-result-390",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/login",
+      "heading": "What brings you to NestMate?",
+      "controls": 74,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "guest-rooms-390",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/explore?tab=rooms",
+      "heading": "Explore rooms and roommates",
+      "controls": 22,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "guest-inbox-390",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/explore",
+      "heading": "Sign in to continue",
+      "controls": 32,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "search-results-390",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/explore?city=Pune&max=10000",
+      "heading": "Explore rooms and roommates",
+      "controls": 20,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "share-390",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/explore?room=f-browser-place",
+      "heading": "Room details",
+      "controls": 17,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "saved-person-390",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/saved?sub=1",
+      "heading": "Saved places",
+      "controls": 13,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "listing-menu-1440",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/listings",
+      "heading": "My listings",
+      "controls": 23,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "paused-1440",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/listings",
+      "heading": "My listings",
+      "controls": 17,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "after-pause-390",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/explore?tab=rooms",
+      "heading": "Explore rooms and roommates",
+      "controls": 20,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "resume-blocked-1440",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/listings",
+      "heading": "My listings",
+      "controls": 22,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "after-resume-390",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/explore?tab=rooms",
+      "heading": "Explore rooms and roommates",
+      "controls": 23,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "edit-listing-1440",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/listings",
+      "heading": "My listings",
+      "controls": 34,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "create-review-1440",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/explore?post=1",
+      "heading": "Explore rooms and roommates",
+      "controls": 41,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "created-1440",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/explore?post=1",
+      "heading": "Explore rooms and roommates",
+      "controls": 35,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "edit-review-1440",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/listings",
+      "heading": "My listings",
+      "controls": 41,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "edited-1440",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/listings",
+      "heading": "My listings",
+      "controls": 35,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "moderator-reports-1440",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/admin",
+      "heading": "Reports",
+      "controls": 11,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "moderator-reports-390",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/admin",
+      "heading": "Reports",
+      "controls": 9,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "moderator-support-1440",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/admin",
+      "heading": "Support tickets",
+      "controls": 8,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "moderator-support-390",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/admin",
+      "heading": "Support tickets",
+      "controls": 6,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "admin-dash-1440",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/admin",
+      "heading": "Dashboard",
+      "controls": 17,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "admin-dash-390",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/admin",
+      "heading": "Dashboard",
+      "controls": 8,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "admin-reports-1440",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/admin",
+      "heading": "Reports",
+      "controls": 18,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "admin-reports-390",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/admin",
+      "heading": "Reports",
+      "controls": 9,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "admin-support-1440",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/admin",
+      "heading": "Support tickets",
+      "controls": 15,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "admin-support-390",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/admin",
+      "heading": "Support tickets",
+      "controls": 6,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "admin-verif-1440",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/admin",
+      "heading": "Verifications",
+      "controls": 17,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "admin-verif-390",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/admin",
+      "heading": "Verifications",
+      "controls": 8,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "admin-users-1440",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/admin",
+      "heading": "Users",
+      "controls": 20,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "admin-users-390",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/admin",
+      "heading": "Users",
+      "controls": 11,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "admin-listings-1440",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/admin",
+      "heading": "Listings",
+      "controls": 22,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "admin-listings-390",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/admin",
+      "heading": "Listings",
+      "controls": 13,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "admin-market-1440",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/admin",
+      "heading": "Marketplace",
+      "controls": 12,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "admin-market-390",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/admin",
+      "heading": "Marketplace",
+      "controls": 3,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "admin-notif-1440",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/admin",
+      "heading": "Notifications",
+      "controls": 19,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "admin-notif-390",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/admin",
+      "heading": "Notifications",
+      "controls": 10,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "signout-1440",
+      "clippedTab": false,
+      "targets": [],
+      "route": "/profile",
+      "heading": "Account",
+      "controls": 23,
+      "smallTargets": 1,
+      "overflow": 0
+    }
+  ]
+}

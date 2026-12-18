@@ -3,9 +3,9 @@
     "width": 390,
     "initial": [
       {
-        "file": "index-DcL0HGD5.js",
+        "file": "index-CLSGNOEJ.js",
         "bytes": 245174,
-        "gzip": 77008
+        "gzip": 77004
       },
       {
         "file": "vendor-react-DQQeoMVY.js",
@@ -18,9 +18,9 @@
         "gzip": 135766
       },
       {
-        "file": "LandingPage-BiLOtF_d.js",
+        "file": "LandingPage-DKu4zEYz.js",
         "bytes": 32579,
-        "gzip": 11911
+        "gzip": 11910
       },
       {
         "file": "createLucideIcon-CpRHHDC4.js",
@@ -50,9 +50,9 @@
     ],
     "afterScroll": [
       {
-        "file": "index-DcL0HGD5.js",
+        "file": "index-CLSGNOEJ.js",
         "bytes": 245174,
-        "gzip": 77008
+        "gzip": 77004
       },
       {
         "file": "vendor-react-DQQeoMVY.js",
@@ -65,9 +65,9 @@
         "gzip": 135766
       },
       {
-        "file": "LandingPage-BiLOtF_d.js",
+        "file": "LandingPage-DKu4zEYz.js",
         "bytes": 32579,
-        "gzip": 11911
+        "gzip": 11910
       },
       {
         "file": "createLucideIcon-CpRHHDC4.js",
@@ -95,14 +95,14 @@
         "gzip": 172
       },
       {
-        "file": "nestmateBackend-a5Jo5_BZ.js",
+        "file": "nestmateBackend-WSjS0_sd.js",
         "bytes": 82583,
-        "gzip": 26514
+        "gzip": 26513
       },
       {
-        "file": "discoveryGateway-SnXY1cBQ.js",
+        "file": "discoveryGateway-C03yQiD0.js",
         "bytes": 3503,
-        "gzip": 1528
+        "gzip": 1526
       }
     ]
   },
@@ -110,9 +110,9 @@
     "width": 1440,
     "initial": [
       {
-        "file": "index-DcL0HGD5.js",
+        "file": "index-CLSGNOEJ.js",
         "bytes": 245174,
-        "gzip": 77008
+        "gzip": 77004
       },
       {
         "file": "vendor-react-DQQeoMVY.js",
@@ -125,9 +125,9 @@
         "gzip": 135766
       },
       {
-        "file": "LandingPage-BiLOtF_d.js",
+        "file": "LandingPage-DKu4zEYz.js",
         "bytes": 32579,
-        "gzip": 11911
+        "gzip": 11910
       },
       {
         "file": "createLucideIcon-CpRHHDC4.js",
@@ -157,9 +157,9 @@
     ],
     "afterScroll": [
       {
-        "file": "index-DcL0HGD5.js",
+        "file": "index-CLSGNOEJ.js",
         "bytes": 245174,
-        "gzip": 77008
+        "gzip": 77004
       },
       {
         "file": "vendor-react-DQQeoMVY.js",
@@ -172,9 +172,9 @@
         "gzip": 135766
       },
       {
-        "file": "LandingPage-BiLOtF_d.js",
+        "file": "LandingPage-DKu4zEYz.js",
         "bytes": 32579,
-        "gzip": 11911
+        "gzip": 11910
       },
       {
         "file": "createLucideIcon-CpRHHDC4.js",
@@ -202,14 +202,14 @@
         "gzip": 172
       },
       {
-        "file": "nestmateBackend-a5Jo5_BZ.js",
+        "file": "nestmateBackend-WSjS0_sd.js",
         "bytes": 82583,
-        "gzip": 26514
+        "gzip": 26513
       },
       {
-        "file": "discoveryGateway-SnXY1cBQ.js",
+        "file": "discoveryGateway-C03yQiD0.js",
         "bytes": 3503,
-        "gzip": 1528
+        "gzip": 1526
       }
     ]
   }

@@ -48,6 +48,22 @@ module.exports = async ({a,b,env,sdk})=>{
   async function time(p,action,button,feedback,confirm){
     await button.waitFor();
     await button.scrollIntoViewIfNeeded();
+    await button.evaluate(el=>{
+      window.measureAction?.stop();
+      const measurement=window.measureAction={};
+      const observer=new MutationObserver(()=>{
+        observer.disconnect();
+        requestAnimationFrame(()=>measurement.firstDomFrameMs=Math.round(performance.now()-measurement.click));
+      });
+      const start=event=>{
+        if(!event.composedPath().includes(el))return;
+        window.removeEventListener('click',start,true);
+        measurement.click=performance.now();
+        observer.observe(document.body,{attributes:true,childList:true,subtree:true,characterData:true});
+      };
+      measurement.stop=()=>{observer.disconnect();window.removeEventListener('click',start,true)};
+      window.addEventListener('click',start,true);
+    });
     const row={action};timings.push(row);
     const list=requests.get(p),index=list.length;
     const start=performance.now(),elapsed=()=>Math.round(performance.now()-start);
@@ -57,7 +73,14 @@ module.exports = async ({a,b,env,sdk})=>{
         feedback().then(()=>row.feedbackMs=elapsed()).catch(()=>row.feedbackMs=null),
         confirm().then(()=>row.confirmedMs=elapsed()).catch(()=>row.confirmedMs=null)
       ]);
-    }finally{row.calls=list.slice(index).map(x=>({...x,ms:Math.round(x.ms-start)}));write()}
+    }finally{
+      row.calls=list.slice(index).map(x=>({...x,ms:Math.round(x.ms-start)}));
+      row.firstDomFrameMs=await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        window.measureAction?.stop();
+        resolve(window.measureAction?.firstDomFrameMs??null);
+      })))).catch(()=>null);
+      write();
+    }
   }
   async function persisted(col,fn){
     await env.withSecurityRulesDisabled(async ctx=>{

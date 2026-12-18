@@ -15,7 +15,7 @@ $reports = 'browser-results.json','emulator-results.json','rules-results.json'
 foreach ($report in $reports) { Copy-Item -LiteralPath "$history/$report" -Destination $scratch.FullName }
 try {
   $env:CI = 'true'
-  $env:NESTMATE_EVIDENCE_DIR = $target
+  $env:NESTMATE_EVIDENCE_DIR = "$target/dec18"
   Invoke-LocalCheck node @('scripts/build-functions-shared.cjs','--check')
   Invoke-LocalCheck node (@('--test') + (Get-ChildItem app/functions/*.node-test.cjs).FullName)
   Invoke-LocalCheck npm.cmd @('--prefix','app','run','check')
@@ -23,6 +23,7 @@ try {
   Invoke-LocalCheck npm.cmd @('--prefix','app','run','lint')
   Invoke-LocalCheck node @('tests/integration/fit-review.cjs')
   Invoke-LocalCheck npm.cmd @('--prefix','app','run','build')
+  Invoke-LocalCheck node @('tests/integration/landing-cost.cjs')
   $suite = Join-Path $scratch.FullName 'unit.json'
   Invoke-LocalCheck npm.cmd @('--prefix','app','test','--','src','--maxWorkers=2','--reporter=json',"--outputFile=$suite")
   Invoke-LocalCheck node @('scripts/run-workflow-emulators.cjs','--regressions')
@@ -41,6 +42,7 @@ try {
   }
   $firebase = @('emulators:exec','--config','app/firebase.workflow.json','--only')
   Invoke-LocalCheck firebase.cmd ($firebase + @('firestore','--project','demo-nestmate-audit','node tests/integration/architecture-observations.cjs'))
+  Invoke-LocalCheck firebase.cmd ($firebase + @('firestore','--project','demo-nestmate-audit','node tests/integration/market-cycle.cjs'))
   foreach ($mode in 'baseline','follow-up','edges','recovery') {
     $flag = if ($mode -eq 'baseline') { '' } else { "--$mode" }
     Invoke-LocalCheck firebase.cmd ($firebase + @('auth,firestore,storage','--project','demo-nestmate-workflows',"node scripts/test-workflow-browser-only.cjs --surface-only --phase17 $flag"))
@@ -48,7 +50,8 @@ try {
     else { & ./tests/integration/review-sheets.ps1 }
   }
   Invoke-LocalCheck node @('scripts/run-workflow-emulators.cjs')
-  Copy-Item -LiteralPath "$history/emulator-results.json" -Destination "$target/integrated.json"
+  Copy-Item -LiteralPath "$history/emulator-results.json" -Destination "$target/dec18/integrated.json"
+  Invoke-LocalCheck node @("$target/dec18/timings.cjs")
   Invoke-LocalCheck node @("$target/verify.cjs")
 } finally {
   foreach ($report in $reports) { Copy-Item -LiteralPath (Join-Path $scratch.FullName $report) -Destination "$history/$report" -Force }

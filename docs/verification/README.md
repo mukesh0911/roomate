@@ -1,5 +1,7 @@
 # NestMate implementation and release evidence
 
+**Latest update** · [18 December qualification and outstanding release gates](dec18/README.md) · [User acceptance checklist](UAT.md). The results below preserve the 17 December checkpoint.
+
 Phase 17 and the five corrections were approved by the product owner. This log supersedes the implementation status of the [frozen assessment](../assessment/DECISIONS.md). All evidence here concerns synthetic accounts in isolated local services. No production migration, project switch, push, merge or deployment is part of this work.
 
 ## Local qualification · 17 December 2026
