@@ -108,7 +108,7 @@ function safeMatchSummary(applicantData, place, ownerData) {
 }
 
 const VALID_DECISION_STATUSES = new Set(['shortlisted', 'selected', 'rejected', 'withdrawn', 'declined_by_applicant']);
-const { isPgFull } = require('./pgInventory');
+const { publishedFor } = require('./listingEligibility');
 
 function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
   const fail = (code, message) => {
@@ -186,9 +186,7 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
       ]);
 
       if (
-        place.status !== 'active' ||
-        isPgFull(place) ||
-        place.isDeleted === true ||
+        !publishedFor(place, ownerSnap.data()) ||
         !applicantSnap.exists ||
         !ownerSnap.exists ||
         !isActiveUser(applicantSnap.data()) ||
@@ -200,10 +198,6 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
 
       const applicant = applicantSnap.data() || {};
       if (!applicant.name?.trim() || !applicant.city?.trim() || !Array.isArray(applicant.localities) || !applicant.localities.some(l => typeof l === 'string' && l.trim()) || !(cleanNote || applicant.bio || '').trim()) fail('failed-precondition', 'Add your name, city, locality and introduction before applying.');
-      const anchor = place.lastConfirmedAt || place.updatedAt || place.createdAt;
-      const anchorMs = anchor?.toMillis?.() || (anchor?.seconds ? anchor.seconds * 1000 : 0);
-      const expires = place.expiresAt?.toMillis?.() || (place.expiresAt?.seconds ? place.expiresAt.seconds * 1000 : 0);
-      if (place.ownerVerified === false || place.publicationVersion === 2 && (!place.contentApprovedVersion || ownerSnap.data().isVerified !== true) || anchorMs && Date.now() - anchorMs >= 45 * 86400000 || expires && expires <= Date.now()) fail('failed-precondition', 'This listing is no longer available for applications.');
 
       let candidateRoomId =
         pairAB.exists && pairAB.data()?.roomId

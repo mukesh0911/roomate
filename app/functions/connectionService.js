@@ -1,4 +1,4 @@
-const { isPgFull } = require('./pgInventory');
+const { publishedFor } = require('./listingEligibility');
 const { assertOperation } = require('./releasePolicy');
 const active = u => !!u && (u.status || 'active') === 'active';
 const { resolveUserHousingIntent } = require('./sharedUserIntent');
@@ -38,8 +38,8 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
         tx.get(db.collection('connections').where('fromUserId', '==', uid).where('toUserId', '==', target)),
         tx.get(db.collection('connections').where('fromUserId', '==', target).where('toUserId', '==', uid)),
         tx.get(allowance), data.listingId ? tx.get(db.doc(`listings/${data.listingId}`)) : Promise.resolve(null),
+        tx.get(ownLock), tx.get(reverseLock),
       ]);
-      await Promise.all([tx.get(ownLock), tx.get(reverseLock)]);
       const a = aSnap.data(), b = bSnap.data();
       if (!active(a) || !active(b) || (a.blockedUserIds || []).includes(target) || (b.blockedUserIds || []).includes(uid)) fail('permission-denied', 'Communication is unavailable.');
       const fresh = d => {
@@ -59,14 +59,10 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
       if (history.some(s => s.data().fromUserId === uid && s.data().status === 'rejected' && (s.data().listingId || '') === (data.listingId || ''))) fail('failed-precondition', 'This member declined your request. They can start a new request if they wish.');
       if (data.listingId) {
         const p = listing?.data();
-        const anchor = ms(p?.lastConfirmedAt) || ms(p?.updatedAt) || ms(p?.createdAt);
-        if (!p || isPgFull(p) || p.ownerId !== target || p.status !== 'active' || p.isDeleted || p.ownerVerified === false || (p.publicationVersion === 2 && (!p.contentApprovedVersion || b.isVerified !== true)) || (anchor && now() - anchor >= 45 * 86400000) || (ms(p.expiresAt) && ms(p.expiresAt) <= now())) fail('failed-precondition', 'This listing is no longer available.');
+        if (!publishedFor(p, b, now()) || p.ownerId !== target) fail('failed-precondition', 'This listing is no longer available.');
       } else {
         const inventory = await tx.get(db.collection('listings').where('ownerId', '==', target).where('status', '==', 'active').limit(30));
-        const validInventory = inventory.docs.map(s => ({ ...s.data(), id: s.id })).filter(p => {
-          const anchor = ms(p.lastConfirmedAt) || ms(p.updatedAt) || ms(p.createdAt);
-          return !p.isDeleted && p.ownerVerified !== false && (p.publicationVersion !== 2 || (!!p.contentApprovedVersion && b.isVerified === true)) && anchor && now() - anchor < 45 * 86400000;
-        });
+        const validInventory = inventory.docs.map(s => ({ ...s.data(), id: s.id })).filter(p => publishedFor(p, b, now()));
         const resolvedRecipient = resolveUserHousingIntent({ ...b, uid: target }, validInventory);
         const recCity = b.city?.trim() || (Array.isArray(b.housingPreferences?.preferredCities) ? b.housingPreferences.preferredCities.find(c => typeof c === 'string' && c.trim()) : '') || (validInventory[0]?.city || '').trim();
         const recHasLoc = Boolean((Array.isArray(b.localities) && b.localities.length) || (Array.isArray(b.housingPreferences?.preferredLocalities) && b.housingPreferences.preferredLocalities.length) || resolvedRecipient.isLiveInHost);
@@ -107,10 +103,9 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
       const snap = await tx.get(ref);
       if (!snap.exists || snap.data().toUserId !== uid) fail('permission-denied', 'Only the recipient can decide this request.');
       const c = snap.data(), peer = c.fromUserId;
-      const [aSnap, bSnap, index, rooms] = await Promise.all([
+      const [aSnap, bSnap, index] = await Promise.all([
         tx.get(db.doc(`users/${peer}`)), tx.get(db.doc(`users/${uid}`)),
         tx.get(db.doc(`conversationPairs/${peer}___${uid}`)),
-        tx.get(db.collection('chatRooms').where('participants', 'array-contains', uid)),
       ]);
       const a = aSnap.data(), b = bSnap.data();
       if (!active(a) || !active(b) || (a.blockedUserIds || []).includes(uid) || (b.blockedUserIds || []).includes(peer)) fail('permission-denied', 'Communication is unavailable.');
@@ -118,16 +113,28 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
       if (status === 'accepted' && (created < ms(a.communicationRevokedAt?.[uid]) || created < ms(b.communicationRevokedAt?.[peer])
         || (!c.listingId && (created < ms(a.personCommunicationRevokedAt?.[uid]) || created < ms(b.personCommunicationRevokedAt?.[peer]))))) fail('failed-precondition', 'Fresh consent is required after a block or disconnect.');
       if (![status, 'pending'].includes(c.status)) fail('failed-precondition', 'This request is no longer pending.');
-      const matches = rooms.docs.filter(r => r.data().participants?.length === 2 && r.data().participants.includes(peer)).sort((a, b) => a.id.localeCompare(b.id));
-      const indexed = index.exists ? matches.find(r => r.id === index.data().roomId) : null;
-      if (index.exists && !indexed) fail('failed-precondition', 'Conversation index needs repair. Contact support.');
-      const room = indexed || matches[0], roomId = room?.id || [peer, uid].sort().join('___');
+      // Reuse the pair index for established conversations. Legacy rooms store either participant order.
+      let room;
+      if (status === 'accepted') {
+        const pair = r => r.exists && Array.isArray(r.data().participants) && r.data().participants.length === 2 && r.data().participants.includes(peer) && r.data().participants.includes(uid);
+        if (index.exists) {
+          const key = index.data().roomId;
+          if (typeof key === 'string' && key && !key.includes('/') && key !== '.' && key !== '..') room = await tx.get(db.doc('chatRooms/' + key));
+          if (!room || !pair(room)) fail('failed-precondition', 'Conversation index needs repair. Contact support.');
+        } else {
+          const rooms = await tx.get(db.collection('chatRooms').where('participants', 'in', [[peer, uid], [uid, peer]]));
+          room = rooms.docs.filter(pair).sort((a, b) => a.id.localeCompare(b.id))[0];
+        }
+      }
+      const roomId = room?.id || [peer, uid].sort().join('___');
+      if (!room && status === 'accepted' && (await tx.get(db.doc('chatRooms/' + roomId))).exists) {
+        fail('failed-precondition', 'Conversation index needs repair. Contact support.');
+      }
       if (c.status === status) return { status, roomId: status === 'accepted' ? roomId : '', reused: true };
       if (status === 'accepted') {
         if (c.listingId) {
           const p = (await tx.get(db.doc('listings/' + c.listingId))).data();
-          const anchor = ms(p?.lastConfirmedAt) || ms(p?.updatedAt) || ms(p?.createdAt);
-          if (!p || isPgFull(p) || p.ownerId !== uid || p.status !== 'active' || p.isDeleted || p.ownerVerified === false || (p.publicationVersion === 2 && (!p.contentApprovedVersion || b.isVerified !== true)) || (anchor && now() - anchor >= 45 * 86400000) || (ms(p.expiresAt) && ms(p.expiresAt) <= now())) fail('failed-precondition', 'This listing is no longer available.');
+          if (!publishedFor(p, b, now()) || p.ownerId !== uid) fail('failed-precondition', 'This listing is no longer available.');
         } else if (b.roommateDiscoveryConsentVersion !== 1 || !b.roommateDiscoveryEnabled) fail('failed-precondition', 'Confirm your Roommates visibility first.');
       }
       tx.update(ref, { status, updatedAt: fieldValue.serverTimestamp() });

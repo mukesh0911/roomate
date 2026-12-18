@@ -49,7 +49,8 @@ function image(value) {
   const match = /^data:image\/(?:avif|jpeg|png|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
   return match && match[1].length % 4 === 0 ? value : '';
 }
-const { isPgFull, isPgListing, pgOccupants } = require('./pgInventory');
+const { availableInventory, publishedFor } = require('./listingEligibility');
+const { isPgListing, pgOccupants } = require('./pgInventory');
 
 function projectPlace(id, data, authenticated) {
   const record = { id, status: 'active', schemaVersion: 1 };
@@ -135,12 +136,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
     if (candidate.role === 'admin' || candidate.isAdmin === true) return null;
     if (candidate.roommateDiscoveryConsentVersion !== 1 || candidate.roommateDiscoveryEnabled !== true) return null;
     const listings = await db.collection('listings').where('ownerId', '==', uid).where('status', '==', 'active').limit(30).get();
-    const candidateListings = listings.docs.map(doc => ({ ...doc.data(), id: doc.id })).filter(l => {
-      const anchor = millis(l.lastConfirmedAt) || millis(l.updatedAt) || millis(l.createdAt);
-      const expired = millis(l.expiresAt) > 0 && millis(l.expiresAt) <= Date.now();
-      const stale = anchor > 0 && Date.now() - anchor >= 45 * 86400000;
-      return l.isDeleted !== true && !expired && !stale && !isDemoRecord(l, l.id) && (l.publicationVersion !== 2 || (candidate.isVerified === true && l.ownerVerified !== false && !!l.contentApprovedVersion));
-    });
+    const candidateListings = listings.docs.map(doc => ({ ...doc.data(), id: doc.id })).filter(l => publishedFor(l, candidate) && !isDemoRecord(l, l.id));
     const hasLiveInListing = candidateListings.some(l => l.isLiveInRoom === true && !!l.city?.trim() && !!l.locality?.trim());
     const resolvedCity = candidate.city?.trim() || (Array.isArray(candidate.housingPreferences?.preferredCities) ? candidate.housingPreferences.preferredCities.find(c => typeof c === 'string' && c.trim()) : '');
     const resolvedLocs = (Array.isArray(candidate.localities) && candidate.localities.length > 0)
@@ -163,9 +159,9 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
   async function visiblePlace(db, snap, accounts) {
     if (!snap.exists) return null;
     const data = snap.data();
-    if (data.status !== 'active' || isPgFull(data) || isDemoRecord(data, snap.id) || data.isDeleted === true || (millis(data.expiresAt) && millis(data.expiresAt) < Date.now()) || !data.ownerId) return null;
+    if (!availableInventory(data) || isDemoRecord(data, snap.id) || !data.ownerId) return null;
     const owner = await account(db, data.ownerId, accounts);
-    if (!active(owner) || isDemoRecord(owner, data.ownerId) || (data.publicationVersion === 2 && (owner.isVerified !== true || data.ownerVerified === false || !data.contentApprovedVersion))) return null;
+    if (!active(owner) || isDemoRecord(owner, data.ownerId) || (data.publicationVersion === 2 && owner.isVerified !== true)) return null;
     return data;
   }
   function fresh(c, a, b) {
@@ -409,7 +405,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
     const isPeople = action === 'people' || action === 'person';
     const own = isPeople ? await viewer(db, request.auth, action === 'people', accounts) : null;
     const viewerProfile = (own && request.auth) ? { ...own, uid: request.auth.uid } : null;
-    const viewerListings = (isPeople && request.auth) ? (await db.collection('listings').where('ownerId','==',request.auth.uid).where('status','==','active').limit(10).get()).docs.map(doc => ({ ...doc.data(), id: doc.id })).filter(l => l.isDeleted !== true) : [];
+    const viewerListings = (isPeople && request.auth) ? (await db.collection('listings').where('ownerId','==',request.auth.uid).where('status','==','active').limit(10).get()).docs.map(doc => ({ ...doc.data(), id: doc.id })).filter(l => publishedFor(l, own) && !isDemoRecord(l, l.id)) : [];
     if (action === 'place') {
       const snap = await db.doc(`listings/${id(data.id)}`).get(), place = await visiblePlace(db,snap,accounts);
       if (!place) fail('not-found','Listing unavailable.');

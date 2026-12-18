@@ -134,7 +134,7 @@ function createListingService({ getDb, fieldValue, HttpsError }) {
           const h = account.housingPreferences || {};
           const nextIntents = [...new Set([...(h.activeIntents || []), 'have_room'])];
           const assocUpdate = p.isLiveInRoom === true ? { associatedListingId: h.associatedListingId || listingId } : {};
-          if (!Array.isArray(h.activeIntents) || !h.activeIntents.includes('have_room') || (assocUpdate.associatedListingId && h.associatedListingId !== assocUpdate.associatedListingId) || Object.keys(discoverEnable).length) {
+          if (!Array.isArray(h.activeIntents) || !h.activeIntents.includes('have_room') || (assocUpdate.associatedListingId && h.associatedListingId !== assocUpdate.associatedListingId)) {
             tx.update(me.ref, { housingPreferences: { ...h, activeIntents: nextIntents, ...assocUpdate }, ...(account.preferencesV2 ? { preferencesV2: { ...account.preferencesV2, revision: account.preferencesV2.revision + 1 } } : {}), updatedAt: fieldValue.serverTimestamp() });
           }
         }
