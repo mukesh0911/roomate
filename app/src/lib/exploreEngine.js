@@ -18,7 +18,7 @@ import { compressImage } from '@/lib/imageCompressor';
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword, verifyBeforeUpdateEmail } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { manageListingV2, readDiscovery } from '@/lib/discoveryGateway';
-import { ChatAttachments, loadOlderMessagesBackend, fetchOwnApplicationBackend, fetchPersonByIdBackend, fetchPlaceByIdBackend, submitApplicationBackend, updateApplicationStatusBackend, disconnectConnectionBackend, blockUserBackend, unblockUserBackend, uploadChatAttachmentBackend, uploadChatImageBackend, markConversationReadBackend, uploadProfileAvatarBackend, getOrCreateChatRoomBackend, getVerificationDocumentBlobBackend, submitReportBackend, markNotificationReadBackend, markAllNotificationsReadBackend, fetchBoundedExploreListings, fetchBoundedExploreRoommates, subscribeBoundedListingsHead, subscribeLiveUserChats, subscribeLiveNotifications, subscribeOwnerListings, subscribeUserApplications, subscribeLiveConnections, createNewListingBackend, readListingRevisionBackend, updateListingStatusBackend, updateListingBackend, deleteListingBackend, updateConnectionStatusBackend, withdrawConnectionRequestBackend, sendConnectionRequestBackend, sendMessageBackend, updateTourProposalStatusBackend, saveUserBookmarkBackend, updateUserProfileBackend, submitManualKycBackend, subscribeUserKycStatus, getSubmittedApplicationRoom, subscribeActiveChatMessages, deterministicChatRoomId, } from '@/lib/nestmateBackend';
+import { ChatAttachments, loadOlderMessagesBackend, fetchOwnApplicationBackend, fetchPersonByIdBackend, fetchPlaceByIdBackend, submitApplicationBackend, updateApplicationStatusBackend, disconnectConnectionBackend, blockUserBackend, unblockUserBackend, uploadChatAttachmentBackend, uploadChatImageBackend, markConversationReadBackend, uploadProfileAvatarBackend, getOrCreateChatRoomBackend, getVerificationDocumentBlobBackend, submitReportBackend, markNotificationReadBackend, markAllNotificationsReadBackend, fetchBoundedExploreListings, fetchBoundedExploreRoommates, subscribeFeedChanges, subscribeLiveUserChats, subscribeLiveNotifications, subscribeOwnerListings, subscribeUserApplications, subscribeLiveConnections, createNewListingBackend, readListingRevisionBackend, updateListingStatusBackend, updateListingBackend, deleteListingBackend, updateConnectionStatusBackend, withdrawConnectionRequestBackend, sendConnectionRequestBackend, sendMessageBackend, updateTourProposalStatusBackend, saveUserBookmarkBackend, updateUserProfileBackend, submitManualKycBackend, subscribeUserKycStatus, getSubmittedApplicationRoom, subscribeActiveChatMessages, deterministicChatRoomId, } from '@/lib/nestmateBackend';
 export function mountExploreEngine({ initialNav, location, searchParams, user, profile, openAuthModal, refreshProfile, logout, navigate, onReady }) {
     // Determine initial navigation state from route or search params
     let initialCat = 0;
@@ -10191,7 +10191,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (saved) requestAnimationFrame(function () { if (!disposed) window.scrollTo(saved.x, saved.y); });
         });
 
-        // Lightweight bounded single-document listener for real-time head updates
+        // Restore the open feed after a network interruption.
         refreshAfterReconnect = function () {
             if (notificationsError) retryNotifications?.();
             if (S.nav === "explore") {
@@ -10200,20 +10200,21 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             if (S.nav === "saved") fetchSavedPlacesAndProfiles();
         };
-        let latestHeadId;
-        const unsubHead = subscribeBoundedListingsHead(function (latestItem) {
-            if (!latestItem || latestItem.id === latestHeadId) return;
-            const firstHead = latestHeadId === undefined;
-            latestHeadId = latestItem.id;
-            if (firstHead || (S.city && !citiesMatch(String(latestItem.raw?.city || ""), S.city))) return;
-            if ((S.cat === 1 && latestItem.roomType === undefined) ||
-                (S.cat === 3 && latestItem.roomType !== undefined)) return;
-            const exists = D.some(function (d) { return d[12] === latestItem.id; }) || G.some(function (g) { return g[11] === latestItem.id; });
-            if (S.nav === 'explore' && S.cat !== 2 && !exists && !PAGINATION_STATE.placesLoading) {
-                loadPlacesPage(true);
-            }
-        });
-        cleanupFns.push(unsubHead);
+        // Pauses, removals and eligibility changes can leave the first listing unchanged.
+        // Invalidate inactive tabs too, and let an in-flight page finish before reloading.
+        const refreshVisibleFeed = function () {
+            if (disposed || document.hidden || !needsDiscoveryRefresh()) return;
+            if (S.cat === 2) {
+                if (!PAGINATION_STATE.roommatesLoading) void loadRoommatesPage(true);
+            } else if (!PAGINATION_STATE.placesLoading) void loadPlacesPage(true);
+        };
+        cleanupFns.push(subscribeFeedChanges(authUser?.uid, function (places) {
+            if (places) placesQuery = null;
+            roommatesCity = null;
+            refreshVisibleFeed();
+        }));
+        document.addEventListener('visibilitychange', refreshVisibleFeed);
+        cleanupFns.push(() => document.removeEventListener('visibilitychange', refreshVisibleFeed));
         // If user is logged in, subscribe to live user data
         if (authUser && authUser.uid) {
             const unsubKyc = subscribeUserKycStatus(authUser.uid, function (record) {

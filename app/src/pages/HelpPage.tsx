@@ -153,7 +153,7 @@ export default function HelpPage({ section }: HelpPageProps) {
               <dt className="text-sm font-bold text-[#14171F]">Starting a conversation</dt>
               <dd className="mt-1.5 text-xs sm:text-sm leading-relaxed text-[#525866]">
                 Sending a request on a room or flatmate asks permission from the recipient. Chat opens once they accept. Review requests in{' '}
-                <Link className="font-semibold text-[#C94318] underline underline-offset-2" to="/messages?box=requests">Inbox Requests</Link>.
+                <Link className="inline-block min-h-6 font-semibold text-[#C94318] underline underline-offset-2" to="/messages?box=requests">Inbox Requests</Link>.
               </dd>
             </div>
             <div className="rounded-2xl border border-[#EFECE6] bg-[#FAF8F5] p-4">
@@ -207,7 +207,7 @@ export default function HelpPage({ section }: HelpPageProps) {
             </div>
             <p className="mt-3 text-sm leading-relaxed text-[#525866]">
               Your account contact details are stored privately. Manage roommate directory visibility and check whether account export is available in{' '}
-              <Link className="font-semibold text-[#C94318] underline underline-offset-2" to="/profile?section=settings">Settings</Link>.
+              <Link className="inline-block min-h-6 font-semibold text-[#C94318] underline underline-offset-2" to="/profile?section=settings">Settings</Link>.
             </p>
           </section>
 

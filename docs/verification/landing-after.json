@@ -1,0 +1,216 @@
+[
+  {
+    "width": 390,
+    "initial": [
+      {
+        "file": "index-DcL0HGD5.js",
+        "bytes": 245174,
+        "gzip": 77008
+      },
+      {
+        "file": "vendor-react-DQQeoMVY.js",
+        "bytes": 50743,
+        "gzip": 18029
+      },
+      {
+        "file": "vendor-firebase-HQhf3ZDY.js",
+        "bytes": 447454,
+        "gzip": 135766
+      },
+      {
+        "file": "LandingPage-BiLOtF_d.js",
+        "bytes": 32579,
+        "gzip": 11911
+      },
+      {
+        "file": "createLucideIcon-CpRHHDC4.js",
+        "bytes": 1176,
+        "gzip": 694
+      },
+      {
+        "file": "x-DfiCI-fI.js",
+        "bytes": 1119,
+        "gzip": 517
+      },
+      {
+        "file": "listingTruth-BOwMcExn.js",
+        "bytes": 3306,
+        "gzip": 1734
+      },
+      {
+        "file": "shield-check-jmIaukyt.js",
+        "bytes": 327,
+        "gzip": 257
+      },
+      {
+        "file": "arrow-left-DY-hOVsw.js",
+        "bytes": 177,
+        "gzip": 172
+      }
+    ],
+    "afterScroll": [
+      {
+        "file": "index-DcL0HGD5.js",
+        "bytes": 245174,
+        "gzip": 77008
+      },
+      {
+        "file": "vendor-react-DQQeoMVY.js",
+        "bytes": 50743,
+        "gzip": 18029
+      },
+      {
+        "file": "vendor-firebase-HQhf3ZDY.js",
+        "bytes": 447454,
+        "gzip": 135766
+      },
+      {
+        "file": "LandingPage-BiLOtF_d.js",
+        "bytes": 32579,
+        "gzip": 11911
+      },
+      {
+        "file": "createLucideIcon-CpRHHDC4.js",
+        "bytes": 1176,
+        "gzip": 694
+      },
+      {
+        "file": "x-DfiCI-fI.js",
+        "bytes": 1119,
+        "gzip": 517
+      },
+      {
+        "file": "listingTruth-BOwMcExn.js",
+        "bytes": 3306,
+        "gzip": 1734
+      },
+      {
+        "file": "shield-check-jmIaukyt.js",
+        "bytes": 327,
+        "gzip": 257
+      },
+      {
+        "file": "arrow-left-DY-hOVsw.js",
+        "bytes": 177,
+        "gzip": 172
+      },
+      {
+        "file": "nestmateBackend-a5Jo5_BZ.js",
+        "bytes": 82583,
+        "gzip": 26514
+      },
+      {
+        "file": "discoveryGateway-SnXY1cBQ.js",
+        "bytes": 3503,
+        "gzip": 1528
+      }
+    ]
+  },
+  {
+    "width": 1440,
+    "initial": [
+      {
+        "file": "index-DcL0HGD5.js",
+        "bytes": 245174,
+        "gzip": 77008
+      },
+      {
+        "file": "vendor-react-DQQeoMVY.js",
+        "bytes": 50743,
+        "gzip": 18029
+      },
+      {
+        "file": "vendor-firebase-HQhf3ZDY.js",
+        "bytes": 447454,
+        "gzip": 135766
+      },
+      {
+        "file": "LandingPage-BiLOtF_d.js",
+        "bytes": 32579,
+        "gzip": 11911
+      },
+      {
+        "file": "createLucideIcon-CpRHHDC4.js",
+        "bytes": 1176,
+        "gzip": 694
+      },
+      {
+        "file": "x-DfiCI-fI.js",
+        "bytes": 1119,
+        "gzip": 517
+      },
+      {
+        "file": "listingTruth-BOwMcExn.js",
+        "bytes": 3306,
+        "gzip": 1734
+      },
+      {
+        "file": "shield-check-jmIaukyt.js",
+        "bytes": 327,
+        "gzip": 257
+      },
+      {
+        "file": "arrow-left-DY-hOVsw.js",
+        "bytes": 177,
+        "gzip": 172
+      }
+    ],
+    "afterScroll": [
+      {
+        "file": "index-DcL0HGD5.js",
+        "bytes": 245174,
+        "gzip": 77008
+      },
+      {
+        "file": "vendor-react-DQQeoMVY.js",
+        "bytes": 50743,
+        "gzip": 18029
+      },
+      {
+        "file": "vendor-firebase-HQhf3ZDY.js",
+        "bytes": 447454,
+        "gzip": 135766
+      },
+      {
+        "file": "LandingPage-BiLOtF_d.js",
+        "bytes": 32579,
+        "gzip": 11911
+      },
+      {
+        "file": "createLucideIcon-CpRHHDC4.js",
+        "bytes": 1176,
+        "gzip": 694
+      },
+      {
+        "file": "x-DfiCI-fI.js",
+        "bytes": 1119,
+        "gzip": 517
+      },
+      {
+        "file": "listingTruth-BOwMcExn.js",
+        "bytes": 3306,
+        "gzip": 1734
+      },
+      {
+        "file": "shield-check-jmIaukyt.js",
+        "bytes": 327,
+        "gzip": 257
+      },
+      {
+        "file": "arrow-left-DY-hOVsw.js",
+        "bytes": 177,
+        "gzip": 172
+      },
+      {
+        "file": "nestmateBackend-a5Jo5_BZ.js",
+        "bytes": 82583,
+        "gzip": 26514
+      },
+      {
+        "file": "discoveryGateway-SnXY1cBQ.js",
+        "bytes": 3503,
+        "gzip": 1528
+      }
+    ]
+  }
+]

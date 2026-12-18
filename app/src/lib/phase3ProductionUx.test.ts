@@ -250,7 +250,7 @@ describe('Phase 3 Production UX Suite', () => {
     expect(backend).toContain('const roomMessagesCache = new Map');
     expect(storageRules).toContain('function isChatAttachmentUpload()');
     expect(storageRules).toContain("pair.get('applicationId', '')");
-    expect(backend).toContain('pollIntervalMs: 600000');
+    expect(backend).not.toContain("gatewayPage('places', null, 1)");
     expect(gatewayClient).toContain("visibilityState !== 'hidden'");
   });
 

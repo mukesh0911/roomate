@@ -1275,3 +1275,12 @@
   padding-top: 16px;
   border-top: 1px solid var(--line);
 }
+
+.nm-admin-root button:is(.listing-inspect, .ghb) { min-height: 32px; }
+.nm-admin-root input[placeholder*="Search" i] { min-height: 28px; }
+@media (max-width: 700px) {
+  .nm-admin-root button:is(.listing-inspect, .ghb) { min-height: 44px; }
+  .nm-admin-root input[placeholder*="Search" i] { min-height: 36px; }
+}
+
+.nm-admin-root .menu-close { flex-shrink: 0; }

@@ -60,6 +60,8 @@ async function callMutation(name: string, data: Record<string, unknown>): Promis
   let response;
   try { response = await invoke(data); } catch (error) { throw callableError(error); }
   if (auth.currentUser !== member) throw Object.assign(new Error('Your account changed. Please try again.'), { code: 'functions/cancelled' });
+  // A new read after a confirmed write must not join a request from before it.
+  memberReads.delete(member);
   return revive(response.data);
 }
 export const submitRoomApplicationCallable = (data: Record<string, unknown>) => callMutation('submitRoomApplication', data);

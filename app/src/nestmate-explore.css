@@ -16917,3 +16917,27 @@ button.nm-teamup-row:active {
     line-height: 1.25;
   }
 }
+
+.nm-explore-root .pin button[data-cp3] { min-width: 48px; min-height: 36px; }
+.nm-explore-root .card button:is(.mc, .mp) { min-height: 28px; }
+@media (max-width: 700px) {
+  .nm-explore-root .card button:is(.mc, .mp) { min-height: 36px; }
+  .nm-explore-root .pin button[data-cp3] { min-height: 44px; }
+}
+
+/* Keep short actions touchable without stretching the surrounding card. */
+.nm-explore-root .sb2 {
+  height: auto;
+  max-height: none;
+  min-height: 44px;
+}
+.nm-explore-root .sb2 .sbx-btn { flex: 0 0 36px; height: 36px; }
+.nm-explore-root :is(.safe, .sb2) a { display: inline-block; line-height: 24px; }
+.nm-explore-root :is(button[data-why-match^="ap_"], button[data-as], button.lk2) { min-height: 28px; }
+.nm-explore-root :is(#pb0, #pb1) { min-height: 28px; }
+.nm-explore-root #kyc-consent { min-width: 24px; min-height: 24px; flex-shrink: 0; }
+@media (max-width: 700px) {
+  .nm-explore-root :is(button[data-why-match^="ap_"], button.lk2, #pb0, #pb1) { min-height: 36px; }
+}
+
+.nm-explore-root a[href="/newsletter"] { display: inline-flex; align-items: center; min-height: 36px; }

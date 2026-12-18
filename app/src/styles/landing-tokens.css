@@ -1721,3 +1721,12 @@ body:has(.nm-viewer[open]) {
 .nm-live b {
   font-weight: 550;
 }
+
+@media (min-width: 1024px) {
+  .nm-welcome header :is(nav a, a[href="/profile"], a[href="/login"]),
+  .nm-quick a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+  }
+}

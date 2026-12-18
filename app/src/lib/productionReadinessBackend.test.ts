@@ -38,7 +38,7 @@ vi.mock('firebase/firestore', async (original) => ({
   onSnapshot: fake.onSnapshot,
 }));
 import {
-  fetchBoundedExploreListings, fetchBoundedExploreRoommates, markConversationReadBackend, mapFirestoreListing,
+  subscribeFeedChanges, fetchBoundedExploreListings, fetchBoundedExploreRoommates, markConversationReadBackend, mapFirestoreListing,
   mapFirestorePG, mapFirestoreUser, sendConnectionRequestBackend, sendMessageBackend,
   verifyUserGovernmentIdBackend, updateListingBackend,
   adminApproveVerificationBackend, adminRejectVerificationBackend, adminVerifyListingBackend, createNewListingBackend,
@@ -546,4 +546,36 @@ describe('production readiness backend behavior', () => {
     expect(normalizeReportReason('Fake identity document')).toBe('fake_profile');
     expect(normalizeReportReason('Unrecognized note')).toBe('other');
   });
+});
+
+it('coalesces public and private revisions, polls after ten minutes and disposes listeners', async () => {
+  vi.useFakeTimers();
+  const stopListening = vi.fn(), invalidate = vi.fn();
+  fake.onSnapshot.mockReturnValue(stopListening);
+  const stop = subscribeFeedChanges('me', invalidate);
+  try {
+    const signals = fake.onSnapshot.mock.calls.map(([, next]) => next);
+    expect(signals).toHaveLength(3);
+    signals.forEach(next => next());
+    expect(fake.gatewayPage).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(invalidate).not.toHaveBeenCalled();
+    signals[1]();
+    await vi.advanceTimersByTimeAsync(150);
+    expect(invalidate).toHaveBeenLastCalledWith(false);
+    signals.forEach(next => next());
+    await vi.advanceTimersByTimeAsync(150);
+    expect(invalidate).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenLastCalledWith(true);
+    await vi.advanceTimersByTimeAsync(600000);
+    expect(invalidate).toHaveBeenCalledTimes(3);
+    signals[0]();
+    stop();
+    await vi.advanceTimersByTimeAsync(600000);
+    expect(invalidate).toHaveBeenCalledTimes(3);
+    expect(stopListening).toHaveBeenCalledTimes(3);
+  } finally {
+    fake.onSnapshot.mockReset();
+    vi.useRealTimers();
+  }
 });

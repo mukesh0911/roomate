@@ -695,11 +695,38 @@ export async function fetchBoundedExploreRoommates(options: {
   }
 }
 
-export function subscribeBoundedListingsHead(onUpdate: (latest: RoomItem | PGItem | null) => void): () => void {
-  return subscribeDiscovery(() => gatewayPage('places', null, 1), page => {
-    const record = page.docs[0];
-    onUpdate(!record ? null : isManagedAccommodation(record.data()) ? mapFirestorePG(record) : mapFirestoreListing(record));
-  }, () => onUpdate(null), ['rooms_all'], { pollIntervalMs: 600000 });
+
+export function subscribeFeedChanges(uid: string | undefined, invalidate: (places: boolean) => void): () => void {
+  // The route owns the initial read. Subscribe only to revision documents, never a second feed.
+  const signals = [doc(db, 'discoverySignals', 'rooms_all')];
+  if (uid) signals.push(doc(db, 'discoverySignals', 'people_all'), doc(db, 'privateDiscoverySignals', uid));
+  let closed = false, places = false;
+  let scheduled: ReturnType<typeof setTimeout> | undefined;
+  const changed = (includesPlaces: boolean) => {
+    if (closed) return;
+    places ||= includesPlaces;
+    if (scheduled !== undefined) return;
+    scheduled = setTimeout(() => {
+      scheduled = undefined;
+      const refreshPlaces = places;
+      places = false;
+      if (!closed) invalidate(refreshPlaces);
+    }, 150);
+  };
+  const stops = signals.map((signal, index) => {
+    let first = true;
+    return onSnapshot(signal, () => {
+      if (!first) changed(index !== 1);
+      first = false;
+    }, () => { /* Older projects can lack these signals. Retain the fallback timer. */ });
+  });
+  const fallback = setInterval(() => changed(true), 600000);
+  return () => {
+    closed = true;
+    clearInterval(fallback);
+    clearTimeout(scheduled);
+    stops.forEach(stop => stop());
+  };
 }
 
 export function subscribeLiveListings(profileOrCb: any, maybeCb?: (rooms: RoomItem[], pgs: PGItem[], error?: unknown) => void): () => void {
