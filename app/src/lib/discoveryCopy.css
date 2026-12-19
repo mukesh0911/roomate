@@ -1,0 +1,63 @@
+.nm-explore-root .nm-next, .nm-explore-root .nm-lock, .nm-explore-root .nm-visibility {
+  background: var(--bs);
+  color: var(--ink);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  margin: 10px 0;
+}
+.nm-explore-root .nm-next { scroll-margin-top: 100px; }
+.nm-explore-root .nm-lock { margin: 0; flex: none; }
+.nm-explore-root .nm-lock button, .nm-explore-root .nm-next button { margin: 5px 6px 0 0; }
+.nm-explore-root .ml-hero-card.ml-compact-card { flex-wrap: wrap; }
+.nm-explore-root .nm-publication {
+  flex: 1 0 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.nm-explore-root .nm-publication span, .nm-explore-root .nm-conflict {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 4px 7px;
+  border-radius: 8px;
+  background: #f0f4f4;
+  color: #284445;
+}
+.nm-explore-root .nm-conflict { background: #fff0dd; color: #823609; white-space: normal; }
+.nm-explore-root .card .mp:has(.nm-conflict), .nm-explore-root .card.rm .mc.nm-context {
+  white-space: normal;
+  max-width: calc(100% - 24px);
+  height: auto;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+  text-align: left;
+}
+.nm-explore-root .card.rm .mc.nm-context { min-width: 0; flex: 1; }
+.nm-explore-root .nm-mobile-fit {
+  background: transparent;
+  border: 0;
+  font-size: 13px;
+  color: var(--ink);
+  text-align: left;
+  overflow-wrap: anywhere;
+  min-height: 44px;
+}
+.nm-explore-root .nm-lock button { display: block; }
+@media (max-width: 640px) {
+  .nm-explore-root .card.rm .ft:has(.nm-context) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .nm-explore-root .card.rm .ft:has(.nm-context) > :is(.msgb, .nm-context) { flex: 0 0 auto; width: 100%; }
+  .nm-explore-root .card.rm .ft .mc.nm-context { max-width: 100%; }
+}

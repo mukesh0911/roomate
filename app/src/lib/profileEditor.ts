@@ -205,6 +205,8 @@ export function buildMatchingPreferencesUpdate(
     workFromHome?: string;
     noise?: string;
     occupancy?: string;
+    petOwner?: string;
+    petComfort?: string;
     teamUpDiscoverable?: boolean;
     joinTeamUp?: boolean;
   },
@@ -282,6 +284,12 @@ export function buildMatchingPreferencesUpdate(
     if (mappedPets) desiredPrefs.pets = mappedPets;
     else delete desiredPrefs.pets;
   }
+  if (draft.petOwner === 'Yes' || draft.petOwner === 'No') {
+    personalAnswers.petsOwnership = draft.petOwner === 'Yes' ? 'has_pets' : 'none';
+  }
+  if (draft.petComfort === 'Yes') desiredPrefs.pets = 'accepts';
+  if (draft.petComfort === 'Any') desiredPrefs.pets = 'any';
+  if (draft.petComfort === 'No' && desiredPrefs.pets !== 'allergy') desiredPrefs.pets = 'not_accepts';
 
   return {
     budget: maximum,
@@ -289,7 +297,7 @@ export function buildMatchingPreferencesUpdate(
     localities: areas,
     moveInDate: draft.mv,
     preferredRoomTypes: [...draft.types],
-    ...(draft.occupancy ? { occupancyPreference: draft.occupancy } : {}),
+    ...(draft.occupancy ? { occupancyPreference: draft.occupancy.toLowerCase() } : {}),
     roommateGenderPreference: draft.gd,
     ...(validatedName ? { name: validatedName } : {}),
     ...(trimmedCity ? { city: trimmedCity } : {}),

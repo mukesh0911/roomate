@@ -380,7 +380,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
               <div className="nm-bar-track"><div className="nm-bar-fill" id="nm-bar-pref" style={{ width: '0%' }}></div></div>
             </div>
             <div className="nm-reasons-box" id="nm-reasons-box" style={{ display: 'none' }}>
-              <h4>Positive Match Highlights</h4>
+              <h4>What shaped your match</h4>
               <ul id="nm-reasons-list"></ul>
             </div>
             <div className="nm-caveats-box" id="nm-caveats-box" style={{ display: 'none' }}>
