@@ -6228,30 +6228,24 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const connId = d.connId, act = d.connChat, peerUid = d.connUid;
                 if (!connId) return;
                 b.disabled = true;
-                const prevRecv = (LIVE_CONNS.received || []).slice();
-                const prevSent = (LIVE_CONNS.sent || []).slice();
-                const prevAcc = (LIVE_CONNS.accepted || []).slice();
-                LIVE_CONNS.received = prevRecv.filter(function (c) { return c.id !== connId; });
-                LIVE_CONNS.sent = prevSent.filter(function (c) { return c.id !== connId; });
-                if (act === "accepted") {
-                    const origConn = prevRecv.find(function (c) { return c && c.id === connId; }) || {};
-                    LIVE_CONNS.accepted = prevAcc.filter(function (c) { return c.id !== connId; }).concat([{ ...origConn, id: connId, fromUserId: origConn.fromUserId || peerUid, toUserId: authUser ? authUser.uid : "", status: "accepted" }]);
-                    ub();
-                    const roomId = authUser && peerUid ? deterministicChatRoomId(authUser.uid, peerUid) : "";
-                    if (roomId) openInboxThread({ roomId: roomId, peerUid: peerUid, unlocked: true, inboxBox: "chats" }); else render();
-                    toast("Connection accepted! Chat unlocked.");
-                } else {
-                    ub(); render();
-                    toast(act === "withdrawn" ? "Request withdrawn" : "Request declined");
-                }
-                const connReqPromise = act === "withdrawn"
+                // The transaction may reuse an existing room with a noncanonical ID.
+                // Let snapshots own the lists so a failed decision cannot roll back other requests.
+                const request = act === "withdrawn"
                     ? withdrawConnectionRequestBackend(connId)
                     : updateConnectionStatusBackend(connId, act);
-                connReqPromise.catch(function (error) {
-                    LIVE_CONNS.received = prevRecv;
-                    LIVE_CONNS.sent = prevSent;
-                    LIVE_CONNS.accepted = prevAcc;
-                    if (!disposed) { ub(); render(); toast(toUserFriendlyError(error, "Could not update request.", "explore:connChat")); }
+                request.then(function (result) {
+                    if (disposed) return;
+                    if (act === "accepted") {
+                        if (S.nav === "messages" && S.inboxBox === "requests" && S.selectedReqId === connId) {
+                            S.selectedReqId = null;
+                            openInboxThread({ roomId: result.roomId, peerUid, unlocked: true, inboxBox: "chats" });
+                        }
+                        toast("Connection accepted! Chat unlocked.");
+                    } else {
+                        toast(act === "withdrawn" ? "Request withdrawn" : "Request declined");
+                    }
+                }).catch(function (error) {
+                    if (!disposed) toast(toUserFriendlyError(error, "Could not update request.", "explore:connChat"));
                 }).finally(function () { b.disabled = false; });
             }
             else if (d.cfl !== undefined) {
