@@ -21,6 +21,7 @@ function harness() {
   const stubs = {
     './observability': { observed: (_name, handler) => handler },
     './connectionService': require('./connectionService'),
+    './notificationConfig': require('./notificationConfig'),
     './discoveryV2': require('./discoveryV2'),
     './listingService': require('./listingService'),
     './staffService': require('./staffService'),
@@ -128,6 +129,7 @@ test('abuseService rate limits readDiscovery, manageListingV2, submitRoomApplica
   const stubs = {
     './observability': { observed: (_name, handler) => handler },
     './connectionService': require('./connectionService'),
+    './notificationConfig': require('./notificationConfig'),
     './discoveryV2': require('./discoveryV2'),
     './listingService': require('./listingService'),
     './staffService': require('./staffService'),
