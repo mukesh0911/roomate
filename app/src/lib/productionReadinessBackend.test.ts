@@ -103,6 +103,22 @@ describe('production readiness backend behavior', () => {
     expect(error).toHaveBeenCalledWith(denied); expect(update).not.toHaveBeenCalled(); stop();
   });
 
+  it('renders 20 room previews without fetching inactive histories or attachments', async () => {
+    let emit!: (snapshot: ReturnType<typeof page>) => Promise<void>;
+    fake.onSnapshot.mockImplementation((_query, callback) => { emit = callback; return vi.fn(); });
+    const update = vi.fn();
+    const stop = subscribeLiveUserChats('me', update, undefined, undefined, 'active-only');
+    const rooms = Array.from({ length: 20 }, (_, i) => ({
+      id: 'room' + i, data: () => ({ participants: ['me', 'peer' + i], lastMessage: 'Preview ' + i, unreadBy: { me: 2 } }),
+    }));
+    await emit(page(rooms));
+    expect(update.mock.calls[0][0]).toHaveLength(20);
+    expect(update.mock.calls[0][0][0]).toMatchObject({ lastMessageText: 'Preview 0', historyDeferred: true, un: 2, m: [] });
+    expect(fake.getDocs).not.toHaveBeenCalled();
+    expect(fake.getBlob).not.toHaveBeenCalled();
+    stop();
+  });
+
   it('flags unavailable message history instead of treating it as an empty successful conversation', async () => {
     let emit!: (snapshot: ReturnType<typeof page>) => Promise<void>;
     fake.onSnapshot.mockImplementation((_query, callback) => { emit = callback; return vi.fn(); });

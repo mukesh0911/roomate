@@ -5163,6 +5163,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (disposed || activeThreadRoomId !== targetRoomId) return;
                 const room = CH.find(function (x) { return x && x.id === targetRoomId; });
                 if (!room) return;
+                room.historyDeferred = false;
+                room.historyError = false;
                 const liveMsgs = (res && Array.isArray(res.messages)) ? res.messages : [];
                 if (room.historyExpanded && Array.isArray(room.m)) {
                     const merged = new Map(room.m.concat(liveMsgs).map(function (m) { return [m[5], m]; }));
@@ -5175,7 +5177,16 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 pruneChatAttachmentUrls();
                 ub();
                 if (S.nav === "messages") rth();
-            }, undefined, inboxAttachments);
+            }, function (error) {
+                if (disposed || activeThreadRoomId !== targetRoomId) return;
+                logTechnicalError(error, 'explore:activeHistory');
+                const room = CH.find(function (x) { return x.id === targetRoomId; });
+                if (room) {
+                    room.historyDeferred = false;
+                    room.historyError = true;
+                    rth();
+                }
+            }, inboxAttachments);
         }
         function formatRequestTime(rawTs) {
             try {
@@ -5469,7 +5480,14 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const avContent = (x && x[10]) ? '<img src="' + esc(x[10]) + '" alt="' + esc(x[1]) + '" style="width:100%;height:100%;object-fit:cover;object-position:center;border-radius:inherit">' : (x ? x[0] : (c && c.otherName ? c.otherName.slice(0, 2) : 'RM'));
             return '<div class="av2">' + avContent + ((x && x[6]) ? '<span class="vb">' + IC.chk + '</span>' : '') + '</div>';
         }
-        function lastm(c) { return c.m.length ? c.m[c.m.length - 1] : ["t", "Say hello and ask your first question", "", "", "New"]; }
+        function lastm(c) {
+            if (c.m.length) return c.m[c.m.length - 1];
+            if (c.lastMessageText) {
+                const time = c.lastMessageAtMs ? new Date(c.lastMessageAtMs).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '';
+                return ["t", c.lastMessageText, "", "", time];
+            }
+            return ["t", "Say hello and ask your first question", "", "", "New"];
+        }
         function cxl(c) {
             const info = resolveThreadListing(c);
             if (info) return "Re: " + info.title;
@@ -5709,7 +5727,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 }
             });
 
-            if (!c.m || !c.m.length) {
+            if (c.historyDeferred) {
+                h += '<div role="status" class="hint">Loading messages...</div>';
+            } else if (!c.historyError && (!c.m || !c.m.length)) {
                 h += '<div class="plc" style="flex:1"><div><b>' + (unlocked ? "Start the conversation" : "Application thread ready") + '</b>' + (unlocked ? "Introduce yourself and coordinate a visit." : "Review the details above. Messaging requires an accepted connection request.") + '</div></div>';
             }
             if (c.ty) h += '<div class="tp"><i></i><i></i><i></i></div>';
@@ -10256,8 +10276,17 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (liveChats) {
                     const previousThread = CH[S.cid];
                     const selectedChatId = previousThread?.id;
-                    CH = liveChats.map(function (c) {
-                        const old = CH.find(function (x) { return x.id === c.id; });
+                    const previousRooms = new Map(CH.map(room => [room.id, room]));
+                    CH = liveChats.map(function (summary) {
+                        const c = { ...summary };
+                        const old = previousRooms.get(c.id);
+                        if (old && c.historyDeferred && old.id === activeThreadRoomId) {
+                            c.m = old.m;
+                            c.historyCursor = old.historyCursor;
+                            c.hasOlder = old.hasOlder;
+                            c.historyError = old.historyError;
+                            c.historyDeferred = old.historyDeferred;
+                        }
                         if (old && old.pendingMessage) c.pendingMessage = old.pendingMessage;
                         if (old && old.historyExpanded) {
                             const merged = new Map(old.m.concat(c.m).map(function (m) { return [m[5], m]; }));
@@ -10301,7 +10330,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (disposed) return;
                 chatLoading = false; chatError = true;
                 if (S.nav === "messages") render();
-            }, inboxAttachments);
+            }, inboxAttachments, 'active-only');
             cleanupFns.push(unsubChats);
             let stopNotifications;
             retryNotifications = function () {

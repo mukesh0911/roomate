@@ -926,7 +926,8 @@ export function subscribeLiveUserChats(
   userId: string,
   onUpdate: (chats: any[]) => void,
   onError: (error: unknown) => void = () => { },
-  attachmentScope?: ChatAttachments
+  attachmentScope?: ChatAttachments,
+  historyMode: 'eager' | 'active-only' = 'eager'
 ): () => void {
   let disposed = false;
   let generation = 0;
@@ -957,6 +958,7 @@ export function subscribeLiveUserChats(
             peerDeleted,
             contextListingId,
             data.lastMessageId || '',
+            data.lastMessage || '',
             data.lastMessageAt?.toMillis?.() || 0,
             data.updatedAt?.toMillis?.() || 0,
             data.compatibilityUpdatedAt || null,
@@ -1042,7 +1044,12 @@ export function subscribeLiveUserChats(
           let msgs: any[] = [], historyCursor: any = null, hasOlder = false, historyError = false;
           const msgSig = JSON.stringify([data.lastMessageId || '', data.lastMessageAt?.toMillis?.() || 0, liveMatchScore, peerDeleted]);
           const cachedMsgs = roomMessagesCache.get(docSnap.id);
-          if (cachedMsgs && cachedMsgs.sig === msgSig) {
+          // The active thread owns its live history. Legacy rooms without a
+          // stored preview still need their message query for the inbox row.
+          const historyDeferred = historyMode === 'active-only' && typeof data.lastMessage === 'string' && !!data.lastMessage;
+          if (historyDeferred) {
+            roomMessagesCache.delete(docSnap.id);
+          } else if (cachedMsgs && cachedMsgs.sig === msgSig) {
             msgs = cachedMsgs.msgs;
             historyCursor = cachedMsgs.historyCursor;
             hasOlder = cachedMsgs.hasOlder;
@@ -1080,7 +1087,7 @@ export function subscribeLiveUserChats(
 
           const authorized = context?.active === true && context.blocked !== true && context.accepted === true;
           const roomObj = {
-            authorized, historyCursor, hasOlder, historyError,
+            authorized, historyCursor, hasOlder, historyError, historyDeferred,
             id: docSnap.id,
             p: otherUserId,
             ctx: data.listingId ? ['room', data.listingId] : ['mate'],
