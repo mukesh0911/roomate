@@ -3010,7 +3010,10 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '</aside>';
                 }
             }
-            $("g").innerHTML = sanitizeRenderedHtml(matchHintHtml + sub + h + remHtml);
+            const grid = $("g");
+            const restoreTab = grid.contains(document.activeElement) && document.activeElement.matches('.subt [role="tab"][data-s]');
+            grid.innerHTML = sanitizeRenderedHtml(matchHintHtml + sub + h + remHtml);
+            if (restoreTab) grid.querySelector('.subt [role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
             $("h1").textContent = t;
             $("h1").style.display = "none";
             $("hero").style.display = N == "explore" ? "block" : "none";
@@ -3767,7 +3770,6 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 S.sub = +b.dataset.s;
                 if (S.nav === "saved") S.savedSub = S.sub;
                 render();
-                document.querySelector('.subt [role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
             }
             else if (b.dataset.c) {
                 S.cat = +b.dataset.c;
