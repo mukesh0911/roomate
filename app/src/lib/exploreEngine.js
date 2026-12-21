@@ -682,7 +682,24 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         ];
         (RM = []);
         S.sub = 0;
-        function chips(a) { return '<div class="subt" role="tablist">' + a.map(function (t, i) { const label = String(t).replace(/^My Room Applications/i, "Applications"); return '<button type="button" role="tab" class="chip" data-s="' + i + '" aria-selected="' + (S.sub == i) + '" aria-pressed="' + (S.sub == i) + '">' + esc(label) + '</button>'; }).join("") + '</div>'; }
+        function chips(labels) {
+            const name = S.nav === "saved" ? "Saved items" : "Connections";
+            return '<div class="subt" role="tablist" aria-label="' + name + '">' + labels.map(function (text, i) {
+                const label = String(text).replace(/^My Room Applications/i, "Applications");
+                const selected = S.sub === i;
+                return '<button type="button" role="tab" class="chip" data-s="' + i + '" aria-selected="' + selected + '" tabindex="' + (selected ? 0 : -1) + '">' + esc(label) + '</button>';
+            }).join("") + '</div>';
+        }
+        addDocListener("keydown", function (event) {
+            const tab = event.target.closest?.('.subt [role="tab"][data-s]');
+            if (!tab || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+            event.preventDefault();
+            const tabs = [...tab.parentElement.querySelectorAll('[role="tab"][data-s]')];
+            const offset = event.key === "ArrowRight" ? 1 : -1;
+            const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
+                : (tabs.indexOf(tab) + offset + tabs.length) % tabs.length;
+            tabs[next].click();
+        });
         function rc(x, i) {
             if (!x)
                 return '';
@@ -2463,13 +2480,14 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 cardsHtml += '<div class="app-card" style="border:1px solid var(--line);border-radius:18px;background:var(--sf);padding:18px;box-shadow:0 2px 8px rgba(0,0,0,0.02)">' +
                     '<div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">' +
                     coverImg +
-                    '<div style="flex:1;min-width:220px">' +
+                    '<div style="flex:1;min-width:min(220px,100%);overflow-wrap:anywhere">' +
                     '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:6px">' +
                     '<h3 style="margin:0;font-size:17px;color:var(--ink)">' + esc(app.listingTitle) + '</h3>' +
                     '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' + matchBadgeHtml + statusPill + '</div>' +
                     '</div>' +
                     '<div style="font-size:13.5px;color:var(--ink2);margin-bottom:8px">' +
-                    IC.pin + esc(app.listingLocality || app.listingLoc || 'Location listed') + ' · <b>' + fmt(app.listingRent) + '</b>/month' +
+                    IC.pin + esc(app.listingLocality || app.listingLoc || 'Location unavailable') +
+                    (Number.isFinite(app.listingRent) ? ' &middot; <b>' + fmt(app.listingRent) + '</b>/month' : ' &middot; Rent unavailable') +
                     '</div>' +
                     '<div style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);margin-bottom:10px">' +
                     hostAv +
@@ -3752,6 +3770,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 S.sub = +b.dataset.s;
                 if (S.nav === "saved") S.savedSub = S.sub;
                 render();
+                document.querySelector('.subt [role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
             }
             else if (b.dataset.c) {
                 S.cat = +b.dataset.c;

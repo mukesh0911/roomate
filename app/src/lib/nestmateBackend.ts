@@ -2741,46 +2741,41 @@ export async function submitApplicationBackend(listingId: string, answers: Recor
 
 export function subscribeUserApplications(applicantId: string, onUpdate: (items: any[]) => void, onError: (error: unknown) => void = () => { }): () => void {
   let disposed = false, generation = 0;
-  const placeCache = new Map<string, any>();
+  const placeCache = new Map<string, Promise<any>>();
+  function lookupPlace(id: string) {
+    const cached = placeCache.get(id);
+    if (cached) return cached;
+    const pending = readDiscovery({ action: 'place', id }).then(({ record }) => {
+      if (!record) placeCache.delete(id);
+      return record;
+    }).catch(error => {
+      placeCache.delete(id);
+      if (!disposed && error?.code !== 'functions/not-found') {
+        console.warn('Application listing metadata unavailable', error?.code || 'unknown');
+      }
+      return null;
+    });
+    placeCache.set(id, pending);
+    return pending;
+  }
   const q = query(collection(db, 'applications'), where('applicantId', '==', applicantId));
   const unsub = onSnapshot(q, async snap => {
+    const version = ++generation;
     try {
-      const version = ++generation;
       const items = await Promise.all(snap.docs.map(async d => {
         const data = d.data();
-        let listing = data.listingId ? placeCache.get(data.listingId) : null;
-        if (!listing && data.listingId) {
-          try {
-            const placeSnap = gatewayDocument((await readDiscovery({ action: 'place', id: data.listingId })).record);
-            if (placeSnap.exists()) {
-              const p = placeSnap.data();
-              listing = {
-                title: p.title || 'Room Listing',
-                loc: p.locality || p.city || '',
-                rent: listingRent(p) ?? 0,
-                photo: p.images?.[0] || '',
-                ownerId: p.ownerId || data.ownerId || '',
-                ownerName: p.ownerName || 'Host',
-                ownerAvatar: p.ownerAvatar || p.ownerPhoto || '',
-                ownerVerified: p.isOwnerVerified === true,
-                viewerCompatibility: p.viewerCompatibility || null,
-              };
-            }
-          } catch {
-            listing = null;
-          }
-          placeCache.set(data.listingId, listing || {
-            title: 'Room Listing',
-            loc: '',
-            rent: 0,
-            photo: '',
-            ownerId: data.ownerId || '',
-            ownerName: 'Host',
-            ownerAvatar: '',
-            ownerVerified: false,
-          });
-          listing = placeCache.get(data.listingId);
-        }
+        const p = data.listingId ? await lookupPlace(data.listingId) : null;
+        const listing = p ? {
+          title: p.title,
+          loc: p.locality || p.city,
+          rent: listingRent(p),
+          photo: p.images?.[0],
+          ownerId: p.ownerId,
+          ownerName: p.ownerName,
+          ownerAvatar: p.ownerAvatar || p.ownerPhoto,
+          ownerVerified: p.isOwnerVerified === true,
+          viewerCompatibility: p.viewerCompatibility,
+        } : null;
         const createdMs = data.createdAt?.toMillis?.() || (data.createdAt?.seconds ? data.createdAt.seconds * 1000 : 0);
         const updatedMs = data.updatedAt?.toMillis?.() || (data.updatedAt?.seconds ? data.updatedAt.seconds * 1000 : createdMs);
         const dateLabel = createdMs ? new Date(createdMs).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' }) : 'Recently';
@@ -2793,10 +2788,10 @@ export function subscribeUserApplications(applicantId: string, onUpdate: (items:
           hostName: listing?.ownerName || 'Host',
           ownerAvatar: listing?.ownerAvatar || '',
           ownerVerified: !!listing?.ownerVerified,
-          listingTitle: listing?.title || 'Room Listing',
+          listingTitle: listing?.title || data.listingTitle || 'Room Listing',
           listingLocality: listing?.loc || '',
           listingLoc: listing?.loc || '',
-          listingRent: listing?.rent || 0,
+          listingRent: listing?.rent ?? null,
           listingPhoto: listing?.photo || '',
           status: data.status || 'pending',
           roomId: data.roomId || (applicantId && (data.ownerId || listing?.ownerId) ? deterministicChatRoomId(applicantId, data.ownerId || listing?.ownerId) : ''),
@@ -2818,9 +2813,10 @@ export function subscribeUserApplications(applicantId: string, onUpdate: (items:
       items.sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0));
       if (!disposed && version === generation) onUpdate(items);
     } catch (err) {
-      if (!disposed) onError(err);
+      if (!disposed && version === generation) onError(err);
     }
   }, (err) => {
+    generation++;
     if (!disposed) onError(err);
   });
   return () => {

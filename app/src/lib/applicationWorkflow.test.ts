@@ -257,6 +257,7 @@ describe('Room application send/receive workflows', () => {
           id: 'app_old',
           data: () => ({
             listingId: 'removed_room',
+            listingTitle: 'Original listing',
             ownerId: 'owner_2',
             status: 'shortlisted',
             createdAt: { toMillis: () => 1000 },
@@ -296,10 +297,16 @@ describe('Room application send/receive workflows', () => {
     expect(received[0][1]).toMatchObject({
       id: 'app_old',
       listingId: 'removed_room',
-      listingTitle: 'Room Listing',
+      listingTitle: 'Original listing',
+      listingRent: null,
       status: 'shortlisted',
     });
 
+    fake.readDiscovery.mockClear();
+    fake.readDiscovery.mockResolvedValue({ record: { title: 'Restored', monthlyRent: 9000 } });
+    await appCallback!({ docs: ['one', 'two'].map(id => ({ id, data: () => ({ listingId: 'removed_room' }) })) });
+    expect(fake.readDiscovery).toHaveBeenCalledTimes(1);
+    expect(received[1][0]).toMatchObject({ listingTitle: 'Restored', listingRent: 9000 });
     unsub();
     expect(unsubMock).toHaveBeenCalledTimes(1);
   });
