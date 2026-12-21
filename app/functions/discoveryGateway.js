@@ -125,6 +125,15 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
     accounts?.set(uid, loading);
     return loading;
   }
+  async function preloadAccounts(db, ids, accounts) {
+    const missing = [...new Set(ids)].filter(uid => uid && !accounts.has(uid));
+    // Keep the request-local cache bounded per RPC even for large applicant lists.
+    for (let i = 0; i < missing.length; i += 100) {
+      const refs = missing.slice(i, i + 100).map(uid => db.doc('users/' + id(uid)));
+      const snapshots = await db.getAll(...refs);
+      for (const snap of snapshots) accounts.set(snap.id, snap.exists ? snap.data() : null);
+    }
+  }
   async function viewer(db, auth, requireComplete = false, accounts) {
     if (!auth) fail('unauthenticated', 'Sign in to view members.');
     const data = await account(db, auth.uid, accounts);
@@ -200,15 +209,16 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
     if (uid === targetUid) fail('invalid-argument', 'Choose another member.');
     const peer = await account(db, targetUid, accounts);
     if (!peer) fail('not-found', 'Member unavailable.');
-    const [sent, received, applications, applicants] = await Promise.all([
+    const roomRef = request.data?.roomId ? db.doc('chatRooms/' + id(request.data.roomId, 'roomId')) : null;
+    const [sent, received, applications, applicants, room] = await Promise.all([
       db.collection('connections').where('fromUserId','==',uid).where('toUserId','==',targetUid).get(),
       db.collection('connections').where('fromUserId','==',targetUid).where('toUserId','==',uid).get(),
-      db.collection('applications').where('ownerId','==',uid).where('applicantId','==',targetUid).limit(1).get(),
-      db.collection('applications').where('ownerId','==',targetUid).where('applicantId','==',uid).limit(1).get(),
+      roomRef ? null : db.collection('applications').where('ownerId','==',uid).where('applicantId','==',targetUid).limit(1).get(),
+      roomRef ? null : db.collection('applications').where('ownerId','==',targetUid).where('applicantId','==',uid).limit(1).get(),
+      roomRef?.get(),
     ]);
-    let known = [sent,received,applications,applicants].some(snap => !snap.empty);
-    if (request.data?.roomId) {
-      const room = await db.doc(`chatRooms/${id(request.data.roomId, 'roomId')}`).get();
+    let known = [sent, received, applications, applicants].some(snap => snap && !snap.empty);
+    if (roomRef) {
       const participants = room.exists && room.data().participants;
       if (!Array.isArray(participants) || participants.length !== 2 || !participants.includes(uid) || !participants.includes(targetUid)) {
         fail('permission-denied', 'Conversation unavailable.');
@@ -230,12 +240,18 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
     const transport = !subject && Boolean(request.data?.roomId);
     const inScope = c => transport || (c.listingId || '') === subject;
     let accepted = false;
-    if (active(peer) && !isBlocked) for (const collection of ['acceptedPairs','listingPairs']) {
-      for (const key of [uid+'_'+targetUid,targetUid+'_'+uid]) {
-        const grant = await db.doc(`${collection}/${key}`).get();
+    if (active(peer) && !isBlocked) {
+      const collections = ['acceptedPairs', 'listingPairs'];
+      const refs = collections.flatMap(collection => [uid+'_'+targetUid, targetUid+'_'+uid]
+        .map(key => db.doc(collection + '/' + key)));
+      const grants = await db.getAll(...refs);
+      for (const grant of grants) {
         if (!grant.exists) continue;
         const g = grant.data();
-        if (inScope(g) && await grantAccepted(db, collection, g, uid, targetUid, own, peer)) accepted = true;
+        if (inScope(g) && await grantAccepted(db, grant.ref.parent.id, g, uid, targetUid, own, peer)) {
+          accepted = true;
+          break;
+        }
       }
     }
     if (subject && active(peer) && !isBlocked && !accepted) {
@@ -329,6 +345,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
             applicantIds.add(c.fromUserId);
           }
         }
+        await preloadAccounts(db, applicantIds, accounts);
         const applicants = {};
         await Promise.all([...applicantIds].map(async (applicantId) => {
           const applicantData = await account(db, applicantId, accounts);
@@ -414,7 +431,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
     if (action === 'person') {
       const uid = id(data.id), candidate = await account(db,uid,accounts);
       if (uid === request.auth?.uid) fail('not-found', 'Member unavailable.');
-      const isBlocked = (own && request.auth) ? blocked(own,candidate,request.auth.uid,uid) : false;
+      const isBlocked = (own && candidate && request.auth) ? blocked(own,candidate,request.auth.uid,uid) : false;
       const eligible = candidate && !isBlocked ? await eligiblePerson(db,uid,candidate) : null;
       if (eligible) {
         const ctx = resolvePersonContextListing(viewerListings, eligible.listings);
@@ -471,6 +488,12 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
       if (!page.docs.length) break;
       // Limit parallel database work and preserve the query order/cursor. Account
       // reads are shared only within this request, never between members/requests.
+      if (!isPeople) {
+        const owners = page.docs.filter(snap => availableInventory(snap.data()) && !isDemoRecord(snap.data(), snap.id))
+          .map(snap => snap.data().ownerId).filter(Boolean);
+        if (owners.length && request.auth) owners.push(request.auth.uid);
+        await preloadAccounts(db, owners, accounts);
+      }
       const projected = new Array(page.docs.length); let next = 0;
       await Promise.all(Array.from({length:Math.min(6,page.docs.length)}, async () => {
         while (next < page.docs.length) {

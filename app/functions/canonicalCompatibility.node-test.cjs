@@ -86,6 +86,7 @@ function makeUnifiedHarness(initial = {}) {
         }
       },
     }),
+    getAll: (...refs) => Promise.all(refs.map(ref => ref.get())),
     collection: (colPath) => ({
       ...makeQuery(colPath),
       doc: (id) => {

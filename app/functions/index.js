@@ -1,8 +1,9 @@
 const { observed } = require('./observability');
 const { initializeApp } = require('firebase-admin/app');
-const { getAuth } = require('firebase-admin/auth');
+// Load optional Admin services only for handlers that use them.
+const getAuth = () => require('firebase-admin/auth').getAuth();
 const { getFirestore, FieldValue, FieldPath } = require('firebase-admin/firestore');
-const { getStorage } = require('firebase-admin/storage');
+const getStorage = () => require('firebase-admin/storage').getStorage();
 const { HttpsError, onCall } = require('firebase-functions/v2/https');
 const { setGlobalOptions } = require('firebase-functions/v2');
 const { teamUpFit } = require('./sharedCompatibilityV3');
@@ -128,14 +129,16 @@ exports.invalidateMemberDiscovery = onDocumentWritten({ document: 'users/{uid}',
   }
 });
 
-const { createAccountJobs } = require('./accountJobs');
+let jobs;
 const { onSchedule } = require('firebase-functions/v2/scheduler');
-const accountJobs = createAccountJobs({ getDb: getFirestore, getBucket: () => getStorage().bucket(), HttpsError, fieldValue: FieldValue, documentId: FieldPath.documentId() });
-exports.requestAccountExport = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, accountJobs.exportRequest);
-exports.queueBroadcast = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, accountJobs.broadcastRequest);
-exports.processAccountExport = onDocumentWritten({ document: 'accountExports/{uid}', region: 'us-central1', timeoutSeconds: 540, retry: true }, event => event.data?.after?.data()?.status === 'queued' ? observed('account_export_worker', () => accountJobs.runExport(event.params.uid))() : null);
-exports.deliverBroadcast = onDocumentWritten({ document: 'broadcasts/{id}', region: 'us-central1', timeoutSeconds: 540, retry: true }, event => event.data?.after?.data()?.status === 'queued' ? observed('broadcast_worker', () => accountJobs.runBroadcast(event.params.id))() : null);
-exports.cleanupAccountExports = onSchedule({ schedule: 'every 24 hours', region: 'us-central1', timeoutSeconds: 540 }, observed('account_export_cleanup', accountJobs.cleanupExports));
+function accountJobs() {
+  return jobs ??= require('./accountJobs').createAccountJobs({ getDb: getFirestore, getBucket: () => getStorage().bucket(), HttpsError, fieldValue: FieldValue, documentId: FieldPath.documentId() });
+}
+exports.requestAccountExport = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, request => accountJobs().exportRequest(request));
+exports.queueBroadcast = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, request => accountJobs().broadcastRequest(request));
+exports.processAccountExport = onDocumentWritten({ document: 'accountExports/{uid}', region: 'us-central1', timeoutSeconds: 540, retry: true }, event => event.data?.after?.data()?.status === 'queued' ? observed('account_export_worker', () => accountJobs().runExport(event.params.uid))() : null);
+exports.deliverBroadcast = onDocumentWritten({ document: 'broadcasts/{id}', region: 'us-central1', timeoutSeconds: 540, retry: true }, event => event.data?.after?.data()?.status === 'queued' ? observed('broadcast_worker', () => accountJobs().runBroadcast(event.params.id))() : null);
+exports.cleanupAccountExports = onSchedule({ schedule: 'every 24 hours', region: 'us-central1', timeoutSeconds: 540 }, observed('account_export_cleanup', event => accountJobs().cleanupExports(event)));
 
 const preferenceService = require('./preferenceService').createPreferenceService({ getDb: getFirestore, fieldValue: FieldValue, HttpsError });
 exports.updatePreferencesV2 = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, observed('preferences_update', preferenceService.update));

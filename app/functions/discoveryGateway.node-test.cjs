@@ -11,12 +11,12 @@ test('statistics query failures never fabricate community counts',async()=>{
  await assert.rejects(gateway.read({data:{action:'stats'}}),{code:'unavailable'});
 });
 function harness(extra={}) {
- const reads={};
+ const reads={}, batches=[], queries=[];
  const member={city:'Pune',localities:['Baner'],name:'Member',status:'active',onboardingComplete:true,roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: true,housingPreferences:{activeIntents:['team_up']}};
  const records={'users/a':{...member},'users/b':{...member,email:'private',quiz:{secret:'private'},unknown:{private:true}},'listings/room':{ownerId:'b',title:'Room',status:'active',monthlyRent:12000,ownerName:'legacy identity',contact:'private',unknown:'private'},...extra};
- const snap=path=>({id:path.split('/').at(-1),exists:!!records[path],data:()=>records[path]});
+ const snap=path=>({ref:{parent:{id:path.split('/')[0]}},id:path.split('/').at(-1),exists:!!records[path],data:()=>records[path]});
  const query=(collection,filters=[],after=null,cap=null)=>({where:(key,op,value)=>query(collection,[...filters,[key,op,value]],after,cap),orderBy:()=>query(collection,filters,after,cap),startAfter:(cursor)=>query(collection,filters,cursor.id,cap),limit:(n)=>query(collection,filters,after,n),get:async()=>{let keys=Object.keys(records).filter(path=>path.startsWith(collection+'/')&&filters.every(([key,op,value])=>op==='in'&&Array.isArray(value)?value.includes(records[path][key]):records[path][key]===value));if(after){const idx=keys.indexOf(collection+'/'+after);keys=idx>=0?keys.slice(idx+1):keys;}if(cap!=null)keys=keys.slice(0,cap);const docs=keys.map(snap);return{docs,empty:!docs.length,size:docs.length};}});
- return {records,reads,...createDiscoveryGateway({getDb:()=>({doc:path=>({get:async()=>{reads[path]=(reads[path]||0)+1;return snap(path);}}),collection:name=>query(name)}),HttpsError})};
+ return {records,reads,batches,queries,...createDiscoveryGateway({getDb:()=>({getAll: (...refs)=>{batches.push(refs.map(r=>r.path));return Promise.all(refs.map(r=>r.get()));},doc:path=>({path,get:async()=>{reads[path]=(reads[path]||0)+1;return snap(path);}}),collection:name=>{queries.push(name);return query(name);}}),HttpsError})};
 }
 test('legacy discovery hides marked demo owners and inventory without deleting records',async()=>{
  for(const flag of ['isDemo','isMock']) {
@@ -88,6 +88,7 @@ test('a page shares repeated owner/viewer reads only within that request and pre
  const h=harness({'listings/second':{ownerId:'b',title:'Second',status:'active',monthlyRent:15000}});
  const page=await h.read({auth:{uid:'a'},data:{action:'places'}});
  assert.deepEqual(page.records.map(row=>row.id),['room','second']);
+ assert.deepEqual(h.batches,[['users/b','users/a']]);
  assert.equal(h.reads['users/a'],1);assert.equal(h.reads['users/b'],1);
  h.records['users/b'].status='suspended';
  assert.deepEqual((await h.read({auth:{uid:'a'},data:{action:'places'}})).records,[]);
@@ -111,6 +112,12 @@ test('historical room members resolve opted-out peers without gaining send permi
  assert.equal(context.identity.uid,'b');assert.equal(context.accepted,false);
 });
 
+test('room membership skips redundant application queries and batches grant lookup',async()=>{
+ const h=harness({'chatRooms/room':{participants:['a','b']}});
+ await h.interaction({auth:{uid:'a'},data:{targetUid:'b',roomId:'room'}});
+ assert.deepEqual(h.queries,['connections','connections']);
+ assert.deepEqual(h.batches,[['acceptedPairs/a_b','acceptedPairs/b_a','listingPairs/a_b','listingPairs/b_a']]);
+});
 test('foreign, mismatched and fabricated rooms never disclose private peer identity',async()=>{
  const h=harness({'chatRooms/foreign':{participants:['b','c']},'chatRooms/mismatch':{participants:['a','c']},'chatRooms/group':{participants:['a','b','c']}});h.records['users/b'].roommateDiscoveryEnabled=false;
  for(const roomId of ['foreign','mismatch','group','absent'])await assert.rejects(h.interaction({auth:{uid:'a'},data:{targetUid:'b',roomId}}),{code:'permission-denied'});
