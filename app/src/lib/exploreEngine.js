@@ -1129,7 +1129,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 scrollTo(0, 0);
                 return;
             }
-            const localRel = relationshipState(authUser.uid, hostUid, LIVE_CONNS, (currentProfile && currentProfile.blockedUserIds) || [], CH.map(function (c) { return { id: c.id, participants: (c.raw && c.raw.participants) || [authUser.uid, c.p], authorized: c.authorized === true }; }));
+            const localRel = relationshipState(authUser.uid, hostUid, LIVE_CONNS, (currentProfile && currentProfile.blockedUserIds) || [], CH.map(function (c) { return { id: c.id, participants: (c.raw && c.raw.participants) || [authUser.uid, c.p], authorized: c.authorized === true }; }), listingId || '');
             if (localRel.state === 'blocked' || localRel.state === 'restricted') {
                 toast('Communication is currently unavailable with this host.');
                 return;
@@ -1163,7 +1163,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 CONN_ID_MAP[hostUid] = tempConnId;
                 ub();
                 render();
-                toast('Communication request sent to host! Chat opens once the host accepts.');
+                toast('Sending request...');
                 const reqPromise = sendConnectionRequestBackend(hostUid, listingId || undefined, matchOpts).then(function (realConnId) {
                     if (disposed) return realConnId;
                     const resolvedId = realConnId || tempConnId;
@@ -1172,6 +1172,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     }
                     if (CONN_ID_MAP[hostUid] === tempConnId) CONN_ID_MAP[hostUid] = resolvedId;
                     render();
+                    toast('Communication request sent to host! Chat opens once the host accepts.');
                     return resolvedId;
                 }).catch(function (reqErr) {
                     if (disposed) return;
@@ -1179,11 +1180,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     if (CONN_ID_MAP[hostUid] === tempConnId) delete CONN_ID_MAP[hostUid];
                     ub();
                     render();
-                    if (!disposed) {
-                        ub();
-                        render();
-                        toast(toUserFriendlyError(reqErr, 'Could not send communication request.', 'explore:openHostChat'));
-                    }
+                    toast(toUserFriendlyError(reqErr, 'Could not send communication request.', 'explore:openHostChat'));
                 }).finally(function () {
                     PENDING_CONN_PROMISES.delete(tempConnId);
                 });
@@ -1214,7 +1211,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         }
         function connectionActionButtons(i, big = false) {
             const target = RM[i] && RM[i][9];
-            const relationship = relationshipState(authUser && authUser.uid, target, LIVE_CONNS, currentProfile && currentProfile.blockedUserIds || [], CH.map(function (c) { return { id: c.id, participants: c.raw && c.raw.participants || [authUser && authUser.uid, c.p], authorized: c.authorized === true }; }));
+            const relationship = relationshipState(authUser && authUser.uid, target, LIVE_CONNS, currentProfile && currentProfile.blockedUserIds || [], CH.map(function (c) { return { id: c.id, participants: c.raw && c.raw.participants || [authUser && authUser.uid, c.p], authorized: c.authorized === true }; }), RM[i]?.[13] || '');
             const cls = big ? 'msgb big' : 'msgb';
             if (CONNECTION_BUSY[target])
                 return '<button class="' + cls + '" disabled>Sending request…</button>';
@@ -1238,7 +1235,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const isBig = mode === true || mode === 'big';
             const row = kind === 'r' ? D[i] : G[i];
             const uid = row && row[kind === 'r' ? 20 : 17];
-            const relation = relationshipState(authUser && authUser.uid, uid, LIVE_CONNS, currentProfile && currentProfile.blockedUserIds || [], CH.map(function (c) { return { id: c.id, participants: c.raw && c.raw.participants || [authUser && authUser.uid, c.p], authorized: c.authorized === true }; }));
+            const relation = relationshipState(authUser && authUser.uid, uid, LIVE_CONNS, currentProfile && currentProfile.blockedUserIds || [], CH.map(function (c) { return { id: c.id, participants: c.raw && c.raw.participants || [authUser && authUser.uid, c.p], authorized: c.authorized === true }; }), row?.[kind === 'r' ? 12 : 11] || '');
             const baseCls = isOutline ? 'ghb' : (isBig ? 'msgb big' : 'msgb');
             const outlineStyle = isOutline ? 'width:100%;height:46px;border-radius:14px;font-size:14.5px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;border:1.5px solid var(--line);background:var(--sf);color:var(--ink);transition:all .15s ease;' : '';
             if (relation.state === 'self') {
