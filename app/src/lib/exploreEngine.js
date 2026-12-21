@@ -3037,6 +3037,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const isFetchingInitial = !r.length && (RMODE ? PAGINATION_STATE.roommatesLoading : PAGINATION_STATE.placesLoading);
                 if (isFetchingInitial) {
                     $("n").textContent = "Loading " + (RMODE ? "roommates" : "places") + "...";
+                } else if (!r.length) {
+                    // The empty or error panel already explains why there are no cards.
+                    $("n").textContent = "";
                 } else {
                     $("n").textContent += " loaded";
                     $("n").title = "Search, filters and price order apply to loaded results. Load more to expand them.";
