@@ -5,7 +5,6 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { X, User, Building2, ShieldCheck, Loader2, Eye, EyeOff, BedDouble, Users, Home, Layers, Compass, ChevronRight } from 'lucide-react';
 import { DEMO_MODE_ENABLED, DPDP_NOTICE_VERSION } from '@/lib/runtimeConfig';
-import { recordDpdpConsentBackend, updateUserProfileBackend } from '@/lib/nestmateBackend';
 import { getSafeReturnDestination } from '@/lib/roleNavigation';
 
 interface AuthModalProps {
@@ -105,6 +104,7 @@ export default function AuthModal({
           setAuthError('Please confirm you are 18+ and agree to the Privacy Notice & Terms to create an account.');
           return;
         }
+        const { recordDpdpConsentBackend } = await import('@/lib/nestmateBackend');
         authRes = await signUpWithEmail(email.trim(), password, fullName.trim());
         await Promise.allSettled([
           recordDpdpConsentBackend('age_18_plus', { noticeVersion: DPDP_NOTICE_VERSION, ageConfirmed18Plus: true }),
@@ -137,6 +137,7 @@ export default function AuthModal({
           : intent === 'both'
             ? ['find_room', 'have_room']
             : [intent];
+        const { updateUserProfileBackend } = await import('@/lib/nestmateBackend');
         await updateUserProfileBackend({
           role: intent === 'have_room' ? 'owner' : 'seeker',
           housingIntent: activeIntents.length === 1 ? activeIntents[0] : '',

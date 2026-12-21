@@ -1,12 +1,12 @@
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { Toaster } from 'sonner';
 import { RouteErrorBoundary } from '@/lib/RouteErrorBoundary';
 import { useStore } from '@/store/useStore';
 import { useAuth } from '@/hooks/useAuth';
 import { firebaseConfigError } from '@/lib/firebase';
 import { getSafeReturnDestination } from '@/lib/roleNavigation';
 
+const Toaster = lazy(() => import('sonner').then(({ Toaster }) => ({ default: Toaster })));
 const AuthModal = lazy(() => import('@/components/AuthModal'));
 const LandingPage = lazy(() => import('@/pages/LandingPage'));
 const ExplorePage = lazy(() => import('@/pages/ExplorePage'));
@@ -52,6 +52,11 @@ function ConnectionsRoute() {
 export default function App() {
   const location = useLocation();
   const authModalOpen = useStore(state => state.authModalOpen);
+  // Keep notifications mounted across navigation once sign-in has been opened.
+  const [hasOpenedAuth, setHasOpenedAuth] = useState(false);
+  useEffect(() => {
+    if (authModalOpen) setHasOpenedAuth(true);
+  }, [authModalOpen]);
   const authModalTitle = useStore(state => state.authModalTitle);
   const authModalSubtitle = useStore(state => state.authModalSubtitle);
   const authModalRedirect = useStore(state => state.authModalRedirect);
@@ -68,7 +73,11 @@ export default function App() {
 
   return (
     <RouteErrorBoundary resetKey={location.pathname + location.search}>
-      <Toaster position="top-center" richColors closeButton />
+      {(authModalOpen || hasOpenedAuth) && (
+        <Suspense fallback={null}>
+          <Toaster position="top-center" richColors closeButton />
+        </Suspense>
+      )}
       {authModalOpen && (
         <Suspense fallback={null}>
           <AuthModal
