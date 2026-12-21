@@ -24,6 +24,37 @@ describe('Phase 1 readiness unit checks', () => {
     assert.equal(r.activeDailySet.size, 2);
   });
 
+  it('refunds a shared monthly slot only when all introductions have expired', () => {
+    const now = Date.UTC(2026, 11, 21);
+    const ledger = { used: 1, recipients: ['host'], pendingEntries: [
+      { connectionId: 'a', recipientId: 'host', createdAtMs: now - PENDING_RELEASE_MS },
+      { connectionId: 'b', recipientId: 'host', createdAtMs: now - 1000 },
+    ] };
+    const current = reconcileLedger(ledger, monthWindow(now), now);
+    assert.equal(current.effectiveUsed, 1);
+    assert.equal(current.releasedRecipients.size, 0);
+    assert.equal(reconcileLedger(ledger, monthWindow(now), now + PENDING_RELEASE_MS).effectiveUsed, 0);
+  });
+
+  it('settles sibling entries on a decision and leaves unrelated recipients alone', async () => {
+    const pendingEntries = ['host', 'host', 'other'].map((recipientId, i) => ({ recipientId, connectionId: String(i) }));
+    const docs = { 'connections/0': { fromUserId: 'sender', toUserId: 'host', status: 'pending' },
+      'users/sender': {}, 'users/host': {}, 'requestAllowances/sender/months/2026-12': { pendingEntries } };
+    const db = {
+      doc: path => path,
+      runTransaction: fn => fn({
+        get: path => ({ exists: !!docs[path], data: () => docs[path] }),
+        update: (path, patch) => Object.assign(docs[path], patch),
+        set: (path, data) => { docs[path] = data; },
+      }),
+    };
+    const svc = createConnectionService({ getDb: () => db, fieldValue: { serverTimestamp: () => 1 }, now: () => Date.UTC(2026, 11, 21) });
+    const req = { auth: { uid: 'host' }, data: { connectionId: '0', status: 'rejected' } };
+    await svc.decideConnectionRequest(req);
+    assert.equal((await svc.decideConnectionRequest(req)).reused, true);
+    assert.deepEqual(docs['requestAllowances/sender/months/2026-12'].pendingEntries, [pendingEntries[2]]);
+  });
+
   it('returns daily limit and 48h release info from getRequestAllowance', async () => {
     const now = Date.UTC(2026, 11, 21, 12, 0, 0);
     const window = monthWindow(now);

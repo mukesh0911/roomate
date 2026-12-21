@@ -37,6 +37,8 @@ function reconcileLedger(ledgerData, window, nowMs) {
       activePending.push(entry);
     }
   }
+  // Slots are per recipient across listing and person requests.
+  for (const entry of activePending) releasedRecipients.delete(entry.recipientId);
   const effectiveUsed = Math.max(0, rawUsed - releasedRecipients.size);
   const dailyList = Array.isArray(ledgerData?.dailyRecipients?.[window.dayKey])
     ? ledgerData.dailyRecipients[window.dayKey]
@@ -145,7 +147,7 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
         fail('resource-exhausted', `Your ${MONTHLY_REQUEST_LIMIT} monthly requests are used. Your allowance renews ${new Date(window.renewsAt).toISOString()}. Unanswered requests refund after 48 hours.`);
       }
       const countedToday = reconciled.activeDailySet.has(target);
-      if (!counted && !countedToday && reconciled.activeDailySet.size >= DAILY_REQUEST_LIMIT) {
+      if (!countedToday && reconciled.activeDailySet.size >= DAILY_REQUEST_LIMIT) {
         fail('resource-exhausted', `Daily limit of ${DAILY_REQUEST_LIMIT} new introductions reached. Try again after ${new Date(window.dailyRenewsAt).toISOString()}.`);
       }
       const senderSummaryLocs = senderLocs.length ? senderLocs : (senderPrefLocs.length ? senderPrefLocs : (typeof a.locality === 'string' && a.locality.trim() ? [a.locality.trim()] : []));
@@ -165,9 +167,11 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
       tx.set(ownLock, lock);
       tx.set(reverseLock, lock);
       const nextRecipients = [...new Set([...stillCountedRecipients, target])];
+      // An answered introduction permanently counts for this month.
+      const refundable = !counted || reconciled.activePending.some(e => e.recipientId === target);
       const nextPending = [
         ...reconciled.activePending.filter(e => e.connectionId !== connection.id),
-        { connectionId: connection.id, recipientId: target, createdAtMs: nowMs },
+        ...(refundable ? [{ connectionId: connection.id, recipientId: target, createdAtMs: nowMs }] : []),
       ];
       const nextDaily = { ...(ledgerData.dailyRecipients || {}) };
       nextDaily[window.dayKey] = [...new Set([...reconciled.activeDailySet, target])];
@@ -242,9 +246,9 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
         } else if (b.roommateDiscoveryConsentVersion !== 1 || !b.roommateDiscoveryEnabled) fail('failed-precondition', 'Confirm your Roommates visibility first.');
       }
       tx.update(ref, { status, updatedAt: fieldValue.serverTimestamp() });
-      // Remove answered request from pendingEntries so accepted/declined requests remain counted.
+      // Answering any introduction settles this recipient's shared monthly slot.
       if (senderAllowanceSnap?.exists && Array.isArray(senderAllowanceSnap.data()?.pendingEntries)) {
-        const remainingPending = senderAllowanceSnap.data().pendingEntries.filter(e => e && e.connectionId !== connectionId);
+        const remainingPending = senderAllowanceSnap.data().pendingEntries.filter(e => e && e.connectionId !== connectionId && e.recipientId !== uid);
         tx.update(senderAllowanceRef, { pendingEntries: remainingPending, updatedAt: fieldValue.serverTimestamp() });
       }
       if (status === 'accepted') {
