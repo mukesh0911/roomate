@@ -12,8 +12,9 @@ function createNewsletterService({
   logger = console,
 }) {
   async function syncExternalContact({ email, subscribed, uid }) {
-    if (env.BREVO_API_KEY) {
-      const listId = Number(env.BREVO_LIST_ID || 0);
+    const brevoKey = String(env.BREVO_API_KEY || '').trim();
+    if (brevoKey) {
+      const listId = Number(String(env.BREVO_LIST_ID || '0').trim());
       const url = subscribed
         ? 'https://api.brevo.com/v3/contacts'
         : `https://api.brevo.com/v3/contacts/${encodeURIComponent(email)}`;
@@ -31,7 +32,7 @@ function createNewsletterService({
       const res = await fetchImpl(url, {
         method: subscribed ? 'POST' : 'PUT',
         headers: {
-          'api-key': env.BREVO_API_KEY,
+          'api-key': brevoKey,
           'Content-Type': 'application/json',
           Accept: 'application/json',
         },
@@ -44,12 +45,14 @@ function createNewsletterService({
       return { synced: res.ok, provider: 'brevo' };
     }
 
-    if (env.NESTMATE_NEWSLETTER_WEBHOOK_URL) {
+    const webhookUrl = String(env.NESTMATE_NEWSLETTER_WEBHOOK_URL || '').trim();
+    if (webhookUrl) {
       const headers = { 'Content-Type': 'application/json' };
-      if (env.NESTMATE_NEWSLETTER_WEBHOOK_SECRET) {
-        headers.Authorization = `Bearer ${env.NESTMATE_NEWSLETTER_WEBHOOK_SECRET}`;
+      const webhookSecret = String(env.NESTMATE_NEWSLETTER_WEBHOOK_SECRET || '').trim();
+      if (webhookSecret) {
+        headers.Authorization = `Bearer ${webhookSecret}`;
       }
-      const res = await fetchImpl(env.NESTMATE_NEWSLETTER_WEBHOOK_URL, {
+      const res = await fetchImpl(webhookUrl, {
         method: 'POST',
         headers,
         signal: AbortSignal.timeout(10000),

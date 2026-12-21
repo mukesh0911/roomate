@@ -3,7 +3,7 @@ import { getAuth, connectAuthEmulator, type Auth } from 'firebase/auth';
 import { getFirestore, connectFirestoreEmulator, type Firestore } from 'firebase/firestore';
 import { getStorage, connectStorageEmulator, type FirebaseStorage } from 'firebase/storage';
 import { getFunctions, connectFunctionsEmulator, type Functions } from 'firebase/functions';
-import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider, ReCaptchaV3Provider } from 'firebase/app-check';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -35,9 +35,12 @@ const app: FirebaseApp | null = firebaseConfigError
 
 const useEmulators = import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATORS === 'true';
 const appCheckKey = import.meta.env.VITE_FIREBASE_APP_CHECK_SITE_KEY?.trim();
+const appCheckProviderType = String(import.meta.env.VITE_FIREBASE_APP_CHECK_PROVIDER || 'enterprise').trim().toLowerCase();
 if (app && appCheckKey && !useEmulators) {
   initializeAppCheck(app, {
-    provider: new ReCaptchaEnterpriseProvider(appCheckKey),
+    provider: appCheckProviderType === 'v3'
+      ? new ReCaptchaV3Provider(appCheckKey)
+      : new ReCaptchaEnterpriseProvider(appCheckKey),
     isTokenAutoRefreshEnabled: true,
   });
 }
