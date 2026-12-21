@@ -32,11 +32,11 @@ For each ID record the build, environment, tester, device and OS, network, time,
 
 ## Connect, apply and communicate
 
-- [ ] U18 · Send a personal invitation and separate introductions on two properties. Retry rapidly. Confirm one request per open subject, separate decisions and one monthly recipient charge. Exercise the fifth and sixth distinct recipients and UTC rollover with an isolated clock.
+- [ ] U18 · Send a personal invitation and separate introductions on two properties. Retry rapidly. Confirm one request per open subject, separate decisions and one monthly recipient charge. Exercise the 15/month distinct-recipient allowance, 3/day cap, 48-hour unanswered pending slot refund, and UTC rollover with an isolated clock.
 - [ ] U19 · Decline, withdraw and accept from separate sessions. Race acceptance against closure, revocation and blocking. Check for stale buttons and unauthorized new chat access. Existing permitted follow-up survives closure.
 - [ ] U20 · Submit screening answers independently of an inquiry. Check the owner queue, compare applicants, shortlist, decline, withdraw during comparison and select. Verify the correct person, place, status, explanation and notification on both sides.
 - [ ] U21 · Open Messages from a request and from a notification. Send text, attachment and a proposed visit. Retry after disconnect. Verify recipient delivery, history, read state, unread counts, typing draft retention and no duplicate messages across multiple threads.
-- [ ] U22 · Generate an agreement in both roles. Check names, missing terms, deposit and consent before preview, copy or print. Check that contact details remain private until explicitly shared.
+- [ ] U22 · Confirm decommissioned Rental Agreement and OTP surfaces remain absent across the UI and Firestore/Storage rules (purged in Phase 1). Check that contact details remain private until explicitly shared.
 - [ ] U23 · Block, unblock and disconnect. Inspect direct links, saved lists and retained conversations. Prior consent cannot silently return. Check notification settings, denied browser permission, actual push and email delivery using approved test endpoints.
 
 ## Trust, support and recovery
