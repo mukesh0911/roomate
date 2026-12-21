@@ -11,6 +11,7 @@ const EMAIL_TRIGGER_TYPES = new Set([
   'freshness_reminder',
 ]);
 const { createHash } = require('node:crypto');
+const { deploymentOptions } = require('./notificationConfig');
 
 const escapeHtml = (value) => String(value || '')
   .replace(/&/g, '&amp;')
@@ -73,8 +74,9 @@ function defaultActionPath(notification) {
   return '/notifications';
 }
 
-function buildNotificationEmail(notification, appUrl) {
-  const baseUrl = String(appUrl || 'https://nestmate.in').replace(/\/+$/, '');
+function buildNotificationEmail(notification, appUrl, project = process.env.GCLOUD_PROJECT) {
+  if (!appUrl?.trim() && !project) throw new Error('Missing NESTMATE_APP_URL or Firebase project');
+  const baseUrl = (appUrl?.trim() || `https://${project}.web.app`).replace(/\/+$/, '');
   const type = String(notification?.type || 'info');
   const template = TEMPLATE_DEFAULTS[type] || null;
   const title = String(notification?.title || template?.title || 'Activity update on NestMate').trim();
@@ -82,7 +84,7 @@ function buildNotificationEmail(notification, appUrl) {
   const ctaLabel = String(notification?.ctaLabel || template?.cta || 'View in NestMate');
   const actionPath = defaultActionPath(notification);
   const actionUrl = `${baseUrl}${actionPath}`;
-  const unsubscribeUrl = `${baseUrl}/profile?section=settings`;
+  const unsubscribeUrl = `${baseUrl}/profile?section=settings&settingsTab=2`;
   const subject = title.startsWith('NestMate')
     ? title
     : (template?.subject && !notification?.title ? template.subject : `NestMate: ${title}`);
@@ -96,10 +98,8 @@ function buildNotificationEmail(notification, appUrl) {
       <p style="margin:24px 0 0;font-size:12px;color:#6c7380">You can turn email alerts off anytime in <a href="${escapeHtml(unsubscribeUrl)}" style="color:#E5501A">NestMate → Settings → Notifications</a>.</p>
     </div>
   `.trim();
-  const headers = {
-    'List-Unsubscribe': `<${unsubscribeUrl}>, <mailto:unsubscribe@nestmate.in?subject=unsubscribe>`,
-    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-  };
+  // Settings requires sign-in and does not implement one-click POST.
+  const headers = {};
   return { subject, text, html, actionUrl, unsubscribeUrl, headers };
 }
 
@@ -111,11 +111,12 @@ function createEmailNotificationService({
   fetchImpl = (...args) => fetch(...args),
   env = process.env,
 }) {
+  const { resend, from, webhookSecret } = deploymentOptions(env);
+  const webhookUrl = env.NESTMATE_EMAIL_WEBHOOK_URL?.trim();
+  const mailEnabled = env.NESTMATE_MAIL_COLLECTION_ENABLED?.trim() === 'true';
   function hasConfiguredProvider() {
     return Boolean(
-      env.RESEND_API_KEY
-      || env.NESTMATE_EMAIL_WEBHOOK_URL
-      || env.NESTMATE_MAIL_COLLECTION_ENABLED === 'true'
+      resend || webhookUrl || mailEnabled
     );
   }
 
@@ -131,12 +132,13 @@ function createEmailNotificationService({
 
   async function dispatchViaProvider(db, notificationId, userId, to, payload) {
     const deliveryKey = 'nestmate-' + createHash('sha256').update(notificationId).digest('hex');
-    if (env.RESEND_API_KEY) {
-      const from = env.NESTMATE_EMAIL_FROM || 'NestMate <notifications@nestmate.in>';
+    if (resend) {
+      const key = env.RESEND_API_KEY?.trim();
+      if (!key) throw new Error('Resend enabled without RESEND_API_KEY binding');
       const res = await fetchImpl('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${env.RESEND_API_KEY}`,
+          Authorization: `Bearer ${key}`,
           'Content-Type': 'application/json',
           'Idempotency-Key': deliveryKey,
         },
@@ -154,15 +156,17 @@ function createEmailNotificationService({
       return 'resend';
     }
 
-    if (env.NESTMATE_EMAIL_WEBHOOK_URL) {
+    if (webhookUrl) {
       const headers = {
         'Content-Type': 'application/json',
         'Idempotency-Key': deliveryKey,
       };
-      if (env.NESTMATE_EMAIL_WEBHOOK_SECRET) {
-        headers.Authorization = `Bearer ${env.NESTMATE_EMAIL_WEBHOOK_SECRET}`;
+      const secret = env.NESTMATE_EMAIL_WEBHOOK_SECRET?.trim();
+      if (webhookSecret && !secret) throw new Error('Missing email webhook secret binding');
+      if (secret) {
+        headers.Authorization = `Bearer ${secret}`;
       }
-      const res = await fetchImpl(env.NESTMATE_EMAIL_WEBHOOK_URL, {
+      const res = await fetchImpl(webhookUrl, {
         method: 'POST',
         headers,
         signal: AbortSignal.timeout(15000),
@@ -174,7 +178,7 @@ function createEmailNotificationService({
       return 'webhook';
     }
 
-    if (env.NESTMATE_MAIL_COLLECTION_ENABLED === 'true') {
+    if (mailEnabled) {
       await db.runTransaction(async transaction => {
         const mail = db.doc(`mail/${deliveryKey}`);
         if ((await transaction.get(mail)).exists) return;
@@ -240,7 +244,7 @@ function createEmailNotificationService({
       return { outcome: 'skipped_no_email' };
     }
 
-    const emailPayload = buildNotificationEmail(notification, env.NESTMATE_APP_URL);
+    const emailPayload = buildNotificationEmail(notification, env.NESTMATE_APP_URL, env.GCLOUD_PROJECT);
     const provider = await dispatchViaProvider(db, notifId, recipientId, recipientEmail, emailPayload);
     if (!provider) {
       return { outcome: 'skipped_unconfigured' };

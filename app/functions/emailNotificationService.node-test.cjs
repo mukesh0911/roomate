@@ -38,26 +38,68 @@ function makeDb({ user = {}, priv = {}, dispatchLogged = false } = {}) {
   };
 }
 
+const resendEnv = {
+  GCLOUD_PROJECT: 'demo-nestmate', NESTMATE_RESEND_ENABLED: 'true',
+  NESTMATE_EMAIL_FROM: ' sender@example.test ', RESEND_API_KEY: ' test-only ',
+};
+
 describe('emailNotificationService', () => {
+  it('binds secrets during CLI discovery using project overrides before runtime injection', () => {
+    const fs = require('node:fs');
+    const { join } = require('node:path');
+    const { deploymentOptions } = require('./notificationConfig');
+    const dir = fs.mkdtempSync(join(require('node:os').tmpdir(), 'nestmate-config-'));
+    try {
+      fs.writeFileSync(join(dir, '.env'), 'NESTMATE_RESEND_ENABLED=false');
+      fs.writeFileSync(join(dir, '.env.demo-nestmate'), [
+        'NESTMATE_RESEND_ENABLED="true"', 'NESTMATE_EMAIL_FROM="sender@example.test"',
+        'NESTMATE_ENFORCE_APP_CHECK="true"',
+      ].join('\n'));
+      const discovery = deploymentOptions({ FUNCTIONS_CONTROL_API: 'true', GCLOUD_PROJECT: 'demo-nestmate' }, dir);
+      assert.deepEqual(discovery.secrets, ['RESEND_API_KEY']);
+      assert.equal(discovery.enforceAppCheck, true);
+      assert.deepEqual(deploymentOptions({}, dir).secrets, []);
+      assert.throws(() => deploymentOptions({ ...resendEnv, NESTMATE_EMAIL_FROM: ' ' }), /EMAIL_FROM/);
+    } finally {
+      fs.rmSync(dir, { recursive: true });
+    }
+  });
+
+  it('requires explicit opt-in, trims credentials and fails loudly on missing binding', async () => {
+    const calls = [];
+    const db = makeDb();
+    const send = env => createEmailNotificationService({
+      env, getDb: () => db, fieldValue: { serverTimestamp: () => 'ts' }, logger: {},
+      getAuth: () => ({ getUser: async () => ({ email: 'member@example.test', emailVerified: true }) }),
+      fetchImpl: async (_, request) => { calls.push(request); return { ok: true }; },
+    }).deliver('id', { userId: 'member', type: 'welcome' });
+    assert.equal((await send({ ...resendEnv, NESTMATE_RESEND_ENABLED: 'false' })).outcome, 'skipped_unconfigured');
+    await assert.rejects(send({ ...resendEnv, RESEND_API_KEY: ' ' }), /RESEND_API_KEY/);
+    assert.equal((await send(resendEnv)).provider, 'resend');
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].headers.Authorization, 'Bearer test-only');
+    assert.equal(JSON.parse(calls[0].body).from, 'sender@example.test');
+  });
+
   it('escapes HTML and targets inbox routes when building notification emails', () => {
     const built = buildNotificationEmail({
       type: 'message',
       title: 'New message from Riya <script>',
       description: 'Hi & hello',
       roomId: 'u1___u2',
-    });
+    }, '', 'demo-nestmate');
     assert.match(built.subject, /^NestMate: New message/);
     assert.ok(!built.html.includes('<script>'));
-    assert.equal(built.actionUrl, 'https://nestmate.in/messages?chat=u1___u2');
-    assert.equal(built.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
-    assert.match(built.headers['List-Unsubscribe'], /nestmate\.in/);
+    assert.equal(built.actionUrl, 'https://demo-nestmate.web.app/messages?chat=u1___u2');
+    assert.equal(built.headers['List-Unsubscribe-Post'], undefined);
+    assert.match(built.unsubscribeUrl, /section=settings&settingsTab=2$/);
   });
 
   it('supports welcome, listing_approved, listing_rejected, support_reply, and freshness_reminder templates', () => {
     for (const type of ['welcome', 'listing_approved', 'listing_rejected', 'support_reply', 'freshness_reminder']) {
-      const built = buildNotificationEmail({ type });
+      const built = buildNotificationEmail({ type }, ' https://demo-nestmate.web.app/ ');
       assert.ok(built.subject.includes('NestMate'));
-      assert.ok(built.actionUrl.startsWith('https://nestmate.in/'));
+      assert.ok(built.actionUrl.startsWith('https://demo-nestmate.web.app/'));
       assert.ok(built.html.includes('#E5501A'));
     }
   });
@@ -86,7 +128,7 @@ describe('emailNotificationService', () => {
         requests.push({ url, headers: opts.headers, body: JSON.parse(opts.body) });
         return { ok: true, status: 200 };
       },
-      env: { NESTMATE_EMAIL_WEBHOOK_URL: 'https://relay.example.test/send' },
+      env: { GCLOUD_PROJECT: 'demo-nestmate', NESTMATE_EMAIL_WEBHOOK_URL: 'https://relay.example.test/send' },
       getAuth: () => ({ getUser: async () => ({ email: 'riya@example.com', emailVerified: true }) }),
     });
     const res = await svc.deliver('n2', { type: 'message', userId: 'u1', title: 'New message', description: 'Hello there', roomId: 'r1' });
@@ -106,7 +148,7 @@ describe('emailNotificationService', () => {
       fieldValue: { serverTimestamp: () => 'ts' },
       logger: {},
       fetchImpl: async () => { called = true; return { ok: true, status: 200 }; },
-      env: { RESEND_API_KEY: 're_test_key' },
+      env: resendEnv,
     });
     const res = await svc.deliver('n3', { type: 'message', userId: 'u1', title: 'New message', description: 'Hello' });
     assert.equal(res.outcome, 'skipped_opted_out');
@@ -121,7 +163,7 @@ describe('emailNotificationService', () => {
       fieldValue: { serverTimestamp: () => 'ts' },
       logger: {},
       fetchImpl: async () => { called = true; return { ok: true, status: 200 }; },
-      env: { RESEND_API_KEY: 're_test_key' },
+      env: resendEnv,
     });
     const res = await svc.deliver('n4', { type: 'connect', userId: 'u1', title: 'Request', description: 'Connect' });
     assert.equal(res.outcome, 'skipped_duplicate');
@@ -135,7 +177,7 @@ describe('emailNotificationService', () => {
       getDb: () => db,
       getAuth: () => ({ getUser: async () => { authLookups++; return { email: 'member@example.com', emailVerified: false }; } }),
       fieldValue: { serverTimestamp: () => 'ts' },
-      env: { RESEND_API_KEY: 're_test_key' },
+      env: resendEnv,
     });
     assert.equal((await svc.deliver('n5', { type: 'message', userId: 'u1' })).outcome, 'skipped_opted_out');
     assert.equal(authLookups, 0);

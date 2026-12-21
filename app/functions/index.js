@@ -17,7 +17,8 @@ setGlobalOptions({ maxInstances: 10, region: 'us-central1' });
 // Deriving an appspot.com bucket from the project ID targets the wrong bucket
 // for projects provisioned with a firebasestorage.app bucket.
 initializeApp();
-const CALLABLE_SECURITY = { enforceAppCheck: process.env.NESTMATE_ENFORCE_APP_CHECK === 'true' };
+const deployment = require('./notificationConfig').deploymentOptions();
+const CALLABLE_SECURITY = { enforceAppCheck: deployment.enforceAppCheck };
 const abuseService = require('./abuseService').createAbuseService({ getDb: getFirestore, HttpsError, fieldValue: FieldValue });
 const withRateLimit = (operation, limit, handler) => async (request) => {
   await abuseService.consume(request, operation, limit);
@@ -189,10 +190,7 @@ const emailNotificationService = require('./emailNotificationService').createEma
 exports.deliverNotificationEmail = onDocumentCreated(
   {
     document: 'notifications/{id}', region: 'us-central1', retry: true,
-    secrets: [
-      ...(process.env.NESTMATE_RESEND_ENABLED === 'true' ? ['RESEND_API_KEY'] : []),
-      ...(process.env.NESTMATE_EMAIL_WEBHOOK_SECRET_ENABLED === 'true' ? ['NESTMATE_EMAIL_WEBHOOK_SECRET'] : []),
-    ],
+    secrets: deployment.secrets,
   },
   observed('notification_email_worker', event => emailNotificationService.deliver(event.params.id, event.data?.data?.()))
 );
