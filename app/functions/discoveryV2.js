@@ -3,6 +3,7 @@ const { projectPlace, isDemoRecord } = require('./discoveryGateway');
 const { resolveUserHousingIntent } = require('./sharedUserIntent');
 const { roomFit, teamUpFit } = require('./sharedCompatibilityV3');
 const { isPgListing, isPgFull } = require('./pgInventory');
+const { availableInventory, publishedFor, freshnessDaysFor, DAY_MS } = require('./listingEligibility');
 const CITY_ALIAS_CANON = {
   bangalore: 'bengaluru',
   madras: 'chennai',
@@ -37,8 +38,17 @@ function normalizePlace(p = {}) {
     sourceRevision: ms(p.updatedAt), schemaVersion: 2,
   };
 }
+function personLocation(p) {
+  const clean = value => typeof value === 'string' ? value.trim() : '';
+  const list = values => Array.isArray(values) ? values.map(clean).filter(Boolean) : [];
+  const prefs = p.housingPreferences;
+  const city = clean(p.city) || list(prefs?.preferredCities)[0] || '';
+  const localities = [list(p.localities), list(prefs?.preferredLocalities), list([p.locality])].find(items => items.length) || [];
+  return { city, localities };
+}
 function normalizePerson(p = {}) {
-  return { cityId: slug(p.city), localityIds: (p.localities || []).map(slug),
+  const { city, localities } = personLocation(p);
+  return { cityId: slug(city), localityIds: localities.map(slug).filter(Boolean),
     createdAtMs: ms(p.createdAt), public: active(p) && p.roommateDiscoveryConsentVersion === 1 && p.roommateDiscoveryEnabled === true,
     sourceRevision: ms(p.updatedAt), schemaVersion: 2 };
 }
@@ -64,32 +74,39 @@ function createDiscoveryV2({ getDb, HttpsError, now = Date.now }) {
     if (people && !uid) fail('unauthenticated', 'Sign in to browse people. Personal profiles are visible to members only.');
     if (people && !active(own)) fail('permission-denied', 'An active account is required to browse people.');
     const blocked = target => !!uid && ((own?.blockedUserIds || []).includes(target.uid) || (target.blockedUserIds || []).includes(uid));
+    const readAt = now();
+    const owners = new Map();
     async function record(id) {
       if (!validId(id)) fail('invalid-argument', 'Invalid record ID.');
       const snap = await db.doc(`${people ? 'users' : 'listings'}/${id}`).get();
       if (!snap.exists) return null;
       const source = snap.data();
       if (people) {
-        if (!active(source) || source.roommateDiscoveryConsentVersion !== 1 || source.roommateDiscoveryEnabled !== true || !source.name?.trim() || !source.city?.trim() || !source.localities?.length || blocked({ ...source, uid: id }) || source.role === 'admin' || isDemoRecord(source, id)) return null;
+        const { city, localities } = personLocation(source);
+        if (!active(source) || source.roommateDiscoveryConsentVersion !== 1 || source.roommateDiscoveryEnabled !== true || typeof source.name !== 'string' || !source.name.trim() || !city || !localities.length || source.isAdmin === true || blocked({ ...source, uid: id }) || source.role === 'admin' || isDemoRecord(source, id)) return null;
         const listings = await db.collection('listings').where('ownerId', '==', id).where('status', '==', 'active').limit(30).get();
         const validListings = listings.docs.map(s => ({ ...s.data(), id: s.id })).filter(p => {
-          const n = normalizePlace(p); return n.public && (p.publicationVersion !== 2 || source.isVerified === true) && n.confirmedAtMs && now() - n.confirmedAtMs < 45 * 86400000;
+          const n = normalizePlace(p);
+          return n.public && n.confirmedAtMs && publishedFor(p, source, readAt);
         });
         const resolved = resolveUserHousingIntent({ ...source, uid: id }, validListings);
         if (!resolved.isDiscoveryEligible) return null;
         const household = resolved.isLiveInHost ? validListings.find(p => p.id === resolved.associatedListingId) : null;
         const fit = uid === id ? null : household ? roomFit(own || {}, household) : teamUpFit(own || {}, source);
-        return { uid: id, name: source.name.slice(0, 80), avatar: safeImage(source.avatar), city: source.city, localities: source.localities.slice(0, 3),
+        return { uid: id, name: source.name.slice(0, 80), avatar: safeImage(source.avatar), city, localities: localities.slice(0, 3),
           bio: String(source.bio || '').slice(0, 280), profession: String(source.profession || '').slice(0, 64),
-          budget: positive(source.housingPreferences?.budgetMax || source.budget) || null, moveInDate: source.moveInDate || '',
+          budget: positive(source.housingPreferences?.budgetMax || source.budget) || null, moveInDate: source.moveInDate || source.housingPreferences?.moveInTimeline || source.moveInTimeline || '',
           isVerified: source.isVerified === true, activeIntents: resolved.activeIntents,
           residentListingId: household?.id || null, sourceRevision: ms(source.updatedAt), fit, schemaVersion: 2 };
       }
       const n = normalizePlace(source);
-      if (!n.public || isDemoRecord(source, id) || !source.ownerId || !n.confirmedAtMs || now() - n.confirmedAtMs >= 45 * 86400000 || (ms(source.expiresAt) && ms(source.expiresAt) <= now())) return null;
-      const owner = (await db.doc(`users/${source.ownerId}`).get()).data();
-      if (!active(owner) || isDemoRecord(owner, source.ownerId) || source.publicationVersion === 2 && owner.isVerified !== true) return null;
-      return { ...projectPlace(id, source, !!uid), ...n, availability: now() - n.confirmedAtMs >= 14 * 86400000 ? 'needs_confirmation' : 'available',
+      if (!n.public || isDemoRecord(source, id) || !validId(source.ownerId) || !n.confirmedAtMs || !availableInventory(source, readAt)) return null;
+      if (!owners.has(source.ownerId)) {
+        owners.set(source.ownerId, (await db.doc('users/' + source.ownerId).get()).data());
+      }
+      const owner = owners.get(source.ownerId);
+      if (!active(owner) || isDemoRecord(owner, source.ownerId) || !publishedFor(source, owner, readAt)) return null;
+      return { ...projectPlace(id, source, !!uid), ...n, availability: readAt - n.confirmedAtMs >= freshnessDaysFor(source).staleDays * DAY_MS ? 'needs_confirmation' : 'available',
         fit: uid && active(own) ? roomFit(own, source) : null, schemaVersion: 2 };
     }
     if (['place', 'person'].includes(action)) {
@@ -125,7 +142,8 @@ function createDiscoveryV2({ getDb, HttpsError, now = Date.now }) {
     // Sparse pages retain a continuation, so missing matches never imply exhaustion.
     const records = []; let scanned = 0, last = null, exhausted = false;
     while (records.length < size && scanned < 240) {
-      const page = await query.limit(Math.min(24, 240 - scanned)).get();
+      const batchSize = Math.min(24, 240 - scanned);
+      const page = await query.limit(batchSize).get();
       if (!page.size) { exhausted = true; break; }
       for (const s of page.docs) {
         scanned++; last = s;
@@ -145,8 +163,8 @@ function createDiscoveryV2({ getDb, HttpsError, now = Date.now }) {
         }
         if (records.length === size) break;
       }
+      if (page.size < batchSize && last === page.docs.at(-1)) { exhausted = true; break; }
       if (records.length === size) break;
-      if (page.size < Math.min(24, 240 - (scanned - page.size))) { exhausted = true; break; }
       query = query.startAfter(last.data()[order], last.id);
     }
     return { records, hasMore: !exhausted, cursor: !exhausted && last ? Buffer.from(JSON.stringify([fingerprint, last.data()[order], last.id])).toString('base64url') : null,

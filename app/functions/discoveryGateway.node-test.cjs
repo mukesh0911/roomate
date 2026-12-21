@@ -205,3 +205,33 @@ test('eligiblePerson recognizes housingPreferences preferredCities and preferred
   const res = await h.read({ auth: { uid: 'a' }, data: { action: 'people', limit: 12 } });
   assert.deepEqual(res.records.map(r => r.uid), ['b']);
 });
+
+test('V2 obeys room and PG freshness boundaries and reuses owner reads within a page', async () => {
+  const { createDiscoveryV2, normalizePlace, normalizePerson } = require('./discoveryV2');
+  const now = Date.UTC(2026, 11, 21);
+  const records = { 'discoveryConfig/v2': { ready: true }, 'users/owner': { status: 'active' } };
+  const docs = [];
+  for (const [id, age, roomType] of [['a', 10, 'Room'], ['b', 14, 'Room'], ['c', 20, 'PG'], ['d', 25, 'PG'], ['e', 30, 'PG']]) {
+    const place = { ownerId: 'owner', status: 'active', roomType, title: id, lastConfirmedAt: { toMillis: () => now - age * 86400000 } };
+    records['listings/' + id] = place;
+    docs.push({ id, data: () => normalizePlace(place) });
+  }
+  let ownerReads = 0;
+  const query = { where() { return this; }, orderBy() { return this; }, limit() { return this; }, get: async () => ({ docs, size: docs.length }) };
+  const db = { collection: () => query, doc: path => ({ get: async () => {
+    if (path === 'users/owner') ownerReads++;
+    return { exists: !!records[path], data: () => records[path] };
+  } }) };
+  const service = createDiscoveryV2({ getDb: () => db, HttpsError, now: () => now });
+  const page = await service.read({ data: { action: 'places' } });
+  assert.deepEqual(page.records.map(r => [r.title, r.availability]), [['a', 'needs_confirmation'], ['c', 'available'], ['d', 'needs_confirmation']]);
+  assert.equal(ownerReads, 1);
+  assert.equal(page.hasMore, false);
+  await assert.rejects(service.read({ data: { action: 'place', id: 'b' } }), { code: 'not-found' });
+  assert.deepEqual(normalizePerson({ localities: 'Baner' }).localityIds, []);
+  const preferred = normalizePerson({ housingPreferences: { preferredCities: [' Bangalore '], preferredLocalities: [null, ' HSR Layout '] } });
+  assert.equal(preferred.cityId, 'bengaluru');
+  assert.deepEqual(preferred.localityIds, ['hsr-layout']);
+  docs.splice(1);
+  assert.equal((await service.read({ data: { limit: 1 } })).hasMore, false);
+});
