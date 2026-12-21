@@ -3,6 +3,23 @@ const crypto = require('node:crypto');
 const {isCalendarDay}=require('./sharedPreferenceSchema');
 const { isPgListing, pgOccupants } = require('./pgInventory');
 const MATERIAL_FIELDS = ['title', 'description', 'city', 'locality', 'roomType', 'flatType', 'furnishing', 'monthlyRent', 'partnerShare', 'totalRent', 'deposit', 'availableFrom', 'preferredGender', 'genderPreference', 'houseRules', 'amenities', 'images', 'screeningQuestions', 'isLiveInRoom', 'householdLifestyle', 'priceUnit', 'occupancy', 'partnersNeeded', 'bedCapacity'];
+const BROKER_SPAM_PATTERN = /\b(brokerage\s*(fee|charge|applicable)|half\s*month\s*brokerage|one\s*month\s*brokerage|commission\s*applicable|agent\s*fee|contact\s*broker)\b/i;
+const MULTI_PHONE_PATTERN = /(?:\+?\d[\d\s-]{8,}\d.*){3,}/;
+
+function detectBrokerOrSpam(changes) {
+  const combined = [changes.title, changes.description, ...(changes.houseRules || [])].filter(Boolean).join(' ');
+  if (BROKER_SPAM_PATTERN.test(combined)) {
+    return 'Zero-brokerage listings cannot include brokerage fees or agent commissions.';
+  }
+  if (MULTI_PHONE_PATTERN.test(changes.description || '')) {
+    return 'Please remove repeated phone numbers from the listing description.';
+  }
+  if (typeof changes.title === 'string' && /(.)\1{6,}/.test(changes.title)) {
+    return 'Please enter a clear, descriptive listing title.';
+  }
+  return '';
+}
+
 function createListingService({ getDb, fieldValue, HttpsError }) {
   const fail = (code, message) => { throw new HttpsError(code, message); };
   const id = value => { if (typeof value !== 'string' || !/^[^/\s]{1,128}$/.test(value) || value === '.' || value === '..') fail('invalid-argument', 'Invalid listing ID.'); return value; };
@@ -110,6 +127,10 @@ function createListingService({ getDb, fieldValue, HttpsError }) {
         const changes = clean({ ...p, ...(rev.exists ? rev.data().fields : {}), ...(data.fields || {}) }, data.action==='submit', approvedGallery(p));
         if (pgOccupants(p).length > (changes.bedCapacity || 0)) fail('failed-precondition', 'Capacity must cover the recorded occupants.');
         if (data.action === 'submit' && (!changes.images.length || !changes.availableFrom)) fail('failed-precondition', 'Add at least one real photo and availability before submitting.');
+        if (data.action === 'submit') {
+          const spamReason = detectBrokerOrSpam(changes);
+          if (spamReason) fail('invalid-argument', spamReason);
+        }
         const version = crypto.createHash('sha256').update(JSON.stringify(changes)).digest('hex');
         tx.set(revision, { listingId, ownerId: uid, authorization: { declaredBy: uid, declaredAt: fieldValue.serverTimestamp() }, fields: changes, version, status: data.action === 'submit' ? 'pending' : 'draft', updatedAt: fieldValue.serverTimestamp() });
         if (['draft', 'pending_verification', 'rejected'].includes(p.status)) tx.update(source, { ...changes, status: data.action === 'submit' ? 'pending_verification' : 'draft', publicationVersion: 2, updatedAt: fieldValue.serverTimestamp() });
@@ -169,7 +190,7 @@ function createListingService({ getDb, fieldValue, HttpsError }) {
       if (changes) tx.update(source.ref, { ...changes, contentApprovedVersion: r.version, publicationVersion: 2, ownerVerified: true, isOwnerVerified: true,
         status: ['paused', 'filled', 'closed'].includes(p.status) ? p.status : 'active', lastConfirmedAt: p.lastConfirmedAt || fieldValue.serverTimestamp(), updatedAt: fieldValue.serverTimestamp() });
       else if (p.status === 'pending_verification') tx.update(source.ref, { status: 'rejected', updatedAt: fieldValue.serverTimestamp() });
-      tx.set(db.doc(`notifications/${listingId}_${r.version}_review`), { userId: p.ownerId, type: 'listing', title: data.approve ? 'Listing content approved' : 'Listing needs changes', description: audit.note, listingId, read: false, createdAt: fieldValue.serverTimestamp() });
+      tx.set(db.doc(`notifications/${listingId}_${r.version}_review`), { userId: p.ownerId, type: data.approve ? 'listing_approved' : 'listing_rejected', title: data.approve ? 'Listing content approved' : 'Listing needs changes', description: audit.note, listingId, read: false, createdAt: fieldValue.serverTimestamp() });
       return { approved: data.approve === true };
     });
   }

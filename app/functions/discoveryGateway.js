@@ -12,7 +12,7 @@ function safeLifestyleSummary(data) {
   const smokeMap = { never: 'Non-smoker', outside: 'Outside only', regular: 'Smoker' };
   const sleepMap = { early: 'Early riser', late: 'Night owl', flexible: 'Flexible' };
   const guestsMap = { often: 'Often', sometimes: 'Sometimes', rarely: 'Rarely' };
-  const cleanMap = { high: 'Very tidy', regular: 'Neat & regular', relaxed: 'Relaxed' };
+  const cleanMap = { high: 'Very tidy', regular: 'Tidy', relaxed: 'Relaxed' };
   const out = {};
   if (ans.diet && dietMap[ans.diet]) out.diet = dietMap[ans.diet];
   if (ans.smoking && smokeMap[ans.smoking]) out.smoke = smokeMap[ans.smoking];
@@ -432,13 +432,31 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
     const rawCity = typeof data.city === 'string' ? data.city.trim() : '';
     const trimmedCity = text(rawCity, 64);
     const hasCityFilter = Boolean(trimmedCity) && !/^(all|all cities|all india)$/i.test(trimmedCity);
-    if (hasCityFilter) baseQuery = baseQuery.where('city','==',trimmedCity);
+    const CITY_GROUPS = [
+      ['Bengaluru', 'bengaluru', 'Bangalore', 'bangalore', 'BENGALURU', 'BANGALORE'],
+      ['Mumbai', 'mumbai', 'Bombay', 'bombay', 'MUMBAI'],
+      ['Chennai', 'chennai', 'Madras', 'madras', 'CHENNAI'],
+      ['Kolkata', 'kolkata', 'Calcutta', 'calcutta', 'KOLKATA'],
+      ['Pune', 'pune', 'Poona', 'poona', 'PUNE'],
+      ['Kochi', 'kochi', 'Cochin', 'cochin', 'KOCHI'],
+      ['Thiruvananthapuram', 'thiruvananthapuram', 'Trivandrum', 'trivandrum'],
+      ['Gurugram', 'gurugram', 'Gurgaon', 'gurgaon', 'GURUGRAM', 'GURGAON'],
+      ['Delhi', 'delhi', 'New Delhi', 'new delhi', 'Delhi NCR', 'delhi ncr', 'NCR', 'Noida', 'noida', 'Greater Noida', 'greater noida', 'Faridabad', 'faridabad', 'Ghaziabad', 'ghaziabad', 'Gurugram', 'gurugram', 'Gurgaon', 'gurgaon'],
+    ];
+    const cityVariantsForQuery = (cityName) => {
+      const lower = cityName.toLowerCase();
+      const matched = CITY_GROUPS.find(g => g.some(v => v.toLowerCase() === lower));
+      const set = new Set([cityName, lower, cityName.charAt(0).toUpperCase() + cityName.slice(1).toLowerCase(), ...(matched || [])]);
+      return [...set].filter(Boolean).slice(0, 30);
+    };
+    const cityVariants = hasCityFilter ? cityVariantsForQuery(trimmedCity) : [];
+    if (hasCityFilter) baseQuery = cityVariants.length > 1 ? baseQuery.where('city', 'in', cityVariants) : baseQuery.where('city', '==', trimmedCity);
     baseQuery = isPeople ? baseQuery.orderBy('__name__') : baseQuery.orderBy('createdAt','desc');
     let startCursor = null;
     if (data.cursor) {
       const cursor = await db.doc(`${collection}/${id(data.cursor,'cursor')}`).get();
       // A guessed private/draft cursor must not become a private-record or account-status oracle.
-      if (!cursor.exists || (!isPeople && cursor.data().status !== 'active') || (isPeople && cursor.data().roommateDiscoveryEnabled !== true) || (hasCityFilter && cursor.data().city !== trimmedCity)) fail('failed-precondition','Refresh discovery to continue.');
+      if (!cursor.exists || (!isPeople && cursor.data().status !== 'active') || (isPeople && cursor.data().roommateDiscoveryEnabled !== true) || (hasCityFilter && !cityVariants.includes(cursor.data().city))) fail('failed-precondition','Refresh discovery to continue.');
       startCursor = cursor;
     }
     let records = [];

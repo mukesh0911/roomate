@@ -20,7 +20,7 @@ const V2_DIET: Record<string, string> = { Vegetarian: 'veg', veg: 'veg', 'Non-ve
 const V2_SMOKE: Record<string, string> = { 'Non-smoker': 'never', never: 'never', 'Outside only': 'outside', outside: 'outside', Smoker: 'regular', regular: 'regular' };
 const V2_SLEEP: Record<string, string> = { 'Early riser': 'early', before_10: 'early', early: 'early', 'Night owl': 'late', after_12: 'late', late: 'late', Flexible: 'flexible', flexible: 'flexible' };
 const V2_GUESTS: Record<string, string> = { Often: 'often', often: 'often', Sometimes: 'sometimes', sometimes: 'sometimes', Rarely: 'rarely', rarely: 'rarely' };
-const V2_CLEAN: Record<string, string> = { 'Very tidy': 'high', very: 'high', high: 'high', 'Neat & regular': 'regular', regular: 'regular', Relaxed: 'relaxed', relaxed: 'relaxed' };
+const V2_CLEAN: Record<string, string> = { 'Very tidy': 'high', very: 'high', high: 'high', Tidy: 'regular', tidy: 'regular', 'Neat & regular': 'regular', regular: 'regular', Relaxed: 'relaxed', relaxed: 'relaxed' };
 const V2_PETS_OWNERSHIP: Record<string, string> = { 'Has pets': 'has_pets', has_pets: 'has_pets', 'No pets / allergic': 'none', no: 'none', none: 'none' };
 const V2_PETS_DESIRED: Record<string, string> = { 'No pets / allergic': 'not_accepts', no: 'not_accepts', not_accepts: 'not_accepts', 'Pet-friendly': 'accepts', yes: 'accepts', accepts: 'accepts', 'Has pets': 'accepts', has_pets: 'accepts', allergy: 'allergy' };
 const V2_DRINK: Record<string, string> = { Never: 'never', never: 'never', Occasionally: 'occasionally', occasionally: 'occasionally', Regularly: 'regularly', regularly: 'regularly' };
@@ -61,7 +61,10 @@ export function buildProfileEditorUpdate(draft: ProfileEditorDraft, existing: Ex
   const activeIntents = [...new Set(draft.activeIntents)];
   // The basic editor displays one locality, so editing unrelated fields must
   // not silently replace the complete matching-preference locality list.
-  const localities = Array.from(new Set([area, ...(existing.city === city ? (existing.localities || []) : [])])).slice(0, 3);
+  const existingLocs = existing.city === city
+    ? [...(existing.localities || []), ...(existing.housingPreferences?.preferredLocalities || [])]
+    : [];
+  const localities = Array.from(new Set([area, ...existingLocs].map(l => String(l || '').trim()).filter(Boolean))).slice(0, 3);
   const housingPreferences: UserHousingPreferences = {
     ...existing.housingPreferences, activeIntents,
     preferredCities: existing.city === city ? existing.housingPreferences?.preferredCities || [city] : [city],
@@ -87,15 +90,14 @@ export function buildProfileEditorUpdate(draft: ProfileEditorDraft, existing: Ex
       version: 1,
       answers: buildPersonalLifestylePatch(draft, existing.personalLifestyle?.answers || {}),
     },
-    quizAnswers: {
-      ...existing.quizAnswers,
-      diet: draft.diet,
-      smoke: draft.smoke,
-      sleep: draft.sleep,
-      guests: draft.guests,
-      clean: draft.clean,
-      ...(draft.pets !== undefined ? { pets: draft.pets } : {}),
-    },
+    quizAnswers: buildSeekerLifestyleQuizPatch(
+      { diet: draft.diet, smoke: draft.smoke, sleep: draft.sleep, ...(draft.pets !== undefined ? { pets: draft.pets } : {}) },
+      {
+        ...existing.quizAnswers,
+        guests: draft.guests,
+        clean: draft.clean,
+      },
+    ),
   };
 }
 
@@ -308,7 +310,11 @@ export function buildMatchingPreferencesUpdate(
     desiredRoommatePreferences: desiredPrefs,
     housingPreferences: {
       ...existing.housingPreferences,
-      activeIntents: draft.joinTeamUp ? Array.from(new Set([...existingIntents, 'team_up'])) : existingIntents,
+      activeIntents: draft.joinTeamUp === true
+        ? Array.from(new Set([...existingIntents, 'team_up']))
+        : (draft.joinTeamUp === false
+          ? existingIntents.filter(i => i !== 'team_up')
+          : existingIntents),
       ...(effectiveCity ? { preferredCities: [effectiveCity] } : {}),
       budgetMin: minimum,
       budgetMax: maximum,

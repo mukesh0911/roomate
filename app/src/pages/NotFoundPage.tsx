@@ -7,7 +7,7 @@ export default function NotFoundPage() {
     <div className="min-h-screen bg-[#FAF8F5] text-[#14171F] flex flex-col">
       <header className="border-b border-[#E7E2DA] bg-white/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link to="/" className="flex items-center gap-2.5">
+          <Link to="/" className="flex min-h-[44px] items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#FF5A36] text-white shadow-xs">
               <svg
                 viewBox="0 0 24 24"
@@ -45,7 +45,7 @@ export default function NotFoundPage() {
             <NotFoundSpot className="mx-auto h-40 w-64" />
           </div>
 
-          <span className="mb-2 inline-flex items-center rounded-full border border-[#E7DDD2] bg-[#FAF8F5] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-[#E54E2B]">
+          <span className="mb-2 inline-flex items-center rounded-full border border-[#E7DDD2] bg-[#FAF8F5] px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-[#C2410C]">
             Error 404
           </span>
           <h1 className="font-serif text-3xl font-medium tracking-tight text-[#14171F] sm:text-4xl">

@@ -181,7 +181,7 @@ test('submitRoomApplication is idempotent for active lock and preserves existing
   assert.equal(second.roomId, first.roomId);
 });
 
-test('decideRoomApplication handles shortlist and selection without granting chat, then rejection', async () => {
+test('decideRoomApplication handles shortlist, selection unlocking chat, and rejection revoking it', async () => {
   const { store, service } = makeFakeDb(baseFixture());
   const submitted = await service.submitRoomApplication({
     auth: { uid: 'seeker' },
@@ -212,14 +212,14 @@ test('decideRoomApplication handles shortlist and selection without granting cha
     auth: { uid: 'host' },
     data: { applicationId: submitted.applicationId, nextStatus: 'selected' },
   });
-  assert.equal(accepted.unlocked, false);
-  assert.equal(accepted.inboxBox, 'requests');
-  assert.equal(store.has('listingPairs/seeker_host'), false);
-  assert.equal(store.has('listingPairs/host_seeker'), false);
-  assert.equal(store.get(`chatRooms/${submitted.roomId}`).unlocked, false);
-  assert.deepEqual(store.get(`chatRooms/${submitted.roomId}`).inboxBucketByUser, { seeker: 'requests', host: 'requests' });
+  assert.equal(accepted.unlocked, true);
+  assert.equal(accepted.inboxBox, 'chats');
+  assert.equal(store.has('listingPairs/seeker_host'), true);
+  assert.equal(store.has('listingPairs/host_seeker'), true);
+  assert.equal(store.get(`chatRooms/${submitted.roomId}`).unlocked, true);
+  assert.deepEqual(store.get(`chatRooms/${submitted.roomId}`).inboxBucketByUser, { seeker: 'chats', host: 'chats' });
   assert.equal(store.get(`chatRooms/${submitted.roomId}/messages/sys_${submitted.applicationId}_selected`).senderId, 'system');
-  assert.equal(store.get(`notifications/${submitted.applicationId}_selected`).inboxBox, 'requests');
+  assert.equal(store.get(`notifications/${submitted.applicationId}_selected`).inboxBox, 'chats');
 
   // Host rejects after selection -> removes listingPairs grant, moves to closed with reason
   const rejected = await service.decideRoomApplication({

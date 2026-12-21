@@ -74,7 +74,6 @@ export const reviewListingV2 = (data: Record<string, unknown>) => callMutation('
 export const updateSupportTicket = (data: Record<string, unknown>) => callMutation('updateSupportTicket', data);
 export const readDiscovery = (data: Record<string, unknown>) => call('readDiscovery', data);
 export const readDiscoveryV2 = (data: Record<string, unknown>) => call('readDiscoveryV2', data);
-export const readDashboardV2 = (): Promise<Record<string, unknown>> => call('readDashboardV2', {});
 export const getInteractionContext = (targetUid: string, listingId?: string, roomId?: string) => call('getInteractionContext', { targetUid, ...(listingId ? { listingId } : {}), ...(roomId ? { roomId } : {}) });
 export function gatewayDocument(record: any): any {
   if (!record || typeof record !== 'object') {

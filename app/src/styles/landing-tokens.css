@@ -54,7 +54,7 @@
 .nm-home small {
   display: block;
   color: #b44127;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   font-weight: 620;
@@ -1705,6 +1705,7 @@ body:has(.nm-viewer[open]) {
   }
   .nm-footer a {
     min-height: 46px;
+    min-width: 44px;
     display: inline-flex;
     align-items: center;
   }
@@ -1728,5 +1729,13 @@ body:has(.nm-viewer[open]) {
     display: inline-flex;
     align-items: center;
     min-height: 28px;
+  }
+}
+
+/* Batch B: prevent iOS auto-zoom on mobile selects */
+@media (max-width: 640px) {
+  .nm-welcome select,
+  .nm-compare select {
+    font-size: 16px;
   }
 }

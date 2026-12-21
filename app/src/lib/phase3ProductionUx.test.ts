@@ -96,12 +96,12 @@ describe('Phase 3 Production UX Suite', () => {
     expect(page).toContain('data-pop="b" aria-label="Notifications" title="Notifications"');
 
     // Search button
-    expect(page).toContain('id="sqc" data-sqc="1" style={{ display: \'none\', width: \'32px\', height: \'32px\' }} aria-label="Clear search" title="Clear search"');
+    expect(page).toContain('id="sqc" data-sqc="1" style={{ display: \'none\', minWidth: \'40px\', minHeight: \'40px\' }} aria-label="Clear search" title="Clear search"');
 
     // Modal close buttons
     expect(page).toContain('data-close-breakdown="1" aria-label="Close dialog" title="Close dialog"');
     expect(page).toContain('data-close-tour-scheduler="1" aria-label="Close dialog" title="Close dialog"');
-    expect(page).toContain('data-close-agreement="1" aria-label="Close dialog" title="Close dialog"');
+    expect(page).not.toContain('nm-agreement-modal-ov');
 
     // Save buttons
     expect(engine).toContain('const label = saved ? "Remove from Saved" : isProfile ? "Save profile" : "Save listing"');
@@ -187,7 +187,7 @@ describe('Phase 3 Production UX Suite', () => {
 
   it('19. verifies Roommates role sub-filters, honest data-conn CTA, and Step 4 live-in residence chooser', () => {
     expect(engine).toContain('data-rm-role="\' + item[0] + \'"');
-    expect(engine).toContain("['team_up', 'Looking to Team Up']");
+    expect(engine).toContain("['team_up', 'Seekers & Team Up']");
     expect(engine).toContain("['hosts', 'Hosts with a Room']");
     expect(engine).toContain('data-conn="\' + i + \'"');
     expect(engine).toContain('data-set-livein="1"');
@@ -207,8 +207,8 @@ describe('Phase 3 Production UX Suite', () => {
     expect(engine).toContain('class="lm-wrap nm-lm-status"');
     expect(css).toContain('.nm-explore-root .subt');
     expect(css).toContain('overflow-x: auto');
-    expect(css).not.toContain('.nm-explore-root .subt.nm-rm-role-tabs');
-    expect(css).not.toContain('.nm-explore-root .card.rm:not(.apc)');
+    expect(css).toContain('.nm-explore-root .subt:not(.nm-rm-role-tabs)');
+    expect(css).toContain('.nm-explore-root article.card.rm.nm-rm-v2');
   });
 
   it('22. compacts Your Team-Up profile is live bar cleanly on <=640px mobile viewports', () => {

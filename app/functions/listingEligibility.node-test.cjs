@@ -13,8 +13,10 @@ for (const [name, change, expected] of [
   ['waiting for review', {contentApprovedVersion:null}, false],
   ['expires now', {expiresAt:{seconds:now/1000}}, false],
   ['expires later', {expiresAt:{toMillis:()=>now+1}}, true],
-  ['45 days since confirmation, newer edit', {lastConfirmedAt:{seconds:(now-45*day)/1000},updatedAt:{seconds:now/1000}}, false],
-  ['44 days since creation', {createdAt:{seconds:(now-44*day)/1000}}, true],
+  ['14 days since confirmation (room), newer edit', {lastConfirmedAt:{seconds:(now-14*day)/1000},updatedAt:{seconds:now/1000}}, false],
+  ['13 days since creation (room)', {createdAt:{seconds:(now-13*day)/1000}}, true],
+  ['26 days since confirmation (PG)', {roomType:'PG / Coliving',lastConfirmedAt:{seconds:(now-26*day)/1000}}, true],
+  ['30 days since confirmation (PG)', {roomType:'PG / Coliving',lastConfirmedAt:{seconds:(now-30*day)/1000}}, false],
   ['full PG', {roomType:'PG / Coliving',bedCapacity:1,pgOccupants:['member']}, false]
 ]) test('Inventory gate - '+name,()=>assert.equal(publishedFor({...approved,...change},owner,now),expected));
 test('Legacy inventory can lack review metadata while current publications require identity',()=>{

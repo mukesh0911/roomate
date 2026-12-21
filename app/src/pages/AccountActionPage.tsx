@@ -65,7 +65,7 @@ export default function AccountActionPage({ action }: { action: 'deletion' | 'ne
     <div className="min-h-screen bg-[#FAF8F5] text-[#14171F] flex flex-col">
       <header className="border-b border-[#E7E2DA] bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-2.5">
+          <Link to="/" className="flex min-h-[44px] items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#F0541E] text-white shadow-xs">
               <svg viewBox="0 0 24 24" className="h-4.5 w-4.5 text-white" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M3 10.5L12 3l9 7.5" />

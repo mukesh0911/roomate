@@ -2,7 +2,9 @@
  * Pure connection / limit helpers — unit-tested without Firebase.
  */
 
-export const FREE_CONNECT_LIMIT = 5;
+export const FREE_CONNECT_LIMIT = 15;
+export const DAILY_CONNECT_LIMIT = 3;
+export const PENDING_RELEASE_HOURS = 48;
 
 export interface ConnectionPair {
   fromUserId: string;
@@ -26,13 +28,19 @@ export function findExistingConnectionId(
 /** Whether a free-tier user may send another connect this month. */
 export function canSendConnect(params: {
   connectsUsedThisMonth: number;
+  connectsUsedToday?: number;
   isPremium: boolean;
   limit?: number;
+  dailyLimit?: number;
   /** When true (current product), free tier is unlimited. */
   unlimitedFree?: boolean;
 }): boolean {
   if (params.unlimitedFree || params.isPremium) return true;
   const limit = params.limit ?? FREE_CONNECT_LIMIT;
+  const dailyLimit = params.dailyLimit ?? DAILY_CONNECT_LIMIT;
+  if (typeof params.connectsUsedToday === 'number' && params.connectsUsedToday >= dailyLimit) {
+    return false;
+  }
   return params.connectsUsedThisMonth < limit;
 }
 

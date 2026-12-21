@@ -106,7 +106,7 @@ export const CURATED_SCREENING_QUESTIONS: ScreeningQuestion[] = [
     type: 'DATE',
     category: 'schedule',
     title: 'What is your target move-in date?',
-    description: 'When are you ready to sign the agreement and occupy the room?',
+    description: 'When are you ready to confirm the house terms and move in?',
     required: true,
   },
   {

@@ -1,4 +1,15 @@
-const EMAIL_TRIGGER_TYPES = new Set(['message', 'connect', 'application', 'listing', 'verification']);
+const EMAIL_TRIGGER_TYPES = new Set([
+  'message',
+  'connect',
+  'application',
+  'listing',
+  'verification',
+  'welcome',
+  'listing_approved',
+  'listing_rejected',
+  'support_reply',
+  'freshness_reminder',
+]);
 const { createHash } = require('node:crypto');
 
 const escapeHtml = (value) => String(value || '')
@@ -10,35 +21,86 @@ const escapeHtml = (value) => String(value || '')
 
 const isValidEmail = (value) => typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 
-function buildNotificationEmail(notification, appUrl) {
-  const baseUrl = String(appUrl || 'https://nestmate.app').replace(/\/+$/, '');
+const TEMPLATE_DEFAULTS = {
+  welcome: {
+    subject: 'Welcome to NestMate',
+    title: 'Welcome to NestMate',
+    description: 'Set your city, budget, and lifestyle preferences to unlock ranked room and roommate matches — zero brokerage.',
+    cta: 'Explore matches',
+    path: '/explore',
+  },
+  listing_approved: {
+    subject: 'NestMate: Your listing is live',
+    title: 'Your listing is approved and live',
+    description: 'Your room listing passed review and is now visible in NestMate discovery.',
+    cta: 'View My Listings',
+    path: '/listings',
+  },
+  listing_rejected: {
+    subject: 'NestMate: Updates needed for your listing',
+    title: 'Your listing needs a few updates',
+    description: 'Review the moderator note, update your listing details, and re-submit when ready.',
+    cta: 'Edit listing',
+    path: '/listings',
+  },
+  support_reply: {
+    subject: 'NestMate: Update on your support request',
+    title: 'We replied to your support request',
+    description: 'Your support ticket has an update from the NestMate team.',
+    cta: 'Open Support Center',
+    path: '/help#support',
+  },
+  freshness_reminder: {
+    subject: 'NestMate: Confirm your room is still available',
+    title: 'Is your listing still available?',
+    description: 'Tap once to confirm availability so your room stays visible in search results.',
+    cta: 'Confirm still available',
+    path: '/listings',
+  },
+};
+
+function defaultActionPath(notification) {
   const type = String(notification?.type || 'info');
-  const title = String(notification?.title || 'Activity update on NestMate').trim();
-  const description = String(notification?.description || '').trim();
-  const actionPath = typeof notification?.actionUrl === 'string' && /^\/(?![/\\])/.test(notification.actionUrl)
-    ? notification.actionUrl
-    : (type === 'message'
-      ? (notification?.roomId ? `/messages?chat=${encodeURIComponent(notification.roomId)}` : '/messages')
-      : type === 'connect'
-        ? '/connections?requests=1'
-        : type === 'application' && notification?.roomId
-          ? `/messages?chat=${encodeURIComponent(notification.roomId)}`
-          : type === 'verification' ? '/profile?section=verify'
-            : type === 'listing' ? '/listings'
-              : '/notifications');
+  if (typeof notification?.actionUrl === 'string' && /^\/(?![/\\])/.test(notification.actionUrl)) {
+    return notification.actionUrl;
+  }
+  if (TEMPLATE_DEFAULTS[type]) return TEMPLATE_DEFAULTS[type].path;
+  if (type === 'message') return notification?.roomId ? `/messages?chat=${encodeURIComponent(notification.roomId)}` : '/messages';
+  if (type === 'connect') return '/connections?requests=1';
+  if (type === 'application' && notification?.roomId) return `/messages?chat=${encodeURIComponent(notification.roomId)}`;
+  if (type === 'verification') return '/profile?section=verify';
+  if (type === 'listing') return '/listings';
+  return '/notifications';
+}
+
+function buildNotificationEmail(notification, appUrl) {
+  const baseUrl = String(appUrl || 'https://nestmate.in').replace(/\/+$/, '');
+  const type = String(notification?.type || 'info');
+  const template = TEMPLATE_DEFAULTS[type] || null;
+  const title = String(notification?.title || template?.title || 'Activity update on NestMate').trim();
+  const description = String(notification?.description || template?.description || '').trim();
+  const ctaLabel = String(notification?.ctaLabel || template?.cta || 'View in NestMate');
+  const actionPath = defaultActionPath(notification);
   const actionUrl = `${baseUrl}${actionPath}`;
-  const subject = title.startsWith('NestMate') ? title : `NestMate: ${title}`;
-  const text = `${title}\n\n${description ? description + '\n\n' : ''}Open in NestMate: ${actionUrl}`;
+  const unsubscribeUrl = `${baseUrl}/profile?section=settings`;
+  const subject = title.startsWith('NestMate')
+    ? title
+    : (template?.subject && !notification?.title ? template.subject : `NestMate: ${title}`);
+  const text = `${title}\n\n${description ? description + '\n\n' : ''}${ctaLabel}: ${actionUrl}\n\nManage email alerts or unsubscribe: ${unsubscribeUrl}`;
   const html = `
     <div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#1e2229;background:#ffffff;border:1px solid #eceae6;border-radius:16px">
-      <div style="font-weight:700;font-size:16px;color:#ff5a36;margin-bottom:12px">NestMate</div>
+      <div style="font-weight:700;font-size:16px;color:#E5501A;margin-bottom:12px">NestMate</div>
       <h2 style="margin:0 0 8px;font-size:20px;line-height:1.3">${escapeHtml(title)}</h2>
       ${description ? `<p style="margin:0 0 20px;font-size:15px;line-height:1.5;color:#4a505c">${escapeHtml(description)}</p>` : ''}
-      <a href="${escapeHtml(actionUrl)}" style="display:inline-block;padding:12px 22px;background:#ff5a36;color:#ffffff;text-decoration:none;border-radius:999px;font-weight:600;font-size:14px">View in NestMate</a>
-      <p style="margin:24px 0 0;font-size:12px;color:#6c7380">You can turn email alerts off anytime in NestMate → Settings → Notifications.</p>
+      <a href="${escapeHtml(actionUrl)}" style="display:inline-block;padding:12px 22px;background:#E5501A;color:#ffffff;text-decoration:none;border-radius:999px;font-weight:600;font-size:14px">${escapeHtml(ctaLabel)}</a>
+      <p style="margin:24px 0 0;font-size:12px;color:#6c7380">You can turn email alerts off anytime in <a href="${escapeHtml(unsubscribeUrl)}" style="color:#E5501A">NestMate → Settings → Notifications</a>.</p>
     </div>
   `.trim();
-  return { subject, text, html, actionUrl };
+  const headers = {
+    'List-Unsubscribe': `<${unsubscribeUrl}>, <mailto:unsubscribe@nestmate.in?subject=unsubscribe>`,
+    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+  };
+  return { subject, text, html, actionUrl, unsubscribeUrl, headers };
 }
 
 function createEmailNotificationService({
@@ -70,7 +132,7 @@ function createEmailNotificationService({
   async function dispatchViaProvider(db, notificationId, userId, to, payload) {
     const deliveryKey = 'nestmate-' + createHash('sha256').update(notificationId).digest('hex');
     if (env.RESEND_API_KEY) {
-      const from = env.NESTMATE_EMAIL_FROM || 'NestMate <notifications@nestmate.app>';
+      const from = env.NESTMATE_EMAIL_FROM || 'NestMate <notifications@nestmate.in>';
       const res = await fetchImpl('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
@@ -85,6 +147,7 @@ function createEmailNotificationService({
           subject: payload.subject,
           text: payload.text,
           html: payload.html,
+          headers: payload.headers,
         }),
       });
       if (!res.ok) throw new Error(`Resend delivery failed (${res.status})`);
@@ -92,7 +155,10 @@ function createEmailNotificationService({
     }
 
     if (env.NESTMATE_EMAIL_WEBHOOK_URL) {
-      const headers = { 'Content-Type': 'application/json', 'Idempotency-Key': deliveryKey };
+      const headers = {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': deliveryKey,
+      };
       if (env.NESTMATE_EMAIL_WEBHOOK_SECRET) {
         headers.Authorization = `Bearer ${env.NESTMATE_EMAIL_WEBHOOK_SECRET}`;
       }
@@ -113,7 +179,9 @@ function createEmailNotificationService({
         const mail = db.doc(`mail/${deliveryKey}`);
         if ((await transaction.get(mail)).exists) return;
         transaction.create(mail, {
-          to, userId,
+          to,
+          userId,
+          headers: payload.headers,
           message: { subject: payload.subject, text: payload.text, html: payload.html },
           createdAt: fieldValue.serverTimestamp(),
         });
@@ -156,7 +224,14 @@ function createEmailNotificationService({
     if ((userDoc.status || 'active') !== 'active') {
       return { outcome: 'skipped_inactive_user' };
     }
-    if (userDoc.notificationPreferences?.emailAlerts === false || userDoc.notificationPreferences?.emailCategories?.[type] === false) {
+    const categoryKey = type === 'listing_approved' || type === 'listing_rejected' || type === 'freshness_reminder'
+      ? 'listing'
+      : type;
+    if (
+      userDoc.notificationPreferences?.emailAlerts === false
+      || userDoc.notificationPreferences?.emailCategories?.[type] === false
+      || userDoc.notificationPreferences?.emailCategories?.[categoryKey] === false
+    ) {
       return { outcome: 'skipped_opted_out' };
     }
 
@@ -186,4 +261,4 @@ function createEmailNotificationService({
   return { deliver, buildNotificationEmail };
 }
 
-module.exports = { createEmailNotificationService, buildNotificationEmail, EMAIL_TRIGGER_TYPES };
+module.exports = { createEmailNotificationService, buildNotificationEmail, EMAIL_TRIGGER_TYPES, TEMPLATE_DEFAULTS };

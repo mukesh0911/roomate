@@ -127,8 +127,8 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
     const lpValid = (snap) => {
       if (!snap?.exists) return false;
       const d = snap.data() || {};
-      if (d.applicationId && d.applicationId === excludedAppId) return false;
-      return Boolean(d.connectionId || d.applicationId);
+      if (d.connectionId) return true;
+      return Boolean(d.applicationId && d.applicationId !== excludedAppId);
     };
     const apValid = (snap) => snap?.exists && Boolean(snap.data()?.connectionId);
     return lpValid(lpA) || lpValid(lpB) || apValid(apA) || apValid(apB);
@@ -197,7 +197,13 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
       }
 
       const applicant = applicantSnap.data() || {};
-      if (!applicant.name?.trim() || !applicant.city?.trim() || !Array.isArray(applicant.localities) || !applicant.localities.some(l => typeof l === 'string' && l.trim()) || !(cleanNote || applicant.bio || '').trim()) fail('failed-precondition', 'Add your name, city, locality and introduction before applying.');
+      const applicantCity = (applicant.city || '').trim()
+        || (Array.isArray(applicant.housingPreferences?.preferredCities) ? applicant.housingPreferences.preferredCities.find(c => typeof c === 'string' && c.trim()) : '')
+        || '';
+      const applicantLocs = Array.isArray(applicant.localities) && applicant.localities.some(l => typeof l === 'string' && l.trim());
+      const applicantPrefLocs = Array.isArray(applicant.housingPreferences?.preferredLocalities) && applicant.housingPreferences.preferredLocalities.some(l => typeof l === 'string' && l.trim());
+      const applicantHasLocality = applicantLocs || applicantPrefLocs || (typeof applicant.locality === 'string' && applicant.locality.trim().length > 0);
+      if (!applicant.name?.trim() || !applicantCity || !applicantHasLocality || !(cleanNote || applicant.bio || '').trim()) fail('failed-precondition', 'Add your name, city, locality and introduction before applying.');
 
       let candidateRoomId =
         pairAB.exists && pairAB.data()?.roomId
@@ -539,12 +545,29 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
       const now = fieldValue.serverTimestamp();
       const hasOtherGrant = hasOtherActiveCommunicationGrant(lpAB, lpBA, apAB, apBA, applicationId);
       const isTerminal = ['rejected', 'withdrawn', 'declined_by_applicant'].includes(nextStatus);
-      const unlocked = hasOtherGrant;
+      const unlocked = hasOtherGrant || nextStatus === 'selected';
       const bucket = unlocked ? 'chats' : isTerminal ? 'closed' : 'requests';
 
-      if (isTerminal) {
-        if (lpAB.exists && lpAB.data()?.applicationId === applicationId) tx.delete(lpABRef);
-        if (lpBA.exists && lpBA.data()?.applicationId === applicationId) tx.delete(lpBARef);
+      if (nextStatus === 'selected') {
+        const pairData = { user1: app.applicantId, user2: app.ownerId, listingId: app.listingId, applicationId, updatedAt: now };
+        const revPairData = { user1: app.ownerId, user2: app.applicantId, listingId: app.listingId, applicationId, updatedAt: now };
+        tx.set(lpABRef, pairData, { merge: true });
+        tx.set(lpBARef, revPairData, { merge: true });
+      } else if (isTerminal) {
+        if (lpAB.exists && lpAB.data()?.applicationId === applicationId) {
+          if (lpAB.data()?.connectionId) {
+            tx.update(lpABRef, { applicationId: fieldValue.delete(), updatedAt: now });
+          } else {
+            tx.delete(lpABRef);
+          }
+        }
+        if (lpBA.exists && lpBA.data()?.applicationId === applicationId) {
+          if (lpBA.data()?.connectionId) {
+            tx.update(lpBARef, { applicationId: fieldValue.delete(), updatedAt: now });
+          } else {
+            tx.delete(lpBARef);
+          }
+        }
       }
 
       const ownerName = cleanText(ownerData?.name || 'Host', 80) || 'Host';
@@ -552,7 +575,7 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
 
       const sysMessages = {
         shortlisted: `Host shortlisted ${applicantName}'s application`,
-        selected: `${ownerName} selected ${applicantName}'s application. Messaging needs separate consent.`,
+        selected: `${ownerName} accepted ${applicantName}'s request. Chat is now open!`,
         rejected: cleanReason ? `Application declined · ${cleanReason}` : 'Application was declined by the host',
         withdrawn: `${applicantName} withdrew the application`,
         declined_by_applicant: `${applicantName} declined the selection offer`,
@@ -683,7 +706,7 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
       };
       const notificationDescriptions = {
         shortlisted: `${ownerName} shortlisted your application for ${listingSnapshot.title}.`,
-        selected: `${ownerName} selected your application for ${listingSnapshot.title}. Review it in Applications; messaging permission is separate.`,
+        selected: `${ownerName} accepted your request for ${listingSnapshot.title}. Chat is now open — message them to coordinate move-in!`,
         rejected: cleanReason
           ? `${ownerName} declined your application (${cleanReason}).`
           : `${ownerName} declined your application for ${listingSnapshot.title}.`,

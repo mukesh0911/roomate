@@ -23,6 +23,7 @@ import {
   doc,
   getDocs,
   getDoc,
+  getDocFromServer,
   addDoc,
   setDoc,
   updateDoc,
@@ -356,10 +357,11 @@ export function mapFirestoreUser(d: any, currentUserProfile?: any, userListings?
     || (exp.guestPolicy === 'guests_welcome' || /sometimes|welcome|yes|flex/i.test(String(quiz.guests || ''))
       ? 'Sometimes'
       : (/rarely|never|no/i.test(String(quiz.guests || '')) ? 'Rarely' : ''));
+  const cleanRaw = String(quiz.clean || quiz.cleanliness || '').trim().toLowerCase();
   const cleanliness = traits.cleanliness
-    || (exp.cleanlinessPolicy === 'high' || quiz.clean === 'Very tidy' || quiz.cleanliness === 'very'
+    || (exp.cleanlinessPolicy === 'high' || cleanRaw === 'very tidy' || cleanRaw === 'very' || cleanRaw === 'high'
       ? 'Very tidy'
-      : (quiz.clean || quiz.cleanliness ? 'Tidy' : ''));
+      : (cleanRaw === 'relaxed' ? 'Relaxed' : (cleanRaw ? 'Tidy' : '')));
   const budget = Number(data.budget || 0);
   const budgetStr = budget > 0 ? `\u20b9${budget.toLocaleString('en-IN')}` : 'Not provided';
 
@@ -409,8 +411,8 @@ export function mapFirestoreUser(d: any, currentUserProfile?: any, userListings?
   };
 }
 
-function isManagedAccommodation(data: { flatType?: unknown; propertyType?: unknown }): boolean {
-  return /pg|coliving|hostel/i.test([data.flatType, data.propertyType].filter(Boolean).join(' '));
+function isManagedAccommodation(data: { flatType?: unknown; propertyType?: unknown; roomType?: unknown }): boolean {
+  return /pg|coliving|hostel/i.test([data.roomType, data.flatType, data.propertyType].filter(Boolean).join(' '));
 }
 
 export function mapFirestorePG(docSnap: any, currentUserProfile?: any): PGItem {
@@ -2093,8 +2095,15 @@ export async function updateUserProfileBackend(profileData: Record<string, any>)
     incomingName || user.displayName?.trim() || user.email?.split('@')[0] || 'NestMate Member';
 
   let docExists: boolean | null = null;
+  const readFreshSnap = async () => {
+    try {
+      return await getDocFromServer(userRef);
+    } catch {
+      return await getDoc(userRef);
+    }
+  };
   try {
-    const snap = await getDoc(userRef);
+    const snap = await readFreshSnap();
     docExists = snap.exists();
 
     if (!docExists) {
@@ -2118,7 +2127,7 @@ export async function updateUserProfileBackend(profileData: Record<string, any>)
         onboardingComplete: false,
         isPremium: false,
         connectsUsed: 0,
-        connectsLimit: 5,
+        connectsLimit: 15,
         verificationLevel: 0,
         isVerified: false,
         workEmailVerified: false,
@@ -2179,7 +2188,21 @@ export async function updateUserProfileBackend(profileData: Record<string, any>)
         desiredRoommatePreferences: ALL_DESIRED_KEYS.map(k => 'desired.' + k),
         housingPreferences: ['search.cities', 'search.localities', 'search.budgetMin', 'search.budgetMax', 'search.moveIn'],
       };
+      const hpFieldMap: Record<string, string> = {
+        preferredCities: 'search.cities',
+        preferredLocalities: 'search.localities',
+        budgetMin: 'search.budgetMin',
+        budgetMax: 'search.budgetMax',
+        moveInDate: 'search.moveIn',
+      };
       for (const key of Object.keys(profileData)) {
+        if (key === 'housingPreferences' && profileData.housingPreferences && typeof profileData.housingPreferences === 'object') {
+          for (const hpKey of Object.keys(profileData.housingPreferences)) {
+            const target = hpFieldMap[hpKey];
+            if (target) patch[target] = adapted[target] || { state: 'unanswered' };
+          }
+          continue;
+        }
         for (const field of mapped[key] || []) {
           patch[field] = adapted[field] || { state: 'unanswered' };
         }
@@ -2195,13 +2218,32 @@ export async function updateUserProfileBackend(profileData: Record<string, any>)
         : (typeof profileData.housingIntent === 'string' && ['find_room', 'team_up', 'have_room'].includes(profileData.housingIntent)
           ? [profileData.housingIntent]
           : undefined);
-      await updatePreferencesV2({
-        schemaVersion: 2,
-        expectedRevision: current.preferencesV2?.revision || 0,
-        profilePatch,
-        patch,
-        ...(fallbackIntents ? { intents: fallbackIntents } : {}),
-      });
+      const isSingleVisibilityToggle =
+        Object.keys(profileData).length === 1 && Object.hasOwn(profileData, 'roommateDiscoveryEnabled');
+      try {
+        await updatePreferencesV2({
+          schemaVersion: 2,
+          expectedRevision: current.preferencesV2?.revision || 0,
+          profilePatch,
+          patch,
+          ...(fallbackIntents ? { intents: fallbackIntents } : {}),
+        });
+      } catch (prefErr: any) {
+        const errMsg = String(prefErr?.message || '');
+        if (isSingleVisibilityToggle && prefErr?.code === 'functions/failed-precondition' && /another session/i.test(errMsg)) {
+          const latestSnap = await readFreshSnap();
+          const latestRevision = latestSnap.data()?.preferencesV2?.revision || 0;
+          await updatePreferencesV2({
+            schemaVersion: 2,
+            expectedRevision: latestRevision,
+            profilePatch,
+            patch,
+            ...(fallbackIntents ? { intents: fallbackIntents } : {}),
+          });
+        } else {
+          throw prefErr;
+        }
+      }
       const remaining = Object.fromEntries(
         Object.entries(profileData).filter(([k]) => !governed.includes(k) && !['preferencesComplete', 'onboardingComplete', 'budgetMax'].includes(k))
       );
@@ -2277,7 +2319,10 @@ export async function submitManualKycBackend(
 
   if (!declaredName.trim()) throw new Error('Enter the name shown on your document.');
   const normalizedDocType = String(documentType || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-  if (!['masked_aadhaar', 'passport', 'voter_id', 'driving_license'].includes(normalizedDocType)) {
+  if (['aadhaar', 'full_aadhaar', 'unmasked_aadhaar', 'aadhaar_full'].includes(normalizedDocType)) {
+    throw new Error('Full 12-digit Aadhaar is not accepted. Upload Masked Aadhaar (last 4 digits visible) or another accepted ID.');
+  }
+  if (!['masked_aadhaar', 'passport', 'voter_id', 'driving_license', 'work_email'].includes(normalizedDocType)) {
     throw new Error('Choose a supported identity document type.');
   }
   if (file.size === 0) throw new Error('The selected document is empty.');
@@ -2318,6 +2363,7 @@ export async function submitManualKycBackend(
     documentPath,
     documentUrl: deleteField(),
     consentGiven: true,
+    consentNoticeVersion: '2026-12-v1',
     consentTimestamp: serverTimestamp(),
     status: 'PENDING',
     submittedAt: serverTimestamp(),
@@ -2921,4 +2967,105 @@ export async function loadOlderMessagesBackend(
   const messages = await mapConcurrent([...page.docs].reverse(), 3, snap => mapLiveChatMessage(snap, user.uid, attachments));
   const objectUrls = [...attachments.urls].filter(url => !prevUrls.has(url));
   return { messages, cursor: page.docs[page.docs.length - 1] || null, hasOlder: page.docs.length === 50, objectUrls };
+}
+
+/** Record an immutable DPDP Act 2023 itemised consent audit entry. */
+export async function recordDpdpConsentBackend(
+  consentType: 'age_18_plus' | 'privacy_terms' | 'kyc_review' | 'roommate_discovery' | 'newsletter',
+  options: { noticeVersion?: string; ageConfirmed18Plus?: boolean; granted?: boolean } = {}
+): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) return;
+  await addDoc(collection(db, 'consentLogs'), {
+    userId: user.uid,
+    consentType,
+    noticeVersion: options.noticeVersion || '2026-12-v1',
+    ageConfirmed18Plus: options.ageConfirmed18Plus === true,
+    granted: options.granted !== false,
+    createdAt: serverTimestamp(),
+  });
+}
+
+/** Submit a Work or College Email verification request (metadata only, no ID image). */
+export async function submitWorkOrCollegeEmailVerification(
+  workEmail: string,
+  declaredName: string,
+  consentGiven: boolean
+): Promise<{ success: boolean }> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in required to verify your work or college email.');
+  if (!consentGiven) throw new Error('Explicit consent is required for verification review.');
+  const cleaned = String(workEmail || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
+    throw new Error('Enter a valid work or college email address.');
+  }
+  const freeDomains = new Set(['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'icloud.com', 'rediffmail.com']);
+  const domain = cleaned.split('@')[1] || '';
+  if (freeDomains.has(domain)) {
+    throw new Error('Please use an official work or college email domain (not Gmail/Yahoo/Outlook).');
+  }
+  const verificationRef = doc(db, 'verifications', user.uid);
+  const previousSnap = await getDoc(verificationRef);
+  const previous = previousSnap.exists() ? previousSnap.data() : null;
+  if (previous && !['REJECTED', 'RESUBMISSION_REQUIRED'].includes(previous.status)) {
+    throw new Error('Your verification submission is already awaiting review or approved.');
+  }
+  const batch = writeBatch(db);
+  batch.set(verificationRef, {
+    userId: user.uid,
+    userEmail: user.email || '',
+    userName: user.displayName || declaredName.trim() || 'NestMate Member',
+    declaredName: declaredName.trim(),
+    documentType: 'work_email',
+    method: 'work_email',
+    verifiedEmailDomain: domain,
+    documentPath: '',
+    consentGiven: true,
+    consentNoticeVersion: '2026-12-v1',
+    consentTimestamp: serverTimestamp(),
+    status: 'PENDING',
+    submittedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    resubmissionCount: previous ? Number(previous.resubmissionCount || 0) + 1 : 0,
+    reviewedBy: deleteField(),
+    reviewedAt: deleteField(),
+    reviewNote: deleteField(),
+  }, { merge: true });
+  batch.set(doc(db, 'ownerVerifications', user.uid), {
+    userId: user.uid,
+    status: 'SUBMITTED',
+    documentType: 'work_email',
+    method: 'work_email',
+    documentPath: '',
+    declaredName: declaredName.trim(),
+    submittedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+  await batch.commit();
+  return { success: true };
+}
+
+/** Add a user to the empty-state locality waitlist ("Notify me when available"). */
+export async function joinAvailabilityWaitlistBackend(params: {
+  email: string;
+  city: string;
+  locality?: string;
+  category: 'pg' | 'roommates' | 'rooms';
+}): Promise<{ id: string }> {
+  const email = String(params.email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+    throw new Error('Enter a valid email address to get notified.');
+  }
+  const city = String(params.city || '').trim().slice(0, 80);
+  if (!city) throw new Error('Select a city first.');
+  const locality = String(params.locality || '').trim().slice(0, 80);
+  const docRef = await addDoc(collection(db, 'availabilityWaitlist'), {
+    userId: auth.currentUser?.uid || null,
+    email,
+    city,
+    locality,
+    category: params.category,
+    createdAt: serverTimestamp(),
+  });
+  return { id: docRef.id };
 }

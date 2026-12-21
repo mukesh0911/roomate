@@ -5,6 +5,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useStore } from '@/store/useStore';
 import { submitSupportTicket, supportTopics } from '@/lib/support';
 import { toUserFriendlyError } from '@/lib/errorMessage';
+import { GRIEVANCE_EMAIL, GRIEVANCE_OFFICER_NAME, SUPPORT_EMAIL } from '@/lib/runtimeConfig';
 
 interface HelpPageProps {
   section?: 'about' | 'safety' | 'trust' | 'how-it-works' | 'privacy' | 'terms';
@@ -88,14 +89,15 @@ export default function HelpPage({ section }: HelpPageProps) {
     ['#safety', 'Safety'],
     ['#privacy', 'Privacy'],
     ['#terms', 'Terms'],
+    ['#grievance', 'Grievance'],
     ['#support', 'Contact support'],
   ] as const;
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-[#14171F]">
       <header className="sticky top-0 z-30 border-b border-[#E7E2DA] bg-white/90 backdrop-blur-md">
-        <nav aria-label="Main" className="mx-auto flex h-16 max-w-4xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link to="/" className="flex min-h-[44px] items-center gap-2.5">
+        <nav aria-label="Main" className="mx-auto flex flex-wrap sm:flex-nowrap min-h-16 max-w-4xl items-center justify-between gap-x-3 gap-y-2 py-2 sm:py-0 sm:h-16 px-4 sm:px-6">
+          <Link to="/" className="flex min-h-[44px] items-center gap-2 shrink-0">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#F0541E] text-white shadow-xs">
               <svg viewBox="0 0 24 24" className="h-4.5 w-4.5 text-white" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M3 10.5L12 3l9 7.5" />
@@ -105,11 +107,11 @@ export default function HelpPage({ section }: HelpPageProps) {
             </div>
             <span className="text-xl font-bold tracking-tight text-[#14171F]">NestMate</span>
           </Link>
-          <div className="flex items-center gap-1.5 sm:gap-2.5 text-[11px] sm:text-sm font-semibold">
-            <Link to="/explore?tab=rooms" className="inline-flex min-h-[36px] sm:min-h-[38px] items-center whitespace-nowrap rounded-full border border-[#D8CFC3] bg-white px-2.5 sm:px-3.5 py-1.5 text-[#14171F] hover:border-[#14171F] transition-colors">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5 text-xs sm:text-sm font-semibold">
+            <Link to="/explore?tab=rooms" className="inline-flex min-h-[40px] sm:min-h-[38px] items-center whitespace-nowrap rounded-full border border-[#D8CFC3] bg-white px-3 sm:px-3.5 py-1.5 text-[#14171F] hover:border-[#14171F] transition-colors">
               Explore rooms
             </Link>
-            <Link to="/explore?tab=roommates" className="inline-flex min-h-[36px] sm:min-h-[38px] items-center whitespace-nowrap rounded-full bg-[#14171F] px-2.5 sm:px-3.5 py-1.5 text-white hover:bg-black transition-colors">
+            <Link to="/explore?tab=roommates" className="inline-flex min-h-[40px] sm:min-h-[38px] items-center whitespace-nowrap rounded-full bg-[#14171F] px-3 sm:px-3.5 py-1.5 text-white hover:bg-black transition-colors">
               Explore flatmates
             </Link>
           </div>
@@ -119,7 +121,7 @@ export default function HelpPage({ section }: HelpPageProps) {
       <main id="main-content" tabIndex={-1} className="mx-auto max-w-4xl px-4 sm:px-6 py-8 sm:py-12 space-y-6">
         <div className="space-y-4">
           <div>
-            <span className="inline-flex items-center rounded-full border border-[#E7DDD2] bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#C2410C]">
+            <span className="inline-flex items-center rounded-full border border-[#E7DDD2] bg-white px-3 py-1 text-xs font-bold uppercase tracking-[0.12em] text-[#C2410C]">
               Support &amp; Trust Center
             </span>
             <h1 className="mt-2.5 text-2xl sm:text-3xl font-bold tracking-tight text-[#14171F]">Help, safety &amp; platform guide</h1>
@@ -203,10 +205,13 @@ export default function HelpPage({ section }: HelpPageProps) {
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
                 <Lock className="h-4.5 w-4.5" aria-hidden="true" />
               </span>
-              <h2 id="privacy-heading" className="text-lg font-bold tracking-tight text-[#14171F]">Privacy &amp; your data</h2>
+              <h2 id="privacy-heading" className="text-lg font-bold tracking-tight text-[#14171F]">Privacy &amp; DPDP Act 2023</h2>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-[#525866]">
-              Your account contact details are stored privately. Manage roommate directory visibility and check whether account export is available in{' '}
+              Your account contact details are stored privately. You must be <strong>18+</strong> to use NestMate, and we record itemised consent timestamps and notice versions for transparency. Uploaded identity verification documents are auto-deleted from private storage immediately after review—only verification status, method, and review timestamp are retained. Never upload unmasked 12-digit Aadhaar.
+            </p>
+            <p className="mt-2.5 text-sm leading-relaxed text-[#525866]">
+              Manage roommate directory visibility, email alerts, account export, and deletion requests in{' '}
               <Link className="inline-block min-h-6 font-semibold text-[#C94318] underline underline-offset-2" to="/profile?section=settings">Settings</Link>.
             </p>
           </section>
@@ -216,13 +221,44 @@ export default function HelpPage({ section }: HelpPageProps) {
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
                 <FileText className="h-4.5 w-4.5" aria-hidden="true" />
               </span>
-              <h2 id="terms-heading" className="text-lg font-bold tracking-tight text-[#14171F]">Terms &amp; guidelines</h2>
+              <h2 id="terms-heading" className="text-lg font-bold tracking-tight text-[#14171F]">Terms &amp; marketplace disclaimer</h2>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-[#525866]">
-              Listings must represent genuine available accommodation with accurate rent and deposit numbers. Brokers posing as flatmates, harassment, discrimination, or advance-fee scams result in account suspension.
+              NestMate is an intermediary discovery platform connecting room hosts and prospective flatmates. We do <strong>not</strong> act as a broker, collect rent/deposits, execute leases, or guarantee property ownership or user conduct. <strong>Never pay token advances or deposits before visiting a room in person.</strong>
+            </p>
+            <p className="mt-2.5 text-sm leading-relaxed text-[#525866]">
+              Brokers posing as flatmates, harassment, discrimination, fake listings, or advance-fee scams result in immediate account suspension.
             </p>
           </section>
         </div>
+
+        <section id="grievance" aria-labelledby="grievance-heading" className={cardClass}>
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFF1EA] text-[#F0541E]">
+              <ShieldCheck className="h-4.5 w-4.5" aria-hidden="true" />
+            </span>
+            <h2 id="grievance-heading" className="text-lg sm:text-xl font-bold tracking-tight text-[#14171F]">Grievance Officer &amp; IT Rules Compliance (India)</h2>
+          </div>
+          <p className="mt-3 text-sm leading-relaxed text-[#525866]">
+            In accordance with the Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021 (including the February 2026 amendments) and the Digital Personal Data Protection Act, 2023, complaints and takedown requests may be sent directly to our Grievance Officer:
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 text-sm">
+            <div className="rounded-2xl border border-[#EFECE6] bg-[#FAF8F5] p-4 space-y-1">
+              <div className="font-bold text-[#14171F]">{GRIEVANCE_OFFICER_NAME}</div>
+              <div className="text-[#525866]">Grievance email: <a className="font-semibold text-[#C94318] underline underline-offset-2" href={`mailto:${GRIEVANCE_EMAIL}`}>{GRIEVANCE_EMAIL}</a></div>
+              <div className="text-[#525866]">General support: <a className="font-semibold text-[#C94318] underline underline-offset-2" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></div>
+            </div>
+            <div className="rounded-2xl border border-[#EFECE6] bg-[#FAF8F5] p-4 space-y-1.5 text-xs sm:text-sm text-[#525866]">
+              <div><strong className="text-[#14171F]">24 hours:</strong> Complaint acknowledgement</div>
+              <div><strong className="text-[#14171F]">7 days:</strong> General grievance resolution</div>
+              <div><strong className="text-[#14171F]">36 hours:</strong> Restricted / unlawful content removal</div>
+              <div><strong className="text-[#14171F]">2 hours:</strong> Emergency non-consensual or morphed media takedown</div>
+            </div>
+          </div>
+          <p className="mt-3 text-xs leading-relaxed text-[#525866]">
+            <strong>180-day evidence preservation:</strong> Records and account information linked to removed content, moderation actions, or withdrawn listings are preserved securely for at least 180 days (or longer if required by law or an ongoing investigation) to support lawful inquiries and dispute resolution.
+          </p>
+        </section>
 
         <section id="support" aria-labelledby="support-heading" className={cardClass}>
           <div className="flex items-center gap-3">

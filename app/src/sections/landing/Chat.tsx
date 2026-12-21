@@ -36,7 +36,11 @@ export default function Chat() {
             {sent
               ? 'Visit proposed for Saturday at 11 AM'
               : 'Saturday at 11 AM'}
-            <button aria-live="polite" onClick={() => setSent(!sent)}>
+            <button
+              aria-live="polite"
+              aria-label={sent ? 'Reset visit demo' : 'Propose a tour'}
+              onClick={() => setSent(!sent)}
+            >
               {sent ? (
                 <>
                   <CheckCheck size={18} /> Reset demo

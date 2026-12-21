@@ -18,6 +18,18 @@ function createStaffService({ getDb, fieldValue, HttpsError }) {
       const audit = db.collection('supportAudit').doc();
       tx.set(audit, { ticketId: ticket.id, actorId: uid, previousStatus: record.status, status: data.status, note, createdAt: fieldValue.serverTimestamp() });
       tx.update(ticket.ref, { status: data.status, revision: revision + 1, lastHandlingNote: note, handledBy: uid, updatedAt: fieldValue.serverTimestamp() });
+      if (record.userId) {
+        tx.set(db.doc(`notifications/support_${ticket.id}_r${revision + 1}`), {
+          userId: record.userId,
+          actorId: uid,
+          type: 'support_reply',
+          title: `Support ticket ${data.status === 'resolved' ? 'resolved' : 'updated'}`,
+          description: note.slice(0, 240),
+          actionUrl: '/help#support',
+          read: false,
+          createdAt: fieldValue.serverTimestamp(),
+        });
+      }
       return { status: data.status };
     });
   }

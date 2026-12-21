@@ -1,0 +1,180 @@
+/* Shared posting, profile and match surfaces. */
+.nm-explore-root .cfm.post-choice {
+  width: min(630px, 94vw);
+  max-width: 94vw;
+  padding: clamp(16px, 3vw, 30px);
+  border-radius: 26px;
+  text-align: center;
+}
+.nm-explore-root .post-choice h3 { font-size: clamp(21px, 3vw, 27px); letter-spacing: -.035em }
+.post-paths {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 22px 0 16px;
+}
+.nm-explore-root .post-paths button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+  text-align: left;
+  background: var(--sf);
+  color: var(--ink);
+  transition: border-color .18s, box-shadow .18s;
+}
+.nm-explore-root .post-paths button:is(:hover,:focus-visible) {
+  border-color: var(--brand);
+  box-shadow: 0 6px 24px #72320c12;
+}
+.post-paths img { width: 100%; aspect-ratio: 1.65; object-fit: cover }
+.post-paths b { font-size: 20px; margin: 16px 16px 5px; letter-spacing: -.025em }
+.post-paths span { margin: 0 16px 18px; font-size: 14px; color: var(--ink2); line-height: 1.45 }
+.post-paths strong { margin: auto 16px 18px; font-size: 14px; color: #c04013 }
+.nm-explore-root .move-cost {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 13px 16px;
+  background: #eff8f4;
+  color: #126049;
+  font-size: 14px;
+  font-weight: 500;
+  border-radius: 14px;
+  margin: 14px 0;
+}
+.move-cost b { font-size: 18px; font-variant-numeric: tabular-nums }
+.nm-explore-root .pseg-btn { flex-direction: column; justify-content: center; gap: 6px; font-size: 13px; color: var(--ink2) }
+.nm-explore-root .pseg-btn[aria-current] { font-weight: 700; color: var(--ink) }
+.nm-explore-root .pfp { background: #faf8f5 }
+.nm-explore-root .pfp .sk { padding: 20px; background: var(--sf); border-radius: 22px; border: 1px solid var(--line) }
+.nm-explore-root .pf .drop { background: #fffbf8; border-color: #e7b69e; border-radius: 22px }
+.nm-explore-root .pf .drop:hover { background: var(--bs); border-color: var(--brand) }
+.nm-explore-root .pf.post-finished :is(.pfp,.pseg,.pstr) { display: none }
+.nm-explore-root .pf.post-finished .pfb { grid-template-columns: 1fr; background: #faf8f5 }
+.nm-explore-root .post-finished .pfi2 { margin: auto; background: white; padding: 14px; border-radius: 24px; box-shadow: 0 10px 40px #3829140d }
+.post-recap { display:flex; align-items:center; padding:16px; border-top:1px solid var(--line); gap:14px; overflow-wrap:anywhere }
+.post-recap img { width:76px; height:60px; border-radius:12px; object-fit:cover }
+.post-recap span { display:block; margin-top:5px; color:var(--ink2); font-size:14px }
+
+.nm-explore-root .ac { max-width: 1150px; width: 100%; margin-inline: auto }
+.nm-explore-root .acn { padding: 10px; border-radius: 20px; border: 1px solid var(--line); background: var(--sf) }
+.nm-explore-root .acn .al { min-height: 48px }
+.nm-explore-root .acn .al[aria-current=true] { color:#b53b11; background: var(--bs); font-weight:700 }
+.nm-explore-root .acm > .cd {
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 20px #38291406;
+  padding: clamp(18px, 2.6vw, 30px);
+}
+.nm-explore-root .member-cover, .nm-explore-root .person-view .mn > section:first-child {
+  background: linear-gradient(115deg, #fff2e9, #fffaf4 60%, #f3f7ed);
+}
+.nm-explore-root .person-view .mn > section:first-child { padding: clamp(16px, 2vw, 26px); border-radius: 22px }
+.nm-explore-root .person-view .cmp { border:1px solid var(--line); border-radius:16px; overflow:hidden }
+.nm-explore-root .person-view .cmp > div { overflow-wrap:anywhere }
+.nm-explore-root .habit-grid {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:10px;
+}
+.nm-explore-root .habit-grid > div {
+  padding:14px;
+  background:#faf8f5;
+  border-radius:14px;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  overflow-wrap:anywhere;
+  gap:3px;
+}
+.nm-explore-root .habit-grid svg, .nm-explore-root .pfc button svg {
+  width:22px; height:22px; stroke:currentColor; stroke-width:1.7;
+  stroke-linecap:round; stroke-linejoin:round; fill:none;
+}
+.nm-explore-root .habit-grid svg { color:#cc4b1c; margin-bottom:5px }
+.nm-explore-root .habit-grid > div:nth-child(3n+2) svg { color:#18735c }
+.nm-explore-root .habit-grid > div:nth-child(3n) svg { color:#6756a6 }
+.nm-explore-root .habit-grid small { color:var(--ink2); font-size:13px }
+.nm-explore-root .habit-grid b { font-size:15px }
+.nm-explore-root :is(.acm,.pfm) .pfc button {
+  min-height:42px;
+  font-size:14px;
+  padding:9px 15px;
+  background:var(--sf);
+  border:1px solid #dedbd6;
+  color:var(--ink);
+}
+.nm-explore-root :is(.acm,.pfm) .pfc button:is(:hover,:focus-visible) { border-color:var(--brand) }
+.nm-explore-root :is(.acm,.pfm) .pfc button[aria-pressed=true] {
+  background:#fff1ea; border-color:#e95925; color:#ac370e; font-weight:650;
+}
+.nm-explore-root .pfm .pfc:has([data-pk=inc],[data-pk=lf]) {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px;
+}
+.nm-explore-root .pfm .pfc :is([data-pk=inc],[data-pk=lf]) {
+  display:flex; flex-direction:column; justify-content:center; align-items:center;
+  min-height:84px; gap:8px; padding:10px 3px; border-radius:14px; white-space:normal;
+}
+@media(max-width: 760px) {
+  .nm-explore-root .pseg-btn span { display:none }
+  .nm-explore-root .habit-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .nm-explore-root .acm > .cd { padding:16px }
+  .nm-explore-root .pfp.show .sk { padding:12px }
+}
+@media(max-width: 520px) {
+  .post-paths { grid-template-columns:1fr; gap:12px }
+  .nm-explore-root .post-paths button { display:grid; grid-template-columns:30% 1fr; align-items:start }
+  .post-paths img { height:100%; grid-row:1/4 }
+  .post-paths b { margin:14px 12px 4px; font-size:17px }
+  .post-paths span, .post-paths strong { margin:0 12px 12px; font-size:13px }
+  .nm-explore-root .pfm .pfc:has([data-pk=inc],[data-pk=lf]) { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+
+.nm-explore-root .pfm .drop > :is(b,span) { display:block; margin:5px auto }
+.nm-explore-root .pfp .pvc .fx { grid-template-columns:1fr; gap:6px }
+.nm-explore-root .pfp .pvc .fx > div { white-space:normal; overflow-wrap:anywhere }
+.nm-explore-root .pfp .pvc .ft { margin-top:12px }
+.nm-explore-root .pfp .pvc .bd { min-width:0 }
+.nm-explore-root .pfp .pvc { height:auto }
+.nm-explore-root .acm .cd :is(h2,h3), .nm-explore-root .pfi2 h2, .nm-explore-root .post-choice h3 {
+  font-weight:700; letter-spacing:-.025em;
+}
+.nm-explore-root .member-prefs .cd { scroll-margin-top:100px }
+.nm-explore-root .pref-links {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
+  background:var(--sunk); padding:4px; border-radius:16px; margin-bottom:16px;
+}
+.nm-explore-root .pref-links button {
+  min-height:44px; border-radius:12px; color:var(--ink); font-size:clamp(12px,2vw,14px); font-weight:600;
+}
+.nm-explore-root .pref-links button:is(:hover,:focus-visible) { background:var(--sf); color:#b53b11 }
+.nm-explore-root .habit-label, .nm-explore-root .pg-included > div {
+  display:flex; gap:10px; align-items:center;
+}
+.nm-explore-root .habit-label svg, .nm-explore-root .pg-included svg {
+  width:34px; height:34px; flex:none; padding:7px; color:#ba4118; background:var(--bs);
+  border-radius:11px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;
+}
+.nm-explore-root #pref-habits .pff + .pff { padding-top:18px; border-top:1px solid var(--line) }
+.nm-explore-root .pg-included {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr)); gap:16px;
+  font-size:15px; font-weight:500; overflow-wrap:anywhere;
+}
+.nm-explore-root .pg-view .kf > div { background:#faf8f5; border-radius:16px; padding:16px }
+.nm-explore-root .pg-view .kf b { overflow-wrap:anywhere }
+.nm-explore-root .mg .ch1-title { letter-spacing:-.025em; font-weight:600 }
+.nm-explore-root .mg .cl .cf { gap:4px; padding-block:10px }
+.nm-explore-root .mg .cl .chip[aria-pressed=true] { background:#f0ede8; color:var(--ink); border-color:transparent; font-weight:600 }
+:root[data-theme="dark"] .nm-explore-root .mg .cl .chip[aria-pressed=true] { background:rgba(255,255,255,.1); color:var(--ink) }
+@media (prefers-color-scheme:dark) {
+  :root:not([data-theme="light"]) .nm-explore-root .mg .cl .chip[aria-pressed=true] { background:rgba(255,255,255,.1); color:var(--ink) }
+}
+.nm-explore-root .mg .cs:focus-within { box-shadow:none }
+@media(min-width: 901px) {
+  .nm-explore-root .pfp .pvh button { display:none }
+}

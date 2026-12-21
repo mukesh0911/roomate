@@ -73,11 +73,21 @@ describe('listing freshness — state derivation', () => {
 describe('listing freshness — discovery behavior', () => {
     it('available and needs_confirmation listings are discoverable', () => {
         expect(isDiscoverable(listing(), NOW)).toBe(true);
-        expect(isDiscoverable(listing({ lastConfirmedAt: ts(NOW - 20 * DAY) }), NOW)).toBe(true);
+        // Day 12 room/flat is in the reminder window (10..14 days) — still discoverable.
+        expect(isDiscoverable(listing({ lastConfirmedAt: ts(NOW - 12 * DAY) }), NOW)).toBe(true);
+        expect(getAvailabilityState(listing({ lastConfirmedAt: ts(NOW - 12 * DAY) }), NOW)).toBe('needs_confirmation');
+        // Day 20 PG/coliving is still available (30-day expiry, 25-day reminder).
+        const pg = listing({ roomType: 'PG / Coliving', lastConfirmedAt: ts(NOW - 20 * DAY) });
+        expect(getAvailabilityState(pg, NOW)).toBe('available');
+        expect(isDiscoverable(pg, NOW)).toBe(true);
     });
 
     it('expired listings are NOT discoverable', () => {
-        expect(isDiscoverable(listing({ lastConfirmedAt: ts(NOW - 60 * DAY) }), NOW)).toBe(false);
+        // Room/flat expires at 14 days.
+        expect(isDiscoverable(listing({ lastConfirmedAt: ts(NOW - 14 * DAY) }), NOW)).toBe(false);
+        // PG/coliving stays discoverable at 26 days (reminder) and expires at 30 days.
+        expect(getAvailabilityState(listing({ roomType: 'PG / Coliving', lastConfirmedAt: ts(NOW - 26 * DAY) }), NOW)).toBe('needs_confirmation');
+        expect(isDiscoverable(listing({ roomType: 'PG / Coliving', lastConfirmedAt: ts(NOW - 30 * DAY) }), NOW)).toBe(false);
     });
 
     it('closed listings never appear in active discovery', () => {
@@ -109,8 +119,8 @@ describe('listing freshness — UI helpers', () => {
     it('timezone-independent: uses absolute millis, not local date parsing', () => {
         // Anchor computed from millis only — shifting `now` across a timezone
         // boundary cannot change the derived state.
-        const l = listing({ lastConfirmedAt: ts(NOW - 10 * DAY) });
+        const l = listing({ lastConfirmedAt: ts(NOW - 8 * DAY) });
         expect(getAvailabilityState(l, NOW + 5 * 60 * 60 * 1000)).toBe('available');
-        expect(getAvailabilityState(l, NOW + 4 * DAY + 23 * 60 * 60 * 1000)).toBe('needs_confirmation');
+        expect(getAvailabilityState(l, NOW + 2 * DAY + 23 * 60 * 60 * 1000)).toBe('needs_confirmation');
     });
 });

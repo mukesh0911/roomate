@@ -45,10 +45,21 @@ describe('emailNotificationService', () => {
       title: 'New message from Riya <script>',
       description: 'Hi & hello',
       roomId: 'u1___u2',
-    }, 'https://nestmate.app');
+    });
     assert.match(built.subject, /^NestMate: New message/);
     assert.ok(!built.html.includes('<script>'));
-    assert.ok(built.actionUrl === 'https://nestmate.app/messages?chat=u1___u2');
+    assert.equal(built.actionUrl, 'https://nestmate.in/messages?chat=u1___u2');
+    assert.equal(built.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
+    assert.match(built.headers['List-Unsubscribe'], /nestmate\.in/);
+  });
+
+  it('supports welcome, listing_approved, listing_rejected, support_reply, and freshness_reminder templates', () => {
+    for (const type of ['welcome', 'listing_approved', 'listing_rejected', 'support_reply', 'freshness_reminder']) {
+      const built = buildNotificationEmail({ type });
+      assert.ok(built.subject.includes('NestMate'));
+      assert.ok(built.actionUrl.startsWith('https://nestmate.in/'));
+      assert.ok(built.html.includes('#E5501A'));
+    }
   });
 
   it('skips gracefully when no email provider is configured', async () => {

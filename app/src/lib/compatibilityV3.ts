@@ -25,10 +25,15 @@ const CITY_ALIASES: Record<string, string> = {
   cochin: 'kochi',
   trivandrum: 'thiruvananthapuram',
   gurgaon: 'gurugram',
+  'new delhi': 'delhi',
 };
 const normalizeCity = (value: unknown) => {
   const c = norm(value);
   return CITY_ALIASES[c] || c;
+};
+const normRoomType = (value: unknown) => {
+  const t = norm(value);
+  return t === 'full flat' ? 'entire flat' : t;
 };
 const searchCities = (p: RecordLike): string[] => {
   const declared = v2(p) ? answer(p, 'search.cities') : p.housingPreferences?.preferredCities;
@@ -37,7 +42,7 @@ const searchCities = (p: RecordLike): string[] => {
 };
 const areas = (p: RecordLike): string[] => (v2(p)?answer(p,'search.localities')||[]:p.housingPreferences?.preferredLocalities || p.localities || []).map(norm);
 const budget = (p: RecordLike) => positive(v2(p)?answer(p,'search.budgetMax'):p.housingPreferences?.budgetMax || p.budgetMax || p.budget);
-const types = (p: RecordLike): string[] => {const value=v2(p)?answer(p,'search.roomTypes'):p.preferredRoomTypes;return Array.isArray(value)?value.map(norm):[];};
+const types = (p: RecordLike): string[] => {const value=v2(p)?answer(p,'search.roomTypes'):p.preferredRoomTypes;return Array.isArray(value)?value.map(normRoomType).filter(Boolean):[];};
 const occupancy = (p: RecordLike) => norm(v2(p)?answer(p,'search.occupancy')==='any'?'':answer(p,'search.occupancy'):p.occupancyPreference || p.preferredOccupancy || p.occupancy);
 const noPreference=(p:RecordLike,key:string)=>p.preferencesV2?.answers?.[key]?.state==='answered'&&p.preferencesV2.answers[key].value==='any';
 
@@ -107,7 +112,7 @@ export function roomFit(seeker: RecordLike = {}, listing: RecordLike = {}): FitR
   // compared with a no-pets household requirement.
   const ownership = v2(seeker) ? answer(seeker,'personal.petsOwnership') : seeker.personalLifestyle?.version === 1 ? seeker.personalLifestyle.answers?.petsOwnership : undefined;
   const hasExplicitOwnership = ['none', 'has_pets'].includes(ownership);
-  compare('pets', rules.includes('no pets') || ['no_pets','none'].includes(norm(listing.householdLifestyle?.pets)), hasExplicitOwnership ? ownership : undefined, 'none', 'Pets conflict with house rules');
+  compare('pets', rules.includes('no pets') || ['no_pets','none'].includes(norm(listing.householdLifestyle?.pets ?? listing.householdLifestyle?.answers?.pets)), hasExplicitOwnership ? ownership : undefined, 'none', 'Pets conflict with house rules');
   const household = listing.householdLifestyle?.answers || {};
   for (const key of ['diet', 'smoking', 'sleep', 'cleanliness', 'guests']) {
     if (!comparedKeys.has(key) && habits[key] && norm(household[key])) {
@@ -124,7 +129,7 @@ export function roomFit(seeker: RecordLike = {}, listing: RecordLike = {}): FitR
       comparisons.push(true);
     }
   }
-  const roomType = norm(listing.roomType), preferred = types(seeker);
+  const roomType = normRoomType(listing.roomType), preferred = types(seeker);
   const anyType=noPreference(seeker,'search.roomTypes'),anyOccupancy=noPreference(seeker,'search.occupancy');
   const typeKnown = !!roomType && (preferred.length > 0||anyType), occupancyKnown = (!!occupancy(seeker)||anyOccupancy) && !!occupancy(listing);
   const budgetKnown = !!b && !!rent;
@@ -172,10 +177,13 @@ export function teamUpFit(a: RecordLike = {}, b: RecordLike = {}): FitResult {
     comparisons.push(petDirs.reduce((n, v) => n + v, 0) / petDirs.length);
   }
   const lifestyleCount = comparisons.length;
+  const sameArea = sameCity && areas(a).some(l => areas(b).includes(l));
+  const budgetRatio = ab && bb ? Math.min(ab, bb) / Math.max(ab, bb) : 0;
+  const lifestyleRatio = lifestyleCount > 0 ? comparisons.reduce((n, v) => n + v, 0) / lifestyleCount : 0;
   return finish('team_up', [
-    { key: 'location', label: 'Location', weight: 25, known: locationKnown, points: sameCity ? 15 + (areas(a).some(l => areas(b).includes(l)) ? 10 : 0) : 0, explanation: !locationKnown ? 'Target cities not fully specified' : (sameCity ? 'Same target city; locality overlap compared' : 'Different target cities') },
-    { key: 'budget', label: 'Budget', weight: 25, known: !!ab && !!bb, points: ab && bb ? 25 * Math.min(ab, bb) / Math.max(ab, bb) : 0, explanation: !!ab && !!bb ? 'Declared budgets compared' : 'Budgets not fully specified' },
-    { key: 'lifestyle', label: 'Lifestyle', weight: 30, known: lifestyleCount >= 5, points: lifestyleCount >= 5 ? 30 * comparisons.reduce((n, v) => n + v, 0) / lifestyleCount : 0, explanation: 'Confirmed habits and declared roommate preferences compared in both directions' },
+    { key: 'location', label: 'Location', weight: 25, known: locationKnown, points: sameCity ? 15 + (sameArea ? 10 : 0) : 0, explanation: !locationKnown ? 'Target cities not fully specified' : (sameArea ? 'Same area' : sameCity ? 'Same city' : 'Different cities') },
+    { key: 'budget', label: 'Budget', weight: 25, known: !!ab && !!bb, points: ab && bb ? 25 * budgetRatio : 0, explanation: !(ab && bb) ? 'Budgets not fully specified' : (budgetRatio >= 0.85 ? 'Similar budget' : budgetRatio >= 0.6 ? 'Close budget' : 'Different budgets') },
+    { key: 'lifestyle', label: 'Lifestyle', weight: 30, known: lifestyleCount >= 5, points: lifestyleCount >= 5 ? 30 * lifestyleRatio : 0, explanation: lifestyleCount < 5 ? 'Add habits to compare lifestyle' : (lifestyleRatio >= 0.8 ? 'Habits align' : lifestyleRatio >= 0.5 ? 'Partially similar habits' : 'Different habits') },
     { key: 'room', label: 'Room preferences', weight: 10, known: roomKnown, points: roomAgrees ? 10 : 0, explanation: !roomKnown ? 'Room preferences not fully specified' : (roomAgrees ? 'Room preferences overlap' : 'Different room preferences') },
     { key: 'occupancy', label: 'Occupancy', weight: 10, known: occupancyKnown, points: occupancyAgrees ? 10 : 0, explanation: !occupancyKnown ? 'Occupancy preferences not fully specified' : (occupancyAgrees ? 'Occupancy preferences align' : 'Different occupancy preferences') },
   ], [...(locationKnown && !sameCity ? ['Different cities'] : []), ...(roomKnown && !roomAgrees ? ['Different room types'] : []), ...(occupancyKnown && !occupancyAgrees ? ['Different occupancy'] : [])], [a, b].sort((x,y) => revision(x).localeCompare(revision(y))));
