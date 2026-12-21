@@ -171,12 +171,14 @@ function subscribeAuth(cb: () => void) {
 }
 
 function setAuthSingleton(partial: Partial<AuthSingletonState>) {
+  if ('profile' in partial) profileRevision++;
   authSingleton = { ...authSingleton, ...partial };
   authListeners.forEach(cb => cb());
 }
 
 let authListenerInitialized = false;
 let authLoadGeneration = 0;
+let profileRevision = 0;
 let activeSignupUid: string | null = null;
 
 function initSharedAuthListener() {
@@ -340,33 +342,40 @@ function initSharedAuthListener() {
         setAuthSingleton({ user: firebaseUser, profile: null, isLoading: false, error: 'Unable to load profile data. Please refresh or contact support.' });
       } finally {
         if (firebaseUser && isCurrent()) {
-          let snapshotVersion = 0;
+          let firstSnapshot = true;
           let baselineProfileSig = '';
           if (authSingleton.profile && authSingleton.profile.uid === firebaseUser.uid) {
             baselineProfileSig = String((authSingleton.profile.updatedAt as any)?.toMillis?.() ?? authSingleton.profile.updatedAt ?? '');
           }
           try {
             stopProfileSnapshot = onSnapshot(doc(db, 'users', firebaseUser.uid), async snapshot => {
-              const version = ++snapshotVersion;
               if (!isCurrent()) return;
+              const initial = firstSnapshot;
+              firstSnapshot = false;
               if (!snapshot.exists()) {
                 setAuthSingleton({ profile: null, isLoading: false, error: 'Your profile is unavailable. Please refresh or contact support.' });
                 return;
               }
               const rawSnapData = snapshot.data() as Record<string, any>;
               const snapSig = String(rawSnapData.updatedAt?.toMillis?.() ?? rawSnapData.updatedAt ?? '');
-              if (version === 1 && baselineProfileSig && snapSig === baselineProfileSig && authSingleton.profile?.uid === firebaseUser.uid) {
+              if (initial && baselineProfileSig && snapSig === baselineProfileSig && authSingleton.profile?.uid === firebaseUser.uid) {
                 return;
               }
+              const version = ++profileRevision;
               const profile = { ...rawSnapData, uid: firebaseUser.uid } as UserProfile;
               const googlePhoto = extractGooglePhoto(firebaseUser);
               if (googlePhoto && (!profile.avatar?.trim() || profile.avatar.includes('dicebear'))) profile.avatar = googlePhoto;
               const data = await hydrateOwnProfile(profile);
-              if (isCurrent() && version === snapshotVersion) setAuthSingleton({ profile: data, error: null, isLoading: false });
+              if (isCurrent() && version === profileRevision) setAuthSingleton({ profile: data, error: null, isLoading: false });
             }, error => {
-              if (isCurrent()) setAuthSingleton({ ...(['permission-denied', 'unauthenticated'].includes(error.code) ? { profile: null } : {}), error: 'Account updates could not refresh. Retry or contact support.' });
+              if (!isCurrent()) return;
+              profileRevision++;
+              setAuthSingleton({ ...(['permission-denied', 'unauthenticated'].includes(error.code) ? { profile: null } : {}), error: 'Account updates could not refresh. Retry or contact support.' });
             });
-          } catch { /* The initial authenticated read remains available if the listener cannot start. */ }
+          } catch (error) {
+            console.warn('[useAuth] Profile subscription failed:', error);
+            if (isCurrent()) setAuthSingleton({ error: 'Account updates could not start. Please refresh.' });
+          }
         }
         if (generation === authLoadGeneration && authSingleton.isLoading) {
           setAuthSingleton({ isLoading: false });
@@ -408,6 +417,7 @@ export function useAuth() {
     const profileUid = uid || currentUser?.uid;
     if (!profileUid || profileUid !== currentUser?.uid) return null;
     const generation = authLoadGeneration;
+    const revision = profileRevision;
 
     try {
       const profileSnap = await getDoc(doc(db, 'users', profileUid));
@@ -419,6 +429,7 @@ export function useAuth() {
         }
         const data = await hydrateOwnProfile({ ...rawData, uid: profileUid });
         if (generation !== authLoadGeneration || auth.currentUser?.uid !== profileUid) return null;
+        if (revision !== profileRevision) return authSingleton.profile?.uid === profileUid ? authSingleton.profile : null;
         setProfile(data);
         return data;
       }

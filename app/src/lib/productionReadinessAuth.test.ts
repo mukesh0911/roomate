@@ -4,6 +4,7 @@ const state = vi.hoisted(() => ({
   auth: { currentUser: null as null | { uid: string } },
   listener: null as null | ((user: { uid: string } | null) => Promise<void>),
   getDoc: vi.fn(),
+  onSnapshot: vi.fn(() => () => {}),
   createUser: vi.fn(),
   setDoc: vi.fn(),
 }));
@@ -19,7 +20,7 @@ vi.mock('firebase/auth', () => ({
   onAuthStateChanged: (_auth: unknown, callback: typeof state.listener) => { state.listener = callback; },
 }));
 vi.mock('firebase/firestore', () => ({
-  doc: vi.fn(), onSnapshot: vi.fn(() => () => {}), setDoc: state.setDoc, updateDoc: vi.fn(), serverTimestamp: vi.fn(),
+  doc: vi.fn(), onSnapshot: state.onSnapshot, setDoc: state.setDoc, updateDoc: vi.fn(), serverTimestamp: vi.fn(),
   getDoc: state.getDoc,
   runTransaction: async (_db: unknown, callback: (tx: unknown) => Promise<void>) => callback({
     get: async () => ({ exists: () => false }), set: state.setDoc,
@@ -89,6 +90,20 @@ describe('shared auth profile isolation', () => {
     expect(useAuth().profile).toMatchObject({ uid: 'new', email: 'new@example.test' });
     expect(useAuth().isLoading).toBe(false);
   });
+  it('does not overwrite a newer live profile when refresh resolves late', async () => {
+    state.auth.currentUser = { uid: 'live' };
+    state.getDoc.mockResolvedValueOnce(profileSnapshot('Original'));
+    await state.listener!(state.auth.currentUser);
+    const pending = deferred<ReturnType<typeof profileSnapshot>>();
+    state.getDoc.mockReturnValueOnce(pending.promise);
+    const refresh = useAuth().refreshProfile();
+    const [, update] = state.onSnapshot.mock.calls.at(-1) as unknown as [unknown, (snap: unknown) => Promise<void>];
+    await update(profileSnapshot('Updated'));
+    pending.resolve(profileSnapshot('Stale'));
+    expect(await refresh).toMatchObject({ name: 'Updated' });
+    expect(useAuth().profile?.name).toBe('Updated');
+  });
+
   it('loading or refreshing a Google photo never writes or clears legacy contact data', async () => {
     state.setDoc.mockClear();
     const googleUser = { uid: 'legacy', photoURL: 'https://lh3.googleusercontent.com/photo=s96-c' };
