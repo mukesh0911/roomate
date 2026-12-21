@@ -14,8 +14,6 @@ const OWNED_FIELDS = [
   ['reviews', 'reviewerId'], ['reviews', 'targetUserId'], ['reviews', 'authorId'], ['reviews', 'targetId'],
   ['matches', 'userId'], ['matches', 'matchedUserId'],
   ['skippedUsers', 'userId'], ['skippedUsers', 'skippedUserId'],
-  ['agreementOTPs', 'userId'], ['agreementOTPs', 'landlordId'], ['agreementOTPs', 'tenantId'],
-  ['agreements', 'landlordId'], ['agreements', 'tenantId'],
   ['verifications', 'userId'], ['ownerVerifications', 'userId'], ['ownerVerifications', 'ownerId'],
   ['reports', 'reporterId'], ['reports', 'reportedBy'], ['reports', 'targetId'],
   ['supportTickets', 'userId'], ['analyticsEvents', 'actorId'], ['analytics', 'actorId'],
@@ -119,9 +117,6 @@ function createDeletionWorker({ db, bucket, auth, fieldValue, FieldPath, documen
         if (collection === 'supportTickets') {
           await scan(db.collection('supportAudit').where('ticketId', '==', document.id), audit => manifest(job, 'records', audit.ref.path));
         }
-        if (collection === 'agreements') {
-          await manifest(job, 'agreementFiles', document.id);
-        }
       });
     }
     for (const collection of ['connectionPairs', 'conversationPairs']) {
@@ -214,7 +209,6 @@ function createDeletionWorker({ db, bucket, auth, fieldValue, FieldPath, documen
           for (const prefix of ownedStoragePrefixes(uid, listings.docs.map(document => document.data().value))) {
             await bucket.deleteFiles({ prefix, force: true });
           }
-          await scan(job.collection('agreementFiles'), entry => bucket.deleteFiles({ prefix: `agreements/${entry.data().value}/`, force: true }));
         }
         if (step === 'identity') {
           // Preserve a non-discoverable identity-free barrier and stable history
@@ -223,7 +217,7 @@ function createDeletionWorker({ db, bucket, auth, fieldValue, FieldPath, documen
           try { await auth.deleteUser(uid); } catch (error) { if (error.code !== 'auth/user-not-found') throw error; }
         }
         if (step === 'cleanup') {
-          for (const collection of ['records', 'rooms', 'listings', 'agreementFiles']) await db.recursiveDelete(job.collection(collection));
+          for (const collection of ['records', 'rooms', 'listings']) await db.recursiveDelete(job.collection(collection));
         }
       }
       await job.set({ status: 'complete', phase: 'complete', policyVersion: POLICY_VERSION, completedAt: fieldValue.serverTimestamp() });

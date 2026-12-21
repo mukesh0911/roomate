@@ -1,0 +1,82 @@
+id	feature	historicalPages	historicalTransitions	historicalSource	fileStatus	relatedWorkflow	gap
+F01	Landing navigation	P01 P21	T01 T03	app/src/components/landing/LandingNavbar.tsx	different hash	unmapped	-
+F02	City selection	P01 P21	T01 T03	app/src/components/landing/PopularCitiesSection.tsx	different hash	unmapped	-
+F03	Hero location search	P01 P21	T01 T03	app/src/components/landing/HeroSearchModule.tsx	different hash	unmapped	-
+F04	Hero move-in selector	P01 P21	T01 T03	app/src/components/landing/HeroSearchModule.tsx	different hash	unmapped	-
+F05	Hero budget selector	P01 P21	T01 T03	app/src/components/landing/HeroSearchModule.tsx	different hash	unmapped	-
+F06	Living-option cards	P01 P21	T01 T03	app/src/components/landing/LivingOptionsSection.tsx	different hash	unmapped	-
+F07	Featured listings	P01 P21	T01 T03	app/src/components/landing/FeaturedListingsSection.tsx	different hash	C23	-
+F08	Landing favorites	P01 P21	T01 T03	app/src/components/landing/FeaturedListingsSection.tsx	different hash	C23	-
+F09	Marketplace counts	P01 P21	T01 T03	app/src/components/landing/StatsStrip.tsx	different hash	unmapped	-
+F10	Trust explanation	P01 P21	T01 T03	app/src/components/landing/TrustSection.tsx	different hash	unmapped	-
+F11	Illustrative community stories	P01 P21	T01 T03	app/src/components/landing/CommunityTestimonialSection.tsx	different hash	unmapped	-
+F12	How it works	P01 P21	T01 T03	app/src/components/landing/HowItWorksSection.tsx	different hash	unmapped	-
+F13	Rental FAQ	P01 P21	T01 T03	app/src/components/landing/RentalGuideFaqSection.tsx	different hash	unmapped	-
+F14	Newsletter signup	P01 P21	T01 T03	app/src/components/landing/LandingFooter.tsx	different hash	C39	-
+F15	Footer policy/help links	P01 P21	T01 T03	app/src/components/landing/LandingFooter.tsx	different hash	unmapped	-
+F16	Footer social links	P01 P21	T01 T03	app/src/components/landing/LandingFooter.tsx	different hash	unmapped	-
+F17	Email/password sign-in	P02	T03 T27	app/src/components/AuthModal.tsx	different hash	unmapped	-
+F18	Email registration	P02	T03 T27	app/src/components/AuthModal.tsx	different hash	unmapped	-
+F19	Password reset	P02	T03 T27	app/src/components/AuthModal.tsx	different hash	unmapped	-
+F20	Google sign-in	P02	T03 T27	app/src/components/AuthModal.tsx	different hash	unmapped	-
+F21	Emulator demo login	P02	T03 T27	app/src/components/AuthModal.tsx	different hash	unmapped	-
+F22	Category browsing	P04 P05 P06 P07	T01 T02	app/src/pages/ExplorePage.tsx	different hash	C2 C3 C22	-
+F23	Discovery continuation	P04 P05 P06 P07	T01 T02	app/src/pages/ExplorePage.tsx	different hash	unmapped	-
+F24	Explore search and filters	P04 P05 P06 P07	T01 T02	app/src/pages/ExplorePage.tsx	different hash	C30	-
+F25	Compatibility and sort	P04 P05 P06 P07	T01 T02	app/src/pages/ExplorePage.tsx	different hash	C2	G03
+F26	Grid/list presentation	P04 P05 P06 P07	T01 T02	app/src/pages/ExplorePage.tsx	different hash	unmapped	-
+F27	Room details and gallery	P08 P09	T02 T06 T07	app/src/pages/ExplorePage.tsx	different hash	C24 C25 C30 C36 C37 C38	-
+F28	Room sharing	P08 P09	T02 T06 T07	app/src/pages/ExplorePage.tsx	different hash	unmapped	-
+F29	PG details and room options	P08 P09	T02 T06 T07	app/src/pages/ExplorePage.tsx	different hash	C29	-
+F30	Roommate profile details	P08 P09	T02 T06 T07	app/src/pages/ExplorePage.tsx	different hash	C26	G01 G02
+F31	Listing bookmarks	P10	T05 T02	app/src/pages/ExplorePage.tsx	different hash	C23	-
+F32	Profile bookmarks	P10	T05 T02	app/src/pages/ExplorePage.tsx	different hash	unmapped	-
+F33	Saved destination	P10	T05 T02	app/src/pages/ExplorePage.tsx	different hash	C23	-
+F34	Connection request and quota	P11 P13	T06 T07 T08 T09 T10	app/src/lib/nestmateBackend.ts	different hash	C4 C10 C15 C24	G02
+F35	Accept/decline/withdraw	P11 P13	T06 T07 T08 T09 T10	app/src/pages/ExplorePage.tsx	different hash	C5 C9 C12 C24	G02
+F36	Notification inbox and decisions	P11 P13	T06 T07 T08 T09 T10	app/src/pages/ExplorePage.tsx	different hash	C27	-
+F37	Authorized conversation creation	P12	T11 T12 T13 T14	app/src/lib/nestmateBackend.ts	different hash	C5 C10 C25	G02
+F38	Text messaging	P12	T11 T12 T13 T14	app/src/pages/ExplorePage.tsx	different hash	C6 C26 C27	G02
+F39	Chat photo attachments	P12	T11 T12 T13 T14	app/src/pages/ExplorePage.tsx	different hash	C16	-
+F40	Chat profile navigation	P12	T11 T12 T13 T14	app/src/pages/ExplorePage.tsx	different hash	unmapped	-
+F41	Unread messages filter	P12	T11 T12 T13 T14	app/src/pages/ExplorePage.tsx	different hash	unmapped	-
+F42	Report listing/person/chat	P09 P12 P20	T16 T17	app/src/pages/ExplorePage.tsx	different hash	C18	-
+F43	Blocking	P09 P12 P20	T16 T17	app/src/pages/ExplorePage.tsx	different hash	C11	-
+F44	Restricted list/unblock	P09 P12 P20	T16 T17	app/src/pages/ExplorePage.tsx	different hash	C11	-
+F45	Owner listing dashboard	P14 P15	T18 T19 T21 T22	app/src/pages/ExplorePage.tsx	different hash	C2 C29	-
+F46	New listing wizard	P14 P15	T18 T19 T21 T22	app/src/pages/ExplorePage.tsx	different hash	C2 C3	-
+F47	Listing edit and photo replacement	P14 P15	T18 T19 T21 T22	app/src/lib/nestmateBackend.ts	different hash	unmapped	-
+F48	Availability lifecycle	P14 P15	T18 T19 T21 T22	app/src/pages/ExplorePage.tsx	different hash	C2 C3 C29	-
+F49	Screening questions	P14 P15	T18 T19 T21 T22	app/src/pages/ExplorePage.tsx	different hash	C28	-
+F50	Applicant review	P16 P17	T06 T23	app/src/pages/ExplorePage.tsx	different hash	C7 C17 C28	-
+F51	Applicant comparison	P16 P17	T06 T23	app/src/pages/ExplorePage.tsx	different hash	unmapped	-
+F52	Shortlisting and selection	P16 P17	T06 T23	app/src/pages/ExplorePage.tsx	different hash	C7 C8 C29	-
+F53	Profile onboarding	P03 P18	T04 T25	app/src/lib/profileEditor.ts	different hash	unmapped	-
+F54	Avatar editing	P03 P18	T04 T25	app/src/lib/nestmateBackend.ts	different hash	C33	-
+F55	Matching preferences	P03 P18	T04 T25	app/src/lib/profileEditor.ts	different hash	unmapped	G03 G04 G05
+F56	Manual ID submission	P19	T26	app/src/lib/nestmateBackend.ts	different hash	unmapped	-
+F57	Password/email change	P20	T27 T28 T29	app/src/pages/ExplorePage.tsx	different hash	unmapped	-
+F58	Privacy and notification settings	P20	T27 T28 T29	app/src/pages/ExplorePage.tsx	different hash	C32	G01 G05
+F59	Logout	P20	T27 T28 T29	app/src/hooks/useAuth.ts	different hash	unmapped	-
+F60	Account export UI	P20	T27 T28 T29	app/src/pages/ExplorePage.tsx	different hash	C21 C31	-
+F61	Account deletion UI	P20	T27 T28 T29	app/src/pages/ExplorePage.tsx	different hash	C20 C40	-
+F62	Admin dashboard	P22	T20 T26 T30 T31 T32	app/src/pages/AdminPage.tsx	different hash	unmapped	-
+F63	User moderation	P22	T20 T26 T30 T31 T32	app/src/pages/AdminPage.tsx	different hash	unmapped	-
+F64	Listing moderation	P22	T20 T26 T30 T31 T32	app/src/pages/AdminPage.tsx	different hash	C2 C3	-
+F65	Report moderation	P22	T20 T26 T30 T31 T32	app/src/pages/AdminPage.tsx	different hash	C18	-
+F66	Admin ID review	P22	T20 T26 T30 T31 T32	app/src/pages/AdminPage.tsx	different hash	C19	-
+F67	Marketplace admin analysis	P22	T20 T26 T30 T31 T32	app/src/pages/AdminPage.tsx	different hash	unmapped	-
+F68	Broadcasting	P22	T20 T26 T30 T31 T32	app/src/pages/AdminPage.tsx	different hash	C21	-
+F69	Admin membership	P22	T20 T26 T30 T31 T32	app/src/pages/AdminPage.tsx	different hash	C13	-
+F70	Purge/factory reset controls	P22	T32	app/src/pages/AdminPage.tsx	different hash	unmapped	-
+F71	Map/geocoding code	P04 P06 P08	T01 T02	app/src/hooks/useGeocoding.ts	absent	unmapped	-
+F72	Public discovery projections	P04 P06 P08	T01 T02	app/src/lib/privacyContracts.ts	same hash	C1	-
+F73	Compatibility callable prototype	P04 P06 P08	T01 T02	app/functions/index.js	different hash	unmapped	-
+F74	Account deletion callable	P20	T29	app/functions/index.js	different hash	C20 C40	-
+F75	Review/vouch code	P01 P09 P20	T28	app/src/hooks/useReviews.ts	absent	unmapped	-
+F76	Activity tracking code	P01 P09 P20	T28	app/src/hooks/useActiveTracking.ts	absent	unmapped	-
+F77	Analytics event code	P01 P09 P20	T28	app/src/hooks/useAnalytics.ts	same hash	unmapped	-
+F78	Push notification code	P01 P09 P20	T28	app/src/hooks/usePushNotifications.ts	absent	unmapped	-
+F79	Localization selector/code	P01 P09 P20	T28	app/src/components/landing/LandingNavbar.tsx	different hash	unmapped	-
+F80	Support-ticket backend contract	P21	T17	app/firestore.rules	different hash	C34	-
+F81	Search-engine discovery metadata	P21	T17	app/public/sitemap.xml	different hash	unmapped	-

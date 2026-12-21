@@ -654,8 +654,7 @@ export function resolveCanonicalRoomCompatibility(
       precomputed.seekerFingerprint === canonicalSeekerFingerprint(seeker))
   ) {
     if (isV3Match && Array.isArray(precomputed.factors)) {
-      const calibrated = isUserMatchingCalibrated(seeker);
-      if (calibrated && typeof precomputed.score === 'number' && Number.isFinite(precomputed.score)) {
+      if (typeof precomputed.score === 'number' && Number.isFinite(precomputed.score)) {
         const byKey = new Map<string, any>(precomputed.factors.map((f: any) => [f.key, f]));
         const bF = byKey.get('budget'), lF = byKey.get('location'), eF = byKey.get('eligibility'), hF = byKey.get('household'), pF = byKey.get('preferences');
         return {
@@ -703,7 +702,9 @@ export function resolveCanonicalRoomCompatibility(
       };
     }
   }
-  return getRoomMatchReasons(seeker, listing, owner);
+  return { score: 0, calibrated: false, hasProfilePreferences: false, engineVersion: String(precomputed?.engineVersion || ""),
+    budgetScore: 0, locationScore: 0, genderScore: 0, rulesScore: 0, preferenceScore: 0, trustScore: 0,
+    budgetPct: null, locationPct: null, lifestylePct: null, reasons: [], caveats: ["Compatibility unavailable"] };
 }
 
 /**

@@ -23,6 +23,7 @@ import {
   doc,
   getDocs,
   getDoc,
+  getDocFromServer,
   addDoc,
   setDoc,
   updateDoc,
@@ -46,7 +47,6 @@ import {
 import { ref, uploadBytesResumable, getDownloadURL, getBlob } from 'firebase/storage';
 import { db, auth, storage } from './firebase';
 import {
-  calculateProfileCompatibility,
   calculateRoomCompatibility,
   calculateCanonicalRoomCompatibility,
   resolveCanonicalRoomCompatibility,
@@ -151,17 +151,8 @@ function buildManageListingFields(listingData: any, imagesOverride?: string[]): 
     fields.occupancy = fields.roomType === 'Shared room' ? 'shared' : 'single';
   }
   if (listingData.isLiveInRoom === true) {
-    const ruleTags = Array.isArray(listingData.lf) ? listingData.lf.map((r: unknown) => String(r || '').trim().toLowerCase()) : [];
-    const rawAnswers = { ...(listingData.householdLifestyle?.answers || {}) };
-    if (!rawAnswers.diet && ruleTags.includes('vegetarian')) rawAnswers.diet = 'veg';
-    if (!rawAnswers.smoking && ruleTags.includes('non-smoker')) rawAnswers.smoking = 'never';
-    if (!rawAnswers.sleep) {
-      if (ruleTags.includes('early riser')) rawAnswers.sleep = 'early';
-      else if (ruleTags.includes('night owl')) rawAnswers.sleep = 'late';
-    }
-    if (!rawAnswers.guests && ruleTags.includes('no parties')) rawAnswers.guests = 'rarely';
-    if (!rawAnswers.pets && ruleTags.includes('pet friendly')) rawAnswers.pets = 'pet_friendly';
-    fields.householdLifestyle = { answers: rawAnswers };
+    // Listing restrictions and the residents’ routines are separate evidence.
+    fields.householdLifestyle = { answers: { ...listingData.householdLifestyle?.answers } };
   }
   if (imagesOverride !== undefined) {
     fields.images = imagesOverride;
@@ -209,7 +200,7 @@ export interface RoomItem {
   isFurnished: number;
   isOwnerVerified: number;
   preferredGender: string;
-  matchPct: number;
+  matchPct: number | null;
   images: string[];
   amenities: string[];
   houseRules: string[];
@@ -234,7 +225,7 @@ export interface RoommateItem {
   budgetStr: string;
   moveInStr: string;
   isVerified: number;
-  matchPct: number;
+  matchPct: number | null;
   tags: string[];
   diet: string;
   smoking: string;
@@ -264,7 +255,7 @@ export interface PGItem {
   deposit: number;
   availableFrom: string;
   isVerified: number;
-  matchPct: number;
+  matchPct: number | null;
   tag: string;
   raw: any;
   images?: string[];
@@ -291,7 +282,7 @@ export function mapFirestoreListing(d: any, currentUserProfile?: any): RoomItem 
   const isOwnerVerified = data.ownerVerified || data.isOwnerVerified ? 1 : 0;
 
   // Truthful dynamic multi-factor canonical compatibility calculation
-  let matchPct = 0;
+  let matchPct: number | null = null;
   try {
     if (currentUserProfile) {
       const listingSignal = {
@@ -303,11 +294,11 @@ export function mapFirestoreListing(d: any, currentUserProfile?: any): RoomItem 
         genderPreference: data.preferredGender || data.genderPreference,
         houseRules: Array.isArray(data.houseRules) ? data.houseRules : [],
       };
-      const res = resolveCanonicalRoomCompatibility(currentUserProfile, listingSignal).score;
-      if (typeof res === 'number' && Number.isFinite(res) && res >= 0) matchPct = res;
+      const res = resolveCanonicalRoomCompatibility(currentUserProfile, listingSignal);
+      if (res.calibrated && Number.isFinite(res.score)) matchPct = res.score;
     }
   } catch {
-    matchPct = 0;
+    matchPct = null;
   }
 
   const parsedMoveDays = parseMoveInDays(data.availableFrom);
@@ -366,26 +357,15 @@ export function mapFirestoreUser(d: any, currentUserProfile?: any, userListings?
     || (exp.guestPolicy === 'guests_welcome' || /sometimes|welcome|yes|flex/i.test(String(quiz.guests || ''))
       ? 'Sometimes'
       : (/rarely|never|no/i.test(String(quiz.guests || '')) ? 'Rarely' : ''));
+  const cleanRaw = String(quiz.clean || quiz.cleanliness || '').trim().toLowerCase();
   const cleanliness = traits.cleanliness
-    || (exp.cleanlinessPolicy === 'high' || quiz.clean === 'Very tidy' || quiz.cleanliness === 'very'
+    || (exp.cleanlinessPolicy === 'high' || cleanRaw === 'very tidy' || cleanRaw === 'very' || cleanRaw === 'high'
       ? 'Very tidy'
-      : (quiz.clean || quiz.cleanliness ? 'Tidy' : ''));
+      : (cleanRaw === 'relaxed' ? 'Relaxed' : (cleanRaw ? 'Tidy' : '')));
   const budget = Number(data.budget || 0);
   const budgetStr = budget > 0 ? `\u20b9${budget.toLocaleString('en-IN')}` : 'Not provided';
 
-  let matchPct = 0;
-  try {
-    if (currentUserProfile) {
-      const res: any = calculateProfileCompatibility(currentUserProfile, data);
-      if (res && typeof res.score === 'number' && Number.isFinite(res.score) && res.score >= 0) {
-        matchPct = res.score;
-      }
-    }
-  } catch {
-    matchPct = 0;
-  }
-
-  if (typeof data.compatibilityScore === 'number') matchPct = data.compatibilityScore;
+  const matchPct = Number.isFinite(data.compatibilityScore) ? data.compatibilityScore : null;
   const tags: string[] = [];
   if (smoking === 'Non-smoker') tags.push('Non-smoker');
   if (diet && ['veg', 'vegetarian'].includes(diet.toLowerCase())) tags.push('Vegetarian');
@@ -431,22 +411,22 @@ export function mapFirestoreUser(d: any, currentUserProfile?: any, userListings?
   };
 }
 
-function isManagedAccommodation(data: { flatType?: unknown; propertyType?: unknown }): boolean {
-  return /pg|coliving|hostel/i.test([data.flatType, data.propertyType].filter(Boolean).join(' '));
+function isManagedAccommodation(data: { flatType?: unknown; propertyType?: unknown; roomType?: unknown }): boolean {
+  return /pg|coliving|hostel/i.test([data.roomType, data.flatType, data.propertyType].filter(Boolean).join(' '));
 }
 
 export function mapFirestorePG(docSnap: any, currentUserProfile?: any): PGItem {
   const data = (docSnap && docSnap.data) ? docSnap.data() : (docSnap || {});
   const isVerified = data.ownerVerified || data.isOwnerVerified ? 1 : 0;
   const rent = listingRent(data) ?? 0;
-  let matchPct = 0;
+  let matchPct: number | null = null;
   try {
     if (currentUserProfile) {
-      const res = resolveCanonicalRoomCompatibility(currentUserProfile, { ...data, monthlyRent: rent, partnerShare: rent }).score;
-      if (typeof res === 'number' && Number.isFinite(res) && res >= 0) matchPct = res;
+      const res = resolveCanonicalRoomCompatibility(currentUserProfile, { ...data, monthlyRent: rent, partnerShare: rent });
+      if (res.calibrated && Number.isFinite(res.score)) matchPct = res.score;
     }
   } catch {
-    matchPct = 0;
+    matchPct = null;
   }
   const flatType = [data.flatType, data.propertyType].filter(Boolean).join(' ').toLowerCase();
   return {
@@ -717,11 +697,38 @@ export async function fetchBoundedExploreRoommates(options: {
   }
 }
 
-export function subscribeBoundedListingsHead(onUpdate: (latest: RoomItem | PGItem | null) => void): () => void {
-  return subscribeDiscovery(() => gatewayPage('places', null, 1), page => {
-    const record = page.docs[0];
-    onUpdate(!record ? null : isManagedAccommodation(record.data()) ? mapFirestorePG(record) : mapFirestoreListing(record));
-  }, () => onUpdate(null), ['rooms_all'], { pollIntervalMs: 600000 });
+
+export function subscribeFeedChanges(uid: string | undefined, invalidate: (places: boolean) => void): () => void {
+  // The route owns the initial read. Subscribe only to revision documents, never a second feed.
+  const signals = [doc(db, 'discoverySignals', 'rooms_all')];
+  if (uid) signals.push(doc(db, 'discoverySignals', 'people_all'), doc(db, 'privateDiscoverySignals', uid));
+  let closed = false, places = false;
+  let scheduled: ReturnType<typeof setTimeout> | undefined;
+  const changed = (includesPlaces: boolean) => {
+    if (closed) return;
+    places ||= includesPlaces;
+    if (scheduled !== undefined) return;
+    scheduled = setTimeout(() => {
+      scheduled = undefined;
+      const refreshPlaces = places;
+      places = false;
+      if (!closed) invalidate(refreshPlaces);
+    }, 150);
+  };
+  const stops = signals.map((signal, index) => {
+    let first = true;
+    return onSnapshot(signal, () => {
+      if (!first) changed(index !== 1);
+      first = false;
+    }, () => { /* Older projects can lack these signals. Retain the fallback timer. */ });
+  });
+  const fallback = setInterval(() => changed(true), 600000);
+  return () => {
+    closed = true;
+    clearInterval(fallback);
+    clearTimeout(scheduled);
+    stops.forEach(stop => stop());
+  };
 }
 
 export function subscribeLiveListings(profileOrCb: any, maybeCb?: (rooms: RoomItem[], pgs: PGItem[], error?: unknown) => void): () => void {
@@ -952,6 +959,7 @@ export function subscribeLiveUserChats(
             data.lastMessageId || '',
             data.lastMessageAt?.toMillis?.() || 0,
             data.updatedAt?.toMillis?.() || 0,
+            data.compatibilityUpdatedAt || null,
             data.latestApplicationStatus || '',
             data.unlocked === true,
             data.unreadBy?.[userId] || 0,
@@ -994,7 +1002,7 @@ export function subscribeLiveUserChats(
           let liveApplicantBudget = 0;
           const contextApplicantId = data.applicantId || (data.ownerId && data.ownerId !== userId ? userId : (data.ownerId === userId ? otherUserId : ''));
           if (!peerDeleted && contextListingId && (contextApplicantId || otherUserId)) {
-            const compatKey = `${contextListingId}::${contextApplicantId || otherUserId}`;
+            const compatKey = JSON.stringify([contextListingId, contextApplicantId || otherUserId, data.compatibilityUpdatedAt, data.latestApplicationId]);
             const cachedCompat = compatCache.get(compatKey);
             if (cachedCompat) {
               liveMatchScore = cachedCompat.score;
@@ -1048,15 +1056,15 @@ export function subscribeLiveUserChats(
               msgs = await mapConcurrent([...msgSnap.docs].reverse(), 3, m =>
                 mapLiveChatMessage(m, userId, attachments)
               );
-              if (liveMatchScore !== null) {
+              if (contextListingId) {
                 msgs = msgs.map((m) => {
-                  if (m && m[7] === 'application_card' && m[8] && typeof m[8] === 'object') {
+                  if (m && m[7] === 'application_card' && m[8] && typeof m[8] === 'object' && (!m[8].listingId || m[8].listingId === contextListingId)) {
                     return [
                       ...m.slice(0, 8),
                       {
                         ...m[8],
                         matchScore: liveMatchScore,
-                        matchReasons: liveMatchReasons.length ? liveMatchReasons : (m[8].matchReasons || []),
+                        matchReasons: liveMatchReasons,
                         ...(liveApplicantBudget > 0 ? { applicantBudget: liveApplicantBudget } : {}),
                       },
                     ];
@@ -1249,50 +1257,7 @@ export function subscribeOwnerListings(
               user = null;
             }
           }
-          let calculatedRoomScore: number | null = null;
-          let calculatedRoomReasons: string[] = [];
-          let calculatedRoomCompat: any = null;
-          if (canonicalCompat?.score == null) {
-            try {
-              const rawSeeker = (user && user.raw) || (user ? {
-                name: user.name,
-                city: user.city || '',
-                locality: user.locality || '',
-                localities: user.locality ? [user.locality] : [],
-                budget: Number(user.budget || (user.budgetStr ? parseInt(user.budgetStr.replace(/\D/g, ''), 10) : 0)),
-                gender: user.gender || (user.raw && user.raw.gender) || 'Any',
-                onboardingComplete: true,
-              } : {});
-              const placeData = d.data() || {};
-              const rentVal = Number(placeData.rent || placeData.monthlyRent || placeData.partnerShare || 0);
-              const roomSignal = {
-                ...placeData,
-                id: d.id,
-                monthlyRent: rentVal,
-                partnerShare: rentVal,
-                rent: rentVal,
-                locality: placeData.locality || placeData.loc || '',
-                city: placeData.city || '',
-                roomType: placeData.roomType || placeData.type || 'Full flat',
-                preferredGender: placeData.preferredGender || placeData.genderPreference || 'Any',
-              };
-              const fit = calculateCanonicalRoomCompatibility(rawSeeker, roomSignal, placeData.ownerProfile || {});
-              if (typeof fit.score === 'number' && Number.isFinite(fit.score) && fit.score > 0) {
-                calculatedRoomScore = fit.score;
-                calculatedRoomReasons = Array.isArray(fit.reasons) ? fit.reasons : [];
-                calculatedRoomCompat = fit;
-              }
-            } catch {
-              // ignore
-            }
-          }
-          const canonicalScore = typeof canonicalCompat?.score === 'number' && Number.isFinite(canonicalCompat.score)
-            ? Math.max(0, Math.min(100, Math.round(canonicalCompat.score)))
-            : (typeof calculatedRoomScore === 'number' && calculatedRoomScore > 0
-              ? calculatedRoomScore
-              : (typeof a.matchScore === 'number' && Number.isFinite(a.matchScore) && a.matchScore > 0 && a.matchScore !== 34
-                ? Math.max(0, Math.min(100, Math.round(a.matchScore)))
-                : (typeof user?.matchPct === 'number' && Number.isFinite(user.matchPct) ? user.matchPct : 0)));
+          const canonicalScore = Number.isFinite(canonicalCompat?.score) ? canonicalCompat.score : null;
           if (!user && summary) {
             user = mapFirestoreUser({ id: a.fromUserId, data: () => ({ ...summary, uid: a.fromUserId, compatibilityScore: canonicalScore }) });
           } else if (user) {
@@ -1319,8 +1284,8 @@ export function subscribeOwnerListings(
           return {
             ...a,
             matchScore: canonicalScore,
-            matchReasons: Array.isArray(canonicalCompat?.reasons) ? canonicalCompat.reasons : (calculatedRoomReasons.length ? calculatedRoomReasons : (Array.isArray(a.matchReasons) ? a.matchReasons : [])),
-            matchBreakdown: canonicalCompat || calculatedRoomCompat || null,
+            matchReasons: Array.isArray(canonicalCompat?.reasons) ? canonicalCompat.reasons : [],
+            matchBreakdown: canonicalCompat || null,
             note: typeof a.note === 'string' ? a.note : '',
             moveIn: typeof a.moveIn === 'string' ? a.moveIn : '',
             roomId: a.roomId || (a.fromUserId && ownerId ? deterministicChatRoomId(a.fromUserId, ownerId) : ''),
@@ -1391,16 +1356,16 @@ export function subscribeLiveConnections(
     let sentConns: any[] = [];
     let recvConns: any[] = [];
     let disposed = false;
-    const scoreCache = new Map<string, number>();
+    let generation = 0;
+    const scoreCache = new Map<string, number | null>();
     const inflightScores = new Set<string>();
 
     const enrichWithScores = (list: any[]) =>
       list.map((c) => {
-        if (typeof c.matchScore === 'number' && Number.isFinite(c.matchScore) && c.matchScore > 0 && c.matchScore !== 34) return c;
         if (!c?.listingId) return c;
         const applicantId = c.fromUserId || userId;
-        const cached = scoreCache.get(`${c.listingId}:${applicantId}`);
-        return cached !== undefined ? { ...c, matchScore: cached } : c;
+        const cached = scoreCache.get(JSON.stringify([generation, c.listingId, applicantId, c.compatibilityUpdatedAt]));
+        return { ...c, matchScore: cached ?? null };
       });
 
     const emit = () => {
@@ -1414,22 +1379,23 @@ export function subscribeLiveConnections(
 
     const resolvePendingListingScores = (conns: any[]) => {
       for (const c of conns) {
-        if (!c?.listingId) continue;
-        if (typeof c.matchScore === 'number' && Number.isFinite(c.matchScore) && c.matchScore > 0 && c.matchScore !== 34) continue;
+        if (!c?.listingId || !['pending','accepted'].includes(c.status)) continue;
         const applicantId = c.fromUserId || userId;
-        const key = `${c.listingId}:${applicantId}`;
+        const revision = generation;
+        const key = JSON.stringify([revision, c.listingId, applicantId, c.compatibilityUpdatedAt]);
         if (scoreCache.has(key) || inflightScores.has(key)) continue;
         inflightScores.add(key);
         void readDiscovery({ action: 'listingCompatibility', listingId: c.listingId, applicantId })
           .then((res: any) => {
-            if (disposed) return;
+            if (disposed || revision !== generation) return;
             const score = res?.compatibility?.score;
-            if (typeof score === 'number' && Number.isFinite(score)) {
+            if (score === null || Number.isFinite(score)) {
               scoreCache.set(key, score);
               emit();
             }
           })
-          .catch(() => null);
+          .catch(() => null)
+          .finally(() => inflightScores.delete(key));
       }
     };
 
@@ -1438,6 +1404,9 @@ export function subscribeLiveConnections(
       resolvePendingListingScores([...sentConns, ...recvConns]);
     };
 
+    // Firestore propagates the per-inquiry revision. Retry failed reads on reconnect.
+    const retryScores = () => resolvePendingListingScores([...sentConns, ...recvConns]);
+    if (typeof window !== 'undefined') window.addEventListener('online', retryScores);
     const unsub1 = onSnapshot(
       q,
       (snap) => {
@@ -1462,6 +1431,8 @@ export function subscribeLiveConnections(
 
     return () => {
       disposed = true;
+      generation++;
+      if (typeof window !== 'undefined') window.removeEventListener('online', retryScores);
       unsub1();
       unsub2();
     };
@@ -1479,10 +1450,9 @@ export async function fetchListingApplicantsBackend(listingId: string): Promise<
   try {
     const uid = auth.currentUser?.uid || '';
     if (!uid) return [];
-    const [appSnap, connSnap, placeSnap] = await Promise.all([
+    const [appSnap, connSnap] = await Promise.all([
       getDocs(query(collection(db, 'applications'), where('listingId', '==', listingId), where('ownerId', '==', uid))),
       getDocs(query(collection(db, 'connections'), where('listingId', '==', listingId), where('toUserId', '==', uid))),
-      readDiscovery({ action: 'place', id: listingId }).then(r => gatewayDocument(r.record)).catch(() => null),
     ]);
 
     const related = appSnap.docs.map(d => ({ id: d.id, ...d.data(), fromUserId: d.data().applicantId, applicationId: d.id }));
@@ -1504,47 +1474,16 @@ export async function fetchListingApplicantsBackend(listingId: string): Promise<
       }
     }
 
-    const listingData = placeSnap?.exists() ? placeSnap.data() : null;
-    let ownerProfileData: any = {};
-    if (listingData?.ownerId) {
-      try {
-        const ownerRec = gatewayDocument((await readDiscovery({ action: 'person', id: listingData.ownerId })).record);
-        if (ownerRec.exists()) ownerProfileData = ownerRec.data() || {};
-      } catch {
-        ownerProfileData = {};
-      }
-    }
     const applicants: any[] = [];
     for (const item of latest.values()) {
-      const userSnap = gatewayDocument((await readDiscovery({ action: 'person', id: item.fromUserId })).record);
+      const userSnap = compatByApplicant[item.fromUserId]?.applicantSummary ? null : gatewayDocument((await readDiscovery({ action: "person", id: item.fromUserId })).record);
       const entry = compatByApplicant[item.fromUserId];
       const canonicalCompat = entry?.compatibility;
       const summary = entry?.applicantSummary;
 
-      let dynamicRoomScore: number | undefined;
-      let dynamicRoomReasons: string[] = [];
-      if (listingData && userSnap.exists()) {
-        try {
-          const fit = calculateCanonicalRoomCompatibility(userSnap.data(), { ...listingData, id: listingId }, ownerProfileData);
-          if (typeof fit?.score === 'number' && Number.isFinite(fit.score) && fit.score > 0) {
-            dynamicRoomScore = fit.score;
-            dynamicRoomReasons = fit.reasons || [];
-          }
-        } catch {
-          // Graceful fallback
-        }
-      }
-
-      const canonicalScore = typeof canonicalCompat?.score === 'number' && Number.isFinite(canonicalCompat.score) && canonicalCompat.score > 0
-        ? Math.max(0, Math.min(100, Math.round(canonicalCompat.score)))
-        : (dynamicRoomScore !== undefined
-          ? dynamicRoomScore
-          : (typeof item.matchScore === 'number' && Number.isFinite(item.matchScore) && item.matchScore > 0
-            ? Math.max(0, Math.min(100, Math.round(item.matchScore)))
-            : undefined));
-
-      if (userSnap.exists() || summary) {
-        const mappedUser = userSnap.exists()
+      const canonicalScore = Number.isFinite(canonicalCompat?.score) ? canonicalCompat.score : null;
+      if (userSnap?.exists() || summary) {
+        const mappedUser = userSnap?.exists()
           ? mapFirestoreUser(userSnap)
           : mapFirestoreUser({ id: item.fromUserId, data: () => ({ ...summary, uid: item.fromUserId }) });
         if (canonicalScore !== undefined) mappedUser.matchPct = canonicalScore;
@@ -1554,12 +1493,11 @@ export async function fetchListingApplicantsBackend(listingId: string): Promise<
           connectionId: item.id,
           status: stage === 'shortlisted' ? 'Shortlisted' : (stage === 'selected' ? 'Selected' : (stage === 'rejected' ? 'Declined' : 'New')),
           connectionStatus: item.status,
-          matchScore: canonicalScore !== undefined ? canonicalScore : mappedUser.matchPct,
+          matchScore: canonicalScore,
+          matchBreakdown: canonicalCompat || null,
           matchReasons: Array.isArray(canonicalCompat?.reasons) && canonicalCompat.reasons.length > 0
             ? canonicalCompat.reasons
-            : (dynamicRoomReasons.length > 0
-              ? dynamicRoomReasons
-              : (Array.isArray(item.matchReasons) ? item.matchReasons : [])),
+            : [],
           user: mappedUser,
           screeningAnswers: item.screeningAnswers || {},
           note: item.note || '',
@@ -1842,7 +1780,7 @@ export async function sendConnectionRequestBackend(
 ): Promise<string> {
   const user = auth.currentUser;
   if (!user || !toUserId || user.uid === toUserId) throw new Error('Choose another member to connect with.');
-  const key = [user.uid, toUserId].sort().join('___');
+  const key = JSON.stringify([user.uid, toUserId, listingId || '']);
   if (inFlightConnectionRequests.has(key)) throw new Error('Request in progress.');
   inFlightConnectionRequests.add(key);
   try {
@@ -2157,8 +2095,15 @@ export async function updateUserProfileBackend(profileData: Record<string, any>)
     incomingName || user.displayName?.trim() || user.email?.split('@')[0] || 'NestMate Member';
 
   let docExists: boolean | null = null;
+  const readFreshSnap = async () => {
+    try {
+      return await getDocFromServer(userRef);
+    } catch {
+      return await getDoc(userRef);
+    }
+  };
   try {
-    const snap = await getDoc(userRef);
+    const snap = await readFreshSnap();
     docExists = snap.exists();
 
     if (!docExists) {
@@ -2182,7 +2127,7 @@ export async function updateUserProfileBackend(profileData: Record<string, any>)
         onboardingComplete: false,
         isPremium: false,
         connectsUsed: 0,
-        connectsLimit: 5,
+        connectsLimit: 15,
         verificationLevel: 0,
         isVerified: false,
         workEmailVerified: false,
@@ -2243,7 +2188,21 @@ export async function updateUserProfileBackend(profileData: Record<string, any>)
         desiredRoommatePreferences: ALL_DESIRED_KEYS.map(k => 'desired.' + k),
         housingPreferences: ['search.cities', 'search.localities', 'search.budgetMin', 'search.budgetMax', 'search.moveIn'],
       };
+      const hpFieldMap: Record<string, string> = {
+        preferredCities: 'search.cities',
+        preferredLocalities: 'search.localities',
+        budgetMin: 'search.budgetMin',
+        budgetMax: 'search.budgetMax',
+        moveInDate: 'search.moveIn',
+      };
       for (const key of Object.keys(profileData)) {
+        if (key === 'housingPreferences' && profileData.housingPreferences && typeof profileData.housingPreferences === 'object') {
+          for (const hpKey of Object.keys(profileData.housingPreferences)) {
+            const target = hpFieldMap[hpKey];
+            if (target) patch[target] = adapted[target] || { state: 'unanswered' };
+          }
+          continue;
+        }
         for (const field of mapped[key] || []) {
           patch[field] = adapted[field] || { state: 'unanswered' };
         }
@@ -2259,13 +2218,32 @@ export async function updateUserProfileBackend(profileData: Record<string, any>)
         : (typeof profileData.housingIntent === 'string' && ['find_room', 'team_up', 'have_room'].includes(profileData.housingIntent)
           ? [profileData.housingIntent]
           : undefined);
-      await updatePreferencesV2({
-        schemaVersion: 2,
-        expectedRevision: current.preferencesV2?.revision || 0,
-        profilePatch,
-        patch,
-        ...(fallbackIntents ? { intents: fallbackIntents } : {}),
-      });
+      const isSingleVisibilityToggle =
+        Object.keys(profileData).length === 1 && Object.hasOwn(profileData, 'roommateDiscoveryEnabled');
+      try {
+        await updatePreferencesV2({
+          schemaVersion: 2,
+          expectedRevision: current.preferencesV2?.revision || 0,
+          profilePatch,
+          patch,
+          ...(fallbackIntents ? { intents: fallbackIntents } : {}),
+        });
+      } catch (prefErr: any) {
+        const errMsg = String(prefErr?.message || '');
+        if (isSingleVisibilityToggle && prefErr?.code === 'functions/failed-precondition' && /another session/i.test(errMsg)) {
+          const latestSnap = await readFreshSnap();
+          const latestRevision = latestSnap.data()?.preferencesV2?.revision || 0;
+          await updatePreferencesV2({
+            schemaVersion: 2,
+            expectedRevision: latestRevision,
+            profilePatch,
+            patch,
+            ...(fallbackIntents ? { intents: fallbackIntents } : {}),
+          });
+        } else {
+          throw prefErr;
+        }
+      }
       const remaining = Object.fromEntries(
         Object.entries(profileData).filter(([k]) => !governed.includes(k) && !['preferencesComplete', 'onboardingComplete', 'budgetMax'].includes(k))
       );
@@ -2341,7 +2319,10 @@ export async function submitManualKycBackend(
 
   if (!declaredName.trim()) throw new Error('Enter the name shown on your document.');
   const normalizedDocType = String(documentType || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-  if (!['masked_aadhaar', 'passport', 'voter_id', 'driving_license'].includes(normalizedDocType)) {
+  if (['aadhaar', 'full_aadhaar', 'unmasked_aadhaar', 'aadhaar_full'].includes(normalizedDocType)) {
+    throw new Error('Full 12-digit Aadhaar is not accepted. Upload Masked Aadhaar (last 4 digits visible) or another accepted ID.');
+  }
+  if (!['masked_aadhaar', 'passport', 'voter_id', 'driving_license', 'work_email'].includes(normalizedDocType)) {
     throw new Error('Choose a supported identity document type.');
   }
   if (file.size === 0) throw new Error('The selected document is empty.');
@@ -2382,6 +2363,7 @@ export async function submitManualKycBackend(
     documentPath,
     documentUrl: deleteField(),
     consentGiven: true,
+    consentNoticeVersion: '2026-12-v1',
     consentTimestamp: serverTimestamp(),
     status: 'PENDING',
     submittedAt: serverTimestamp(),
@@ -2824,7 +2806,7 @@ export function subscribeUserApplications(applicantId: string, onUpdate: (items:
           screeningAnswers: data.screeningAnswers || {},
           matchScore: typeof listing?.viewerCompatibility?.score === 'number'
             ? listing.viewerCompatibility.score
-            : (typeof data.matchScore === 'number' && Number.isFinite(data.matchScore) ? data.matchScore : undefined),
+            : null,
           matchReasons: Array.isArray(listing?.viewerCompatibility?.reasons)
             ? listing.viewerCompatibility.reasons
             : (Array.isArray(data.matchReasons) ? data.matchReasons : []),
@@ -2985,4 +2967,105 @@ export async function loadOlderMessagesBackend(
   const messages = await mapConcurrent([...page.docs].reverse(), 3, snap => mapLiveChatMessage(snap, user.uid, attachments));
   const objectUrls = [...attachments.urls].filter(url => !prevUrls.has(url));
   return { messages, cursor: page.docs[page.docs.length - 1] || null, hasOlder: page.docs.length === 50, objectUrls };
+}
+
+/** Record an immutable DPDP Act 2023 itemised consent audit entry. */
+export async function recordDpdpConsentBackend(
+  consentType: 'age_18_plus' | 'privacy_terms' | 'kyc_review' | 'roommate_discovery' | 'newsletter',
+  options: { noticeVersion?: string; ageConfirmed18Plus?: boolean; granted?: boolean } = {}
+): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) return;
+  await addDoc(collection(db, 'consentLogs'), {
+    userId: user.uid,
+    consentType,
+    noticeVersion: options.noticeVersion || '2026-12-v1',
+    ageConfirmed18Plus: options.ageConfirmed18Plus === true,
+    granted: options.granted !== false,
+    createdAt: serverTimestamp(),
+  });
+}
+
+/** Submit a Work or College Email verification request (metadata only, no ID image). */
+export async function submitWorkOrCollegeEmailVerification(
+  workEmail: string,
+  declaredName: string,
+  consentGiven: boolean
+): Promise<{ success: boolean }> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in required to verify your work or college email.');
+  if (!consentGiven) throw new Error('Explicit consent is required for verification review.');
+  const cleaned = String(workEmail || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
+    throw new Error('Enter a valid work or college email address.');
+  }
+  const freeDomains = new Set(['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'icloud.com', 'rediffmail.com']);
+  const domain = cleaned.split('@')[1] || '';
+  if (freeDomains.has(domain)) {
+    throw new Error('Please use an official work or college email domain (not Gmail/Yahoo/Outlook).');
+  }
+  const verificationRef = doc(db, 'verifications', user.uid);
+  const previousSnap = await getDoc(verificationRef);
+  const previous = previousSnap.exists() ? previousSnap.data() : null;
+  if (previous && !['REJECTED', 'RESUBMISSION_REQUIRED'].includes(previous.status)) {
+    throw new Error('Your verification submission is already awaiting review or approved.');
+  }
+  const batch = writeBatch(db);
+  batch.set(verificationRef, {
+    userId: user.uid,
+    userEmail: user.email || '',
+    userName: user.displayName || declaredName.trim() || 'NestMate Member',
+    declaredName: declaredName.trim(),
+    documentType: 'work_email',
+    method: 'work_email',
+    verifiedEmailDomain: domain,
+    documentPath: '',
+    consentGiven: true,
+    consentNoticeVersion: '2026-12-v1',
+    consentTimestamp: serverTimestamp(),
+    status: 'PENDING',
+    submittedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    resubmissionCount: previous ? Number(previous.resubmissionCount || 0) + 1 : 0,
+    reviewedBy: deleteField(),
+    reviewedAt: deleteField(),
+    reviewNote: deleteField(),
+  }, { merge: true });
+  batch.set(doc(db, 'ownerVerifications', user.uid), {
+    userId: user.uid,
+    status: 'SUBMITTED',
+    documentType: 'work_email',
+    method: 'work_email',
+    documentPath: '',
+    declaredName: declaredName.trim(),
+    submittedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+  await batch.commit();
+  return { success: true };
+}
+
+/** Add a user to the empty-state locality waitlist ("Notify me when available"). */
+export async function joinAvailabilityWaitlistBackend(params: {
+  email: string;
+  city: string;
+  locality?: string;
+  category: 'pg' | 'roommates' | 'rooms';
+}): Promise<{ id: string }> {
+  const email = String(params.email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+    throw new Error('Enter a valid email address to get notified.');
+  }
+  const city = String(params.city || '').trim().slice(0, 80);
+  if (!city) throw new Error('Select a city first.');
+  const locality = String(params.locality || '').trim().slice(0, 80);
+  const docRef = await addDoc(collection(db, 'availabilityWaitlist'), {
+    userId: auth.currentUser?.uid || null,
+    email,
+    city,
+    locality,
+    category: params.category,
+    createdAt: serverTimestamp(),
+  });
+  return { id: docRef.id };
 }

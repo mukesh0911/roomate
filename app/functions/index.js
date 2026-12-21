@@ -4,10 +4,14 @@ const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue, FieldPath } = require('firebase-admin/firestore');
 const { getStorage } = require('firebase-admin/storage');
 const { HttpsError, onCall } = require('firebase-functions/v2/https');
+const { setGlobalOptions } = require('firebase-functions/v2');
 const { teamUpFit } = require('./sharedCompatibilityV3');
 const { onDocumentCreated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { createAccountDeletionService } = require('./accountDeletionService');
 const { createApplicationChatService } = require('./applicationChatService');
+
+// Cost & concurrency guardrail across all v2 Cloud Functions.
+setGlobalOptions({ maxInstances: 10, region: 'us-central1' });
 
 // Functions supplies FIREBASE_CONFIG, including the actual default bucket.
 // Deriving an appspot.com bucket from the project ID targets the wrong bucket
@@ -56,7 +60,7 @@ exports.getDiscoveryCompatibility = onCall({ ...CALLABLE_SECURITY, region: 'us-c
   const viewer = viewerAccount.data();
   const candidate = candidateAccount.data();
   if (viewer?.onboardingComplete !== true || candidate?.onboardingComplete !== true
-    || viewer?.roommateDiscoveryEnabled !== true || candidate?.roommateDiscoveryEnabled !== true
+    || viewer?.roommateDiscoveryEnabled !== true || candidate?.roommateDiscoveryConsentVersion !== 1 || candidate?.roommateDiscoveryEnabled !== true
     || (viewer?.status || 'active') !== 'active' || (candidate?.status || 'active') !== 'active'
     || (viewer.blockedUserIds || []).includes(candidateId) || (candidate.blockedUserIds || []).includes(request.auth.uid)) {
     throw new HttpsError('permission-denied', 'Discovery eligibility is required.');
@@ -100,7 +104,7 @@ const signalChange = require('./discoverySignals').createDiscoverySignals({ getD
 const invalidateDiscovery = (collection, event) => signalChange(collection, event.params.uid || event.params.id, event.data?.before?.data?.(), event.data?.after?.data?.());
 exports.invalidateConnectionDiscovery = onDocumentWritten({ document: 'connections/{id}', region: 'us-central1', retry: true }, event => invalidateDiscovery('connections', event));
 exports.invalidateApplicationDiscovery = onDocumentWritten({ document: 'applications/{id}', region: 'us-central1', retry: true }, event => invalidateDiscovery('applications', event));
-const COMPATIBILITY_LISTING_FIELDS = ['monthlyRent', 'partnerShare', 'totalRent', 'rent', 'city', 'locality', 'preferredGender', 'genderPreference', 'houseRules', 'roomType', 'occupancy', 'occupancyPreference', 'preferredOccupancy', 'ownerQuizAnswers', 'isLiveInRoom', 'householdLifestyle', 'priceUnit', 'title', 'images', 'status'];
+const COMPATIBILITY_LISTING_FIELDS = ['rentAmount', 'monthlyRent', 'partnerShare', 'totalRent', 'rent', 'city', 'locality', 'preferredGender', 'genderPreference', 'houseRules', 'roomType', 'occupancy', 'occupancyPreference', 'preferredOccupancy', 'ownerQuizAnswers', 'isLiveInRoom', 'householdLifestyle', 'priceUnit', 'title', 'images', 'status'];
 const COMPATIBILITY_USER_FIELDS = ['preferencesV2', 'budget', 'budgetMax', 'housingPreferences', 'city', 'localities', 'locality', 'gender', 'preferredRoomTypes', 'occupancyPreference', 'preferredOccupancy', 'quizAnswers', 'householdExpectations', 'personalLifestyle', 'desiredRoommatePreferences', 'occupancyPreference', 'onboardingComplete'];
 const compatFieldsChanged = (before, after, keys) => {
   if (!before || !after) return true;
@@ -135,12 +139,47 @@ exports.cleanupAccountExports = onSchedule({ schedule: 'every 24 hours', region:
 const preferenceService = require('./preferenceService').createPreferenceService({ getDb: getFirestore, fieldValue: FieldValue, HttpsError });
 exports.updatePreferencesV2 = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, observed('preferences_update', preferenceService.update));
 
-const identityService = require('./identityService').createIdentityService({ getDb: getFirestore, fieldValue: FieldValue, HttpsError });
+const identityService = require('./identityService').createIdentityService({
+  getDb: getFirestore,
+  getBucket: () => getStorage().bucket(),
+  fieldValue: FieldValue,
+  HttpsError,
+});
 exports.reviewPublisherIdentityV2 = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, observed('identity_review', identityService.review));
 exports.propagatePublisherIdentity = onDocumentWritten({ document: 'identityReviewJobs/{uid}', region: 'us-central1', retry: true }, event => identityService.process(event.params.uid));
 exports.submitSupportTicketV2 = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, observed('support_submit', abuseService.support));
 const newsletterService = require('./newsletterService').createNewsletterService({ getDb: getFirestore, fieldValue: FieldValue, HttpsError });
-exports.manageNewsletterSubscription = onCall({ ...CALLABLE_SECURITY, region: 'us-central1' }, observed('newsletter_subscription', withRateLimit('newsletter_subscription', 10, newsletterService.manage)));
+exports.manageNewsletterSubscription = onCall({
+  ...CALLABLE_SECURITY,
+  region: 'us-central1',
+  secrets: [
+    ...(process.env.NESTMATE_BREVO_ENABLED === 'true' ? ['BREVO_API_KEY'] : []),
+    ...(process.env.NESTMATE_NEWSLETTER_WEBHOOK_SECRET_ENABLED === 'true' ? ['NESTMATE_NEWSLETTER_WEBHOOK_SECRET'] : []),
+  ],
+}, observed('newsletter_subscription', withRateLimit('newsletter_subscription', 10, newsletterService.manage)));
+
+const maintenanceService = require('./maintenanceService').createMaintenanceService({
+  getDb: getFirestore,
+  fieldValue: FieldValue,
+  documentId: FieldPath.documentId(),
+});
+exports.cleanupOperationLimits = onSchedule({ schedule: 'every 24 hours', region: 'us-central1', timeoutSeconds: 540 }, observed('operation_limits_cleanup', maintenanceService.cleanupOperationLimits));
+exports.processListingFreshness = onSchedule({ schedule: 'every 24 hours', region: 'us-central1', timeoutSeconds: 540 }, observed('listing_freshness_sweep', maintenanceService.processListingFreshness));
+
+exports.queueWelcomeNotification = onDocumentCreated({ document: 'users/{uid}', region: 'us-central1', retry: true }, observed('welcome_notification', async (event) => {
+  const uid = event.params.uid;
+  const data = event.data?.data?.();
+  if (!uid || !data || (data.status || 'active') !== 'active') return;
+  await getFirestore().doc(`notifications/welcome_${uid}`).set({
+    userId: uid,
+    type: 'welcome',
+    title: 'Welcome to NestMate',
+    description: 'Set your city, budget, and lifestyle preferences to unlock ranked room and roommate matches — zero brokerage.',
+    actionUrl: '/explore',
+    read: false,
+    createdAt: FieldValue.serverTimestamp(),
+  }, { merge: true });
+}));
 
 const emailNotificationService = require('./emailNotificationService').createEmailNotificationService({
   getDb: getFirestore,

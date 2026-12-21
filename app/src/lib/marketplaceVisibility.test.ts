@@ -47,19 +47,19 @@ describe('isPubliclyVisibleListing (demo exclusion + freshness exclusion + owner
     });
     // ─────────────────────────────────────────────────────────────────────────
 
-    it('still shows stale-but-unexpired listings (14–45 days, needs_confirmation state)', () => {
+    it('still shows stale-but-unexpired room listings (10–14 days, needs_confirmation state)', () => {
         const staleButVisible = {
             status: 'active',
             ownerVerified: true,
-            lastConfirmedAt: { toMillis: () => Date.now() - 40 * DAY_MS },
+            lastConfirmedAt: { toMillis: () => Date.now() - 12 * DAY_MS },
         };
         expect(isPubliclyVisibleListing(staleButVisible)).toBe(true);
     });
 
-    it('hides listings past the 45-day expiry window', () => {
+    it('hides room listings past the 14-day expiry window', () => {
         const expired = {
             status: 'active',
-            lastConfirmedAt: { toMillis: () => Date.now() - 50 * DAY_MS },
+            lastConfirmedAt: { toMillis: () => Date.now() - 15 * DAY_MS },
         };
         expect(isPubliclyVisibleListing(expired)).toBe(false);
     });

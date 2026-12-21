@@ -1,30 +1,24 @@
 /**
- * Listing freshness & availability integrity (Sprint 2A).
+ * Listing freshness & availability integrity.
  *
- * Single source of truth for availability semantics. A listing's
- * conceptual availability state is DERIVED, never stored as a new
- * enum, so no cron/migration is required:
- *
- *   available          → status 'active' AND confirmed within STALE_AFTER_DAYS
- *   needs_confirmation → status 'active' AND confirmed older than STALE_AFTER_DAYS
- *                        (still shown in discovery, with a stale indicator)
- *   expired            → status 'active' AND confirmed older than EXPIRES_AFTER_DAYS
- *                        (hidden from discovery)
- *   closed             → status 'closed' or 'filled' (owner said room is taken)
- *   paused             → owner paused visibility
+ * Single source of truth for availability semantics:
+ *   - Rooms & flats: reminder starting at day 10, expires at day 14.
+ *   - PG & coliving: reminder starting at day 25, expires at day 30.
  *
  * Freshness anchor: `lastConfirmedAt` = "the owner most recently confirmed
- * this room is still available". It is NOT equivalent to updatedAt (an edit
- * of a photo/description is not an availability confirmation) except for
- * LEGACY listings created before this feature, which fall back to
- * updatedAt ?? createdAt so valid old rooms do not silently disappear.
+ * this room is still available". Legacy listings created before this feature
+ * fall back to updatedAt ?? createdAt so valid old rooms do not silently vanish.
  */
 
 export const FRESHNESS_CONFIG = {
-    /** Days after confirmation before a listing is considered stale. */
-    STALE_AFTER_DAYS: 14,
-    /** Days after confirmation before a listing expires from discovery. */
-    EXPIRES_AFTER_DAYS: 45,
+    /** Days after confirmation before a room/flat shows a confirmation reminder. */
+    STALE_AFTER_DAYS: 10,
+    /** Days after confirmation before a room/flat expires from discovery. */
+    EXPIRES_AFTER_DAYS: 14,
+    /** Days after confirmation before a PG/coliving shows a confirmation reminder. */
+    PG_STALE_AFTER_DAYS: 25,
+    /** Days after confirmation before a PG/coliving expires from discovery. */
+    PG_EXPIRES_AFTER_DAYS: 30,
 } as const;
 
 export type AvailabilityState =
@@ -37,9 +31,29 @@ export type AvailabilityState =
 /** Minimal shape needed — accepts Firestore Timestamps or millis numbers. */
 export interface FreshnessListingLike {
     status?: string;
+    roomType?: string;
+    flatType?: string;
+    propertyType?: string;
     lastConfirmedAt?: { toMillis?: () => number } | number | null;
     updatedAt?: { toMillis?: () => number } | null;
     createdAt?: { toMillis?: () => number } | null;
+}
+
+export function isPgFreshnessListing(listing: FreshnessListingLike): boolean {
+    const combined = [listing.roomType, listing.flatType, listing.propertyType].filter(Boolean).join(' ');
+    return /pg|coliving|hostel/i.test(combined);
+}
+
+export function getStaleAfterDays(listing: FreshnessListingLike): number {
+    return isPgFreshnessListing(listing)
+        ? FRESHNESS_CONFIG.PG_STALE_AFTER_DAYS
+        : FRESHNESS_CONFIG.STALE_AFTER_DAYS;
+}
+
+export function getExpiresAfterDays(listing: FreshnessListingLike): number {
+    return isPgFreshnessListing(listing)
+        ? FRESHNESS_CONFIG.PG_EXPIRES_AFTER_DAYS
+        : FRESHNESS_CONFIG.EXPIRES_AFTER_DAYS;
 }
 
 function toMillis(t: FreshnessListingLike['lastConfirmedAt']): number | null {
@@ -68,8 +82,8 @@ export function getAvailabilityState(listing: FreshnessListingLike, now: number 
     if (status !== 'active') return 'paused'; // malformed/unknown → treat as not actively available
 
     const ageDays = (now - getFreshnessAnchorMs(listing)) / DAY_MS;
-    if (ageDays >= FRESHNESS_CONFIG.EXPIRES_AFTER_DAYS) return 'expired';
-    if (ageDays >= FRESHNESS_CONFIG.STALE_AFTER_DAYS) return 'needs_confirmation';
+    if (ageDays >= getExpiresAfterDays(listing)) return 'expired';
+    if (ageDays >= getStaleAfterDays(listing)) return 'needs_confirmation';
     return 'available';
 }
 

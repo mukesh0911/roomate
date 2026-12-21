@@ -60,6 +60,8 @@ async function callMutation(name: string, data: Record<string, unknown>): Promis
   let response;
   try { response = await invoke(data); } catch (error) { throw callableError(error); }
   if (auth.currentUser !== member) throw Object.assign(new Error('Your account changed. Please try again.'), { code: 'functions/cancelled' });
+  // A new read after a confirmed write must not join a request from before it.
+  memberReads.delete(member);
   return revive(response.data);
 }
 export const submitRoomApplicationCallable = (data: Record<string, unknown>) => callMutation('submitRoomApplication', data);
@@ -72,7 +74,6 @@ export const reviewListingV2 = (data: Record<string, unknown>) => callMutation('
 export const updateSupportTicket = (data: Record<string, unknown>) => callMutation('updateSupportTicket', data);
 export const readDiscovery = (data: Record<string, unknown>) => call('readDiscovery', data);
 export const readDiscoveryV2 = (data: Record<string, unknown>) => call('readDiscoveryV2', data);
-export const readDashboardV2 = (): Promise<Record<string, unknown>> => call('readDashboardV2', {});
 export const getInteractionContext = (targetUid: string, listingId?: string, roomId?: string) => call('getInteractionContext', { targetUid, ...(listingId ? { listingId } : {}), ...(roomId ? { roomId } : {}) });
 export function gatewayDocument(record: any): any {
   if (!record || typeof record !== 'object') {

@@ -152,7 +152,7 @@ async function seed() {
         await setDoc(doc(db, 'users', ATTACKER), { name: 'Attacker', role: 'seeker', status: 'active', onboardingComplete: true });
         await setDoc(doc(db, 'users', DISCOVERABLE), {
             name: 'Discoverable', role: 'seeker', status: 'active', onboardingComplete: true,
-            roommateDiscoveryEnabled: true,
+            roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: true,
         });
         await setDoc(doc(db, 'users', 'banned-1'), { name: 'Banned', role: 'owner', status: 'banned', onboardingComplete: true });
         // Listings
@@ -657,7 +657,7 @@ d('Firestore security rules (emulator)', () => {
         }));
     });
 
-    it('legacy direct preference writer is denied: authenticated signup CAN create users/{uid} with status: active and explicit Team-Up opt-in', async () => {
+    it('denies a legacy direct signup write even with explicit Team Up intent and visibility', async () => {
         const uid = 'active-signup-seeker';
         const payload = buildMatchingPreferencesUpdate({
             name: 'Rohan Mehta',
@@ -668,6 +668,7 @@ d('Firestore security rules (emulator)', () => {
             types: ['Private room'],
             gd: 'Any',
             teamUpDiscoverable: true,
+            joinTeamUp: true,
         });
         expect(payload.roommateDiscoveryEnabled).toBe(true);
         expect(payload.housingPreferences.activeIntents).toEqual(['find_room', 'team_up']);
@@ -1193,6 +1194,15 @@ d('Firestore security rules (emulator)', () => {
                 roommateDiscoveryEnabled: true, discoverySetupVersion: 1, schemaVersion: 1,
                 phone: '9999999999', quizAnswers: { smoking: 'never' }, socialLinks: { instagram: 'x' },
             }));
+        });
+
+        it('legacy visibility needs server-confirmed consent', async () => {
+            await seedDisabled(async db => { await updateDoc(doc(db,'users',DISCOVERABLE),{roommateDiscoveryConsentVersion:0}); });
+            try {
+                await assertFails(getDoc(doc(attackerDb(),'publicProfiles',DISCOVERABLE)));
+            } finally {
+                await seedDisabled(async db => { await updateDoc(doc(db,'users',DISCOVERABLE),{roommateDiscoveryConsentVersion:1}); });
+            }
         });
 
         it('opt-out makes an existing discovery card unreadable', async () => {

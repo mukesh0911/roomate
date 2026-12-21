@@ -15,19 +15,20 @@ export interface LiveRelationships {
 
 export function relationshipState(viewer: string | undefined, target: string | undefined,
   connections: LiveRelationships, blockedUserIds: string[] = [],
-  conversations: { id: string; participants: string[]; authorized: boolean }[] = []) {
+  conversations: { id: string; participants: string[]; authorized: boolean }[] = [], listingId = "") {
   if (!target) return { state: 'unavailable' as const };
   if (viewer === target) return { state: 'self' as const };
   if (blockedUserIds.includes(target)) return { state: 'blocked' as const };
-  const records = [...connections.accepted, ...connections.received, ...connections.sent,
+  const pair = [...connections.accepted, ...connections.received, ...connections.sent,
     ...(connections.restricted || [])].filter(c => Boolean(viewer) &&
       ((c.fromUserId === viewer && c.toUserId === target) ||
        (c.toUserId === viewer && c.fromUserId === target)));
-  const blocked = records.find(c => c.status === 'blocked');
+  const blocked = pair.find(c => c.status === 'blocked');
   if (blocked) return { state: 'blocked' as const, connectionId: blocked.id };
+  const records = pair.filter(c => (c.listingId || "") === listingId);
   const conversation = conversations.find(c => c.authorized && !!viewer &&
     c.participants.length === 2 && c.participants.includes(viewer) && c.participants.includes(target));
-  if (conversation) return { state: 'accepted' as const, conversationId: conversation.id };
+  if (conversation && records.some(c => c.status === "accepted")) return { state: 'accepted' as const, conversationId: conversation.id };
   const accepted = records.find(c => c.status === 'accepted');
   if (accepted) return { state: 'accepted' as const, connectionId: accepted.id };
   const pending = records.find(c => c.status === 'pending');

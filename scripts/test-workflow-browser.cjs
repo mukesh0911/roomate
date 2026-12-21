@@ -30,7 +30,7 @@ module.exports=async function browserChecks(env,sdk){
  for(const id of ['e','f'])await getAuth(admin).createUser({uid:id,email:id+'@workflow.test',password,emailVerified:true});
  await env.withSecurityRulesDisabled(async ctx=>{
   const db=ctx.firestore();
-  for(const id of ['e','f'])await sdk.setDoc(sdk.doc(db,'users',id),{name:id==='e'?'Browser Applicant':'Browser Host',bio:'Looking for compatible flatmates in Baner.',city:'Pune',localities:['Baner'],status:'active',onboardingComplete:true,budget:20000,connectsUsed:0,blockedUserIds:[],housingPreferences:{activeIntents:['team_up']},roommateDiscoveryEnabled:true});
+  for(const id of ['e','f'])await sdk.setDoc(sdk.doc(db,'users',id),{name:id==='e'?'Browser Applicant':'Browser Host',bio:'Looking for compatible flatmates in Baner.',city:'Pune',localities:['Baner'],status:'active',onboardingComplete:true,budget:20000,connectsUsed:0,blockedUserIds:[],housingPreferences:{activeIntents:['team_up']},roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: true});
   await sdk.setDoc(sdk.doc(db,'listings','f-browser-place'),{ownerId:'f',ownerName:'Browser Host',title:'Browser Fixture Room',city:'Pune',locality:'Baner',roomType:'Private room',flatType:'2BHK',monthlyRent:12000,partnerShare:12000,totalRent:12000,deposit:0,status:'active',screeningQuestions:['Move date?'],images:['http://127.0.0.1:4186/assets/nestmate/photos/01-hero-woman.webp'],createdAt:sdk.Timestamp.now()});
  });
  const processEnv={...process.env,VITE_FIREBASE_API_KEY:'demo-key',VITE_FIREBASE_AUTH_DOMAIN:'demo-nestmate-workflows.firebaseapp.com',VITE_FIREBASE_PROJECT_ID:'demo-nestmate-workflows',VITE_FIREBASE_STORAGE_BUCKET:'demo-nestmate-workflows.appspot.com',VITE_FIREBASE_MESSAGING_SENDER_ID:'123456',VITE_FIREBASE_APP_ID:'demo-app',VITE_USE_FIREBASE_EMULATORS:'true',VITE_ACCOUNT_EXPORT_ENABLED:'true',VITE_BROADCASTS_ENABLED:'true',VITE_FIREBASE_AUTH_EMULATOR_PORT:'19080',VITE_FIRESTORE_EMULATOR_PORT:'18180',VITE_FIREBASE_STORAGE_EMULATOR_PORT:'19180',VITE_FIREBASE_FUNCTIONS_EMULATOR_PORT:'19501'};
@@ -68,6 +68,11 @@ module.exports=async function browserChecks(env,sdk){
    await page.getByRole('button',{name:'Sign in with email',exact:true}).waitFor({state:'hidden'});
   }
   const [a,b]=pages;
+  if (process.argv.includes('--surface-only')) {
+   if (process.argv.includes('--phase17')) await require('../tests/integration/phase17.cjs')({a,b,env,sdk});
+   else await require('../tests/integration/surface-inventory.cjs')(a);
+   return {results, pageErrors:errors};
+  }
   const step=async(name,fn)=>{if(process.argv.includes('--security-only')&&!name.startsWith('Untrusted listing'))return;progress(name);try{await fn();results.push({name,status:'PASS'});progress(name+' complete');}catch(e){results.push({name,status:'FAIL',error:e.message});progress(name+' failed');throw e;}};
   await step('Discovery outage shows a retry state and recovers without losing the page',async()=>{
    const unavailable=route=>route.abort('failed');
@@ -90,9 +95,29 @@ module.exports=async function browserChecks(env,sdk){
    await a.reload({waitUntil:'domcontentloaded'});
    await a.locator('article.card').filter({hasText:'Browser Fixture Room'}).waitFor();
    await a.goto('http://127.0.0.1:4186/',{waitUntil:'domcontentloaded'});
+   await a.locator('.nm-home main > div[aria-hidden="true"], .nm-live').last()
+     .evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
    await a.locator('.nm-live a').filter({hasText:'Browser Fixture Room'}).first().click();
    await a.locator('.rd [data-msg]:visible, .rd [data-apply-place]:visible').first().waitFor();
    if(new URL(a.url()).searchParams.get('room')!=='f-browser-place')throw Error('Featured card lost the actual listing ID');
+  });
+  await step('Removing a saved listing in a second tab persists on the original account',async()=>{
+   const second=await a.context().newPage();
+   try {
+    await second.goto('http://127.0.0.1:4186/explore?tab=rooms',{waitUntil:'domcontentloaded'});
+    const saved='article.card button[data-bookmark="f-browser-place"]';
+    await second.locator(saved+'[aria-pressed="true"]').first().click();
+    await second.locator(saved+'[aria-pressed="false"]:not([aria-disabled="true"])').first().waitFor();
+    await a.goto('http://127.0.0.1:4186/explore?tab=rooms',{waitUntil:'domcontentloaded'});
+    await a.locator(saved+'[aria-pressed="false"]').first().waitFor({timeout:15000});
+    await env.withSecurityRulesDisabled(async ctx=>{
+     const member=await sdk.getDoc(sdk.doc(ctx.firestore(),'users','e'));
+     if (!member.exists() || member.data().savedRoomIds?.includes('f-browser-place')) throw Error('Bookmark persisted after removal');
+    });
+    // The next journey follows this inquiry across Explore and Saved.
+    await a.locator(saved+'[aria-pressed="false"]').first().click();
+    await a.locator(saved+'[aria-pressed="true"]:not([aria-disabled="true"])').first().waitFor();
+   } finally {await second.close()}
   });
   await step('Rooms Message requests listing consent; poster accepts in existing Connections UI',async()=>{
    await a.goto('http://127.0.0.1:4186/explore?tab=rooms',{waitUntil:'domcontentloaded'});
@@ -106,7 +131,8 @@ module.exports=async function browserChecks(env,sdk){
    await a.locator('article.card').filter({hasText:'Browser Fixture Room'}).getByRole('button',{name:'Withdraw',exact:true}).waitFor();
    await a.goto('http://127.0.0.1:4186/explore?tab=roommates',{waitUntil:'domcontentloaded'});
    const pendingPeer=a.locator('article').filter({hasText:'Browser Host'}).first();
-   await pendingPeer.getByText('Pending',{exact:true}).waitFor();
+   await pendingPeer.locator('[data-conn]').waitFor();
+   if(await pendingPeer.locator('[data-msg]').count())throw Error('Listing inquiry granted personal access');
    await env.withSecurityRulesDisabled(async ctx=>{const docs=await sdk.getDocs(sdk.query(sdk.collection(ctx.firestore(),'connections'),sdk.where('fromUserId','==','e'),sdk.where('toUserId','==','f')));if(docs.size!==1)throw Error('Duplicate cross-section request');});
    await b.goto('http://127.0.0.1:4186/connections',{waitUntil:'domcontentloaded'});
    await b.locator('[data-conn-chat="accepted"]').first().click();
@@ -124,10 +150,14 @@ module.exports=async function browserChecks(env,sdk){
    if(!(await a.locator('.rd').innerText()).includes('Browser Host'))throw Error('Incorrect listing owner');
    if(cardScore.includes('100%'))throw Error('Sparse preferences produced an unjustified full match');
   });
-  await step('Roommates reuses listing permission and sends a real message',async()=>{
+  await step('Roommates keeps personal consent separate and accepted listing sends a real message',async()=>{
    await a.goto('http://127.0.0.1:4186/explore?tab=roommates',{waitUntil:'domcontentloaded'});
-   const card=a.locator('article').filter({has:a.locator('[data-msg]')}).filter({hasText:'Browser Host'}).first();
-   await card.locator('.mc').waitFor();
+   const peer=a.locator('article').filter({hasText:'Browser Host'}).first();
+   await peer.locator('[data-conn]').waitFor();
+   if(await peer.locator('[data-msg]').count()) throw Error('Listing grant leaked into Team Up');
+   await a.goto('http://127.0.0.1:4186/explore?tab=rooms',{waitUntil:'domcontentloaded'});
+   const card=a.locator('article.card').filter({hasText:'Browser Fixture Room'});
+   await card.getByRole('button',{name:'Message the poster'}).waitFor();
    await card.locator('[data-msg]').click();
    await a.locator('.hn').filter({hasText:'Browser Host'}).waitFor();
    await a.locator('#cin').fill('Browser message from listing consent');
@@ -429,8 +459,8 @@ module.exports=async function browserChecks(env,sdk){
  }catch(error){if(!results.some(r=>r.status==='FAIL'))results.push({name:'Browser setup or flow',status:'FAIL',error:error.message});
   if(browser)for(const [index,context] of browser.contexts().entries())for(const page of context.pages())await page.screenshot({path:'docs/workflow-correction/browser-failure-'+index+'.png',timeout:10000}).catch(()=>{});
  }
- finally{if(browser)await browser.close();server.kill();await deleteApp(admin);}
- stopCallable();process.removeListener('exit',stopCallable);
+ finally{stopCallable();process.removeListener('exit',stopCallable);if(browser)await browser.close();server.kill();await deleteApp(admin);}
+ if(process.argv.includes('--surface-only')) return {results,pageErrors:errors};
  fs.writeFileSync('docs/workflow-correction/browser-results.json',JSON.stringify({results,pageErrors:errors},null,2));
  return {results,pageErrors:errors};
 };

@@ -1859,6 +1859,7 @@ export default function AdminPage() {
     };
 
     listingsList.forEach((l) => {
+      if (l.status !== "Active") return;
       const b = ensureBucket(localityCounts, l.locality, () => ({ label: String(l.locality).trim(), count: 0, rents: [] }));
       if (!b) return;
       b.count++;
@@ -1888,14 +1889,14 @@ export default function AdminPage() {
           supply,
           demand,
           medianRent,
-          ratio: supply > 0 ? demand / supply : demand,
+          ratio: supply > 0 ? demand / supply : null,
         };
       })
       .sort((a, b) => (b.demand + b.supply) - (a.demand + a.supply))
       .slice(0, 10);
 
     const maxVal = Math.max(...marketRows.map((r) => Math.max(r.supply, r.demand)), 1);
-    const topDemand = [...marketRows].sort((a, b) => b.ratio - a.ratio)[0] || null;
+    const topDemand = marketRows.filter(row => row.ratio !== null).sort((a, b) => Number(b.ratio) - Number(a.ratio))[0] || null;
 
     const healthCounts = {
       Active: listingsList.filter((l) => l.status === 'Active').length,
@@ -1917,7 +1918,7 @@ export default function AdminPage() {
             <div style={{ color: 'var(--ink2)' }}>
               {topDemand
                 ? (topDemand.supply > 0
-                  ? `${topDemand.ratio.toFixed(1)} seekers for every listing`
+                  ? `${topDemand.ratio?.toFixed(1)} seekers for every listing`
                   : `${topDemand.demand} seeker${topDemand.demand === 1 ? '' : 's'} searching · 0 listings`)
                 : 'Load listings and seeker profiles to view demand ratios'}
             </div>
@@ -1945,7 +1946,7 @@ export default function AdminPage() {
           ) : (
             marketRows.map((m) => (
               <div className="mr" key={m.locality}>
-                <b>{m.locality}</b>
+                <b>{m.locality}{m.supply === 0 && <small> · {m.demand} seeking, no active listings</small>}</b>
                 <div>
                   <div className="bar2 s" style={{ marginBottom: '5px' }}>
                     <u style={{ width: `${(m.supply / maxVal) * 100}%` }}></u>
@@ -2143,19 +2144,20 @@ export default function AdminPage() {
           {isMobileMenuOpen && <button type="button" className="menu-close" aria-label="Close navigation" onClick={() => { setIsMobileMenuOpen(false); document.querySelector<HTMLElement>('.nm-admin-root .mb')?.focus(); }}>&times;</button>}
         </div>
 
-        <div className="gl">Overview</div>
+        {adminRole === "Admin" && <><div className="gl">Overview</div>
         <button className="nv" data-n="dash" aria-current={nav === 'dash'}>
           <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(P('<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>')) }} />
           Dashboard
-        </button>
+        </button></>}
 
         <div className="gl">Moderation</div>
-        <button className="nv" data-n="reports" aria-current={nav === 'reports'}>
+        <button className="nv" data-n="reports" aria-current={nav === 'reports' || (adminRole !== 'Admin' && nav === 'dash')}>
           <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(P('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>')) }} />
           Reports
           {openReportsCount > 0 && <span className="n">{openReportsCount}</span>}
         </button>
         <button className="nv" data-n="support" aria-current={nav === 'support'}>
+          <span dangerouslySetInnerHTML={{ __html: sanitizeRenderedHtml(P('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>')) }} />
           Support tickets
         </button>
         {adminRole === 'Admin' && <>

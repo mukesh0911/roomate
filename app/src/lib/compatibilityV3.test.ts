@@ -6,11 +6,11 @@ const room = { city: 'Chennai', locality: 'Adyar', monthlyRent: 15000, preferred
 describe('versioned evidence-based fit', () => {
   it('uses null for insufficient evidence and preserves actual zero mismatches', () => {
     expect(roomFit({}, room).score).toBeNull();
-    const mismatch = roomFit({ city: 'Pune', budget: 100, gender: 'Male' }, { ...room, preferredGender: 'Female' });
+    const mismatch = roomFit({ ...person, city: 'Pune', budget: 100, gender: 'Male', occupancyPreference:'shared', preferredRoomTypes:['Studio'] }, { ...room, isLiveInRoom:false, preferredGender: 'Female' });
     expect(mismatch.score).toBe(0); expect(mismatch.conflicts).toContain('Listing gender requirement differs');
   });
-  it('requires three known factors and does not rescale missing weights', () => {
-    expect(roomFit({ city: 'Chennai', budget: 20000 }, room).score).toBe(59);
+  it('withholds percentages without mandatory answers', () => {
+    expect(roomFit({ city: 'Chennai', budget: 20000 }, room).score).toBeNull();
     const two = roomFit({ city: 'Chennai', budget: 20000 }, { ...room, preferredGender: '' });
     expect(two.score).toBeNull(); expect(two.coverage).toBe(45);
   });
@@ -25,7 +25,7 @@ describe('versioned evidence-based fit', () => {
     expect(teamUpFit(person, person).score).toBe(100);
   });
   it('compares household facts separately from personal habits', () => {
-    const fit = roomFit(person, { ...room, houseRules: ['Vegetarian', 'No smoking', 'No pets'], householdLifestyle: { answers: { sleep: 'early', cleanliness: 'high', guests: 'rarely' } } });
+    const fit = roomFit({ ...person, personalLifestyle:{version:1, answers:{...answers,petsOwnership:'none'}} }, { ...room, houseRules: ['Vegetarian', 'No smoking', 'No pets'], householdLifestyle: { answers: { sleep: 'early', cleanliness: 'high', guests: 'rarely' } } });
     expect(fit.score).toBe(100); expect(fit.coverage).toBe(100);
   });
   it('keeps person fit symmetric and verification-independent', () => {
@@ -70,7 +70,10 @@ describe('versioned evidence-based fit', () => {
     const commercial = { ...room, isLiveInRoom: false };
     const fit = roomFit(person, commercial);
     expect(fit.score).toBe(100);
-    expect(fit.factors.find(f => f.key === 'household')?.known).toBe(false);
+    expect(fit.factors.find(f => f.key === 'household')).toBeUndefined();
+    expect(fit.meetsRequirements).toBe(true);
+    expect(roomFit(person,{...commercial,houseRules:['No pets']})).toMatchObject({score:null, meetsRequirements:false});
+    expect(roomFit(person,{...commercial,monthlyRent:20001})).toMatchObject({score:94,meetsRequirements:false});
   });
   it('supports expanded city aliases and desired.pets vs petsOwnership in team-up fit', () => {
     const ncrA = { ...person, city: 'Gurgaon' };

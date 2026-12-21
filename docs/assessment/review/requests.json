@@ -1,0 +1,130 @@
+[
+  {
+    "op": "readDiscovery",
+    "action": "places",
+    "at": 1797438968215
+  },
+  {
+    "op": "readDiscovery",
+    "action": "places",
+    "at": 1797438968216
+  },
+  {
+    "op": "readDiscovery",
+    "action": "people",
+    "at": 1797438968895
+  },
+  {
+    "op": "readDiscovery",
+    "action": "places",
+    "at": 1797438970920
+  },
+  {
+    "op": "updatePreferencesV2",
+    "action": "",
+    "at": 1797438971912
+  },
+  {
+    "draftRetained": false
+  },
+  {
+    "op": "readDiscovery",
+    "action": "places",
+    "at": 1797438976193
+  },
+  {
+    "op": "readDiscovery",
+    "action": "places",
+    "at": 1797438976195
+  },
+  {
+    "op": "readDiscovery",
+    "action": "people",
+    "at": 1797438976483
+  },
+  {
+    "op": "sendConnectionRequestV2",
+    "action": "",
+    "at": 1797438977487
+  },
+  {
+    "op": "readDiscovery",
+    "action": "listingCompatibility",
+    "at": 1797438977879
+  },
+  {
+    "op": "getInteractionContext",
+    "action": "",
+    "at": 1797438980533
+  },
+  {
+    "op": "readDiscovery",
+    "action": "listingCompatibility",
+    "at": 1797438980732
+  },
+  {
+    "op": "readDiscovery",
+    "action": "places",
+    "at": 1797438982434
+  },
+  {
+    "op": "readDiscovery",
+    "action": "listingCompatibility",
+    "at": 1797438982606
+  },
+  {
+    "op": "readDiscovery",
+    "action": "person",
+    "at": 1797438982610
+  },
+  {
+    "op": "getInteractionContext",
+    "action": "",
+    "at": 1797438982626
+  },
+  {
+    "op": "readDiscovery",
+    "action": "people",
+    "at": 1797438982791
+  },
+  {
+    "op": "readDiscovery",
+    "action": "listingCompatibility",
+    "at": 1797438982862
+  },
+  {
+    "op": "readDiscovery",
+    "action": "places",
+    "at": 1797438988278
+  },
+  {
+    "op": "readDiscovery",
+    "action": "places",
+    "at": 1797438988282
+  },
+  {
+    "op": "readDiscovery",
+    "action": "listingCompatibility",
+    "at": 1797438988917
+  },
+  {
+    "op": "readDiscovery",
+    "action": "person",
+    "at": 1797438988922
+  },
+  {
+    "op": "getInteractionContext",
+    "action": "",
+    "at": 1797438988954
+  },
+  {
+    "op": "readDiscovery",
+    "action": "people",
+    "at": 1797438989146
+  },
+  {
+    "op": "readDiscovery",
+    "action": "listingCompatibility",
+    "at": 1797438989288
+  }
+]

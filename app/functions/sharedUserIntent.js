@@ -1,4 +1,4 @@
-// Generated from src/lib/userIntent.ts (6cf0ed847297dea0a97b4e98c7bd642a2b205e191ea9136ca459aa291fb2f92a).
+// Generated from src/lib/userIntent.ts (b373bda658bab2c01d22301ed293ea2574d4e31771c53a77123bfe0668775f64).
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -288,7 +288,7 @@ function resolveUserHousingIntent(user, userListings, options) {
   const isTeamUpSeeker = intents.includes("team_up");
   const isPropertyHost = role === "owner" && (ownerType === "landlord" || !isLiveInHost && !claimsHaveRoom && !isLookingForRoom && !isTeamUpSeeker);
   const needsIntentCompletion = !isPropertyHost && intents.length === 0;
-  const isActivelySearching = user.housingPreferences?.isActivelySearching !== false && user.isActivelySearching !== false && (user.roommateDiscoveryEnabled !== false || options?.allowFindRoomSeekers === true || Boolean(validLiveInListing));
+  const isActivelySearching = user.housingPreferences?.isActivelySearching !== false && user.isActivelySearching !== false;
   let isDiscoveryEligible = false;
   let discoveryIneligibilityReason = void 0;
   if (status === "banned") {
@@ -317,6 +317,10 @@ function resolveUserHousingIntent(user, userListings, options) {
     }
   } else {
     discoveryIneligibilityReason = "no_active_intent";
+  }
+  if (isDiscoveryEligible && (user.roommateDiscoveryEnabled !== true || user.roommateDiscoveryConsentVersion !== 1)) {
+    isDiscoveryEligible = false;
+    discoveryIneligibilityReason = "inactive_search";
   }
   let badgeText = "Intent Needed";
   let badgeVariant = "unknown";

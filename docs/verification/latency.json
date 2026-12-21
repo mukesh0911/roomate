@@ -1,0 +1,29 @@
+[
+  {
+    "stage": "connect"
+  },
+  {
+    "stage": "accept",
+    "firstDomFrameMs": 167
+  },
+  {
+    "stage": "message",
+    "firstDomFrameMs": 68
+  },
+  {
+    "stage": "send",
+    "firstDomFrameMs": 25
+  },
+  {
+    "stage": "profile",
+    "firstDomFrameMs": 6
+  },
+  {
+    "stage": "preferences",
+    "firstDomFrameMs": 6
+  },
+  {
+    "stage": "pause",
+    "firstDomFrameMs": 7
+  }
+]

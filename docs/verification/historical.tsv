@@ -1,0 +1,44 @@
+feature	latest local evidence	boundary	UAT
+F01	Browser routes 0 and 1, guest and member controls	Hosted provider return is outside local evidence	U01
+F02	City normalization and navigation suites, follow-up hero route	Old links sampled through unit cases	U01
+F03	Explore navigation and locality filter suites	Current landing page uses city entry	U01
+F04	Explore navigation suite	Legacy URL behavior only	U12
+F05	Follow-up budget exclusion and listing filter suite	Mixed rent units need broader data	U06
+F06	Guest routes and category routes 2 through 5	Keyboard carousel coverage partial	U12
+F09	Functions statistics zero and failure tests	No production aggregate sampled	U26
+F10	Trust and safety routes 28 and 29	No hosted review approval asserted	U24
+F11	Welcome capture and demo exclusion suite	Illustrations are not verified customers	U01
+F12	Route 30 and contextual discovery explanations	Factor examples are synthetic	U08
+F13	Help and about routes 26 and 27	Product copy review outstanding	U24
+F15	Routes 26 through 32 and help workflow	Keyboard focus beyond sampled cases outstanding	U24
+F16	Footer screenshot	Third-party destinations not opened	U24
+F17	Two independent browser logins and auth lifecycle suite	Hosted session expiry outstanding	U02
+F18	Follow-up signup and onboarding suite	Duplicate signup interruption not fully exercised	U02
+F19	Reset dialog capture	Hosted delivery and expiry outstanding	U03
+F20	Auth lifecycle and role navigation suites	Google authorization callback blocked	U03
+F21	Production bundle demo-label scan	Static scan only	U02
+F23	Sparse page and consumed cursor backend tests	No production-size paging benchmark	U12
+F26	Grid and list captures plus detail back and reload	Other long-list scroll positions outstanding	U12
+F28	Room detail and stable URL navigation tests	External share target excluded	U12
+F32	Removed a saved room in a second tab, verified the database and original account, plus opt-out projection rules	Independent device sessions outstanding	U12
+F40	Message notification and retained history after deletion	Peer profile reachability after each transition partial	U21
+F41	Message delivery during an open draft and read-state tests	Multi-thread bursts not load-qualified	U21
+F47	Browser creation and edit with one uploaded photo, explicit zero deposit and hidden pending revisions	Storage failure during replacement partial	U13
+F51	Independent applications and applicant comparison suites	Concurrent withdrawal in comparison UI outstanding	U20
+F53	All eight intent combinations with hiding and visibility matrix	Full onboarding resume variants not all driven in browser	U04
+F55	Revision and null tests, preference save and recovery captures	Deployed trigger propagation outstanding	U07
+F56	Submitted, rejected, resubmitted and approved in edges, authorization and stale-review tests	Synthetic fixture only	U14
+F57	Account settings and auth suites	Real mailbox challenge excluded	U03
+F59	Avatar discard, auth account switch and sign-out trials	Concurrent account switch during upload outstanding	U05
+F62	Scoped moderator and admin controls, role denial checks	Live role removal partial	U25
+F63	Restriction and reinstatement captures, account state rules	All pending-action races not exercised	U25
+F67	Local market capture and active inventory denominator	Insufficient data for market forecasts	U26
+F70	Restricted administrative controls	No destructive operation invoked	U26
+F71	Location and city navigation fixtures	No external geocoder invoked	U12
+F73	Legacy comparison callable retained	External caller census unavailable	U07
+F75	No new review surface introduced	Legacy source only	U24
+F76	View analytics tests	No production counts inferred	U26
+F77	Client operation and network samples	No live instrumentation or event export	U30
+F78	Notification navigation, local broadcast jobs	Hosted push delivery outstanding	U23
+F79	Existing English labels	No new locale selector	U29
+F81	Route captures and release bundle build	No hosted crawler or canonical-origin validation	U31

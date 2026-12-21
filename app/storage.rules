@@ -101,13 +101,6 @@ service firebase.storage {
         && (acceptedStoragePair(participants[0], participants[1]) || acceptedStoragePair(participants[1], participants[0]) || acceptedListingStoragePair(participants[0], participants[1]) || acceptedListingStoragePair(participants[1], participants[0]));
     }
 
-    function isAgreementParticipant(agreementId) {
-      return isAuthenticated()
-        && firestore.exists(/databases/(default)/documents/agreements/$(agreementId))
-        && (firestore.get(/databases/(default)/documents/agreements/$(agreementId)).data.landlordId == request.auth.uid
-          || firestore.get(/databases/(default)/documents/agreements/$(agreementId)).data.tenantId == request.auth.uid);
-    }
-
     // Upload validation helpers.
     // Sprint FINAL fix: request.resource is NULL on read/delete operations.
     // The unguarded versions threw evaluation errors that silently DENIED
@@ -213,14 +206,9 @@ service firebase.storage {
         && canUploadToChat(roomId);
     }
 
-    // ── Agreement Documents ───────────────────────────────────
-    // Agreement files inherit the agreement's participant boundary.
+    // Agreement documents are decommissioned; default-deny any access.
     match /agreements/{agreementId}/{allPaths=**} {
-      allow read: if isAgreementParticipant(agreementId) || isAdmin();
-      allow create, update: if (isAgreementParticipant(agreementId) || isAdmin())
-        && sizeUnderMb(20)
-        && (isImageUpload() || request.resource.contentType == 'application/pdf');
-      allow delete: if isAgreementParticipant(agreementId) || isAdmin();
+      allow read, write: if false;
     }
   }
 }

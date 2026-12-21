@@ -12,7 +12,7 @@ function safeLifestyleSummary(data) {
   const smokeMap = { never: 'Non-smoker', outside: 'Outside only', regular: 'Smoker' };
   const sleepMap = { early: 'Early riser', late: 'Night owl', flexible: 'Flexible' };
   const guestsMap = { often: 'Often', sometimes: 'Sometimes', rarely: 'Rarely' };
-  const cleanMap = { high: 'Very tidy', regular: 'Neat & regular', relaxed: 'Relaxed' };
+  const cleanMap = { high: 'Very tidy', regular: 'Tidy', relaxed: 'Relaxed' };
   const out = {};
   if (ans.diet && dietMap[ans.diet]) out.diet = dietMap[ans.diet];
   if (ans.smoking && smokeMap[ans.smoking]) out.smoke = smokeMap[ans.smoking];
@@ -49,7 +49,8 @@ function image(value) {
   const match = /^data:image\/(?:avif|jpeg|png|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
   return match && match[1].length % 4 === 0 ? value : '';
 }
-const { isPgFull, isPgListing, pgOccupants } = require('./pgInventory');
+const { availableInventory, publishedFor } = require('./listingEligibility');
+const { isPgListing, pgOccupants } = require('./pgInventory');
 
 function projectPlace(id, data, authenticated) {
   const record = { id, status: 'active', schemaVersion: 1 };
@@ -85,14 +86,14 @@ function projectPerson(uid, data, resolved, viewer, contextListing = null, viewe
   const locs = strings(data.localities, 3, 80);
   const localities = locs.length > 0 ? locs : (prefLocs.length > 0 ? prefLocs : (candidateListing?.locality ? [text(candidateListing.locality, 80)] : []));
   const budgetCandidate = Number(data.housingPreferences?.budgetMax || data.budget || 0);
-  const budgetRaw = Number.isFinite(budgetCandidate) && budgetCandidate > 0 ? budgetCandidate : Number(candidateListing?.partnerShare || candidateListing?.monthlyRent || candidateListing?.totalRent || 0);
+  const budgetRaw = Number.isFinite(budgetCandidate) && budgetCandidate > 0 ? budgetCandidate : 0;
   const moveIn = text(data.moveInDate, 64) || text(data.housingPreferences?.moveInTimeline || data.moveInTimeline, 64) || text(candidateListing?.availableFrom, 64) || '';
   const lifestyleSummary = safeLifestyleSummary(data);
   return { uid, name: text(data.name, 80), avatar: image(data.avatar || candidateListing?.ownerAvatar), city,
     localities, ageRange: text(data.ageRange, 32), budgetRange: text(data.budgetRange, 32),
     bio: text(data.bio, 280),
     ...(lifestyleSummary ? { lifestyleSummary } : {}),
-    status: 'active', onboardingComplete: true, roommateDiscoveryEnabled: true,
+    status: 'active', onboardingComplete: true, roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: true,
     housingPreferences: { activeIntents: intent.activeIntents }, serverResolvedIntent: intent,
     budget: budgetRaw > 0 ? budgetRaw : null,
     moveInDate: moveIn,
@@ -100,7 +101,7 @@ function projectPerson(uid, data, resolved, viewer, contextListing = null, viewe
     profession: text(data.profession || data.occupation, 64),
     age: Number(data.age) || null,
     isVerified: data.isVerified === true || candidateListing?.isOwnerVerified === true,
-    compatibilityScore: compatibility.score, compatibilityReasons: compatibility.reasons,
+    compatibility, meetsRequirements: compatibility.meetsRequirements, compatibilityScore: compatibility.score, compatibilityReasons: compatibility.reasons,
     compatibilityCaveats: compatibility.caveats,
     ...(candidateListing?.id ? {
       compatibilityListingId: text(candidateListing.id, 128),
@@ -133,13 +134,9 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
   async function eligiblePerson(db, uid, candidate) {
     if (!active(candidate) || isDemoRecord(candidate, uid) || !candidate.name?.trim()) return null;
     if (candidate.role === 'admin' || candidate.isAdmin === true) return null;
+    if (candidate.roommateDiscoveryConsentVersion !== 1 || candidate.roommateDiscoveryEnabled !== true) return null;
     const listings = await db.collection('listings').where('ownerId', '==', uid).where('status', '==', 'active').limit(30).get();
-    const candidateListings = listings.docs.map(doc => ({ ...doc.data(), id: doc.id })).filter(l => {
-      const anchor = millis(l.lastConfirmedAt) || millis(l.updatedAt) || millis(l.createdAt);
-      const expired = millis(l.expiresAt) > 0 && millis(l.expiresAt) <= Date.now();
-      const stale = anchor > 0 && Date.now() - anchor >= 45 * 86400000;
-      return l.isDeleted !== true && !expired && !stale && !isDemoRecord(l, l.id) && (l.publicationVersion !== 2 || (candidate.isVerified === true && l.ownerVerified !== false && !!l.contentApprovedVersion));
-    });
+    const candidateListings = listings.docs.map(doc => ({ ...doc.data(), id: doc.id })).filter(l => publishedFor(l, candidate) && !isDemoRecord(l, l.id));
     const hasLiveInListing = candidateListings.some(l => l.isLiveInRoom === true && !!l.city?.trim() && !!l.locality?.trim());
     const resolvedCity = candidate.city?.trim() || (Array.isArray(candidate.housingPreferences?.preferredCities) ? candidate.housingPreferences.preferredCities.find(c => typeof c === 'string' && c.trim()) : '');
     const resolvedLocs = (Array.isArray(candidate.localities) && candidate.localities.length > 0)
@@ -147,7 +144,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
       : (Array.isArray(candidate.housingPreferences?.preferredLocalities) && candidate.housingPreferences.preferredLocalities.length > 0)
         ? candidate.housingPreferences.preferredLocalities.filter(l => typeof l === 'string' && l.trim())
         : (typeof candidate.locality === 'string' && candidate.locality.trim() ? [candidate.locality.trim()] : []);
-    if (!hasLiveInListing && candidate.roommateDiscoveryEnabled !== true) return null;
+    if (!resolvedCity && !hasLiveInListing || !resolvedLocs.length && !hasLiveInListing) return null;
     const resolved = resolveUserHousingIntent({ ...candidate, uid }, candidateListings, { allowFindRoomSeekers: false });
     if (!resolved.isDiscoveryEligible) return null;
     if (!resolved.isLiveInHost && candidate.roommateDiscoveryEnabled !== true) return null;
@@ -162,9 +159,9 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
   async function visiblePlace(db, snap, accounts) {
     if (!snap.exists) return null;
     const data = snap.data();
-    if (data.status !== 'active' || isPgFull(data) || isDemoRecord(data, snap.id) || data.isDeleted === true || (millis(data.expiresAt) && millis(data.expiresAt) < Date.now()) || !data.ownerId) return null;
+    if (!availableInventory(data) || isDemoRecord(data, snap.id) || !data.ownerId) return null;
     const owner = await account(db, data.ownerId, accounts);
-    if (!active(owner) || isDemoRecord(owner, data.ownerId) || (data.publicationVersion === 2 && (owner.isVerified !== true || data.ownerVerified === false || !data.contentApprovedVersion))) return null;
+    if (!active(owner) || isDemoRecord(owner, data.ownerId) || (data.publicationVersion === 2 && owner.isVerified !== true)) return null;
     return data;
   }
   function fresh(c, a, b) {
@@ -229,17 +226,26 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
     const isBlocked = blocked(own, peer, uid, targetUid);
     const publicPerson = !known && !listingContext && !isBlocked && await eligiblePerson(db, targetUid, peer);
     if (!known && !listingContext && !publicPerson) fail('permission-denied', 'This member is unavailable.');
+    const subject = request.data?.listingId || '';
+    const transport = !subject && Boolean(request.data?.roomId);
+    const inScope = c => transport || (c.listingId || '') === subject;
     let accepted = false;
     if (active(peer) && !isBlocked) for (const collection of ['acceptedPairs','listingPairs']) {
       for (const key of [uid+'_'+targetUid,targetUid+'_'+uid]) {
         const grant = await db.doc(`${collection}/${key}`).get();
         if (!grant.exists) continue;
         const g = grant.data();
-        if (await grantAccepted(db, collection, g, uid, targetUid, own, peer)) accepted = true;
+        if (inScope(g) && await grantAccepted(db, collection, g, uid, targetUid, own, peer)) accepted = true;
       }
     }
+    if (subject && active(peer) && !isBlocked && !accepted) {
+      accepted = [...sent.docs, ...received.docs].some(doc => {
+        const c = doc.data();
+        return inScope(c) && c.status === 'accepted' && fresh(c, c.fromUserId === uid ? own : peer, c.fromUserId === uid ? peer : own);
+      });
+    }
     const deleted = ['deleting','deleted'].includes(peer.status);
-    const pending = !isBlocked && active(peer) ? [...sent.docs, ...received.docs].filter(d => { const c = d.data(); return c.status === 'pending' && fresh(c, c.fromUserId === uid ? own : peer, c.fromUserId === uid ? peer : own); }).sort((a,b) => millis(b.data().createdAt) - millis(a.data().createdAt))[0] : null;
+    const pending = !isBlocked && active(peer) ? [...sent.docs, ...received.docs].filter(d => { const c = d.data(); return inScope(c) && c.status === 'pending' && fresh(c, c.fromUserId === uid ? own : peer, c.fromUserId === uid ? peer : own); }).sort((a,b) => millis(b.data().createdAt) - millis(a.data().createdAt))[0] : null;
     return { active: active(peer), blocked: isBlocked, accepted, pending: pending ? { id: pending.id, incoming: pending.data().toUserId === uid } : null,
       peerRevokedAtMs: millis(peer.communicationRevokedAt?.[uid]), peerPersonRevokedAtMs: millis(peer.personCommunicationRevokedAt?.[uid]),
       identity: { uid: targetUid, name: deleted ? 'Deleted member' : text(peer.name,80), avatar: deleted ? '' : image(peer.avatar), isVerified: !deleted && peer.isVerified === true } };
@@ -329,7 +335,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
           if (!applicantData || applicantData.role === 'admin' || applicantData.isAdmin === true || blocked(own, applicantData, uid, applicantId)) return;
           const compatibility = calculateCanonicalRoomCompatibility(applicantData, { ...place, id: listingId }, own);
           applicants[applicantId] = {
-            compatibility: { ...compatibility, seekerFingerprint: canonicalSeekerFingerprint(applicantData) },
+            compatibility,
             applicantSummary: applicantSummaryOf(applicantId, applicantData),
           };
         }));
@@ -391,7 +397,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
       return {
         listingId,
         applicantId,
-        compatibility: { ...compatibility, seekerFingerprint: canonicalSeekerFingerprint(applicantData) },
+        compatibility,
         applicantSummary: applicantSummaryOf(applicantId, applicantData),
         schemaVersion: 1,
       };
@@ -399,7 +405,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
     const isPeople = action === 'people' || action === 'person';
     const own = isPeople ? await viewer(db, request.auth, action === 'people', accounts) : null;
     const viewerProfile = (own && request.auth) ? { ...own, uid: request.auth.uid } : null;
-    const viewerListings = (isPeople && request.auth) ? (await db.collection('listings').where('ownerId','==',request.auth.uid).where('status','==','active').limit(10).get()).docs.map(doc => ({ ...doc.data(), id: doc.id })).filter(l => l.isDeleted !== true) : [];
+    const viewerListings = (isPeople && request.auth) ? (await db.collection('listings').where('ownerId','==',request.auth.uid).where('status','==','active').limit(10).get()).docs.map(doc => ({ ...doc.data(), id: doc.id })).filter(l => publishedFor(l, own) && !isDemoRecord(l, l.id)) : [];
     if (action === 'place') {
       const snap = await db.doc(`listings/${id(data.id)}`).get(), place = await visiblePlace(db,snap,accounts);
       if (!place) fail('not-found','Listing unavailable.');
@@ -407,6 +413,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
     }
     if (action === 'person') {
       const uid = id(data.id), candidate = await account(db,uid,accounts);
+      if (uid === request.auth?.uid) fail('not-found', 'Member unavailable.');
       const isBlocked = (own && request.auth) ? blocked(own,candidate,request.auth.uid,uid) : false;
       const eligible = candidate && !isBlocked ? await eligiblePerson(db,uid,candidate) : null;
       if (eligible) {
@@ -415,19 +422,6 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
       }
       if (!request.auth) fail('not-found', 'Member unavailable.');
       const context = await resolveInteraction({auth:request.auth,data:{targetUid:uid}},accounts);
-      const liveViewerListing = viewerListings.find(l => l?.isLiveInRoom === true);
-      if (liveViewerListing && candidate && !isBlocked) {
-        const compat = calculateProfileCompatibility(viewerProfile, { ...candidate, uid }, liveViewerListing);
-        return {
-          record: {
-            ...context.identity,
-            compatibilityScore: compat.score,
-            compatibilityReasons: compat.reasons,
-            compatibilityListingId: liveViewerListing.id,
-          },
-          schemaVersion: 1,
-        };
-      }
       return { record: context.identity, schemaVersion:1 };
     }
     const SEEDED_UIDS = new Set(['user_ananya_chennai', 'user_karthik_chennai', 'user_rohit_bengaluru']);
@@ -438,13 +432,31 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
     const rawCity = typeof data.city === 'string' ? data.city.trim() : '';
     const trimmedCity = text(rawCity, 64);
     const hasCityFilter = Boolean(trimmedCity) && !/^(all|all cities|all india)$/i.test(trimmedCity);
-    if (hasCityFilter) baseQuery = baseQuery.where('city','==',trimmedCity);
+    const CITY_GROUPS = [
+      ['Bengaluru', 'bengaluru', 'Bangalore', 'bangalore', 'BENGALURU', 'BANGALORE'],
+      ['Mumbai', 'mumbai', 'Bombay', 'bombay', 'MUMBAI'],
+      ['Chennai', 'chennai', 'Madras', 'madras', 'CHENNAI'],
+      ['Kolkata', 'kolkata', 'Calcutta', 'calcutta', 'KOLKATA'],
+      ['Pune', 'pune', 'Poona', 'poona', 'PUNE'],
+      ['Kochi', 'kochi', 'Cochin', 'cochin', 'KOCHI'],
+      ['Thiruvananthapuram', 'thiruvananthapuram', 'Trivandrum', 'trivandrum'],
+      ['Gurugram', 'gurugram', 'Gurgaon', 'gurgaon', 'GURUGRAM', 'GURGAON'],
+      ['Delhi', 'delhi', 'New Delhi', 'new delhi', 'Delhi NCR', 'delhi ncr', 'NCR', 'Noida', 'noida', 'Greater Noida', 'greater noida', 'Faridabad', 'faridabad', 'Ghaziabad', 'ghaziabad', 'Gurugram', 'gurugram', 'Gurgaon', 'gurgaon'],
+    ];
+    const cityVariantsForQuery = (cityName) => {
+      const lower = cityName.toLowerCase();
+      const matched = CITY_GROUPS.find(g => g.some(v => v.toLowerCase() === lower));
+      const set = new Set([cityName, lower, cityName.charAt(0).toUpperCase() + cityName.slice(1).toLowerCase(), ...(matched || [])]);
+      return [...set].filter(Boolean).slice(0, 30);
+    };
+    const cityVariants = hasCityFilter ? cityVariantsForQuery(trimmedCity) : [];
+    if (hasCityFilter) baseQuery = cityVariants.length > 1 ? baseQuery.where('city', 'in', cityVariants) : baseQuery.where('city', '==', trimmedCity);
     baseQuery = isPeople ? baseQuery.orderBy('__name__') : baseQuery.orderBy('createdAt','desc');
     let startCursor = null;
     if (data.cursor) {
       const cursor = await db.doc(`${collection}/${id(data.cursor,'cursor')}`).get();
       // A guessed private/draft cursor must not become a private-record or account-status oracle.
-      if (!cursor.exists || (!isPeople && cursor.data().status !== 'active') || (isPeople && cursor.data().roommateDiscoveryEnabled !== true) || (hasCityFilter && cursor.data().city !== trimmedCity)) fail('failed-precondition','Refresh discovery to continue.');
+      if (!cursor.exists || (!isPeople && cursor.data().status !== 'active') || (isPeople && cursor.data().roommateDiscoveryEnabled !== true) || (hasCityFilter && !cityVariants.includes(cursor.data().city))) fail('failed-precondition','Refresh discovery to continue.');
       startCursor = cursor;
     }
     let records = [];
@@ -483,36 +495,6 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
       if (records.length > 0 || page.size < size) break;
     }
 
-    // If discovering people and on the first page, also include verified live-in room hosts with active listings
-    if (isPeople && !data.cursor) {
-      const seenUids = new Set(records.map(r => r.uid));
-      if (request.auth) seenUids.add(request.auth.uid);
-      for (const sUid of SEEDED_UIDS) seenUids.add(sUid);
-
-      try {
-        let hostListingQuery = db.collection('listings').where('status', '==', 'active');
-        if (hasCityFilter) hostListingQuery = hostListingQuery.where('city', '==', trimmedCity);
-        const hostListingsSnap = await hostListingQuery.limit(48).get();
-        for (const lDoc of hostListingsSnap.docs) {
-          const lData = lDoc.data();
-          if (isDemoRecord(lData, lDoc.id) || lData.isDeleted === true || lData.isLiveInRoom !== true) continue;
-          const hostId = lData?.ownerId;
-          if (!hostId || seenUids.has(hostId) || hostId.startsWith('demo_') || hostId.startsWith('mock_')) continue;
-          const hostAccount = await account(db, hostId, accounts);
-          if (!hostAccount || !active(hostAccount)) continue;
-          if (hostAccount.role === 'admin' || hostAccount.isAdmin === true) continue;
-          if (own && request.auth && blocked(own, hostAccount, request.auth.uid, hostId)) continue;
-          const hostEligible = await eligiblePerson(db, hostId, hostAccount);
-          if (hostEligible) {
-            seenUids.add(hostId);
-            const ctx = resolvePersonContextListing(viewerListings, hostEligible.listings);
-            const proj = projectPerson(hostId, hostAccount, hostEligible.resolved, viewerProfile, { ...lData, id: lDoc.id }, ctx.viewerListing);
-            proj.discoverySource = 'host_listing';
-            records.push(proj);
-          }
-        }
-      } catch {}
-    }
     return { records, cursor: lastPage.docs.at(-1)?.id || null, hasMore: lastPage.size === size, scanned: scannedTotal, schemaVersion: 1 };
   }
   const interaction = request => resolveInteraction(request, new Map());

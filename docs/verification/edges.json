@@ -1,0 +1,132 @@
+{
+  "timings": [],
+  "errors": [],
+  "samples": [
+    {
+      "name": "discussion-1440",
+      "clippedTab": false,
+      "route": "/messages?chat=e___f",
+      "heading": "Inbox",
+      "controls": 25,
+      "smallTargets": 3,
+      "overflow": 0
+    },
+    {
+      "name": "visit-1440",
+      "clippedTab": false,
+      "route": "/messages?chat=e___f",
+      "heading": "Inbox",
+      "controls": 33,
+      "smallTargets": 3,
+      "overflow": 0
+    },
+    {
+      "name": "agreement-1440",
+      "clippedTab": false,
+      "route": "/messages?chat=e___f",
+      "heading": "Inbox",
+      "controls": 39,
+      "smallTargets": 4,
+      "overflow": 0
+    },
+    {
+      "name": "admin-settings-1440",
+      "clippedTab": false,
+      "route": "/admin",
+      "heading": "Settings",
+      "controls": 16,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "admin-settings-390",
+      "clippedTab": false,
+      "route": "/admin",
+      "heading": "Settings",
+      "controls": 7,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "identity-pending-0-390",
+      "clippedTab": false,
+      "route": "/profile?section=verify",
+      "heading": "Account",
+      "controls": 14,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "identity-returned-390",
+      "clippedTab": false,
+      "route": "/profile?section=verify",
+      "heading": "Account",
+      "controls": 18,
+      "smallTargets": 2,
+      "overflow": 0
+    },
+    {
+      "name": "identity-pending-1-390",
+      "clippedTab": false,
+      "route": "/profile?section=verify",
+      "heading": "Account",
+      "controls": 14,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "identity-approved-390",
+      "clippedTab": false,
+      "route": "/profile?section=verify",
+      "heading": "Account",
+      "controls": 14,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "inspect-1440",
+      "clippedTab": false,
+      "route": "/admin",
+      "heading": "Users",
+      "controls": 21,
+      "smallTargets": 2,
+      "overflow": 0
+    },
+    {
+      "name": "suspend-confirm-1440",
+      "clippedTab": false,
+      "route": "/admin",
+      "heading": "Users",
+      "controls": 23,
+      "smallTargets": 2,
+      "overflow": 0
+    },
+    {
+      "name": "restricted-390",
+      "clippedTab": false,
+      "route": "/profile",
+      "heading": "Account",
+      "controls": 19,
+      "smallTargets": 4,
+      "overflow": 0
+    },
+    {
+      "name": "reinstated-1440",
+      "clippedTab": false,
+      "route": "/admin",
+      "heading": "Users",
+      "controls": 21,
+      "smallTargets": 2,
+      "overflow": 0
+    },
+    {
+      "name": "signed-out-1440",
+      "clippedTab": false,
+      "route": "/explore",
+      "heading": "Sign in to continue",
+      "controls": 32,
+      "smallTargets": 1,
+      "overflow": 0
+    }
+  ]
+}

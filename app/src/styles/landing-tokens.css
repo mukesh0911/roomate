@@ -54,7 +54,7 @@
 .nm-home small {
   display: block;
   color: #b44127;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   font-weight: 620;
@@ -1705,6 +1705,7 @@ body:has(.nm-viewer[open]) {
   }
   .nm-footer a {
     min-height: 46px;
+    min-width: 44px;
     display: inline-flex;
     align-items: center;
   }
@@ -1720,4 +1721,21 @@ body:has(.nm-viewer[open]) {
 }
 .nm-live b {
   font-weight: 550;
+}
+
+@media (min-width: 1024px) {
+  .nm-welcome header :is(nav a, a[href="/profile"], a[href="/login"]),
+  .nm-quick a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+  }
+}
+
+/* Batch B: prevent iOS auto-zoom on mobile selects */
+@media (max-width: 640px) {
+  .nm-welcome select,
+  .nm-compare select {
+    font-size: 16px;
+  }
 }

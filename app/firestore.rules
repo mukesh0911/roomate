@@ -174,7 +174,7 @@ service cloud.firestore {
     // ─────────────────────────────────────────────────────────────
     match /{collection}/{document=**} {
       allow read: if isAdmin() && collection != 'newsletterSubscriptions';
-      allow write: if isAdmin() && !(collection in ['accountDeletionJobs', 'discoverySignals', 'accountExports', 'broadcasts', 'requestAllowances', 'discoveryPlacesV2', 'discoveryPeopleV2', 'listingRevisions', 'listingReviewAudit', 'supportTickets', 'supportAudit', 'staffAudit', 'admins', 'discoveryConfig', 'users', 'listings', 'verifications', 'ownerVerifications', 'identityReviewAudit', 'identityReviewJobs', 'operationLimits', 'emailDispatchLog', 'mail', 'newsletterSubscriptions']);
+      allow write: if isAdmin() && !(collection in ['accountDeletionJobs', 'discoverySignals', 'accountExports', 'broadcasts', 'requestAllowances', 'discoveryPlacesV2', 'discoveryPeopleV2', 'listingRevisions', 'listingReviewAudit', 'supportTickets', 'supportAudit', 'staffAudit', 'admins', 'discoveryConfig', 'users', 'listings', 'verifications', 'ownerVerifications', 'identityReviewAudit', 'identityReviewJobs', 'operationLimits', 'emailDispatchLog', 'mail', 'newsletterSubscriptions', 'consentLogs']);
     }
 
     // Only the recent-login service and trusted worker may mutate deletion
@@ -185,17 +185,6 @@ service cloud.firestore {
 
     match /accountDeletionJobs/{userId} {
       allow get: if isOwner(userId);
-    }
-
-    // ─────────────────────────────────────────────────────────────
-    // Admin registry. Keyed by lowercased admin email.
-    // Only existing admins can manage the registry; a user can read
-    // their own entry (to confirm admin status).
-    // ─────────────────────────────────────────────────────────────
-    match /admins/{email} {
-      allow get: if isAuthenticated() && 'email' in request.auth.token && request.auth.token.email.lower() == email;
-      allow list: if false;
-      allow create, update, delete: if false;
     }
 
     // Admin config (display lists). Readable by authenticated users,
@@ -214,10 +203,10 @@ service cloud.firestore {
     }
 
     function governedProfileUnchanged() {
-      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['preferencesV2','housingPreferences','housingIntent','personalLifestyle','desiredRoommatePreferences','budget','budgetMin','budgetMax','moveInDate','preferredRoomTypes','occupancyPreference','name','city','localities','bio','profession','gender','avatar','roommateDiscoveryEnabled']);
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['roommateDiscoveryConsentVersion','preferencesV2','housingPreferences','housingIntent','personalLifestyle','desiredRoommatePreferences','budget','budgetMin','budgetMax','moveInDate','preferredRoomTypes','occupancyPreference','name','city','localities','bio','profession','gender','avatar','roommateDiscoveryEnabled']);
     }
     function initialPreferencesSafe() {
-      return !request.resource.data.keys().hasAny(['preferencesV2','housingPreferences','personalLifestyle','desiredRoommatePreferences'])
+      return !request.resource.data.keys().hasAny(['roommateDiscoveryConsentVersion','preferencesV2','housingPreferences','personalLifestyle','desiredRoommatePreferences'])
         && request.resource.data.get('budget',0) == 0;
     }
     match /users/{uid}/preferencePromptState/{context} {
@@ -307,6 +296,7 @@ service cloud.firestore {
     function discoverySourceActive(userId) {
       return exists(/databases/$(database)/documents/users/$(userId))
         && get(/databases/$(database)/documents/users/$(userId)).data.get('onboardingComplete', false) == true
+        && get(/databases/$(database)/documents/users/$(userId)).data.get('roommateDiscoveryConsentVersion', 0) == 1
         && get(/databases/$(database)/documents/users/$(userId)).data.get('roommateDiscoveryEnabled', false) == true
         && get(/databases/$(database)/documents/users/$(userId)).data.get('status', 'active') == 'active';
     }
@@ -337,12 +327,22 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Shared contact cards (WhatsApp number) — accessible only to owner, admin, or accepted connection partners
+    // Shared contact cards (WhatsApp number) — accessible only to owner, admin, or accepted connection/listing partners
     match /userContacts/{userId} {
       allow read: if isAuthenticated() && (
         isOwner(userId)
         || isAdmin()
         || acceptedPairActive(request.auth.uid, userId)
+        || (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && listingPairActiveWithUsers(
+            request.auth.uid,
+            userId,
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data,
+            get(/databases/$(database)/documents/users/$(userId)).data
+          )
+        )
       );
       allow write: if (isOwner(userId) && selfAccountMutable()) || isAdmin();
     }
@@ -832,7 +832,7 @@ service cloud.firestore {
       allow create: if isAdmin() || (
         isActiveUser()
         && request.resource.data.actorId == request.auth.uid
-        && request.resource.data.type in ['match', 'message', 'connect', 'application', 'room', 'agreement', 'verification', 'system']
+        && request.resource.data.type in ['match', 'message', 'connect', 'application', 'room', 'welcome', 'support', 'freshness', 'verification', 'system']
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.title.size() <= 160
@@ -973,34 +973,41 @@ service cloud.firestore {
       allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
     }
 
-    // OTP secrets must never be disclosed to clients or client-generated.
-    // A future agreement signing service must verify them on the server.
-    match /agreementOTPs/{agreementId} {
-      allow read, write: if false;
+    // DPDP Act 2023 itemised consent audit logs (append-only, immutable).
+    function isValidConsentLog() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['userId', 'consentType', 'noticeVersion', 'ageConfirmed18Plus', 'granted', 'createdAt'])
+        && data.userId == request.auth.uid
+        && data.consentType is string && data.consentType.size() > 0 && data.consentType.size() <= 80
+        && data.noticeVersion is string && data.noticeVersion.size() > 0 && data.noticeVersion.size() <= 40
+        && (!('ageConfirmed18Plus' in data) || data.ageConfirmed18Plus is bool)
+        && (!('granted' in data) || data.granted is bool)
+        && (!('createdAt' in data) || data.createdAt == request.time);
     }
 
-    // Rent Agreements
-    match /agreements/{agreementId} {
-      allow read: if isAuthenticated() && (
-        request.auth.uid == resource.data.landlordId ||
-        request.auth.uid == resource.data.tenantId ||
-        isAdmin()
-      );
-      allow create: if isActiveUser()
-        && request.resource.data.keys().hasOnly(['landlordId', 'tenantId', 'title', 'content', 'status', 'createdAt', 'updatedAt'])
-        && request.resource.data.landlordId == request.auth.uid
-        && request.resource.data.tenantId is string
-        && request.resource.data.tenantId != request.auth.uid
-        && request.resource.data.get('status', 'draft') == 'draft';
-      allow update: if isAuthenticated() && (
-        isAdmin() || (
-          (request.auth.uid == resource.data.landlordId || request.auth.uid == resource.data.tenantId)
-          && resource.data.get('status', 'draft') == 'draft'
-          && request.resource.data.landlordId == resource.data.landlordId
-          && request.resource.data.tenantId == resource.data.tenantId
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'content', 'updatedAt'])
-        )
-      );
+    match /consentLogs/{logId} {
+      allow read: if (isAuthenticated() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow create: if isAuthenticated() && isValidConsentLog();
+      allow update, delete: if false;
+    }
+
+    // Empty-state "Notify me when available" waitlist (guest or authenticated create).
+    function isValidAvailabilityWaitlistEntry() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['userId', 'email', 'city', 'locality', 'category', 'createdAt'])
+        && data.email is string && data.email.size() > 0 && data.email.size() <= 254
+        && data.email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$')
+        && data.category in ['pg', 'roommates', 'rooms']
+        && data.city is string && data.city.size() > 0 && data.city.size() <= 80
+        && (!('locality' in data) || data.locality == null || (data.locality is string && data.locality.size() <= 120))
+        && (!('userId' in data) || data.userId == null || (isAuthenticated() && data.userId == request.auth.uid))
+        && (!('createdAt' in data) || data.createdAt == request.time);
+    }
+
+    match /availabilityWaitlist/{entryId} {
+      allow read, delete: if isAdmin() || (isAuthenticated() && resource.data.get('userId', '') == request.auth.uid);
+      allow create: if isValidAvailabilityWaitlistEntry();
+      allow update: if false;
     }
 
     function privateVerificationSubmissionValid(userId) {
@@ -1010,7 +1017,9 @@ service cloud.firestore {
         && request.resource.data.documentPath.split('/')[1] == userId
         && !('documentUrl' in request.resource.data)
         && !request.resource.data.keys().hasAny(['reviewedBy', 'reviewedAt', 'reviewNote'])
-        && request.resource.data.get('consentGiven', false) == true;
+        && request.resource.data.get('consentGiven', false) == true
+        && (!('documentType' in request.resource.data)
+          || request.resource.data.documentType in ['masked_aadhaar', 'driving_license', 'voter_id', 'passport', 'work_email']);
     }
 
     // Owner-keyed private identity submissions, with admin-only decisions.

@@ -9,6 +9,9 @@ const out=path.resolve('app/.workflow-tests/backend.cjs');
 const results=[];
 const crypto=require('node:crypto');
 const evidenceFiles=['app/src/lib/exploreNavigation.ts','app/src/App.tsx','app/src/pages/HelpPage.tsx','app/src/lib/support.ts','app/src/components/landing/LandingFooter.tsx','app/src/lib/exploreEngine.js','app/src/lib/nestmateBackend.ts','app/src/pages/ExplorePage.tsx','app/src/nestmate-explore.css','app/src/pages/AdminPage.tsx','app/src/components/landing/FeaturedListingsSection.tsx','app/src/components/landing/LivingOptionsSection.tsx','app/src/components/landing/HeroSearchModule.tsx','app/src/lib/listingTruth.ts','app/src/lib/sanitizeRenderedHtml.ts','app/functions/discoveryGateway.js','app/functions/sharedUserIntent.js','app/functions/sharedMatching.js','app/src/lib/discoveryGateway.ts','app/src/lib/accountJobs.ts','app/functions/accountJobs.js','app/functions/index.js','app/functions/accountDeletion.js','app/functions/accountDeletionService.js','app/firestore.rules','app/storage.rules','app/package-lock.json'];
+evidenceFiles.push('app/functions/listingEligibility.js','app/functions/listingService.js','app/functions/applicationChatService.js',
+ 'app/functions/connectionService.js','app/functions/sharedCompatibilityV3.js','app/functions/discoverySignals.js',
+ 'app/src/nestmate-admin.css','app/src/sections/landing/Spaces.tsx');
 const hashes=()=>Object.fromEntries(evidenceFiles.map(f=>[f,crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex')]));
 async function main(){
  const startingSource=hashes();
@@ -62,7 +65,7 @@ async function main(){
  try{
   await env.withSecurityRulesDisabled(async ctx=>{
    const db=ctx.firestore();
-   for(const id of ['a','b','c','d','g','h','moderator'])await sdk.setDoc(sdk.doc(db,'users',id),{name:id,city:'Pune',localities:['Baner'],budget:15000,status:'active',connectsUsed:0,blockedUserIds:[],onboardingComplete:true,roommateDiscoveryEnabled:true,housingPreferences:{activeIntents:['team_up'],preferredCities:['Pune'],preferredLocalities:['Baner']}});
+   for(const id of ['a','b','c','d','g','h','moderator'])await sdk.setDoc(sdk.doc(db,'users',id),{name:id,city:'Pune',localities:['Baner'],budget:15000,status:'active',connectsUsed:0,blockedUserIds:[],onboardingComplete:true,roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: true,housingPreferences:{activeIntents:['team_up'],preferredCities:['Pune'],preferredLocalities:['Baner']}});
    await sdk.setDoc(sdk.doc(db,'verifications','h'),{userId:'h',status:'PENDING',documentPath:'verificationDocs/h/current.jpg'});
    await sdk.setDoc(sdk.doc(db,'admins','moderator@example.test'),{role:'moderator',active:true});
    await sdk.setDoc(sdk.doc(db,'admins','administrator@example.test'),{role:'admin',active:true});
@@ -144,7 +147,10 @@ async function main(){
    as('b');await backend.updateConnectionStatusBackend(request,'accepted');
    as('a');room=await backend.getOrCreateChatRoomBackend('b');expect.equal(await backend.getOrCreateChatRoomBackend('b'),room);
    as('b');expect.equal(await backend.getOrCreateChatRoomBackend('a'),room);
-   as('a');expect.equal(await backend.sendConnectionRequestBackend('b','place'),request);
+   as('a');const inquiry=await backend.sendConnectionRequestBackend('b','place');
+   expect.notEqual(inquiry,request);
+   expect.equal(await backend.sendConnectionRequestBackend('b','place'),inquiry);
+   expect.equal((await adminDb.doc('connections/'+inquiry).get()).data().status,'pending');
    expect.equal((await adminDb.doc('requestAllowances/a/months/'+currentPeriod()).get()).data()?.used,1);
   });
   await check('Message retries are idempotent and unread state belongs to recipient',async()=>{
@@ -232,7 +238,7 @@ async function main(){
    expect.equal((gLedger.data()?.used||0)+(hLedger.data()?.used||0),1);
   });
   await check('Storage attachments require current communication permission',async()=>{
-   await env.withSecurityRulesDisabled(async ctx=>{await sdk.updateDoc(sdk.doc(ctx.firestore(),'users','b'),{roommateDiscoveryEnabled:true});});
+   await env.withSecurityRulesDisabled(async ctx=>{await sdk.updateDoc(sdk.doc(ctx.firestore(),'users','b'),{roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: true});});
    const storageSdk=appRequire('firebase/storage');
    as('c');const pending=await backend.sendConnectionRequestBackend('b');as('b');await backend.updateConnectionStatusBackend(pending,'accepted');as('c');const chat=await backend.getOrCreateChatRoomBackend('b');
    const object=storageSdk.ref(env.authenticatedContext('c').storage(),'chats/'+chat+'/c/fixture');

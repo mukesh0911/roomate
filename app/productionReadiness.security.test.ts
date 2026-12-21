@@ -223,14 +223,58 @@ suite('production readiness: real rules attack regressions', () => {
     await assertFails(getDoc(doc(db('alice'), 'agreementOTPs/secret')));
     await assertFails(setDoc(doc(db('mallory'), 'agreementOTPs/secret'), { otp: '000000' }));
   });
-  it('binds agreement creation and edits to stable participants', async () => {
+  it('denies all access to decommissioned agreements collection', async () => {
     await assertFails(setDoc(doc(db('mallory'), 'agreements/forged'), { landlordId: 'alice', tenantId: 'bob' }));
-    await assertFails(setDoc(doc(db('alice'), 'agreements/forged-signature'), { landlordId: 'alice', tenantId: 'bob', status: 'signed' }));
-    await assertFails(setDoc(doc(db('alice'), 'agreements/forged-signature-field'), { landlordId: 'alice', tenantId: 'bob', tenantSignature: 'forged' }));
-    await assertSucceeds(setDoc(doc(db('alice'), 'agreements/new-draft'), { landlordId: 'alice', tenantId: 'bob', status: 'draft' }));
-    await assertFails(updateDoc(doc(db('alice'), 'agreements/owned'), { tenantId: 'mallory' }));
-    await assertFails(updateDoc(doc(db('alice'), 'agreements/owned'), { status: 'signed' }));
-    await assertSucceeds(updateDoc(doc(db('alice'), 'agreements/owned'), { content: 'Draft terms' }));
+    await assertFails(setDoc(doc(db('alice'), 'agreements/new-draft'), { landlordId: 'alice', tenantId: 'bob', status: 'draft' }));
+    await assertFails(getDoc(doc(db('alice'), 'agreements/owned')));
+    await assertFails(updateDoc(doc(db('alice'), 'agreements/owned'), { content: 'Draft terms' }));
+  });
+  it('enforces append-only DPDP consent logs and rejects raw Aadhaar on verifications', async () => {
+    const alice = db('alice');
+    const consentDoc = doc(alice, 'consentLogs/c1');
+    await assertSucceeds(setDoc(consentDoc, {
+      userId: 'alice',
+      consentType: 'age_18_plus',
+      noticeVersion: '2026-12-v1',
+      ageConfirmed18Plus: true,
+      granted: true,
+    }));
+    await assertFails(setDoc(doc(alice, 'consentLogs/c_spoof'), {
+      userId: 'bob',
+      consentType: 'age_18_plus',
+      noticeVersion: '2026-12-v1',
+    }));
+    await assertFails(updateDoc(consentDoc, { granted: false }));
+    await assertFails(getDoc(doc(db('bob'), 'consentLogs/c1')));
+    await assertSucceeds(getDoc(consentDoc));
+
+    await assertFails(setDoc(doc(alice, 'verifications/alice'), {
+      userId: 'alice',
+      status: 'PENDING',
+      consentGiven: true,
+      documentType: 'aadhaar',
+      documentPath: 'verificationDocs/alice/raw.png',
+    }));
+  });
+  it('allows bounded availability waitlist creation without exposing other entries', async () => {
+    const guest = env.unauthenticatedContext().firestore();
+    await assertSucceeds(setDoc(doc(guest, 'availabilityWaitlist/w1'), {
+      email: 'seeker@example.com',
+      city: 'Chennai',
+      locality: 'Adyar',
+      category: 'pg',
+    }));
+    await assertFails(getDoc(doc(guest, 'availabilityWaitlist/w1')));
+    await assertFails(setDoc(doc(guest, 'availabilityWaitlist/w_bad'), {
+      email: 'not-an-email',
+      city: 'Chennai',
+      category: 'pg',
+    }));
+    await assertFails(setDoc(doc(guest, 'availabilityWaitlist/w_cat'), {
+      email: 'seeker@example.com',
+      city: 'Chennai',
+      category: 'invalid',
+    }));
   });
   it('denies cross-user private data reads and writes', async () => {
     await assertFails(getDoc(doc(db('bob'), 'privateUserData/alice')));
@@ -255,14 +299,12 @@ suite('production readiness: real rules attack regressions', () => {
     await assertSucceeds(updateDoc(path, { status: 'PENDING', reviewedBy: deleteField(), documentPath: 'verificationDocs/alice/replacement.png' }));
     await assertFails(setDoc(doc(database, 'verifications/bob'), submission));
   });
-  it('restricts agreement storage to participants and document formats', async () => {
+  it('denies all access to decommissioned agreement storage paths', async () => {
     const path = 'agreements/productionReadiness-owned/document.pdf';
-    await assertSucceeds(uploadBytes(ref(storage('alice'), path), png, { contentType: 'application/pdf' }));
-    await assertSucceeds(getBytes(ref(storage('bob'), path)));
+    await assertFails(uploadBytes(ref(storage('alice'), path), png, { contentType: 'application/pdf' }));
+    await assertFails(getBytes(ref(storage('bob'), path)));
     await assertFails(getBytes(ref(storage('mallory'), path)));
-    await assertFails(uploadBytes(ref(storage('mallory'), path), png, { contentType: 'application/pdf' }));
-    await assertFails(uploadBytes(ref(storage('alice'), 'agreements/productionReadiness-owned/script.html'), png, { contentType: 'text/html' }));
-    await assertSucceeds(deleteObject(ref(storage('alice'), path)));
+    await assertFails(deleteObject(ref(storage('alice'), path)));
   });
   it('denies unverified admin access to private identity storage', async () => {
     const path = 'verificationDocs/productionReadiness-alice/id.png';

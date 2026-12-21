@@ -1,0 +1,262 @@
+/* ==========================================================================
+   Phase 2 — Mobile-First UI Overhaul (Route-scoped to ExplorePage)
+   1. Clean portrait-first Roommates cards (zero overlays over faces/images)
+   2. Compact mobile Roommates header & folded visibility status pill
+   3. Edge-faded snap-scrolling Inbox / Connections / Saved tab strips
+   4. Graceful multi-line wrapping without harsh "..." truncation
+   ========================================================================== */
+
+/* 1. Roommates Card v2: Portrait stays 100% uncovered on ALL viewports */
+.nm-explore-root article.card.rm.nm-rm-v2 .ph .rm-mini-score,
+.nm-explore-root article.card.rm.nm-rm-v2 .ph .tag,
+.nm-explore-root article.card.rm.nm-rm-v2 .ph .vb,
+.nm-explore-root article.card.rm.nm-rm-v2 .ph .mp {
+  display: none !important;
+}
+
+.nm-explore-root article.card.rm.nm-rm-v2 .bd {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3px;
+  min-width: 0;
+  padding: 2px 4px 2px 0;
+}
+
+/* Allow long names and localities to wrap cleanly instead of clipping abruptly */
+.nm-explore-root article.card.rm.nm-rm-v2 .t {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: clip;
+  line-height: 1.26;
+}
+
+.nm-explore-root article.card.rm.nm-rm-v2 .loc span {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: clip;
+  line-height: 1.3;
+}
+
+/* Clean fit row placed INSIDE .bd below role/move-in (never over avatar) */
+.nm-explore-root article.card.rm.nm-rm-v2 .rm-fit-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 3px;
+  min-width: 0;
+}
+
+.nm-explore-root article.card.rm.nm-rm-v2 .rm-role-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #f5f2ed;
+  border: 1px solid rgba(28, 27, 26, .08);
+  color: #4f4c46;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.nm-explore-root article.card.rm.nm-rm-v2 .rm-role-chip.is-host {
+  background: #fff4ec;
+  border-color: rgba(217, 76, 25, .18);
+  color: #b53f14;
+}
+
+.nm-explore-root article.card.rm.nm-rm-v2 .rm-role-chip.is-teamup {
+  background: #f3f1ff;
+  border-color: rgba(109, 40, 217, .14);
+  color: #5b21b6;
+}
+
+.nm-explore-root article.card.rm.nm-rm-v2 .rm-meta-line {
+  margin-top: 2px;
+  font-size: 12px;
+  gap: 3px 6px;
+}
+
+.nm-explore-root article.card.rm.nm-rm-v2 .ft {
+  margin-top: auto;
+  padding-top: 8px;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+/* 2. Mobile Roommates header & compact status pill */
+@media (max-width: 900px) {
+  .nm-explore-root[data-nav="explore"][data-cat="2"] .hd {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    margin-bottom: 10px;
+  }
+
+  /* Fold redundant live promo bar into top compact status pill on mobile too */
+  .nm-explore-root[data-nav="explore"][data-cat="2"] .nm-rm-command-bar .nm-roommate-promo-bar.is-live,
+  .nm-explore-root[data-nav="explore"][data-cat="2"] .nm-rm-command-bar .nm-rm-role-tabs {
+    display: none !important;
+  }
+
+  /* Show compact status dot + concise label inside #btn-teamup-sheet */
+  .nm-explore-root[data-nav="explore"][data-cat="2"] .hd .nm-teamup-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 34px;
+    padding: 0 11px !important;
+    border-radius: 999px;
+    border: 1px solid rgba(28, 27, 26, .12);
+    background: var(--sf);
+    white-space: nowrap;
+  }
+
+  .nm-explore-root[data-nav="explore"][data-cat="2"] .hd .nm-teamup-icon-btn .nm-teamup-ico {
+    display: none;
+  }
+
+  .nm-explore-root[data-nav="explore"][data-cat="2"] .hd .nm-teamup-icon-btn .nm-teamup-dot {
+    position: static;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ok);
+    flex: none;
+  }
+
+  .nm-explore-root[data-nav="explore"][data-cat="2"] .hd .nm-teamup-icon-btn .nm-teamup-lbl {
+    display: inline !important;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+
+  /* Tight Roommates card matching All listings room card rhythm on 390px */
+  .nm-explore-root article.card.rm.nm-rm-v2 {
+    grid-template-columns: 112px minmax(0, 1fr) !important;
+    gap: 10px !important;
+    padding: 7px !important;
+    border-radius: 16px !important;
+  }
+
+  .nm-explore-root article.card.rm.nm-rm-v2 .ph {
+    min-height: 116px !important;
+    border-radius: 11px !important;
+  }
+
+  .nm-explore-root article.card.rm.nm-rm-v2 .t {
+    font-size: 14.5px;
+  }
+
+  .nm-explore-root article.card.rm.nm-rm-v2 .pr b {
+    font-size: 15px;
+  }
+
+  .nm-explore-root article.card.rm.nm-rm-v2 .msgb,
+  .nm-explore-root article.card.rm.nm-rm-v2 .gh {
+    height: 32px;
+    min-height: 32px;
+    padding: 0 11px;
+    font-size: 12px;
+    border-radius: 9px;
+  }
+
+  /* Keep top role switcher strip cleanly aligned without squeezing */
+  .nm-explore-root[data-nav="explore"][data-cat="2"] .hd .ctl {
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+    gap: 6px;
+  }
+
+  .nm-explore-root[data-nav="explore"][data-cat="2"] .hd .ctl::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nm-explore-root[data-nav="explore"][data-cat="2"] .hd .ctl > * {
+    flex: 0 0 auto;
+  }
+}
+
+/* 3. Clean snap-scrolling Inbox / Connections / Saved tabs with subtle edge fade */
+.nm-explore-root .subt:not(.nm-rm-role-tabs) {
+  scroll-snap-type: x mandatory;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 22px), transparent 100%);
+  padding-inline: 10px 24px !important;
+  gap: 18px;
+}
+
+@media (max-width: 640px) {
+  .nm-explore-root .subt:not(.nm-rm-role-tabs) {
+    margin: 0 -14px 8px !important;
+    padding-inline: 14px 28px !important;
+    gap: 16px;
+    scroll-padding-inline: 14px;
+  }
+
+  .nm-explore-root .subt:not(.nm-rm-role-tabs) .chip {
+    min-height: 40px;
+    height: 40px;
+    scroll-snap-align: start;
+    padding-inline: 2px;
+  }
+}
+
+/* Dark mode parity for Phase 2 mobile styles */
+:root[data-theme="dark"] .nm-explore-root article.card.rm.nm-rm-v2 .rm-role-chip {
+  background: rgba(255, 255, 255, .07);
+  border-color: rgba(255, 255, 255, .1);
+  color: #d6d2cc;
+}
+
+:root[data-theme="dark"] .nm-explore-root article.card.rm.nm-rm-v2 .rm-role-chip.is-host {
+  background: rgba(217, 76, 25, .18);
+  border-color: rgba(217, 76, 25, .32);
+  color: #ffb08a;
+}
+
+:root[data-theme="dark"] .nm-explore-root article.card.rm.nm-rm-v2 .rm-role-chip.is-teamup {
+  background: rgba(139, 92, 246, .18);
+  border-color: rgba(139, 92, 246, .3);
+  color: #d8c8ff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .nm-explore-root article.card.rm.nm-rm-v2 .rm-role-chip {
+    background: rgba(255, 255, 255, .07);
+    border-color: rgba(255, 255, 255, .1);
+    color: #d6d2cc;
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root article.card.rm.nm-rm-v2 .rm-role-chip.is-host {
+    background: rgba(217, 76, 25, .18);
+    border-color: rgba(217, 76, 25, .32);
+    color: #ffb08a;
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root article.card.rm.nm-rm-v2 .rm-role-chip.is-teamup {
+    background: rgba(139, 92, 246, .18);
+    border-color: rgba(139, 92, 246, .3);
+    color: #d8c8ff;
+  }
+}

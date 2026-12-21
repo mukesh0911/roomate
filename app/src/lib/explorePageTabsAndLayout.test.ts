@@ -241,15 +241,15 @@ describe('ExplorePage Unified Portal & Layout Architecture', () => {
   });
 
   describe('Explore Toolbar and Preferences Banner Redesign', () => {
-    it('moves 70%+ Best matches to Filters dialog and places Edit preferences in the toolbar slot', () => {
+    it('moves Fits my requirements to Filters dialog and places Edit preferences in the toolbar slot', () => {
       const page = readFileSync(resolve(__dirname, '../pages/ExplorePage.tsx'), 'utf8');
       const engine = readFileSync(resolve(__dirname, 'exploreEngine.js'), 'utf8');
       const css = readCompactExploreCss();
 
-      // 1. "70%+ Best matches" moved to Filters panel under "Match score" section
+      // 1. "Fits my requirements" moved to Filters panel under "Match score" section
       expect(page).toContain('id="sec-match-score"');
-      expect(page).toContain('<h3>Match score</h3>');
-      expect(page).toContain('<button type="button" id="hm" data-k="himatch" aria-pressed="false">70%+ best matches</button>');
+      expect(page).toContain('<h3>Compatibility</h3>');
+      expect(page).toContain('<button type="button" id="hm" data-k="himatch" aria-pressed="false">Fits my requirements</button>');
       expect(engine).toContain('(S.hiMatch ? 1 : 0)');
 
       // 2. "Edit preferences" button in toolbar between #fb and .vt

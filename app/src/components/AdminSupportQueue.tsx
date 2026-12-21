@@ -33,23 +33,61 @@ export default function AdminSupportQueue() {
   }
 
   return (
-    <section className="card" style={{ padding: '1rem' }}>
-      <label className="fld">Ticket status{' '}
-        <select ref={filterControl} value={stage} onChange={event => { setStage(event.target.value as Stage); changePage([]); }}>
-          {Object.entries(stages).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-      </label>
-      {loading && <p role="status">Loading support tickets…</p>}
-      {notice && <p role="status">{notice}</p>}
-      {error && <p role="alert">{error} <button type="button" className="btn gho" onClick={() => { setLoading(true); setAttempt(value => value + 1); }}>Retry</button></p>}
-      {!loading && !error && !tickets.length && <p>No {stages[stage].toLowerCase()} tickets on this page.</p>}
-      {tickets.slice(0, pageSize).map(ticket => <SupportTicket key={ticket.id} ticket={ticket} stage={stage} onSaved={target => {
-        setNotice('Ticket moved to ' + stages[target].toLowerCase() + '.');
-        filterControl.current?.focus();
-      }} />)}
-      <div className="acts" style={{ marginTop: '1rem' }}>
-        <button className="btn gho" type="button" disabled={loading || history.length === 0} onClick={() => changePage(history.slice(0, -1))}>Previous page</button>{' '}
-        <button className="btn gho" type="button" disabled={loading || tickets.length <= pageSize} onClick={() => changePage([...history, tickets[pageSize - 1]])}>Next page</button>
+    <section className="cd sq-wrap" aria-label="Support tickets queue">
+      <div className="sq-head">
+        <div>
+          <h2>Support tickets</h2>
+          <div className="s">Review, triage, and resolve user support requests.</div>
+        </div>
+        <label className="sq-filter">
+          <span>Ticket status</span>
+          <select
+            ref={filterControl}
+            className="in sq-select"
+            value={stage}
+            onChange={event => { setStage(event.target.value as Stage); changePage([]); }}
+          >
+            {Object.entries(stages).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+      </div>
+
+      {loading && <div role="status" className="sq-status">Loading support tickets…</div>}
+      {notice && <div role="status" className="sq-notice">{notice}</div>}
+      {error && (
+        <div role="alert" className="sq-alert">
+          <span>{error}</span>
+          <button type="button" className="btn gho" onClick={() => { setLoading(true); setAttempt(value => value + 1); }}>Retry</button>
+        </div>
+      )}
+      {!loading && !error && !tickets.length && (
+        <div className="em">
+          <b>No {stages[stage].toLowerCase()} tickets</b>
+          There are no {stages[stage].toLowerCase()} support requests on this page.
+        </div>
+      )}
+
+      <div className="sq-list">
+        {tickets.slice(0, pageSize).map(ticket => (
+          <SupportTicket
+            key={ticket.id}
+            ticket={ticket}
+            stage={stage}
+            onSaved={target => {
+              setNotice('Ticket moved to ' + stages[target].toLowerCase() + '.');
+              filterControl.current?.focus();
+            }}
+          />
+        ))}
+      </div>
+
+      <div className="sq-pager">
+        <button className="btn gho" type="button" disabled={loading || history.length === 0} onClick={() => changePage(history.slice(0, -1))}>
+          Previous page
+        </button>
+        <button className="btn gho" type="button" disabled={loading || tickets.length <= pageSize} onClick={() => changePage([...history, tickets[pageSize - 1]])}>
+          Next page
+        </button>
       </div>
     </section>
   );
@@ -83,31 +121,65 @@ function SupportTicket({ ticket, stage, onSaved }: { ticket: QueryDocumentSnapsh
   }
 
   return (
-    <article style={{ padding: '1rem 0', borderBottom: '1px solid var(--line)', overflowWrap: 'anywhere' }}>
-      <h2>{record.topic} · {record.userName || 'NestMate member'}</h2>
-      <p>Reference {ticket.id}</p>
-      <p style={{ whiteSpace: 'pre-wrap' }}>{record.message}</p>
-      {record.lastHandlingNote && <p>Previous note — {record.lastHandlingNote}</p>}
-      {!draft && <button className="btn gho" type="button" onClick={() => {
-        setMessage('');
-        setDraft({ status, target: status === 'open' ? 'in_review' : status === 'in_review' ? 'resolved' : 'open', version: record.revision || 0, note: '' });
-      }}>Update ticket</button>}
-      {draft && <form onSubmit={save} style={{ display: 'grid', gap: '0.75rem', maxWidth: '36rem' }}>
-        <label>New status{' '}
-          <select value={draft.target} disabled={working} onChange={event => setDraft({ ...draft, target: event.target.value as Stage })}>
-            {Object.entries(stages).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
-        <label>Internal handling note
-          <textarea className="inp" style={{ display: 'block', width: '100%' }} rows={3} maxLength={2000} required
-            value={draft.note} onChange={event => setDraft({ ...draft, note: event.target.value })} disabled={working} />
-        </label>
+    <article className="sq-ticket">
+      <div className="sq-ticket-top">
         <div>
-          <button className="btn pri" type="submit" disabled={working || !draft.note.trim()}>Save ticket</button>{' '}
-          <button className="btn gho" type="button" disabled={working} onClick={() => { setDraft(undefined); setMessage(''); }}>Cancel</button>
+          <h3 className="sq-ticket-title">{record.topic} · {record.userName || 'NestMate member'}</h3>
+          <div className="sq-ticket-ref">Reference {ticket.id}</div>
         </div>
-      </form>}
-      {message && <p role={failed ? 'alert' : 'status'}>{message}</p>}
+        <span className={`sq-badge is-${status}`}>{stages[status] || status}</span>
+      </div>
+      <p className="sq-ticket-msg">{record.message}</p>
+      {record.lastHandlingNote && <div className="sq-prev-note">Previous note — {record.lastHandlingNote}</div>}
+
+      {!draft && (
+        <div className="sq-ticket-acts">
+          <button
+            className="btn gho"
+            type="button"
+            onClick={() => {
+              setMessage('');
+              setDraft({ status, target: status === 'open' ? 'in_review' : status === 'in_review' ? 'resolved' : 'open', version: record.revision || 0, note: '' });
+            }}
+          >
+            Update ticket
+          </button>
+        </div>
+      )}
+
+      {draft && (
+        <form onSubmit={save} className="sq-form">
+          <div className="f">
+            <label>New status
+              <select className="in" value={draft.target} disabled={working} onChange={event => setDraft({ ...draft, target: event.target.value as Stage })}>
+                {Object.entries(stages).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="f">
+            <label>Internal handling note
+              <textarea
+                className="in"
+                rows={3}
+                maxLength={2000}
+                required
+                value={draft.note}
+                onChange={event => setDraft({ ...draft, note: event.target.value })}
+                disabled={working}
+              />
+            </label>
+          </div>
+          <div className="sq-form-acts">
+            <button className="btn pri" type="submit" disabled={working || !draft.note.trim()}>
+              {working ? 'Saving…' : 'Save ticket'}
+            </button>
+            <button className="btn gho" type="button" disabled={working} onClick={() => { setDraft(undefined); setMessage(''); }}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+      {message && <p role={failed ? 'alert' : 'status'} className={failed ? 'sq-alert' : 'sq-notice'}>{message}</p>}
     </article>
   );
 }

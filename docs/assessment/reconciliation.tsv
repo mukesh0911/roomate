@@ -1,0 +1,44 @@
+feature	currentEvidence	remainingAcceptance
+F01	LandingPage renders Welcome and Footer. Member snapshot shows Profile and List Your Space.	Test guest return destination, focus and mobile menu close.
+F02	City links and selector in landing controls. U222 covers Explore city switching.	Submit selected city and compare URL, heading and inventory.
+F03	U001 and U360 cover locality filtering and URL handoff. Current member hero has a city selector.	Validate whether free-text entry is still intended.
+F04	U226 covers old move-in URL values. No move-in input in sampled landing controls.	Decide whether legacy URL support alone is sufficient.
+F05	Maximum monthly budget present. U360 covers filter handoff.	Check inclusive rent boundaries, PG units and clearing.
+F06	Spaces shows four housing options with carousel and detail link.	Verify each destination, keyboard and swipe behavior.
+F09	LiveRooms mounted. Historical aggregate contract is unverified.	Compare visible claims with eligible records. Suppress unsupported counts.
+F10	How we check profiles link present. Trust section mounted.	Compare claims with identity and publication review outcomes.
+F11	No dedicated stories component in current landing composition.	Confirm historical content retirement. Do not invent testimonials.
+F12	Steps renders four labeled actions and footer destination.	Verify focus, expanded content and help route.
+F13	No FAQ-specific control in sampled landing state.	Check Help for relocated content before proposing changes.
+F15	Help, trust, safety, privacy and terms links present. Routes sampled.	Exercise links and browser Back.
+F16	No labeled social link in the sampled mobile footer.	Verify actual href and accessible names before classifying retirement.
+F17	Both fixture members signed in by email before C22. AuthModal delegates email sign-in.	Verify invalid credentials, retry and returnTo.
+F18	AuthModal references signUpWithEmail.	Exercise duplicate registration, onboarding and interrupted account creation.
+F19	AuthModal exposes resetPassword.	Validate local reset request, expired action and hosted delivery separately.
+F20	AuthModal invokes Google with a sanitized destination. U378 concerns profile information after authentication.	Validate popup, redirect, cancellation and restored state with authorized provider.
+F21	Demo mode requires development plus emulator flag. Browser fixtures use regular email sign-in.	Confirm demo action is absent in release bundle.
+F23	U144 checks malformed pagination. Explore maintains separate cursors and request versions.	Exercise sparse pages, repeats, concurrent filter changes and host supplement.
+F26	Grid and List controls present. U223 covers filter serialization.	Toggle, reload and compare stable IDs across views.
+F28	Share listing present in room fixture. U224 covers stable ID routing.	Open shared link as guest and authenticated member, then after closure.
+F32	Saved sub-route sampled. No save action on the sampled person detail at 390.	Locate profile save entry, hydrate off-page ID and handle visibility withdrawal.
+F40	Thread access checked in C27. No direct proof of profile action.	Check active, opted-out and deleted peers from messages.
+F41	U467 covers unread reconciliation. Empty message fixture cannot exercise unread filtering.	Verify filter after new message, partial read and multi-tab read.
+F47	U497 covers photo uploads and saves through manageListingV2.	Test failed replacement and preservation of approved gallery.
+F51	U086 covers comparison reachability.	Compare eligible candidates and refresh after one withdraws.
+F53	U378 and U513 cover onboarding data and locality changes.	Exercise incomplete signup, resume and profile prompt removal.
+F55	U378 covers preferences payload. G03 through G05 remain open.	Exercise failed save, partial commit, stale revision and re-ranking.
+F56	U492 covers pending identity and authenticated previews. C19 covers review.	Exercise initial upload, reviewer rejection and retry.
+F57	Account settings expose password inputs and change action.	Verify reauthentication, failure, email link and session behavior.
+F59	U462 checks stale profile read after sign-out.	Check logout followed by another account in same tab.
+F62	Ordinary member reaches Access Denied on admin. U088 covers keyboard anchors.	Exercise authorized staff tabs and restricted staff roles.
+F63	C13 and C18 cover adjacent reviewer boundaries only.	Validate moderation transitions and downstream account restrictions.
+F67	Admin route sampled as nonstaff only.	Reconcile authorized counts with source records.
+F70	No purge or factory reset name found in current page and Explore renderer search.	Confirm removal through static reference review only. Do not invoke destructive operations.
+F71	Historical geocoding hook absent. Current city and locality helpers exist.	Establish whether any active location flow needs external geocoding.
+F73	getDiscoveryCompatibility remains exported. Functions suite exercises legacy callable publisher eligibility.	Trace callers and compare with current scoped result.
+F75	Historical review hook absent. U598 and U599 validate reviewer identity. Rules include ratings and reviews.	Confirm whether reachable and document retention before removing anything.
+F76	Historical active tracking hook absent. Listing view rules remain.	Trace current view writers and aggregation.
+F77	U020 and U021 cover known and unknown analytics events.	Check consent, payload minimization and actual active callers.
+F78	Historical push hook absent. Notification email delivery remains a different channel.	Check active browser registration and settings promises.
+F79	No language selector in sampled mobile landing controls.	Verify current desktop and guest navigation before classifying.
+F81	Tracked sitemap remains at old path with a different hash.	Check canonical public URLs against routes and crawler policy.

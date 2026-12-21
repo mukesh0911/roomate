@@ -39,7 +39,7 @@ function normalizePlace(p = {}) {
 }
 function normalizePerson(p = {}) {
   return { cityId: slug(p.city), localityIds: (p.localities || []).map(slug),
-    createdAtMs: ms(p.createdAt), public: active(p) && p.roommateDiscoveryEnabled === true,
+    createdAtMs: ms(p.createdAt), public: active(p) && p.roommateDiscoveryConsentVersion === 1 && p.roommateDiscoveryEnabled === true,
     sourceRevision: ms(p.updatedAt), schemaVersion: 2 };
 }
 function createDiscoveryV2({ getDb, HttpsError, now = Date.now }) {
@@ -70,7 +70,7 @@ function createDiscoveryV2({ getDb, HttpsError, now = Date.now }) {
       if (!snap.exists) return null;
       const source = snap.data();
       if (people) {
-        if (!active(source) || source.roommateDiscoveryEnabled !== true || !source.name?.trim() || !source.city?.trim() || !source.localities?.length || blocked({ ...source, uid: id }) || source.role === 'admin' || isDemoRecord(source, id)) return null;
+        if (!active(source) || source.roommateDiscoveryConsentVersion !== 1 || source.roommateDiscoveryEnabled !== true || !source.name?.trim() || !source.city?.trim() || !source.localities?.length || blocked({ ...source, uid: id }) || source.role === 'admin' || isDemoRecord(source, id)) return null;
         const listings = await db.collection('listings').where('ownerId', '==', id).where('status', '==', 'active').limit(30).get();
         const validListings = listings.docs.map(s => ({ ...s.data(), id: s.id })).filter(p => {
           const n = normalizePlace(p); return n.public && (p.publicationVersion !== 2 || source.isVerified === true) && n.confirmedAtMs && now() - n.confirmedAtMs < 45 * 86400000;

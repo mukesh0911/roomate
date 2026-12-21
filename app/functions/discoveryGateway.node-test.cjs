@@ -12,10 +12,10 @@ test('statistics query failures never fabricate community counts',async()=>{
 });
 function harness(extra={}) {
  const reads={};
- const member={city:'Pune',localities:['Baner'],name:'Member',status:'active',onboardingComplete:true,roommateDiscoveryEnabled:true,housingPreferences:{activeIntents:['team_up']}};
+ const member={city:'Pune',localities:['Baner'],name:'Member',status:'active',onboardingComplete:true,roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: true,housingPreferences:{activeIntents:['team_up']}};
  const records={'users/a':{...member},'users/b':{...member,email:'private',quiz:{secret:'private'},unknown:{private:true}},'listings/room':{ownerId:'b',title:'Room',status:'active',monthlyRent:12000,ownerName:'legacy identity',contact:'private',unknown:'private'},...extra};
  const snap=path=>({id:path.split('/').at(-1),exists:!!records[path],data:()=>records[path]});
- const query=(collection,filters=[],after=null,cap=null)=>({where:(key,_op,value)=>query(collection,[...filters,[key,value]],after,cap),orderBy:()=>query(collection,filters,after,cap),startAfter:(cursor)=>query(collection,filters,cursor.id,cap),limit:(n)=>query(collection,filters,after,n),get:async()=>{let keys=Object.keys(records).filter(path=>path.startsWith(collection+'/')&&filters.every(([key,value])=>records[path][key]===value));if(after){const idx=keys.indexOf(collection+'/'+after);keys=idx>=0?keys.slice(idx+1):keys;}if(cap!=null)keys=keys.slice(0,cap);const docs=keys.map(snap);return{docs,empty:!docs.length,size:docs.length};}});
+ const query=(collection,filters=[],after=null,cap=null)=>({where:(key,op,value)=>query(collection,[...filters,[key,op,value]],after,cap),orderBy:()=>query(collection,filters,after,cap),startAfter:(cursor)=>query(collection,filters,cursor.id,cap),limit:(n)=>query(collection,filters,after,n),get:async()=>{let keys=Object.keys(records).filter(path=>path.startsWith(collection+'/')&&filters.every(([key,op,value])=>op==='in'&&Array.isArray(value)?value.includes(records[path][key]):records[path][key]===value));if(after){const idx=keys.indexOf(collection+'/'+after);keys=idx>=0?keys.slice(idx+1):keys;}if(cap!=null)keys=keys.slice(0,cap);const docs=keys.map(snap);return{docs,empty:!docs.length,size:docs.length};}});
  return {records,reads,...createDiscoveryGateway({getDb:()=>({doc:path=>({get:async()=>{reads[path]=(reads[path]||0)+1;return snap(path);}}),collection:name=>query(name)}),HttpsError})};
 }
 test('legacy discovery hides marked demo owners and inventory without deleting records',async()=>{
@@ -97,7 +97,7 @@ test('a page shares repeated owner/viewer reads only within that request and pre
 
 test('inline raster images remain complete across discovery and peer projections',async()=>{
  const avatar='data:image/avif;base64,'+Buffer.alloc(6000,1).toString('base64');
- const h=harness({'users/b':{name:'Member',city:'Pune',localities:['Baner'],status:'active',onboardingComplete:true,roommateDiscoveryEnabled:true,housingPreferences:{activeIntents:['team_up']},avatar}});
+ const h=harness({'users/b':{name:'Member',city:'Pune',localities:['Baner'],status:'active',onboardingComplete:true,roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: true,housingPreferences:{activeIntents:['team_up']},avatar}});
  assert.equal((await h.read({auth:{uid:'a'},data:{action:'person',id:'b'}})).record.avatar,avatar);
  assert.equal((await h.read({auth:{uid:'a'},data:{action:'place',id:'room'}})).record.ownerAvatar,avatar);
  assert.equal((await h.interaction({auth:{uid:'a'},data:{targetUid:'b',listingId:'room'}})).identity.avatar,avatar);
@@ -118,10 +118,10 @@ test('foreign, mismatched and fabricated rooms never disclose private peer ident
 
 test('people discovery includes active accounts that omit status and excludes suspended accounts across cursor pages',async()=>{
  const h=harness({
-  'users/a':{name:'Viewer',status:'active',onboardingComplete:true,roommateDiscoveryEnabled:true,city:'Bengaluru',localities:['Koramangala']},
-  'users/b':{name:'Neha',onboardingComplete:true,roommateDiscoveryEnabled:true,city:'Bengaluru',localities:['Koramangala'],housingPreferences:{activeIntents:['team_up']}},
-  'users/c':{name:'Rohan',onboardingComplete:true,roommateDiscoveryEnabled:true,city:'Bengaluru',localities:['Koramangala'],housingPreferences:{activeIntents:['team_up']}},
-  'users/d':{name:'Blocked',status:'suspended',onboardingComplete:true,roommateDiscoveryEnabled:true,city:'Bengaluru',localities:['Koramangala'],housingPreferences:{activeIntents:['team_up']}},
+  'users/a':{name:'Viewer',status:'active',onboardingComplete:true,roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: true,city:'Bengaluru',localities:['Koramangala']},
+  'users/b':{name:'Neha',onboardingComplete:true,roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: true,city:'Bengaluru',localities:['Koramangala'],housingPreferences:{activeIntents:['team_up']}},
+  'users/c':{name:'Rohan',onboardingComplete:true,roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: true,city:'Bengaluru',localities:['Koramangala'],housingPreferences:{activeIntents:['team_up']}},
+  'users/d':{name:'Blocked',status:'suspended',onboardingComplete:true,roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: true,city:'Bengaluru',localities:['Koramangala'],housingPreferences:{activeIntents:['team_up']}},
  });
  const page1=await h.read({auth:{uid:'a'},data:{action:'people',city:'Bengaluru',localities:['Koramangala'],limit:2}});
  assert.deepEqual(page1.records.map(r=>r.uid),['b']);
@@ -132,10 +132,10 @@ test('people discovery includes active accounts that omit status and excludes su
  // Boundary regression: if an inactive/suspended discoverable account sits at the exact page boundary,
  // page 2 must advance cleanly past that cursor instead of throwing failed-precondition.
  const hBoundary=harness({
-  'users/a':{name:'Viewer',status:'active',onboardingComplete:true,roommateDiscoveryEnabled:true,city:'Bengaluru',localities:['Koramangala']},
-  'users/b':{name:'First Active',status:'active',onboardingComplete:true,roommateDiscoveryEnabled:true,city:'Bengaluru',localities:['Koramangala'],housingPreferences:{activeIntents:['team_up']}},
-  'users/c':{name:'Suspended Boundary',status:'suspended',onboardingComplete:true,roommateDiscoveryEnabled:true,city:'Bengaluru',localities:['Koramangala'],housingPreferences:{activeIntents:['team_up']}},
-  'users/d':{name:'Active After Suspended',status:'active',onboardingComplete:true,roommateDiscoveryEnabled:true,city:'Bengaluru',localities:['Koramangala'],housingPreferences:{activeIntents:['team_up']}},
+  'users/a':{name:'Viewer',status:'active',onboardingComplete:true,roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: true,city:'Bengaluru',localities:['Koramangala']},
+  'users/b':{name:'First Active',status:'active',onboardingComplete:true,roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: true,city:'Bengaluru',localities:['Koramangala'],housingPreferences:{activeIntents:['team_up']}},
+  'users/c':{name:'Suspended Boundary',status:'suspended',onboardingComplete:true,roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: true,city:'Bengaluru',localities:['Koramangala'],housingPreferences:{activeIntents:['team_up']}},
+  'users/d':{name:'Active After Suspended',status:'active',onboardingComplete:true,roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: true,city:'Bengaluru',localities:['Koramangala'],housingPreferences:{activeIntents:['team_up']}},
  });
  const bPage1=await hBoundary.read({auth:{uid:'a'},data:{action:'people',city:'Bengaluru',limit:3}});
  assert.deepEqual(bPage1.records.map(r=>r.uid),['b']);
@@ -172,7 +172,7 @@ test('legacy callable cannot expose a V2 listing or resident identity while publ
   const legacy = harness(); assert.equal((await legacy.read({ data: { action: 'place', id: 'room' } })).record.id, 'room');
 });
 
-test('verified live-in hosts with active spare-room listings appear in people discovery without needing manual team-up opt-in', async () => {
+test('verified live-in hosts with active spare-room listings remain hidden without confirmed consent while the listing stays visible', async () => {
   const h = harness({
     'users/a': { name: 'Seeker Viewer', status: 'active', onboardingComplete: true, city: 'Chennai', localities: ['Anna Nagar'], housingPreferences: { activeIntents: ['find_room'] } },
     'users/b': { name: 'Live Host', status: 'active', isVerified: true, city: 'Chennai', localities: ['Anna Nagar'], roommateDiscoveryEnabled: false, housingPreferences: { activeIntents: ['have_room'], associatedListingId: 'room' } },
@@ -187,16 +187,20 @@ test('verified live-in hosts with active spare-room listings appear in people di
     },
   });
   const res = await h.read({ auth: { uid: 'a' }, data: { action: 'people', city: 'Chennai', limit: 12 } });
-  assert.deepEqual(res.records.map(r => r.uid), ['b']);
-  assert.equal(res.records[0].discoverySource, 'host_listing');
-  assert.equal(res.records[0].listingId, 'room');
-  assert.equal(res.records[0].serverResolvedIntent.associatedListingId, 'room');
+  assert.deepEqual(res.records, []);
+  assert.equal((await h.read({data:{action:'place',id:'room'}})).record.id,'room');
+});
+
+test('a legacy true flag cannot publish a profile without evidence', async () => {
+  const h = harness({'users/b':{status:'active',name:'Former resident',city:'Pune',localities:['Baner'],roommateDiscoveryEnabled:true,housingPreferences:{activeIntents:['team_up']}}});
+  const result = await h.read({auth:{uid:'a'},data:{action:'people'}});
+  assert.deepEqual(result.records,[]);
 });
 
 test('eligiblePerson recognizes housingPreferences preferredCities and preferredLocalities when top-level fields omit them', async () => {
   const h = harness({
     'users/a': { name: 'Seeker Viewer', status: 'active', onboardingComplete: true, city: 'Chennai', localities: ['Velachery'], housingPreferences: { activeIntents: ['team_up'] } },
-    'users/b': { name: 'Pref Only Seeker', status: 'active', onboardingComplete: true, roommateDiscoveryEnabled: true, housingPreferences: { activeIntents: ['team_up'], preferredCities: ['Chennai'], preferredLocalities: ['Velachery'] } },
+    'users/b': { name: 'Pref Only Seeker', status: 'active', onboardingComplete: true, roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: true, housingPreferences: { activeIntents: ['team_up'], preferredCities: ['Chennai'], preferredLocalities: ['Velachery'] } },
   });
   const res = await h.read({ auth: { uid: 'a' }, data: { action: 'people', limit: 12 } });
   assert.deepEqual(res.records.map(r => r.uid), ['b']);

@@ -1,0 +1,86 @@
+ok 1 - identity cleanup preserves shared content and never changes the peer identity
+ok 2 - private asset cleanup never includes retained shared chat prefixes
+ok 3 - retained application cards and generated status messages remove the deleted identity
+ok 4 - malformed account IDs are rejected before any privileged database access
+ok 5 - a completed job never repeats privileged cleanup
+ok 6 - an unverified email claim cannot delete a staff registry row when requesting deletion
+ok 7 - export rejects unauthenticated and stale/future sessions before database access
+ok 8 - broadcast requires verified administrator claims and membership
+ok 9 - export status and download cannot select another account
+ok 10 - workers reject malformed identifiers without accessing services
+ok 11 - an unexpired worker lease rejects delivery events so platform retry cannot acknowledge unfinished work
+ok 12 - submitRoomApplication atomically creates application, chatRoom, application_card message, and notification
+ok 13 - submitRoomApplication is idempotent for active lock and preserves existing unlocked chats
+ok 14 - decideRoomApplication handles shortlist and selection without granting chat, then rejection
+ok 15 - applicant can re-apply after rejection and get fresh application card
+ok 16 - V2 application admission checks current publisher identity before any side effect
+ok 17 - an inquiry without an application invalidates only its own connection and conversation
+ok 18 - Scenario A: Seeker Explore, Application Card, Owner Applicants & Owner Inbox resolve the exact same canonical score (never owner-vs-seeker)
+ok 19 - Scenario B & C: Profile update and Listing update recalculate and synchronize scores across all surfaces
+ok 20 - Scenario D & F: Multi-user / multi-listing isolation and lifecycle transitions preserve canonical scores
+ok 21 - Scenario E & G: Missing/incomplete data safety and security/privacy isolation
+ok 22 - Nonresident team-up profiles use personal fit independently of owned listings
+ok 23 - Direct listing inquiry chat (no formal application) resolves exact canonical score for BOTH Seeker and Owner
+ok 24 - Live-in host viewing a team_up seeker never leaks viewer listingId or isVerified onto the seeker record
+ok 25 - statistics report actual aggregate counts including zero
+ok 26 - statistics query failures never fabricate community counts
+ok 27 - legacy discovery hides marked demo owners and inventory without deleting records
+ok 28 - V2 deep links reject demo/mock inventory and publishers while preserving live records
+ok 29 - physical projection excludes identity anonymously and all unknown private fields
+ok 30 - anonymous people and incomplete members are denied
+ok 31 - public person response exposes neither raw quiz nor future private fields
+ok 32 - either-direction block removes discovery and prevents new identity lookup
+ok 33 - opt-out and restricted accounts disappear; owner restriction hides physical inventory
+ok 34 - listing context exposes safe identity only to a complete active viewer
+ok 35 - a page shares repeated owner/viewer reads only within that request and preserves order
+ok 36 - inline raster images remain complete across discovery and peer projections
+ok 37 - historical room members resolve opted-out peers without gaining send permission
+ok 38 - foreign, mismatched and fabricated rooms never disclose private peer identity
+ok 39 - people discovery includes active accounts that omit status and excludes suspended accounts across cursor pages
+ok 40 - application-backed listingPairs unlock interaction when selected and respect revocation
+ok 41 - legacy callable cannot expose a V2 listing or resident identity while publisher review is invalid
+ok 42 - verified live-in hosts with active spare-room listings remain hidden without confirmed consent while the listing stays visible
+ok 43 - a legacy true flag cannot publish a profile without evidence
+ok 44 - eligiblePerson recognizes housingPreferences preferredCities and preferredLocalities when top-level fields omit them
+ok 45 - private profile and bookmark changes never broadcast to all discovery members
+ok 46 - published changes notify relevant old/new cities and an all-cities feed without source fields
+ok 47 - relationship and block changes notify only affected private principals
+    ok 1 - escapes HTML and targets inbox routes when building notification emails
+    ok 2 - skips gracefully when no email provider is configured
+    ok 3 - dispatches via webhook when user has email alerts enabled and logs idempotency record
+    ok 4 - skips users who turned off emailAlerts in Settings
+    ok 5 - deduplicates repeated triggers via emailDispatchLog
+    ok 6 - suppresses an opted-out category and requires a verified recipient
+ok 48 - emailNotificationService
+ok 49 - Inventory gate - approved
+ok 50 - Inventory gate - deleted
+ok 51 - Inventory gate - paused
+ok 52 - Inventory gate - withdrawn approval
+ok 53 - Inventory gate - waiting for review
+ok 54 - Inventory gate - expires now
+ok 55 - Inventory gate - expires later
+ok 56 - Inventory gate - 45 days since confirmation, newer edit
+ok 57 - Inventory gate - 44 days since creation
+ok 58 - Inventory gate - full PG
+ok 59 - Legacy inventory can lack review metadata while current publications require identity
+ok 60 - optional preference updates need no contact essentials, preserve legacy originals and reject stale editors
+ok 61 - invalid enum and budget range roll back the complete preference command
+ok 62 - restricted accounts and unapproved profile fields cannot use the command
+ok 63 - minute budgets throttle abuse independently of monthly requests and do not persist raw IP
+ok 64 - support intake is authenticated, allowlisted and retry-idempotent
+ok 65 - returns only safe summary fields
+ok 66 - Functions uses the configured default bucket without substituting an appspot bucket
+ok 67 - account deletion rejects unauthenticated, unconfirmed, stale and future sessions
+ok 68 - gated deletion cannot erase any data or staff row even with a valid recent session
+ok 69 - discovery rejects invalid document paths before reading private accounts
+ok 70 - disabled deletion capabilities and job events cannot access privileged services
+ok 71 - abuseService rate limits readDiscovery, manageListingV2, submitRoomApplication, and manageNewsletterSubscription
+# tests 76
+# pass 76
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+i  Running script: node node_modules/vitest/vitest.mjs run productionReadiness.security.test.ts security.attacks.test.ts --maxWorkers=1
+ Test Files  2 passed (2)
+      Tests  38 passed (38)

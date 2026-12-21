@@ -1,0 +1,94 @@
+{
+  "timings": [
+    {
+      "action": "Delivery",
+      "feedbackMs": 105,
+      "confirmedMs": 1065,
+      "calls": []
+    }
+  ],
+  "errors": [],
+  "samples": [
+    {
+      "name": "list-display-1440",
+      "clippedTab": false,
+      "route": "/explore?tab=rooms&view=list",
+      "heading": "Explore rooms and roommates",
+      "controls": 26,
+      "smallTargets": 2,
+      "overflow": 0
+    },
+    {
+      "name": "grid-display-1440",
+      "clippedTab": false,
+      "route": "/explore?tab=rooms",
+      "heading": "Explore rooms and roommates",
+      "controls": 26,
+      "smallTargets": 2,
+      "overflow": 0
+    },
+    {
+      "name": "unconfirmed-390",
+      "clippedTab": false,
+      "route": "/profile?section=edit",
+      "heading": "Account",
+      "controls": 46,
+      "smallTargets": 2,
+      "overflow": 0
+    },
+    {
+      "name": "failed-save-390",
+      "clippedTab": false,
+      "route": "/profile?section=edit",
+      "heading": "Account",
+      "controls": 46,
+      "smallTargets": 2,
+      "overflow": 0
+    },
+    {
+      "name": "before-request-390",
+      "clippedTab": false,
+      "route": "/explore?tab=rooms",
+      "heading": "Explore rooms and roommates",
+      "controls": 23,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "peer-updated-390",
+      "clippedTab": false,
+      "route": "/explore?tab=rooms",
+      "heading": "Explore rooms and roommates",
+      "controls": 23,
+      "smallTargets": 1,
+      "overflow": 0
+    },
+    {
+      "name": "peer-message-1440",
+      "clippedTab": false,
+      "route": "/messages?chat=e___f",
+      "heading": "Inbox",
+      "controls": 25,
+      "smallTargets": 3,
+      "overflow": 0
+    },
+    {
+      "name": "unread-1440",
+      "clippedTab": false,
+      "route": "/messages?chat=e___f",
+      "heading": "Inbox",
+      "controls": 24,
+      "smallTargets": 3,
+      "overflow": 0
+    },
+    {
+      "name": "filters-390",
+      "clippedTab": false,
+      "route": "/explore?tab=rooms",
+      "heading": "Explore rooms and roommates",
+      "controls": 40,
+      "smallTargets": 3,
+      "overflow": 0
+    }
+  ]
+}

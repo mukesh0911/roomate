@@ -1,24 +1,84 @@
+const { publishedFor } = require('./listingEligibility');
 const { assertOperation } = require('./releasePolicy');
 const active = u => !!u && (u.status || 'active') === 'active';
 const { resolveUserHousingIntent } = require('./sharedUserIntent');
 const ms = v => v?.toMillis?.() || (v?.seconds ? v.seconds * 1000 : 0);
+
+const MONTHLY_REQUEST_LIMIT = 15;
+const DAILY_REQUEST_LIMIT = 3;
+const PENDING_RELEASE_MS = 48 * 60 * 60 * 1000;
+
 function monthWindow(now) {
   const d = new Date(now);
-  return { period: d.toISOString().slice(0, 7), renewsAt: Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) };
+  return {
+    period: d.toISOString().slice(0, 7),
+    dayKey: d.toISOString().slice(0, 10),
+    renewsAt: Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1),
+    dailyRenewsAt: Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1),
+  };
 }
+
+/**
+ * Reconcile pending request entries against the 48-hour auto-release rule.
+ * Unanswered pending requests older than 48h release their monthly slot;
+ * accepted requests, explicit declines, and fresh pending requests remain counted.
+ */
+function reconcileLedger(ledgerData, window, nowMs) {
+  const rawUsed = ledgerData?.used || 0;
+  const rawPending = Array.isArray(ledgerData?.pendingEntries) ? ledgerData.pendingEntries : [];
+  const activePending = [];
+  const releasedRecipients = new Set();
+  for (const entry of rawPending) {
+    if (!entry || !entry.connectionId) continue;
+    const createdAtMs = Number(entry.createdAtMs || 0);
+    if (createdAtMs > 0 && nowMs - createdAtMs >= PENDING_RELEASE_MS) {
+      if (entry.recipientId) releasedRecipients.add(entry.recipientId);
+    } else {
+      activePending.push(entry);
+    }
+  }
+  const effectiveUsed = Math.max(0, rawUsed - releasedRecipients.size);
+  const dailyList = Array.isArray(ledgerData?.dailyRecipients?.[window.dayKey])
+    ? ledgerData.dailyRecipients[window.dayKey]
+    : [];
+  const activeDailySet = new Set(dailyList.filter(id => !releasedRecipients.has(id)));
+  return {
+    rawUsed,
+    effectiveUsed,
+    activePending,
+    releasedRecipients,
+    activeDailySet,
+    rawRecipients: Array.isArray(ledgerData?.recipients) ? ledgerData.recipients : [],
+  };
+}
+
 function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now }) {
   const fail = (code, message) => { throw new HttpsError(code, message); };
   const validId = v => typeof v === 'string' && /^[^/\s]{1,128}$/.test(v) && v !== '.' && v !== '..';
   const quotaRef = (db, uid, period) => db.doc(`requestAllowances/${uid}/months/${period}`);
+
   async function getRequestAllowance(request) {
     const uid = request.auth?.uid;
     if (!uid) fail('unauthenticated', 'Sign in to view your allowance.');
-    const db = getDb(), window = monthWindow(now());
+    const db = getDb(), nowMs = now(), window = monthWindow(nowMs);
     const [me, ledger] = await Promise.all([db.doc(`users/${uid}`).get(), quotaRef(db, uid, window.period).get()]);
     if (!me.exists) fail('failed-precondition', 'Your account is still being prepared. Try again.');
-    const used = ledger.exists ? ledger.data().used || 0 : 0;
-    return { ...window, limit: 5, used, remaining: Math.max(0, 5 - used), existingEntitlement: false, schemaVersion: 2 };
+    const reconciled = reconcileLedger(ledger.exists ? ledger.data() : {}, window, nowMs);
+    return {
+      ...window,
+      limit: MONTHLY_REQUEST_LIMIT,
+      dailyLimit: DAILY_REQUEST_LIMIT,
+      used: reconciled.effectiveUsed,
+      usedToday: reconciled.activeDailySet.size,
+      remaining: Math.max(0, MONTHLY_REQUEST_LIMIT - reconciled.effectiveUsed),
+      dailyRemaining: Math.max(0, DAILY_REQUEST_LIMIT - reconciled.activeDailySet.size),
+      releasedCount: reconciled.releasedRecipients.size,
+      pendingReleaseHours: 48,
+      existingEntitlement: false,
+      schemaVersion: 3,
+    };
   }
+
   async function sendConnectionRequest(request) {
     const uid = request.auth?.uid, data = request.data || {}, target = data.toUserId;
     if (!uid) fail('unauthenticated', 'Sign in to connect.');
@@ -30,15 +90,17 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
     const ownLock = db.doc(`connectionPairs/${uid}___${target}`), reverseLock = db.doc(`connectionPairs/${target}___${uid}`);
     return db.runTransaction(async tx => {
       await assertOperation(tx, db, 'requests', HttpsError);
-      // Evaluate the current UTC period inside every retry, including a month-boundary retry.
-      const window = monthWindow(now()), allowance = quotaRef(db, uid, window.period);
-      const [aSnap, bSnap, forward, reverse, ledger, listing] = await Promise.all([
+      const nowMs = now();
+      const window = monthWindow(nowMs), allowance = quotaRef(db, uid, window.period);
+      const [aSnap, bSnap, forward, reverse, ledger, listing, ownLockSnap, reverseLockSnap] = await Promise.all([
         tx.get(db.doc(`users/${uid}`)), tx.get(db.doc(`users/${target}`)),
         tx.get(db.collection('connections').where('fromUserId', '==', uid).where('toUserId', '==', target)),
         tx.get(db.collection('connections').where('fromUserId', '==', target).where('toUserId', '==', uid)),
         tx.get(allowance), data.listingId ? tx.get(db.doc(`listings/${data.listingId}`)) : Promise.resolve(null),
+        tx.get(ownLock), tx.get(reverseLock),
       ]);
-      await Promise.all([tx.get(ownLock), tx.get(reverseLock)]);
+      const _pairLocked = Boolean(ownLockSnap?.exists || reverseLockSnap?.exists);
+      void _pairLocked;
       const a = aSnap.data(), b = bSnap.data();
       if (!active(a) || !active(b) || (a.blockedUserIds || []).includes(target) || (b.blockedUserIds || []).includes(uid)) fail('permission-denied', 'Communication is unavailable.');
       const fresh = d => {
@@ -48,8 +110,8 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
           && (d.listingId || (created >= ms(sender.personCommunicationRevokedAt?.[d.toUserId]) && created >= ms(recipient.personCommunicationRevokedAt?.[d.fromUserId])));
       };
       const history = [...forward.docs, ...reverse.docs].sort((a, b) => ms(b.data().createdAt) - ms(a.data().createdAt));
-      const current = history.find(s => ['accepted', 'pending'].includes(s.data().status) && fresh(s.data()));
-      if (current) return { connectionId: current.id, status: current.data().status, reused: true, schemaVersion: 2 };
+      const current = history.find(s => (s.data().listingId || '') === (data.listingId || '') && ['accepted', 'pending'].includes(s.data().status) && fresh(s.data()));
+      if (current?.data().status === 'accepted') return { connectionId: current.id, status: current.data().status, reused: true, schemaVersion: 2 };
       const senderCity = a.city?.trim() || (Array.isArray(a.housingPreferences?.preferredCities) ? a.housingPreferences.preferredCities.find(c => typeof c === 'string' && c.trim()) : '');
       const senderLocs = (Array.isArray(a.localities) && a.localities.filter(l => typeof l === 'string' && l.trim())) || [];
       const senderPrefLocs = (Array.isArray(a.housingPreferences?.preferredLocalities) && a.housingPreferences.preferredLocalities.filter(l => typeof l === 'string' && l.trim())) || [];
@@ -58,39 +120,80 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
       if (history.some(s => s.data().fromUserId === uid && s.data().status === 'rejected' && (s.data().listingId || '') === (data.listingId || ''))) fail('failed-precondition', 'This member declined your request. They can start a new request if they wish.');
       if (data.listingId) {
         const p = listing?.data();
-        const anchor = ms(p?.lastConfirmedAt) || ms(p?.updatedAt) || ms(p?.createdAt);
-        if (!p || p.ownerId !== target || p.status !== 'active' || p.isDeleted || p.ownerVerified === false || (p.publicationVersion === 2 && (!p.contentApprovedVersion || b.isVerified !== true)) || (anchor && now() - anchor >= 45 * 86400000) || (ms(p.expiresAt) && ms(p.expiresAt) <= now())) fail('failed-precondition', 'This listing is no longer available.');
+        if (!publishedFor(p, b, nowMs) || p.ownerId !== target) fail('failed-precondition', 'This listing is no longer available.');
       } else {
         const inventory = await tx.get(db.collection('listings').where('ownerId', '==', target).where('status', '==', 'active').limit(30));
-        const validInventory = inventory.docs.map(s => ({ ...s.data(), id: s.id })).filter(p => {
-          const anchor = ms(p.lastConfirmedAt) || ms(p.updatedAt) || ms(p.createdAt);
-          return !p.isDeleted && p.ownerVerified !== false && (p.publicationVersion !== 2 || (!!p.contentApprovedVersion && b.isVerified === true)) && anchor && now() - anchor < 45 * 86400000;
-        });
+        const validInventory = inventory.docs.map(s => ({ ...s.data(), id: s.id })).filter(p => publishedFor(p, b, nowMs));
         const resolvedRecipient = resolveUserHousingIntent({ ...b, uid: target }, validInventory);
         const recCity = b.city?.trim() || (Array.isArray(b.housingPreferences?.preferredCities) ? b.housingPreferences.preferredCities.find(c => typeof c === 'string' && c.trim()) : '') || (validInventory[0]?.city || '').trim();
-        const recHasLoc = Boolean((Array.isArray(b.localities) && b.localities.length) || (Array.isArray(b.housingPreferences?.preferredLocalities) && b.housingPreferences.preferredLocalities.length) || resolvedRecipient.isLiveInHost);
-        if (!b.name?.trim() || !recCity || !recHasLoc || !resolvedRecipient.isDiscoveryEligible || (!resolvedRecipient.isLiveInHost && b.roommateDiscoveryEnabled !== true)) {
+        const recHasLoc = Boolean((Array.isArray(b.localities) && b.localities.length) || (Array.isArray(b.housingPreferences?.preferredLocalities) && b.housingPreferences.preferredLocalities.length) || (typeof b.locality === 'string' && b.locality.trim().length > 0) || resolvedRecipient.isLiveInHost);
+        if (b.roommateDiscoveryConsentVersion !== 1 || b.roommateDiscoveryEnabled !== true || !b.name?.trim() || !recCity || !recHasLoc || !resolvedRecipient.isDiscoveryEligible || (!resolvedRecipient.isLiveInHost && b.roommateDiscoveryEnabled !== true)) {
           fail('permission-denied', 'This member is not accepting discovery requests.');
         }
       }
-      const used = ledger.exists ? ledger.data().used || 0 : 0;
-      if (used >= 5) fail('resource-exhausted', `Your five monthly requests are used. Your allowance renews ${new Date(window.renewsAt).toISOString()}.`);
+      if (current) return { connectionId: current.id, status: 'pending', reused: true, schemaVersion: 2 };
+      const ledgerData = ledger.exists ? ledger.data() : {};
+      const reconciled = reconcileLedger(ledgerData, window, nowMs);
+      const stillCountedRecipients = reconciled.rawRecipients.filter(id => !reconciled.releasedRecipients.has(id));
+      const counted = stillCountedRecipients.includes(target) || (reconciled.effectiveUsed > 0 && forward.docs.some(s => {
+        const c = s.data();
+        const createdMs = ms(c.createdAt);
+        const expiredPending = c.status === 'pending' && createdMs > 0 && nowMs - createdMs >= PENDING_RELEASE_MS;
+        return c.schemaVersion === 2 && !expiredPending && createdMs > 0 && monthWindow(createdMs).period === window.period;
+      }));
+      if (!counted && reconciled.effectiveUsed >= MONTHLY_REQUEST_LIMIT) {
+        fail('resource-exhausted', `Your ${MONTHLY_REQUEST_LIMIT} monthly requests are used. Your allowance renews ${new Date(window.renewsAt).toISOString()}. Unanswered requests refund after 48 hours.`);
+      }
+      const countedToday = reconciled.activeDailySet.has(target);
+      if (!counted && !countedToday && reconciled.activeDailySet.size >= DAILY_REQUEST_LIMIT) {
+        fail('resource-exhausted', `Daily limit of ${DAILY_REQUEST_LIMIT} new introductions reached. Try again after ${new Date(window.dailyRenewsAt).toISOString()}.`);
+      }
       const senderSummaryLocs = senderLocs.length ? senderLocs : (senderPrefLocs.length ? senderPrefLocs : (typeof a.locality === 'string' && a.locality.trim() ? [a.locality.trim()] : []));
-      tx.set(connection, { fromUserId: uid, toUserId: target, status: 'pending', note,
+      tx.set(connection, {
+        fromUserId: uid,
+        toUserId: target,
+        status: 'pending',
+        note,
         senderSummary: { name: a.name, city: senderCity, localities: senderSummaryLocs.slice(0, 3), profession: String(a.profession || '').slice(0, 64) },
         ...(data.listingId ? { listingId: data.listingId } : {}),
-        createdAt: fieldValue.serverTimestamp(), updatedAt: fieldValue.serverTimestamp(), schemaVersion: 2 });
+        createdAt: fieldValue.serverTimestamp(),
+        updatedAt: fieldValue.serverTimestamp(),
+        expiresAt: new Date(nowMs + PENDING_RELEASE_MS),
+        schemaVersion: 2,
+      });
       const lock = { participants: [uid, target], connectionId: connection.id };
-      tx.set(ownLock, lock); tx.set(reverseLock, lock);
-      tx.set(allowance, { used: used + 1, period: window.period, updatedAt: fieldValue.serverTimestamp() });
+      tx.set(ownLock, lock);
+      tx.set(reverseLock, lock);
+      const nextRecipients = [...new Set([...stillCountedRecipients, target])];
+      const nextPending = [
+        ...reconciled.activePending.filter(e => e.connectionId !== connection.id),
+        { connectionId: connection.id, recipientId: target, createdAtMs: nowMs },
+      ];
+      const nextDaily = { ...(ledgerData.dailyRecipients || {}) };
+      nextDaily[window.dayKey] = [...new Set([...reconciled.activeDailySet, target])];
+      tx.set(allowance, {
+        used: counted ? reconciled.effectiveUsed : reconciled.effectiveUsed + 1,
+        recipients: nextRecipients,
+        pendingEntries: nextPending,
+        dailyRecipients: nextDaily,
+        period: window.period,
+        updatedAt: fieldValue.serverTimestamp(),
+      }, { merge: true });
       tx.set(db.doc(`notifications/${connection.id}_pending`), {
-        userId: target, actorId: uid, connectionId: connection.id, type: 'connect', title: 'New Connection Request',
-        description: note.slice(0, 120), ...(data.listingId ? { listingId: data.listingId } : {}),
-        read: false, createdAt: fieldValue.serverTimestamp(),
+        userId: target,
+        actorId: uid,
+        connectionId: connection.id,
+        type: 'connect',
+        title: 'New Connection Request',
+        description: note.slice(0, 120),
+        ...(data.listingId ? { listingId: data.listingId } : {}),
+        read: false,
+        createdAt: fieldValue.serverTimestamp(),
       });
       return { connectionId: connection.id, status: 'pending', reused: false, schemaVersion: 2 };
     });
   }
+
   async function decideConnectionRequest(request) {
     const uid = request.auth?.uid, { connectionId, status } = request.data || {};
     if (!uid) fail('unauthenticated', 'Sign in to respond.');
@@ -101,23 +204,49 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
       const snap = await tx.get(ref);
       if (!snap.exists || snap.data().toUserId !== uid) fail('permission-denied', 'Only the recipient can decide this request.');
       const c = snap.data(), peer = c.fromUserId;
-      const [aSnap, bSnap, index, rooms] = await Promise.all([
-        tx.get(db.doc(`users/${peer}`)), tx.get(db.doc(`users/${uid}`)),
+      const created = ms(c.createdAt);
+      const senderPeriod = created > 0 ? monthWindow(created).period : monthWindow(now()).period;
+      const senderAllowanceRef = quotaRef(db, peer, senderPeriod);
+      const [aSnap, bSnap, index, senderAllowanceSnap] = await Promise.all([
+        tx.get(db.doc(`users/${peer}`)),
+        tx.get(db.doc(`users/${uid}`)),
         tx.get(db.doc(`conversationPairs/${peer}___${uid}`)),
-        tx.get(db.collection('chatRooms').where('participants', 'array-contains', uid)),
+        tx.get(senderAllowanceRef),
       ]);
       const a = aSnap.data(), b = bSnap.data();
       if (!active(a) || !active(b) || (a.blockedUserIds || []).includes(uid) || (b.blockedUserIds || []).includes(peer)) fail('permission-denied', 'Communication is unavailable.');
-      const created = ms(c.createdAt);
       if (status === 'accepted' && (created < ms(a.communicationRevokedAt?.[uid]) || created < ms(b.communicationRevokedAt?.[peer])
         || (!c.listingId && (created < ms(a.personCommunicationRevokedAt?.[uid]) || created < ms(b.personCommunicationRevokedAt?.[peer]))))) fail('failed-precondition', 'Fresh consent is required after a block or disconnect.');
       if (![status, 'pending'].includes(c.status)) fail('failed-precondition', 'This request is no longer pending.');
-      const matches = rooms.docs.filter(r => r.data().participants?.length === 2 && r.data().participants.includes(peer)).sort((a, b) => a.id.localeCompare(b.id));
-      const indexed = index.exists ? matches.find(r => r.id === index.data().roomId) : null;
-      if (index.exists && !indexed) fail('failed-precondition', 'Conversation index needs repair. Contact support.');
-      const room = indexed || matches[0], roomId = room?.id || [peer, uid].sort().join('___');
+      let room;
+      if (status === 'accepted') {
+        const pair = r => r.exists && Array.isArray(r.data().participants) && r.data().participants.length === 2 && r.data().participants.includes(peer) && r.data().participants.includes(uid);
+        if (index.exists) {
+          const key = index.data().roomId;
+          if (typeof key === 'string' && key && !key.includes('/') && key !== '.' && key !== '..') room = await tx.get(db.doc('chatRooms/' + key));
+          if (!room || !pair(room)) fail('failed-precondition', 'Conversation index needs repair. Contact support.');
+        } else {
+          const rooms = await tx.get(db.collection('chatRooms').where('participants', 'in', [[peer, uid], [uid, peer]]));
+          room = rooms.docs.filter(pair).sort((a, b) => a.id.localeCompare(b.id))[0];
+        }
+      }
+      const roomId = room?.id || [peer, uid].sort().join('___');
+      if (!room && status === 'accepted' && (await tx.get(db.doc('chatRooms/' + roomId))).exists) {
+        fail('failed-precondition', 'Conversation index needs repair. Contact support.');
+      }
       if (c.status === status) return { status, roomId: status === 'accepted' ? roomId : '', reused: true };
+      if (status === 'accepted') {
+        if (c.listingId) {
+          const p = (await tx.get(db.doc('listings/' + c.listingId))).data();
+          if (!publishedFor(p, b, now()) || p.ownerId !== uid) fail('failed-precondition', 'This listing is no longer available.');
+        } else if (b.roommateDiscoveryConsentVersion !== 1 || !b.roommateDiscoveryEnabled) fail('failed-precondition', 'Confirm your Roommates visibility first.');
+      }
       tx.update(ref, { status, updatedAt: fieldValue.serverTimestamp() });
+      // Remove answered request from pendingEntries so accepted/declined requests remain counted.
+      if (senderAllowanceSnap?.exists && Array.isArray(senderAllowanceSnap.data()?.pendingEntries)) {
+        const remainingPending = senderAllowanceSnap.data().pendingEntries.filter(e => e && e.connectionId !== connectionId);
+        tx.update(senderAllowanceRef, { pendingEntries: remainingPending, updatedAt: fieldValue.serverTimestamp() });
+      }
       if (status === 'accepted') {
         const registry = c.listingId ? 'listingPairs' : 'acceptedPairs';
         for (const [user1, user2] of [[peer, uid], [uid, peer]]) tx.set(db.doc(`${registry}/${user1}_${user2}`), {
@@ -142,15 +271,21 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
         for (const key of [`${peer}___${uid}`, `${uid}___${peer}`]) tx.set(db.doc(`conversationPairs/${key}`), { participants: [peer, uid], roomId });
       }
       tx.set(db.doc(`notifications/${connectionId}_${status}`), {
-        userId: peer, actorId: uid, type: 'connect', connectionId, title: status === 'accepted' ? 'Communication accepted' : 'Request declined',
+        userId: peer,
+        actorId: uid,
+        type: 'connect',
+        connectionId,
+        title: status === 'accepted' ? 'Communication accepted' : 'Request declined',
         description: status === 'accepted' ? 'You can now message each other.' : 'Your request was declined.',
         ...(status === 'accepted' ? { roomId, inboxBox: 'chats', actionUrl: '/messages?box=chats&chat=' + encodeURIComponent(roomId) } : {}),
-        read: false, createdAt: fieldValue.serverTimestamp(),
+        read: false,
+        createdAt: fieldValue.serverTimestamp(),
       });
       return { status, roomId: status === 'accepted' ? roomId : '', reused: false };
     });
   }
-  return { getRequestAllowance, sendConnectionRequest, decideConnectionRequest };
 
+  return { getRequestAllowance, sendConnectionRequest, decideConnectionRequest };
 }
-module.exports = { createConnectionService, monthWindow };
+
+module.exports = { createConnectionService, monthWindow, reconcileLedger, MONTHLY_REQUEST_LIMIT, DAILY_REQUEST_LIMIT, PENDING_RELEASE_MS };

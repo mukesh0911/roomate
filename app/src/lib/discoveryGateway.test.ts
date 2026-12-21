@@ -16,6 +16,22 @@ beforeEach(() => { vi.clearAllMocks(); fake.auth.currentUser = null; fake.auth.a
 afterEach(() => vi.useRealTimers());
 
 describe('discovery request isolation and recovery', () => {
+  it('does not reuse a pre-write read after a successful mutation', async () => {
+    fake.auth.currentUser = { uid: 'a' };
+    let complete!: (response: unknown) => void;
+    fake.invoke.mockReturnValueOnce(new Promise(resolve => { complete = resolve; }))
+      .mockResolvedValueOnce({ data: { status: 'pending' } })
+      .mockResolvedValueOnce({ data: { pending: true } });
+    const read = () => readDiscovery({ action: 'person', id: 'b' });
+    const old = read();
+    await vi.waitFor(() => expect(fake.invoke).toHaveBeenCalledTimes(1));
+    await sendConnectionRequestCallable({ toUserId: 'b', note: 'Hello' });
+    const newer = read();
+    await vi.waitFor(() => expect(fake.invoke).toHaveBeenCalledTimes(3));
+    complete({ data: { pending: false } });
+    await expect(old).resolves.toEqual({ pending: false });
+    await expect(newer).resolves.toEqual({ pending: true });
+  });
   it('waits for a restored session before capturing the reader account', async () => {
     let ready!: () => void;
     fake.auth.authStateReady.mockReturnValueOnce(new Promise<void>(resolve => { ready = resolve; }));

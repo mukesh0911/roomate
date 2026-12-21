@@ -128,10 +128,10 @@ function bugReproductionFixture() {
   return {
     'users/seeker_a': {
       name: 'Seeker A', bio: 'Looking for a home',
-      role: 'seeker',
+      role: 'seeker', occupancyPreference: 'single', personalLifestyle: {version:1,answers:{smoking:'never', petsOwnership:'none',diet:'veg'}},
       status: 'active',
       onboardingComplete: true,
-      roommateDiscoveryEnabled: true,
+      roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: true,
       city: 'Bengaluru',
       localities: ['Koramangala'],
       budget: 35000,
@@ -149,7 +149,7 @@ function bugReproductionFixture() {
       role: 'owner',
       status: 'active',
       onboardingComplete: true,
-      roommateDiscoveryEnabled: false,
+      roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: false,
       localities: ['Bandra'], city: 'Mumbai', // Deliberately different personal profile city/quiz so Owner-vs-Seeker differs wildly (~34% bug)
       budget: 9000,
       gender: 'Female',
@@ -169,7 +169,7 @@ function bugReproductionFixture() {
       monthlyRent: 14000,
       partnerShare: 14000,
       deposit: 14000,
-      roomType: 'Private room',
+      occupancy: 'single', isLiveInRoom: false, roomType: 'Private room',
       preferredGender: 'Any',
       houseRules: ['Non-smoker', 'No parties'],
       screeningQuestions: ['Do you smoke or drink?', 'Do you have pets or plan to?'],
@@ -177,6 +177,20 @@ function bugReproductionFixture() {
     },
   };
 }
+
+test('an inquiry without an application invalidates only its own connection and conversation', async () => {
+  const { store, appChat } = makeUnifiedHarness({
+    ...bugReproductionFixture(),
+    'connections/inquiry': {fromUserId:'seeker_a',toUserId:'owner_b',listingId:'room_koramangala',status:'accepted'},
+    'connections/personal': {fromUserId:'seeker_a',toUserId:'owner_b',status:'accepted'},
+    'conversationPairs/seeker_a___owner_b': {roomId:'pair'},
+    'chatRooms/pair': {participants:['seeker_a','owner_b'],listingContexts:['room_koramangala']},
+  });
+  await appChat.syncCompatibilityForEntity({userId:'seeker_a'});
+  assert.ok(store.get('connections/inquiry').compatibilityUpdatedAt);
+  assert.ok(store.get('chatRooms/pair').compatibilityUpdatedAt);
+  assert.equal(store.get('connections/personal').compatibilityUpdatedAt,undefined);
+});
 
 test('Scenario A: Seeker Explore, Application Card, Owner Applicants & Owner Inbox resolve the exact same canonical score (never owner-vs-seeker)', async () => {
   const { store, gateway, appChat } = makeUnifiedHarness(bugReproductionFixture());
@@ -292,11 +306,11 @@ test('Scenario D & F: Multi-user / multi-listing isolation and lifecycle transit
     ...bugReproductionFixture(),
     'users/seeker_low': {
       name: 'Seeker Low', bio: 'Looking for a home', localities: ['Central'],
-      role: 'seeker',
+      role: 'seeker', occupancyPreference: 'single', personalLifestyle: {version:1,answers:{smoking:'never', petsOwnership:'none',diet:'veg'}},
       status: 'active',
       onboardingComplete: true,
       city: 'Delhi',
-      budget: 5000,
+      budget: 5000, preferredRoomTypes:['Private room'],
       gender: 'Male',
       quizAnswers: { smoking: 'regularly' },
     },
@@ -308,7 +322,7 @@ test('Scenario D & F: Multi-user / multi-listing isolation and lifecycle transit
       locality: 'Whitefield',
       monthlyRent: 45000,
       partnerShare: 45000,
-      roomType: 'Studio',
+      occupancy: 'single', isLiveInRoom: false, roomType: 'Studio',
       preferredGender: 'Female',
       houseRules: ['Veg only kitchen', 'No pets'],
       screeningQuestions: [],
@@ -466,8 +480,9 @@ test('Live-in host viewing a team_up seeker never leaks viewer listingId or isVe
   const fixture = bugReproductionFixture();
   const teamUpUser = {
     ...fixture['users/seeker_a'],
+    personalLifestyle:{version:1,answers:{diet:'veg',smoking:'never',sleep:'early',cleanliness:'high',guests:'rarely'}},
     isVerified: false,
-    roommateDiscoveryEnabled: true,
+    roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: true,
     bio: 'Looking to team up in Koramangala.',
     housingIntent: 'team_up',
     housingPreferences: {
@@ -480,7 +495,7 @@ test('Live-in host viewing a team_up seeker never leaks viewer listingId or isVe
   fixture['users/seeker_a'] = teamUpUser;
   fixture['listings/room_koramangala'] = {
     ...fixture['listings/room_koramangala'],
-    isLiveInRoom: true,
+    isLiveInRoom: true, householdLifestyle:{answers:{diet:'veg',sleep:'early',cleanliness:'high',guests:'rarely'}},
   };
   fixture['users/owner_b'] = {
     ...fixture['users/owner_b'],

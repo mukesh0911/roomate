@@ -7,9 +7,10 @@ import type { RoomItem } from '@/lib/nestmateBackend';
 
 export function LiveRooms() {
   const [rooms, setRooms] = useState<RoomItem[]>([]);
+  const marker = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let mounted = true;
-    import('@/lib/nestmateBackend')
+    const load = () => import('@/lib/nestmateBackend')
       .then(({ fetchBoundedExploreListings }) =>
         fetchBoundedExploreListings({
           category: 'rooms',
@@ -23,11 +24,25 @@ export function LiveRooms() {
       .catch(() => {
         /* Optional discovery section stays hidden while offline. */
       });
+    // The preview sits below the landing sections. Avoid loading the full
+    // discovery adapter and querying inventory for visitors who never reach it.
+    let observer: IntersectionObserver | undefined;
+    if (marker.current && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(entries => {
+        if (!mounted || !entries.some(entry => entry.isIntersecting)) return;
+        observer?.disconnect();
+        void load();
+      }, { rootMargin: '400px 0px' });
+      observer.observe(marker.current);
+    } else {
+      void load();
+    }
     return () => {
+      observer?.disconnect();
       mounted = false;
     };
   }, []);
-  if (!rooms.length) return null;
+  if (!rooms.length) return <div aria-hidden="true" ref={marker} />;
   return (
     <div className="nm-live">
       <small>Available rooms</small>
