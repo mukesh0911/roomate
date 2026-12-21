@@ -1,4 +1,4 @@
-import { Timestamp } from 'firebase/firestore';
+import { doc, onSnapshot, Timestamp } from 'firebase/firestore';
 
 function revive(value: any): any {
   if (value && value.__timestamp === true && Number.isInteger(value.seconds) && Number.isInteger(value.nanoseconds)) {
@@ -118,15 +118,22 @@ export function subscribeDiscovery<T>(
     finally { busy = false; if (!disposed && !stopPolling && pending) { pending = false; void refresh(); } }
   };
   void refresh();
-  void Promise.all([import('./firebase'), import('firebase/firestore')]).then(async ([{ db }, { doc, onSnapshot }]) => {
+  void import('./firebase').then(({ db, auth }) => {
     // The initial query is already running. A listener's initial snapshot is a
     // baseline, not a second refresh. Missing legacy signal permissions must not
     // erase a successful feed; the fallback timer remains active.
     const sources = [...new Set(topics.filter(t => /^(rooms|people)_[a-z0-9-]+$/.test(t)))].map(t => doc(db, 'discoverySignals', t));
-    const { auth } = await import('./firebase'); if (auth.currentUser) sources.push(doc(db, 'privateDiscoverySignals', auth.currentUser.uid));
-    if (!disposed && !stopPolling) for (const source of sources) { let baseline = true; stops.push(onSnapshot(source, () => { if (baseline) { baseline = false; return; } void refresh(); }, () => { })); }
+    if (auth.currentUser) sources.push(doc(db, 'privateDiscoverySignals', auth.currentUser.uid));
+    if (disposed || stopPolling) return;
+    for (const source of sources) {
+      let baseline = true;
+      stops.push(onSnapshot(source, () => {
+        if (baseline) { baseline = false; return; }
+        void refresh();
+      }, error => console.warn('Discovery listener unavailable, using polling', error.code)));
+    }
 
-  }).catch(() => { /* Optional invalidation; polling still refreshes the feed. */ });
+  }).catch(error => console.warn('Discovery listener setup failed, using polling', error?.code));
   const pollIntervalMs = Number.isFinite(options.pollIntervalMs) && Number(options.pollIntervalMs) >= 10000
     ? Number(options.pollIntervalMs)
     : 60000;
