@@ -132,6 +132,8 @@ export interface UserProfile {
   housingPreferences?: UserHousingPreferences;
   /** Explicit opt-in to appear in the roommate discovery directory. */
   roommateDiscoveryEnabled?: boolean;
+  /** Server-stamped consent version (1 = current explicit consent). */
+  roommateDiscoveryConsentVersion?: number;
   preferredRoomType?: string;
   state?: string;
   status?: string;

@@ -19,6 +19,7 @@ import { areSameCityAlias, citiesMatch } from '@/lib/cityNormalization';
 import { resolveUserHousingIntent } from '@/lib/userIntent';
 import { compressImage } from '@/lib/imageCompressor';
 import { formatHumanMoveIn, resolveRoommateRoleLabel } from '@/lib/exploreHelpers';
+import { hasConfirmedRoommateConsent, needsRoommateConsentConfirmation, getMissingRoommatePublishFields } from '@/lib/profileEligibility';
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword, verifyBeforeUpdateEmail } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { manageListingV2, readDiscovery } from '@/lib/discoveryGateway';
@@ -2513,14 +2514,18 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             document.querySelectorAll("#sort-opts [data-sort-v]").forEach(function (btn) {
                 btn.setAttribute("aria-pressed", (btn.getAttribute("data-sort-v") || "m") === (S.sort || "m") ? "true" : "false");
             });
-            const teamUpEnabled = Boolean(authUser && currentProfile && currentProfile.roommateDiscoveryEnabled !== false);
+            const teamUpEnabled = Boolean(authUser && hasConfirmedRoommateConsent(currentProfile));
+            const teamUpNeedsConfirm = Boolean(authUser && needsRoommateConsentConfirmation(currentProfile));
             document.querySelectorAll("#nm-rm-desktop-roles [data-rm-role]").forEach(function (btn) {
                 btn.setAttribute("aria-pressed", (btn.getAttribute("data-rm-role") || "all") === (S.rmRole || "all") ? "true" : "false");
             });
             const teamUpDotEl = $("teamup-live-dot");
-            if (teamUpDotEl) teamUpDotEl.style.display = teamUpEnabled ? "block" : "none";
+            if (teamUpDotEl) {
+                teamUpDotEl.style.display = (teamUpEnabled || teamUpNeedsConfirm) ? "block" : "none";
+                teamUpDotEl.classList.toggle("is-pending", teamUpNeedsConfirm);
+            }
             const teamUpLblEl = $("teamup-lbl");
-            if (teamUpLblEl) teamUpLblEl.textContent = teamUpEnabled ? "Visible" : "Hidden";
+            if (teamUpLblEl) teamUpLblEl.textContent = teamUpEnabled ? "Visible" : (teamUpNeedsConfirm ? "Confirm" : "Hidden");
             const teamUpToggleEl = $("nm-teamup-vis-toggle");
             if (teamUpToggleEl) {
                 teamUpToggleEl.setAttribute("aria-checked", String(teamUpEnabled));
@@ -2528,7 +2533,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             const teamUpVisSubEl = $("nm-teamup-vis-sub");
             if (teamUpVisSubEl) {
-                teamUpVisSubEl.textContent = teamUpEnabled ? "Your profile is live in Roommates discovery" : "Your profile is hidden from Roommates discovery";
+                teamUpVisSubEl.textContent = teamUpEnabled
+                    ? "Your profile is live in Roommates discovery"
+                    : (teamUpNeedsConfirm ? "Confirm consent to appear in Roommates discovery" : "Your profile is hidden from Roommates discovery");
             }
             syncMobileNav();
             const navKey = { me: "me", profile: "me", post: "post", applicants: "listings", compare: "listings" }[N] || N;
@@ -2656,7 +2663,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 }
             }
             if (N === "explore" && S.cat === 2) {
-                const isDiscoverable = Boolean(authUser && currentProfile && currentProfile.roommateDiscoveryEnabled !== false);
+                const isDiscoverable = Boolean(authUser && hasConfirmedRoommateConsent(currentProfile));
+                const needsConsentConfirm = Boolean(authUser && needsRoommateConsentConfirmation(currentProfile));
+                const missingPubFields = authUser ? getMissingRoommatePublishFields(currentProfile, (ME && ME.activeIntents) || []) : [];
                 const hasMyListings = Array.isArray(MY) && MY.length > 0;
                 const hasLiveInOwned = Array.isArray(MY) && MY.some(function (l) { return l && l.st === "Active" && l.f && l.f.isLiveInRoom === true; });
                 const hasNonLiveInRoomOwned = Array.isArray(MY) && MY.some(function (l) { return l && l.st === "Active" && (!l.f || l.f.isLiveInRoom !== true); });
@@ -2684,14 +2693,22 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '</button>' +
                         '</div>';
                 } else if (!isDiscoverable) {
+                    const needsBio = missingPubFields.includes('bio');
+                    const promoTitle = needsConsentConfirm
+                        ? (needsBio ? 'Add a short bio to appear in Roommates' : 'Confirm your Roommates visibility')
+                        : 'Your profile is hidden from Roommates';
+                    const promoDesc = needsConsentConfirm
+                        ? (needsBio ? 'Your account needs a short introduction before your card can be published.' : 'One tap records your explicit consent so compatible seekers and hosts can see you.')
+                        : 'Make your profile visible in one click so compatible seekers, Team-Up partners, and live-in hosts can connect with you.';
+                    const promoBtn = needsConsentConfirm
+                        ? (needsBio ? '<button type="button" class="nm-roommate-promo-btn" data-n="profile" data-as="edit"><span>Add bio</span></button>' : '<button type="button" class="nm-roommate-promo-btn" data-quick-discover="1"><span>Confirm &amp; show</span></button>')
+                        : '<button type="button" class="nm-roommate-promo-btn" data-quick-discover="1"><span>Show me in Roommates</span></button>';
                     promoHtml = '<div class="nm-roommate-promo-bar" role="region" aria-label="Roommate Discovery">' +
                         '<div class="nm-roommate-promo-text">' +
-                        '<b>Your profile is hidden from Roommates</b>' +
-                        '<span>Make your profile visible in one click so compatible seekers, Team-Up partners, and live-in hosts can connect with you.</span>' +
+                        '<b>' + promoTitle + '</b>' +
+                        '<span>' + promoDesc + '</span>' +
                         '</div>' +
-                        '<button type="button" class="nm-roommate-promo-btn" data-quick-discover="1">' +
-                        '<span>Show me in Roommates</span>' +
-                        '</button>' +
+                        promoBtn +
                         '</div>';
                 } else if (hasNonLiveInRoomOwned && !hasLiveInOwned && !declaredSeekerRm) {
                     promoHtml = '<div class="nm-roommate-promo-bar" role="region" aria-label="Show host profile in Roommates">' +
@@ -3186,24 +3203,34 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     return;
                 }
                 const nextVisible = this.getAttribute("aria-checked") !== "true";
-                const hasCity = Boolean(currentProfile.city?.trim() || currentProfile.housingPreferences?.preferredCities?.[0]?.trim());
-                if (nextVisible && (!currentProfile.name?.trim() || !hasCity)) {
-                    if ($("nm-teamup-ov")) $("nm-teamup-ov").classList.remove("o");
-                    toast('Add your name and city before showing your profile in Roommates.');
-                    navigate('/profile?section=edit');
-                    return;
+                if (nextVisible) {
+                    const missing = getMissingRoommatePublishFields(currentProfile, (ME && ME.activeIntents) || []);
+                    if (missing.includes('name') || missing.includes('city') || missing.includes('localities') || missing.includes('bio')) {
+                        if ($("nm-teamup-ov")) $("nm-teamup-ov").classList.remove("o");
+                        toast(missing.includes('bio') && !missing.includes('name') && !missing.includes('city')
+                            ? 'Add a short bio before showing your profile in Roommates.'
+                            : 'Complete your name, city, locality, and bio before showing your profile in Roommates.');
+                        navigate('/profile?section=edit');
+                        return;
+                    }
+                    if (missing.includes('goal')) {
+                        if ($("nm-teamup-ov")) $("nm-teamup-ov").classList.remove("o");
+                        toast('Choose Team Up or Have a room in Preferences before showing your profile.');
+                        navigate('/profile?section=prefs');
+                        return;
+                    }
                 }
                 settingsInFlight = true;
                 render();
                 updateUserProfileBackend({ roommateDiscoveryEnabled: nextVisible }).then(function () {
                     TG.vis = nextVisible ? 'discoverable' : 'hidden';
                     ME.discover = nextVisible;
-                    if (currentProfile) currentProfile = { ...currentProfile, roommateDiscoveryEnabled: nextVisible };
+                    if (currentProfile) currentProfile = { ...currentProfile, roommateDiscoveryEnabled: nextVisible, roommateDiscoveryConsentVersion: 1 };
                     void loadRoommatesPage(true);
                     toast(nextVisible ? 'Your profile is now visible in Roommates.' : 'Your profile is now hidden from Roommates.');
                     return refreshProfile();
-                }).catch(function () {
-                    toast('Could not update visibility. Try again.');
+                }).catch(function (error) {
+                    toast(toUserFriendlyError(error, 'Could not update visibility. Try again.', 'explore:teamupToggle'));
                 }).finally(function () {
                     settingsInFlight = false;
                     if (!disposed) render();
@@ -3472,19 +3499,26 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     openAuthModal({ title: 'Sign in to continue', subtitle: 'Sign in to manage your Roommates profile visibility.', redirect: currentReturnDestination() });
                     return;
                 }
-                const hasCity = Boolean(currentProfile.city?.trim() || currentProfile.housingPreferences?.preferredCities?.[0]?.trim());
-                if (!currentProfile.name?.trim() || !hasCity) {
-                    toast('Add your name and city to show your profile in Roommates.');
+                const missingQuick = getMissingRoommatePublishFields(currentProfile, (ME && ME.activeIntents) || []);
+                if (missingQuick.includes('name') || missingQuick.includes('city') || missingQuick.includes('localities') || missingQuick.includes('bio')) {
+                    toast(missingQuick.includes('bio') && !missingQuick.includes('name') && !missingQuick.includes('city')
+                        ? 'Add a short bio to show your profile in Roommates.'
+                        : 'Complete your name, city, locality, and bio to show your profile in Roommates.');
                     navigate('/profile?section=edit');
+                    return;
+                }
+                if (missingQuick.includes('goal')) {
+                    toast('Choose Team Up or Have a room in Preferences first.');
+                    navigate('/profile?section=prefs');
                     return;
                 }
                 if (settingsInFlight) return;
                 settingsInFlight = true;
-                TG.vis = 'discoverable';
-                ME.discover = true;
-                currentProfile = { ...currentProfile, roommateDiscoveryEnabled: true };
                 render();
                 updateUserProfileBackend({ roommateDiscoveryEnabled: true }).then(function () {
+                    TG.vis = 'discoverable';
+                    ME.discover = true;
+                    if (currentProfile) currentProfile = { ...currentProfile, roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1 };
                     toast('Your profile is now visible in Roommates.');
                     void loadRoommatesPage(true);
                     return refreshProfile();
@@ -6341,7 +6375,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             city: (currentProfile && currentProfile.city) || "",
             activeIntents: currentProfile ? resolveUserHousingIntent(currentProfile).activeIntents : [],
             isLandlord: Boolean(currentProfile && (currentProfile.role === 'owner' || currentProfile.ownerType === 'landlord') && (!currentProfile.housingPreferences?.activeIntents || currentProfile.housingPreferences.activeIntents.length === 0)),
-            discover: Boolean(currentProfile && currentProfile.roommateDiscoveryEnabled === true),
+            discover: Boolean(currentProfile && hasConfirmedRoommateConsent(currentProfile)),
             bio: (currentProfile && currentProfile.bio) || "",
             diet: initResolvedTraits.diet || "",
             smoke: initResolvedTraits.smoke || "",
@@ -6383,7 +6417,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             clean: mapExistingTrait("clean", currentProfile && currentProfile.quizAnswers, initV2Ans) || (currentProfile && currentProfile.householdExpectations && currentProfile.householdExpectations.cleanlinessPolicy) || "",
             teamUpVisibility: (searchParams.get('intent') === 'team_up' || (currentProfile && currentProfile.roommateDiscoveryEnabled !== false && resolveUserHousingIntent(currentProfile).activeIntents.indexOf("team_up") > -1)) ? "Show me in Roommates" : ((currentProfile && currentProfile.roommateDiscoveryEnabled === false) ? "Rooms only (keep hidden)" : "")
         };
-        const TG = { vis: currentProfile?.roommateDiscoveryEnabled === true ? "discoverable" : "hidden", bud: 1, broadcasts: currentProfile?.notificationPreferences?.broadcasts !== false, emailAlerts: currentProfile?.notificationPreferences?.emailAlerts !== false };
+        const TG = { vis: hasConfirmedRoommateConsent(currentProfile) ? "discoverable" : "hidden", bud: 1, broadcasts: currentProfile?.notificationPreferences?.broadcasts !== false, emailAlerts: currentProfile?.notificationPreferences?.emailAlerts !== false };
         const emailCategoryLabels = { message: "Messages", connect: "Connection requests", application: "Applications", listing: "Listing reviews", verification: "Verification updates" };
         TG.emailCategories = currentProfile?.notificationPreferences?.emailCategories || {};
         let DR = null, ER = {};
@@ -7075,21 +7109,43 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const prevTG = { ...TG, emailCategories: { ...TG.emailCategories } };
                 const prevDiscover = ME.discover;
                 const prevProfileVis = currentProfile?.roommateDiscoveryEnabled;
+                const prevConsentV = currentProfile?.roommateDiscoveryConsentVersion;
                 const prevEb = S.eb;
-                if (visibility) { TG.vis = visible ? 'discoverable' : 'hidden'; ME.discover = visible; if (currentProfile) currentProfile = { ...currentProfile, roommateDiscoveryEnabled: visible }; }
-                else if (isEmailToggle) { TG.emailAlerts = enabled; if (enabled) S.eb = 0; }
-                else if (category) TG.emailCategories = { ...TG.emailCategories, [category]: enabled };
-                else TG.broadcasts = enabled;
+                if (visibility && visible) {
+                    const missingVis = getMissingRoommatePublishFields(currentProfile, (ME && ME.activeIntents) || []);
+                    if (missingVis.includes('name') || missingVis.includes('city') || missingVis.includes('localities') || missingVis.includes('bio')) {
+                        toast(missingVis.includes('bio') && !missingVis.includes('name') && !missingVis.includes('city')
+                            ? 'Add a short bio before showing your profile in Roommates.'
+                            : 'Complete your name, city, locality, and bio before showing your profile in Roommates.');
+                        navigate('/profile?section=edit');
+                        return;
+                    }
+                    if (missingVis.includes('goal')) {
+                        toast('Choose Team Up or Have a room in Preferences first.');
+                        navigate('/profile?section=prefs');
+                        return;
+                    }
+                }
+                if (!visibility) {
+                    if (isEmailToggle) { TG.emailAlerts = enabled; if (enabled) S.eb = 0; }
+                    else if (category) TG.emailCategories = { ...TG.emailCategories, [category]: enabled };
+                    else TG.broadcasts = enabled;
+                }
                 settingsInFlight = true;
-                toast('Setting saved.');
                 render();
                 updateUserProfileBackend(update).then(function () {
-                    if (visibility) void loadRoommatesPage(true);
+                    if (visibility) {
+                        TG.vis = visible ? 'discoverable' : 'hidden';
+                        ME.discover = visible;
+                        if (currentProfile) currentProfile = { ...currentProfile, roommateDiscoveryEnabled: visible, roommateDiscoveryConsentVersion: 1 };
+                        void loadRoommatesPage(true);
+                    }
+                    toast('Setting saved.');
                     return refreshProfile();
                 }).catch(function (error) {
                     TG.vis = prevTG.vis; TG.emailAlerts = prevTG.emailAlerts; TG.broadcasts = prevTG.broadcasts; TG.emailCategories = prevTG.emailCategories;
                     ME.discover = prevDiscover; S.eb = prevEb;
-                    if (currentProfile && prevProfileVis !== undefined) currentProfile = { ...currentProfile, roommateDiscoveryEnabled: prevProfileVis };
+                    if (currentProfile && prevProfileVis !== undefined) currentProfile = { ...currentProfile, roommateDiscoveryEnabled: prevProfileVis, roommateDiscoveryConsentVersion: prevConsentV };
                     if (!disposed) toast(toUserFriendlyError(error, 'Could not save this setting. Try again.', 'explore:settingsToggle'));
                 }).finally(function () {
                     settingsInFlight = false; if (!disposed) render();
@@ -7290,7 +7346,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             if (S.cat === 2) {
                 if (browsePeopleIds.size === 0) {
-                    const intentSource = Object.assign({}, currentProfile || {}, { uid: authUser && authUser.uid, roommateDiscoveryEnabled: Boolean(ME && (ME.discover || (currentProfile && currentProfile.roommateDiscoveryEnabled === true))), housingPreferences: Object.assign({}, (currentProfile && currentProfile.housingPreferences) || {}, { activeIntents: (ME && Array.isArray(ME.activeIntents) && ME.activeIntents.length) ? ME.activeIntents : ((currentProfile && currentProfile.housingPreferences && currentProfile.housingPreferences.activeIntents) || []) }) });
+                    const intentSource = Object.assign({}, currentProfile || {}, { uid: authUser && authUser.uid, roommateDiscoveryEnabled: Boolean(authUser && hasConfirmedRoommateConsent(currentProfile)), roommateDiscoveryConsentVersion: (currentProfile && currentProfile.roommateDiscoveryConsentVersion) || 0, housingPreferences: Object.assign({}, (currentProfile && currentProfile.housingPreferences) || {}, { activeIntents: (ME && Array.isArray(ME.activeIntents) && ME.activeIntents.length) ? ME.activeIntents : ((currentProfile && currentProfile.housingPreferences && currentProfile.housingPreferences.activeIntents) || []) }) });
                     const resolvedSelfIntent = resolveUserHousingIntent(intentSource, (MY || []).filter(Boolean).map(function (m) { return Object.assign({}, m.f || {}, { id: m.id, status: m.st === 'Active' ? 'active' : 'pending' }); }));
                     const isSelfDiscoverable = Boolean(authUser && ME && intentSource.roommateDiscoveryEnabled && resolvedSelfIntent.isDiscoveryEligible);
                     const hasActiveListing = MY && MY.some(function (l) { return l && l.st === "Active"; });
@@ -7302,16 +7358,19 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         : '';
                     if (isSelfDiscoverable || hasActiveListing) {
                         const inCitySuffix = cityName ? (' in ' + esc(cityName)) : '';
-                        const statusTitle = hasLiveInOwnedListing
+                        const isHostCardLive = isSelfDiscoverable && hasLiveInOwnedListing;
+                        const statusTitle = isHostCardLive
                             ? ('Live-in Host Profile Active' + inCitySuffix)
                             : hasActiveListing
-                                ? 'Listing Active in Rooms & flats'
+                                ? (hasLiveInOwnedListing ? 'Listing live · Host card needs confirmation' : 'Listing Active in Rooms & flats')
                                 : ('Roommate Profile Live' + inCitySuffix);
                         const calloutTitle = hasActiveListing
                             ? (activeListing.t || 'Your Room Listing')
                             : ((ME && ME.n) || 'Your Roommate Profile');
-                        const calloutDesc = hasLiveInOwnedListing
-                            ? ('Both your spare room (<strong>Rooms &amp; flats</strong>) and your host card (<strong>Roommates</strong>) are live' + inCitySuffix + '. Other Team-Up seekers and live-in hosts will appear here as they join.')
+                        const calloutDesc = isHostCardLive
+                            ? ('Your room and host card are live' + inCitySuffix + '. New Team-Up seekers and hosts will appear here as they join.')
+                            : hasLiveInOwnedListing
+                                ? ('Your room is active in <strong>Rooms &amp; flats</strong>. Add a short bio and confirm visibility above to show your host card in <strong>Roommates</strong>.')
                             : hasActiveListing
                                 ? 'Currently published in <strong>Rooms &amp; flats</strong> only. To show your host card, confirm residence on the listing and enable Roommates visibility in Privacy.'
                                 : ('Your Team-Up profile is discoverable' + inCitySuffix + '. Roommates lists other Team-Up seekers and verified live-in hosts (your own card is hidden here; non-resident landlords stay in Rooms &amp; flats).');
@@ -7330,7 +7389,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                             '<path d="M16 3.13a4 4 0 0 1 0 7.75"/>' +
                             '</svg>' +
                             '</div>' +
-                            '<h3 class="nm-empty-title">No Other Roommates in ' + esc(S.city || 'This View') + ' Yet</h3>' +
+                            '<h3 class="nm-empty-title">No other roommates in ' + esc(S.city || 'this view') + ' yet</h3>' +
                             '<p class="nm-empty-desc">Roommates connects opted-in Team-Up seekers (co-renting together) and verified live-in hosts.</p>' +
                             '<div class="nm-host-callout">' +
                             '<div class="nm-hc-top">' +
@@ -7354,19 +7413,19 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                                 '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>' +
                                 '<circle cx="12" cy="12" r="3"/>' +
                                 '</svg>' +
-                                '<span>Preview Public Listing</span>' +
+                                '<span>Preview listing</span>' +
                                 '</button>'
                                 : '<button class="nm-btn-primary" data-pvw="1">' +
                                 '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
                                 '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>' +
                                 '<circle cx="12" cy="12" r="3"/>' +
                                 '</svg>' +
-                                '<span>Preview Public Profile</span>' +
+                                '<span>Preview profile</span>' +
                                 '</button>'
                             ) +
                             (hasActiveListing
-                                ? '<button class="nm-btn-outline" data-n="listings"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg><span>Manage Listings</span></button>'
-                                : '<button class="nm-btn-outline" data-go-teamup="1"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Edit Preferences</span></button>'
+                                ? '<button class="nm-btn-outline" data-n="listings"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg><span>Manage listings</span></button>'
+                                : '<button class="nm-btn-outline" data-go-teamup="1"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Preferences</span></button>'
                             ) +
                             '</div></div></div>';
                     }

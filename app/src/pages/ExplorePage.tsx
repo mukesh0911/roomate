@@ -7,6 +7,7 @@ import { mountExploreEngine } from '@/lib/exploreEngine';
 import '../nestmate-explore.css';
 import '../styles/explore-mobile-overhaul.css';
 import '../styles/member.css';
+import '../styles/premium-ui.css';
 
 export type CategoryTab = 'all' | 'rooms' | 'roommates' | 'pg' | 'saved' | 'connections';
 
