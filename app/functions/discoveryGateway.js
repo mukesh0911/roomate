@@ -307,10 +307,16 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
       const uid = request.auth.uid;
       const listingId = id(data.listingId, 'listingId');
       const listingSnap = await db.doc(`listings/${listingId}`).get();
-      if (!listingSnap.exists || listingSnap.data()?.isDeleted === true) fail('not-found', 'Listing unavailable.');
+      if (!listingSnap.exists || listingSnap.data()?.isDeleted === true) {
+        if (data.allowUnavailable === true) return { listingId, compatibility: null, applicants: {}, unavailable: true, schemaVersion: 1 };
+        fail('not-found', 'Listing unavailable.');
+      }
       const place = listingSnap.data();
       const ownerId = place.ownerId;
-      if (!ownerId) fail('not-found', 'Listing unavailable.');
+      if (!ownerId) {
+        if (data.allowUnavailable === true) return { listingId, compatibility: null, applicants: {}, unavailable: true, schemaVersion: 1 };
+        fail('not-found', 'Listing unavailable.');
+      }
       const applicantSummaryOf = (aUid, userData) => {
         const u = userData || {};
         const deleted = ['deleting', 'deleted'].includes(u.status);
@@ -401,7 +407,10 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
             (Array.isArray(roomData.listingContexts) && roomData.listingContexts.includes(listingId)))
         );
         const hasOwnApp = appQ.docs.some(d => d.data()?.applicantId === uid);
-        if (!visible && !hasOwnApp && !hasInquiryChat) fail('not-found', 'Listing unavailable.');
+        if (!visible && !hasOwnApp && !hasInquiryChat) {
+          if (data.allowUnavailable === true) return { listingId, applicantId, compatibility: null, unavailable: true, schemaVersion: 1 };
+          fail('not-found', 'Listing unavailable.');
+        }
       }
       const [applicantData, ownerData] = await Promise.all([
         account(db, applicantId, accounts),
@@ -425,19 +434,28 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
     const viewerListings = (isPeople && request.auth) ? (await db.collection('listings').where('ownerId','==',request.auth.uid).where('status','==','active').limit(10).get()).docs.map(doc => ({ ...doc.data(), id: doc.id })).filter(l => publishedFor(l, own) && !isDemoRecord(l, l.id)) : [];
     if (action === 'place') {
       const snap = await db.doc(`listings/${id(data.id)}`).get(), place = await visiblePlace(db,snap,accounts);
-      if (!place) fail('not-found','Listing unavailable.');
+      if (!place) {
+        if (data.allowUnavailable === true) return { record: null, unavailable: true, schemaVersion: 1 };
+        fail('not-found','Listing unavailable.');
+      }
       return { record: await placeRecord(db,snap,place,request.auth,accounts), schemaVersion:1 };
     }
     if (action === 'person') {
       const uid = id(data.id), candidate = await account(db,uid,accounts);
-      if (uid === request.auth?.uid) fail('not-found', 'Member unavailable.');
+      if (uid === request.auth?.uid) {
+        if (data.allowUnavailable === true) return { record: null, unavailable: true, schemaVersion: 1 };
+        fail('not-found', 'Member unavailable.');
+      }
       const isBlocked = (own && candidate && request.auth) ? blocked(own,candidate,request.auth.uid,uid) : false;
       const eligible = candidate && !isBlocked ? await eligiblePerson(db,uid,candidate) : null;
       if (eligible) {
         const ctx = resolvePersonContextListing(viewerListings, eligible.listings);
         return { record: projectPerson(uid, candidate, eligible.resolved, viewerProfile, ctx.candidateListing, ctx.viewerListing), schemaVersion: 1 };
       }
-      if (!request.auth) fail('not-found', 'Member unavailable.');
+      if (!request.auth) {
+        if (data.allowUnavailable === true) return { record: null, unavailable: true, schemaVersion: 1 };
+        fail('not-found', 'Member unavailable.');
+      }
       const context = await resolveInteraction({auth:request.auth,data:{targetUid:uid}},accounts);
       return { record: context.identity, schemaVersion:1 };
     }

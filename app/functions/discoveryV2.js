@@ -60,8 +60,9 @@ function createDiscoveryV2({ getDb, HttpsError, now = Date.now }) {
     const dest = db.doc(`${collection === 'listings' ? 'discoveryPlacesV2' : 'discoveryPeopleV2'}/${id}`);
     await db.runTransaction(async tx => {
       const snap = await tx.get(source);
-      if (!snap.exists) tx.delete(dest);
-      else tx.set(dest, collection === 'listings' ? normalizePlace({ ...snap.data(), id: snap.id }) : normalizePerson(snap.data()));
+      const data = snap.exists ? snap.data() : null;
+      if (!snap.exists || (collection === 'users' && ['deleting', 'deleted'].includes(data?.status))) tx.delete(dest);
+      else tx.set(dest, collection === 'listings' ? normalizePlace({ ...data, id: snap.id }) : normalizePerson(data));
     });
   }
   async function read(request) {

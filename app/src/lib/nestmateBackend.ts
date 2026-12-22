@@ -1016,6 +1016,7 @@ export function subscribeLiveUserChats(
                 const compatRes = await readDiscovery({
                   action: 'listingCompatibility',
                   listingId: contextListingId,
+                  allowUnavailable: true,
                   ...(contextApplicantId ? { applicantId: contextApplicantId } : { peerId: otherUserId }),
                 });
                 const c = compatRes?.compatibility;
@@ -1255,7 +1256,7 @@ export function subscribeOwnerListings(
           if (!user && !summary) {
             try {
               const snap = gatewayDocument((await Promise.race([
-                readDiscovery({ action: 'person', id: a.fromUserId }),
+                readDiscovery({ action: 'person', id: a.fromUserId, allowUnavailable: true }),
                 new Promise<any>((_, reject) => setTimeout(() => reject(new Error('timeout')), 2500))
               ])).record);
               user = snap.exists() ? mapFirestoreUser(snap) : null;
@@ -1392,7 +1393,7 @@ export function subscribeLiveConnections(
         const key = JSON.stringify([revision, c.listingId, applicantId, c.compatibilityUpdatedAt]);
         if (scoreCache.has(key) || inflightScores.has(key)) continue;
         inflightScores.add(key);
-        void readDiscovery({ action: 'listingCompatibility', listingId: c.listingId, applicantId })
+        void readDiscovery({ action: 'listingCompatibility', listingId: c.listingId, applicantId, allowUnavailable: true })
           .then((res: any) => {
             if (disposed || revision !== generation) return;
             const score = res?.compatibility?.score;
@@ -2752,8 +2753,11 @@ export function subscribeUserApplications(applicantId: string, onUpdate: (items:
   function lookupPlace(id: string) {
     const cached = placeCache.get(id);
     if (cached) return cached;
-    const pending = readDiscovery({ action: 'place', id }).then(({ record }) => {
-      if (!record) placeCache.delete(id);
+    const pending = readDiscovery({ action: 'place', id, allowUnavailable: true }).then(({ record, unavailable }) => {
+      if (unavailable || !record) {
+        placeCache.delete(id);
+        return null;
+      }
       return record;
     }).catch(error => {
       placeCache.delete(id);
@@ -2932,8 +2936,10 @@ async function readDiscoveryDetailWithRetry(data: Record<string, unknown>): Prom
 
 export async function fetchPersonByIdBackend(uid: string): Promise<RoommateItem> {
   if (!auth.currentUser) throw new Error('Sign in to view this profile.');
-  const snap = uid === auth.currentUser.uid ? await getDoc(doc(db, 'users', uid)) : gatewayDocument((await readDiscoveryDetailWithRetry({ action: 'person', id: uid })).record);
-  if (!snap.exists()) throw new Error('Profile unavailable.');
+  const res = uid === auth.currentUser.uid ? null : await readDiscoveryDetailWithRetry({ action: 'person', id: uid, allowUnavailable: true });
+  if (res?.unavailable || (res && !res.record)) throw Object.assign(new Error('Profile unavailable.'), { code: 'functions/not-found' });
+  const snap = uid === auth.currentUser.uid ? await getDoc(doc(db, 'users', uid)) : gatewayDocument(res!.record);
+  if (!snap.exists()) throw Object.assign(new Error('Profile unavailable.'), { code: 'functions/not-found' });
   return mapFirestoreUser(snap);
 }
 
@@ -2948,7 +2954,13 @@ export async function fetchOwnApplicationBackend(listingId: string): Promise<any
 
 export async function fetchPlaceByIdBackend(id: string, profile?: any): Promise<RoomItem | PGItem> {
   let snap;
-  try { snap = gatewayDocument((await readDiscoveryDetailWithRetry({ action: 'place', id })).record); }
+  try {
+    const res = await readDiscoveryDetailWithRetry({ action: 'place', id, allowUnavailable: true });
+    if (res?.unavailable || !res?.record) {
+      throw Object.assign(new Error('Listing unavailable.'), { code: 'functions/not-found' });
+    }
+    snap = gatewayDocument(res.record);
+  }
   catch (error) {
     if (!auth.currentUser) throw error;
     snap = await getDoc(doc(db, 'listings', id)).catch(() => null);

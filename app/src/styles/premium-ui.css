@@ -960,29 +960,53 @@
   align-items: center;
   gap: 11px;
   min-width: 0;
+  flex: 1 1 auto;
   text-align: left;
   background: transparent;
   border: 0;
   padding: 0;
 }
 
+.nm-explore-root .hd2 .hn-avatar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  flex: none;
+}
+
 .nm-explore-root .hd2 .sp3 {
-  flex: 1 1 auto !important;
-  min-width: 12px;
+  flex: 0 0 8px !important;
+  min-width: 8px;
 }
 
 .nm-explore-root .hd2 .th-actions {
   margin-left: auto !important;
   display: flex;
   align-items: center;
+  flex-wrap: nowrap;
   gap: 8px;
   flex: none;
 }
 
 .nm-explore-root .hd2-name {
+  display: block;
+  max-width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
   font-size: 14.5px;
   font-weight: 600;
   letter-spacing: -0.015em;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .nm-explore-root .hd2-sub {
@@ -1008,6 +1032,40 @@
   background: var(--bg);
   border-color: rgba(28, 27, 26, 0.28);
   filter: none;
+}
+
+/* Keep right-panel Profile Details avatar perfectly circular (never stretched in flex column) */
+.nm-explore-root .nm-contact-content .av2,
+.nm-explore-root .nm-contact-content .avb {
+  width: 64px;
+  height: 64px;
+  min-width: 64px;
+  min-height: 64px;
+  aspect-ratio: 1 / 1;
+  flex: 0 0 64px;
+  border-radius: 50%;
+  font-size: 20px;
+}
+
+.nm-explore-root .nm-contact-content .av2 img,
+.nm-explore-root .nm-contact-content .avb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+/* Ensure mobile room/PG detail content scrolls cleanly above fixed .rbar + #bb */
+@media (max-width: 900px) {
+  .nm-explore-root[data-nav="room"] main.pg,
+  .nm-explore-root[data-nav="pg"] main.pg {
+    padding-bottom: calc(180px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .nm-explore-root .nm-room-apply {
+    margin-bottom: 12px;
+    scroll-margin-bottom: 180px;
+  }
 }
 
 .nm-explore-root .hd2 .visit-primary-btn svg {

@@ -8396,14 +8396,15 @@ html.lock {
 
   .nm-explore-root #ppq {
     top: 66px;
-    bottom: 0;
-    max-height: none;
-    border-radius: 0;
-    box-shadow: none;
-    padding: 12px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+    bottom: auto;
+    max-height: 46dvh;
+    border-radius: 0 0 18px 18px;
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 14px 32px rgba(20, 16, 12, .14);
+    padding: 12px 16px 16px;
     animation: none;
     z-index: 31;
-    background: var(--bg)
+    background: var(--sf)
   }
 
   .nm-explore-root #ppq::before {
@@ -10513,21 +10514,21 @@ html.lock {
 }
 
 .nm-explore-root .pr-popup {
-  position: fixed;
-  right: 22px;
-  bottom: 22px;
-  z-index: 42;
-  width: min(318px, calc(100vw - 32px));
-  padding: 16px 18px 14px;
+  position: relative;
+  right: auto;
+  bottom: auto;
+  z-index: 2;
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 8px 0 4px;
+  padding: 14px 44px 14px 18px;
   border-radius: 14px;
   background: rgba(255, 255, 255, .96);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(28, 27, 26, .08);
-  box-shadow: 0 1px 2px rgba(28, 27, 26, .04), 0 12px 28px -10px rgba(28, 27, 26, .12);
+  box-shadow: 0 1px 2px rgba(28, 27, 26, .04), 0 6px 16px -8px rgba(28, 27, 26, .10);
   display: flex;
   flex-direction: column;
-  gap: 6px
+  gap: 4px
 }
 
 .nm-explore-root .pr-popup-x {

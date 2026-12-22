@@ -3304,6 +3304,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         if ($("hm")) {
             $("hm").onclick = function () {
                 if (!authUser) {
+                    if ($("ov")) $("ov").classList.remove("o");
+                    if (typeof restoreModalFocus === "function") restoreModalFocus();
                     openAuthModal({
                         title: 'Unlock 70%+ Best Matches',
                         subtitle: 'Sign in and complete your Matching Preferences to unlock top compatibility matches.',
@@ -3312,6 +3314,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     return;
                 }
                 if (!isProfileCalibrated()) {
+                    if ($("ov")) $("ov").classList.remove("o");
+                    if (typeof restoreModalFocus === "function") restoreModalFocus();
                     goToMatchingPrefs('/explore?hiMatch=1');
                     return;
                 }
@@ -5652,7 +5656,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
 
             let h = '<div class="hd2">' +
                 '<button class="bk3 ib" data-bk2="1" aria-label="Back">' + IS.bk + '</button>' +
-                (peerDeleted ? '<div class="hn">' + av(c.p, c) + '<b class="hd2-name">Deleted member</b></div>' : '<button class="hn" data-vp="' + esc(c.p) + '" aria-label="Open profile">' + av(c.p, c) + '<div class="hd2-info"><b class="hd2-name">' + esc(x[1]) + '</b><div class="hd2-sub">' + contextSub + '</div></div></button>') +
+                (peerDeleted ? '<div class="hn">' + av(c.p, c) + '<b class="hd2-name">Deleted member</b></div>' : '<div class="hn"><button type="button" class="hn-avatar-btn" data-vp="' + esc(c.p) + '" aria-label="Open profile">' + av(c.p, c) + '</button><div class="hd2-info"><button type="button" class="hd2-name" data-vp="' + esc(c.p) + '">' + esc(x[1]) + '</button><div class="hd2-sub">' + contextSub + '</div></div></div>') +
                 '<span class="sp3"></span>' +
                 (peerDeleted ? "" : '<div class="th-actions">' +
                     '<button class="visit-primary-btn schedule-visit-btn" data-open-tour-scheduler="1" title="Schedule Room Visit"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><span>Visit</span></button>' +
