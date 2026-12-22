@@ -318,6 +318,7 @@ describe('Canonical compatibility consistency across Seeker Explore, Owner Appli
     expect(fake.readDiscovery).toHaveBeenCalledWith({
       action: 'listingCompatibility',
       listingId: 'room_1',
+      allowUnavailable: true,
       peerId: 'seeker_a',
     });
     unsubInquiry();
