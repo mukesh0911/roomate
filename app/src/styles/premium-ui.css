@@ -37,6 +37,191 @@
   padding: 32px 24px;
 }
 
+/* 1b. Zen Waitlist Empty States — Single-Focus Apple Simplicity */
+.nm-explore-root .nm-empty-zen {
+  max-width: 440px;
+  padding: 40px 32px 32px;
+}
+
+.nm-explore-root .nm-empty-zen .nm-empty-desc {
+  margin-bottom: 22px;
+}
+
+.nm-explore-root .nm-waitlist-form {
+  width: 100%;
+  max-width: 360px;
+}
+
+.nm-explore-root .nm-waitlist-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 4px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(28, 27, 26, 0.14);
+  background: var(--sf);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.nm-explore-root .nm-waitlist-bar:focus-within {
+  border-color: rgba(200, 66, 20, 0.55);
+  box-shadow: 0 0 0 3px rgba(200, 66, 20, 0.1);
+}
+
+.nm-explore-root .nm-waitlist-bar input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 36px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13.5px;
+  padding: 0;
+}
+
+.nm-explore-root .nm-waitlist-bar input:focus-visible {
+  outline: none;
+}
+
+.nm-explore-root .nm-waitlist-bar input::placeholder {
+  color: #8c8881;
+}
+
+.nm-explore-root .nm-waitlist-btn {
+  flex: 0 0 auto;
+  height: 36px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 9px;
+  background: #c84214;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.nm-explore-root .nm-waitlist-btn:hover {
+  background: #b1380f;
+}
+
+.nm-explore-root .nm-waitlist-btn:active {
+  transform: scale(0.98);
+}
+
+.nm-explore-root .nm-waitlist-msg {
+  min-height: 16px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: #0b6b4f;
+}
+
+.nm-explore-root .nm-waitlist-locs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+@media (max-width: 440px) {
+  .nm-explore-root .nm-waitlist-locs {
+    max-width: 280px;
+  }
+}
+
+.nm-explore-root .nm-loc-chip {
+  height: 29px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(28, 27, 26, 0.08);
+  background: #f6f4f1;
+  color: var(--ink2);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+}
+
+.nm-explore-root .nm-loc-chip:hover {
+  background: var(--sf);
+  border-color: rgba(28, 27, 26, 0.22);
+  color: var(--ink);
+}
+
+.nm-explore-root .nm-empty-foot {
+  margin-top: 22px;
+  padding-top: 18px;
+  width: 100%;
+  border-top: 1px solid rgba(28, 27, 26, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ink2);
+}
+
+.nm-explore-root .nm-link-btn {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: color 0.14s ease;
+}
+
+.nm-explore-root .nm-link-btn:hover {
+  color: #c84214;
+}
+
+.nm-explore-root .nm-foot-sep {
+  opacity: 0.4;
+}
+
+/* Dark mode parity for Zen Waitlist */
+:root[data-theme="dark"] .nm-explore-root .nm-waitlist-bar {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+:root[data-theme="dark"] .nm-explore-root .nm-loc-chip {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+:root[data-theme="dark"] .nm-explore-root .nm-empty-foot {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+:root[data-theme="dark"] .nm-explore-root .nm-waitlist-msg {
+  color: #6ee7b7;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .nm-explore-root .nm-waitlist-bar {
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .nm-loc-chip {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.09);
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .nm-empty-foot {
+    border-top-color: rgba(255, 255, 255, 0.08);
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .nm-waitlist-msg {
+    color: #6ee7b7;
+  }
+}
+
 /* Status line — quiet neutral indicator, no fuzzy glowing halo */
 .nm-explore-root .nm-empty-badge {
   display: inline-flex;
@@ -296,14 +481,100 @@
   line-height: 1.45;
 }
 
-/* 2. Hero Banner — Original nestmate-explore.css design with subtle desktop polish */
+/* 2. Hero Banner — Original identity elevated with Apple/Google lighting & glass craft */
+.nm-explore-root .hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  background:
+    radial-gradient(520px 240px at 86% -18%, rgba(255, 224, 194, 0.24), transparent 62%),
+    radial-gradient(360px 220px at 14% 112%, rgba(120, 28, 4, 0.26), transparent 68%),
+    linear-gradient(126deg, #d8521f 0%, #c64113 52%, #a9320c 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(88, 22, 4, 0.14),
+    0 18px 36px -22px rgba(169, 50, 12, 0.45),
+    0 4px 12px -4px rgba(169, 50, 12, 0.14);
+}
+
+.nm-explore-root .hero::before {
+  opacity: 0.36;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.28) 1px, transparent 1.25px);
+  background-size: 18px 18px;
+  -webkit-mask-image: linear-gradient(90deg, transparent 28%, rgba(0, 0, 0, 0.85) 100%);
+  mask-image: linear-gradient(90deg, transparent 28%, rgba(0, 0, 0, 0.85) 100%);
+}
+
 .nm-explore-root .hero .art {
-  opacity: 0.44;
+  opacity: 0.38;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 32%, #000 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 32%, #000 100%);
+  pointer-events: none;
+}
+
+.nm-explore-root .hero h2 {
+  font-weight: 600;
+  letter-spacing: -0.032em;
+  line-height: 1.14;
+  text-shadow: 0 1px 2px rgba(88, 22, 4, 0.12);
+}
+
+.nm-explore-root .hero .cats {
+  margin-top: 18px;
+  gap: 8px;
+}
+
+.nm-explore-root .hero .chip {
+  height: 36px;
+  padding: 0 16px;
+  font-size: 13.25px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.96);
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: background-color 0.18s cubic-bezier(0.2, 0.7, 0.2, 1),
+              border-color 0.18s cubic-bezier(0.2, 0.7, 0.2, 1),
+              box-shadow 0.18s cubic-bezier(0.2, 0.7, 0.2, 1),
+              transform 0.14s ease;
+}
+
+.nm-explore-root .hero .chip:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.42);
+  transform: translateY(-0.5px);
+}
+
+.nm-explore-root .hero .chip:active {
+  transform: scale(0.98);
+}
+
+.nm-explore-root .hero .chip[aria-pressed="true"] {
+  background: #fff;
+  color: #a8320b;
+  border-color: rgba(255, 255, 255, 0.95);
+  font-weight: 600;
+  box-shadow:
+    0 2px 8px rgba(88, 22, 4, 0.16),
+    0 1px 2px rgba(88, 22, 4, 0.08);
+}
+
+.nm-explore-root .hero .chip[aria-pressed="true"]:hover {
+  background: #fff;
+  transform: none;
 }
 
 @media (min-width: 701px) {
+  .nm-explore-root .hero {
+    padding: 25px 30px 23px;
+  }
+
   .nm-explore-root .hero h2 {
     max-width: 660px;
+    font-size: 30px;
     text-wrap: balance;
   }
 
@@ -475,6 +746,59 @@
   .nm-explore-root[data-nav="explore"][data-cat="2"] .hd .ctl #btn-teamup-sheet {
     margin-left: auto;
   }
+
+  /* Ensure dropdown menu always floats cleanly above content without clipping */
+  .nm-explore-root[data-nav="explore"][data-cat="2"] .hd,
+  .nm-explore-root[data-nav="explore"][data-cat="2"] .hd .ctl,
+  .nm-explore-root[data-nav="explore"][data-cat="2"] .nm-rm-role-dd-wrap {
+    overflow: visible !important;
+  }
+
+  /* CRITICAL: reset sticky top:58px inherited from nestmate-explore.css so
+     position:relative does NOT shift .hd down 58px over #g! */
+  .nm-explore-root[data-nav="explore"][data-cat="2"] .hd {
+    position: relative !important;
+    top: auto !important;
+    z-index: 25;
+    margin-top: 0 !important;
+    margin-bottom: 10px !important;
+    padding-top: 2px !important;
+    padding-bottom: 10px !important;
+  }
+
+  .nm-explore-root .nm-rm-role-menu {
+    border-radius: 14px;
+    border: 1px solid rgba(28, 27, 26, 0.1);
+    box-shadow: 0 14px 34px -10px rgba(20, 16, 12, 0.18), 0 2px 6px rgba(20, 16, 12, 0.05);
+    padding: 5px;
+    min-width: 212px;
+    gap: 2px !important;
+    z-index: 90;
+  }
+
+  /* Neutralize global .sel (margin-bottom:14px; border:1px solid) inside role menu */
+  .nm-explore-root .nm-rm-role-menu .nm-rm-role-opt,
+  .nm-explore-root .nm-rm-role-menu .nm-rm-role-opt.sel {
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 9px !important;
+    font-size: 13.5px !important;
+    font-weight: 500 !important;
+    padding: 9px 12px !important;
+    height: auto !important;
+    min-height: 36px !important;
+    line-height: 1.3 !important;
+  }
+
+  .nm-explore-root .nm-rm-role-menu .nm-rm-role-opt.sel {
+    background: #fff3ed !important;
+    color: #b53f14 !important;
+    font-weight: 600 !important;
+  }
+
+  .nm-explore-root .nm-rm-role-menu .nm-rm-role-opt:not(.sel):hover {
+    background: #f6f4f0 !important;
+  }
 }
 
 /* 4. Cross-Screen Flat-First Cards, Account, Listings, Applicants, Search */
@@ -528,6 +852,577 @@
 .nm-explore-root .hd {
   border-bottom: 1px solid rgba(28, 27, 26, 0.06);
   padding-bottom: 10px;
+}
+
+/* 5. Inbox / Messages — World-Class Calm Editorial Chat Polish */
+.nm-explore-root .mg .ch1 {
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid rgba(28, 27, 26, 0.06);
+}
+
+.nm-explore-root .mg .cl {
+  border-right: 1px solid rgba(28, 27, 26, 0.08);
+  background: var(--sf);
+}
+
+.nm-explore-root .mg .cs {
+  margin: 12px 14px 10px;
+  border-radius: 10px;
+  background: #f5f3ef;
+  border: 1px solid transparent;
+  height: 38px;
+  padding: 0 12px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.nm-explore-root .mg .cs:focus-within {
+  background: var(--sf);
+  border-color: rgba(28, 27, 26, 0.18);
+  box-shadow: none;
+}
+
+.nm-explore-root .mg .cl .cf {
+  gap: 4px;
+  padding: 0 14px 10px;
+  border-bottom: 1px solid rgba(28, 27, 26, 0.06);
+}
+
+.nm-explore-root .mg .cl .chip {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 12.5px;
+  font-weight: 500;
+  border-radius: 999px;
+}
+
+/* Inset rounded chat list items instead of full-bleed peach slabs */
+.nm-explore-root .mg .ci {
+  width: calc(100% - 20px) !important;
+  margin: 4px 10px !important;
+  padding: 11px 12px !important;
+  border-radius: 12px !important;
+  border: none !important;
+  border-left: none !important;
+  background: transparent;
+  transition: background-color 0.14s ease;
+  box-sizing: border-box;
+}
+
+.nm-explore-root .mg .ci:hover {
+  background: #f7f5f2 !important;
+}
+
+.nm-explore-root .mg .ci.on,
+.nm-explore-root .mg .ci[aria-current="true"] {
+  background: #f2efea !important;
+  box-shadow: none !important;
+}
+
+.nm-explore-root .mg .ci .ci-context-pill {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  color: var(--ink2) !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  border-radius: 0 !important;
+}
+
+.nm-explore-root .mg .ci .ci-name {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em;
+}
+
+.nm-explore-root .mg .ci .ci-time {
+  font-size: 11px !important;
+  color: var(--ink2) !important;
+  font-weight: 450;
+}
+
+.nm-explore-root .mg .ci .ci-line2 {
+  font-size: 13px !important;
+  color: var(--ink2) !important;
+}
+
+/* Chat Header — pin actions cleanly to right edge, calm balanced chrome */
+.nm-explore-root .hd2 {
+  height: 62px;
+  min-height: 62px;
+  max-height: 62px;
+  padding: 0 20px;
+  border-bottom: 1px solid rgba(28, 27, 26, 0.08);
+  background: var(--sf);
+}
+
+.nm-explore-root .hd2 .hn {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.nm-explore-root .hd2 .sp3 {
+  flex: 1 1 auto !important;
+  min-width: 12px;
+}
+
+.nm-explore-root .hd2 .th-actions {
+  margin-left: auto !important;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.nm-explore-root .hd2-name {
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.nm-explore-root .hd2-sub {
+  font-size: 12px;
+  color: var(--ink2);
+  margin-top: 1px;
+}
+
+.nm-explore-root .hd2 .visit-primary-btn {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: var(--sf);
+  color: var(--ink);
+  border: 1px solid rgba(28, 27, 26, 0.14);
+  font-size: 12.5px;
+  font-weight: 550;
+  box-shadow: none;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.nm-explore-root .hd2 .visit-primary-btn:hover {
+  background: var(--bg);
+  border-color: rgba(28, 27, 26, 0.28);
+  filter: none;
+}
+
+.nm-explore-root .hd2 .visit-primary-btn svg {
+  stroke: var(--ink);
+}
+
+/* Quiet editorial safety strip (never shouts across the chat) */
+.nm-explore-root .sb2 {
+  background: #faf9f7 !important;
+  border-bottom: 1px solid rgba(28, 27, 26, 0.06) !important;
+  color: var(--ink2) !important;
+  padding: 7px 20px !important;
+  font-size: 12px !important;
+  font-weight: 450;
+  gap: 8px;
+}
+
+.nm-explore-root .sb2 .trust-ico {
+  width: 14px;
+  height: 14px;
+  stroke: var(--ink2) !important;
+  flex: none;
+}
+
+.nm-explore-root .sb2 a {
+  color: #b53f14 !important;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.nm-explore-root .sb2 a:hover {
+  text-decoration: underline;
+}
+
+/* Message stream — calm spacing, static centered date divider (no sticky overlap!) */
+.nm-explore-root .ms {
+  padding: 18px 28px 20px;
+  background: #faf9f7;
+  gap: 2px;
+}
+
+.nm-explore-root .dv {
+  position: static !important;
+  top: auto !important;
+  align-self: center;
+  margin: 4px auto 14px !important;
+  padding: 3px 11px !important;
+  background: rgba(28, 27, 26, 0.05) !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  color: var(--ink2) !important;
+  letter-spacing: 0.01em;
+}
+
+.nm-explore-root .b2 {
+  max-width: min(68%, 460px) !important;
+  font-size: 14px !important;
+  line-height: 1.48 !important;
+  padding: 9px 14px 8px !important;
+  margin-bottom: 4px !important;
+}
+
+.nm-explore-root .b2.group-last {
+  margin-bottom: 12px !important;
+}
+
+.nm-explore-root .b2.me {
+  background: #c84214 !important;
+  color: #fff !important;
+  border-radius: 16px 16px 4px 16px !important;
+  box-shadow: none !important;
+}
+
+.nm-explore-root .b2.me.group-middle {
+  border-radius: 16px 5px 5px 16px !important;
+}
+
+.nm-explore-root .b2:not(.me) {
+  background: var(--sf) !important;
+  color: var(--ink) !important;
+  border: 1px solid rgba(28, 27, 26, 0.08) !important;
+  border-radius: 16px 16px 16px 4px !important;
+  box-shadow: 0 1px 2px rgba(28, 27, 26, 0.025) !important;
+}
+
+.nm-explore-root .b2:not(.me).group-middle {
+  border-radius: 5px 16px 16px 5px !important;
+}
+
+.nm-explore-root .b2 small {
+  font-size: 10.5px !important;
+  opacity: 0.72 !important;
+  margin-top: 3px !important;
+  justify-content: flex-end !important;
+  text-align: right;
+  line-height: 1.1;
+}
+
+.nm-explore-root .b2:not(.me) small {
+  color: var(--ink2);
+}
+
+/* Quick suggestions — calm neutral hairline chips with clean right edge fade */
+.nm-explore-root .nm-icebreakers {
+  padding: 10px 20px 6px !important;
+  background: var(--sf);
+  border-top: 1px solid rgba(28, 27, 26, 0.06);
+  gap: 7px !important;
+}
+
+.nm-explore-root .nm-icebreaker-title {
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.05em !important;
+  color: var(--ink2) !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.nm-explore-root .nm-icebreaker-chips {
+  gap: 7px !important;
+  padding: 0 28px 2px 0 !important;
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 34px), transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 34px), transparent 100%);
+}
+
+.nm-explore-root .nm-icebreaker-chip {
+  height: 31px !important;
+  padding: 0 13px !important;
+  border-radius: 999px !important;
+  background: var(--bg) !important;
+  border: 1px solid rgba(28, 27, 26, 0.11) !important;
+  color: var(--ink) !important;
+  font-size: 12.25px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  flex: 0 0 auto;
+  transition: border-color 0.14s ease, background-color 0.14s ease !important;
+}
+
+.nm-explore-root .nm-icebreaker-chip:hover {
+  background: var(--sf) !important;
+  border-color: rgba(28, 27, 26, 0.28) !important;
+  color: var(--ink) !important;
+  box-shadow: none !important;
+}
+
+/* Composer bar — crisp white hairline pill */
+.nm-explore-root .cp2 {
+  background: var(--sf) !important;
+  border-top: none !important;
+  padding: 6px 20px 14px !important;
+  gap: 8px;
+}
+
+.nm-explore-root .cp2 textarea#cin {
+  background: #f5f3ef !important;
+  border: 1px solid rgba(28, 27, 26, 0.08) !important;
+  border-radius: 22px !important;
+  font-size: 14px !important;
+  padding: 10px 16px !important;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.nm-explore-root .cp2 textarea#cin:focus {
+  background: var(--sf) !important;
+  border-color: rgba(28, 27, 26, 0.22) !important;
+  box-shadow: 0 0 0 3px rgba(200, 66, 20, 0.08) !important;
+}
+
+/* Dark Mode Parity for Inbox/Messages */
+:root[data-theme="dark"] .nm-explore-root .mg .cs,
+:root[data-theme="dark"] .nm-explore-root .cp2 textarea#cin {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+:root[data-theme="dark"] .nm-explore-root .mg .ci:hover,
+:root[data-theme="dark"] .nm-explore-root .mg .ci.on,
+:root[data-theme="dark"] .nm-explore-root .mg .ci[aria-current="true"] {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+:root[data-theme="dark"] .nm-explore-root .sb2,
+:root[data-theme="dark"] .nm-explore-root .ms {
+  background: #141414 !important;
+}
+
+:root[data-theme="dark"] .nm-explore-root .dv {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+:root[data-theme="dark"] .nm-explore-root .b2:not(.me),
+:root[data-theme="dark"] .nm-explore-root .hd2 .visit-primary-btn,
+:root[data-theme="dark"] .nm-explore-root .nm-icebreaker-chip {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+:root[data-theme="dark"] .nm-explore-root .hd2 .visit-primary-btn svg {
+  stroke: var(--ink);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .nm-explore-root .mg .cs,
+  :root:not([data-theme="light"]) .nm-explore-root .cp2 textarea#cin {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .mg .ci:hover,
+  :root:not([data-theme="light"]) .nm-explore-root .mg .ci.on,
+  :root:not([data-theme="light"]) .nm-explore-root .mg .ci[aria-current="true"] {
+    background: rgba(255, 255, 255, 0.08) !important;
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .sb2,
+  :root:not([data-theme="light"]) .nm-explore-root .ms {
+    background: #141414 !important;
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .dv {
+    background: rgba(255, 255, 255, 0.08) !important;
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .b2:not(.me),
+  :root:not([data-theme="light"]) .nm-explore-root .hd2 .visit-primary-btn,
+  :root:not([data-theme="light"]) .nm-explore-root .nm-icebreaker-chip {
+    border-color: rgba(255, 255, 255, 0.14) !important;
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .hd2 .visit-primary-btn svg {
+    stroke: var(--ink);
+  }
+}
+
+/* 6. Inline Preferences / Match % Banner — Calm Editorial Strip (zero peach wash) */
+.nm-explore-root .nm-complete-prefs-banner {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 12px 11px 14px;
+  margin-bottom: 12px;
+  background: var(--sf) !important;
+  border: 1px solid rgba(28, 27, 26, 0.09) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 1px 2px rgba(28, 27, 26, 0.025) !important;
+}
+
+.nm-explore-root .nm-prefs-lead {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.nm-explore-root .nm-prefs-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #f6f4f0;
+  border: 1px solid rgba(28, 27, 26, 0.06);
+  color: #b84015;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.nm-explore-root .nm-prefs-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.nm-explore-root .nm-complete-prefs-text {
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  color: var(--ink) !important;
+}
+
+.nm-explore-root .nm-prefs-sub {
+  font-size: 12px;
+  font-weight: 450;
+  line-height: 1.35;
+  color: var(--ink2);
+}
+
+.nm-explore-root .nm-prefs-acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.nm-explore-root .nm-complete-prefs-btn {
+  width: auto !important;
+  height: 34px !important;
+  padding: 0 15px !important;
+  border-radius: 9px !important;
+  background: #c84214 !important;
+  border: 0 !important;
+  color: #fff !important;
+  font-size: 13px !important;
+  font-weight: 550 !important;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  box-shadow: none !important;
+  transition: background-color 0.14s ease, transform 0.12s ease;
+}
+
+.nm-explore-root .nm-complete-prefs-btn:hover {
+  background: #b1380f !important;
+}
+
+.nm-explore-root .nm-complete-prefs-btn:active {
+  transform: scale(0.98);
+}
+
+.nm-explore-root .nm-prefs-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: #7c7770;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: none;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.nm-explore-root .nm-prefs-close:hover {
+  background: #f3f1ed;
+  color: var(--ink);
+}
+
+@media (max-width: 560px) {
+  .nm-explore-root .nm-complete-prefs-banner {
+    flex-direction: row !important;
+    align-items: center !important;
+    padding: 10px 8px 10px 11px !important;
+    gap: 8px !important;
+    border-radius: 13px !important;
+  }
+
+  .nm-explore-root .nm-prefs-ico {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+  }
+
+  .nm-explore-root .nm-complete-prefs-text {
+    font-size: 12.75px !important;
+  }
+
+  .nm-explore-root .nm-prefs-sub {
+    font-size: 11.5px;
+  }
+
+  .nm-explore-root .nm-complete-prefs-btn {
+    height: 32px !important;
+    padding: 0 11px !important;
+    font-size: 12.25px !important;
+    border-radius: 8px !important;
+  }
+
+  .nm-explore-root .nm-prefs-close {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+:root[data-theme="dark"] .nm-explore-root .nm-complete-prefs-banner {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  box-shadow: none !important;
+}
+
+:root[data-theme="dark"] .nm-explore-root .nm-prefs-ico {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.09);
+  color: #ff9c70;
+}
+
+:root[data-theme="dark"] .nm-explore-root .nm-prefs-close:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .nm-explore-root .nm-complete-prefs-banner {
+    border-color: rgba(255, 255, 255, 0.1) !important;
+    box-shadow: none !important;
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .nm-prefs-ico {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.09);
+    color: #ff9c70;
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .nm-prefs-close:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
 }
 
 /* Dark Mode Parity */

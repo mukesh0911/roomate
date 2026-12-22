@@ -137,7 +137,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
               <path d="M350 70c0-6 9-8 12-2 3-6 12-4 12 2 0 7-12 14-12 14s-12-7-12-14z" fill="#fff" opacity=".85"/>
             </svg>
             <h2 id="nm-hero-title" style={{ color: '#ffffff' }}>Find a room that fits your life</h2>
-            <p id="nm-hero-sub">Verified places in {(profile?.city) || 'India'}, matched to you.</p>
+            <p id="nm-hero-sub" style={{ display: 'none' }}></p>
             <div className="cats" id="cats">
               <button className="chip" data-c="0" aria-pressed="true">All listings</button>
               <button className="chip" data-c="1" aria-pressed="false">Rooms &amp; flats</button>

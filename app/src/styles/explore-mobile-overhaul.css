@@ -177,13 +177,13 @@
     border-radius: 9px;
   }
 
-  /* Keep top role switcher strip cleanly aligned without squeezing */
+  /* Keep top role switcher strip cleanly aligned without clipping #rm-role-dd-menu */
   .nm-explore-root[data-nav="explore"][data-cat="2"] .hd .ctl {
     width: 100%;
     margin-left: 0;
     justify-content: flex-start;
-    overflow-x: auto;
-    scrollbar-width: none;
+    overflow: visible;
+    flex-wrap: wrap;
     padding-bottom: 2px;
     gap: 6px;
   }

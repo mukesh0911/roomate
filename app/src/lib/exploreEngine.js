@@ -2628,15 +2628,19 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 return;
             }
             let RMODE = (N == "explore" && S.cat == 2) || (N == "saved" && S.sub == 1) || N == "connections", sub = "";
+            const sparkIco = '<span class="nm-prefs-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg></span>';
+            const closeSvg = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
             if (N === "explore" && !authUser) {
                 let guestHidden = false;
                 try { guestHidden = sessionStorage.getItem('nm_guest_prefs_hide') === '1'; } catch (_) { }
                 if (!guestHidden && S.cat !== 2) {
                     sub = '<div class="nm-complete-prefs-banner" role="region" aria-label="Unlock match percentage">' +
-                        '<span class="nm-complete-prefs-text">Sign in and set your preferences in 30s to see your match % on every room</span>' +
-                        '<div style="display:flex;align-items:center;gap:8px">' +
-                        '<button type="button" class="nm-complete-prefs-btn" data-go-prefs="1">Unlock Match %</button>' +
-                        '<button type="button" class="ghb" data-dismiss-guest-prefs="1" aria-label="Dismiss" style="height:34px;padding:0 10px;font-size:12.5px">Dismiss</button>' +
+                        '<div class="nm-prefs-lead">' + sparkIco +
+                        '<div class="nm-prefs-copy"><span class="nm-complete-prefs-text">See your match % on every room</span><span class="nm-prefs-sub">Sign in · takes 30 seconds</span></div>' +
+                        '</div>' +
+                        '<div class="nm-prefs-acts">' +
+                        '<button type="button" class="nm-complete-prefs-btn" data-go-prefs="1">Get started</button>' +
+                        '<button type="button" class="nm-prefs-close" data-dismiss-guest-prefs="1" aria-label="Dismiss">' + closeSvg + '</button>' +
                         '</div></div>';
                 }
             } else if (N === "explore" && authUser) {
@@ -2651,11 +2655,13 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         ? '<button type="button" class="ghb" data-go-teamup="1" style="height:34px;padding:0 12px;font-size:12.5px">Team up</button><button type="button" class="ghb" data-open-post="1" style="height:34px;padding:0 12px;font-size:12.5px">List a room</button>'
                         : '';
                     sub = '<div class="nm-complete-prefs-banner" role="region" aria-label="Complete preferences">' +
-                        '<span class="nm-complete-prefs-text">Complete your preferences to see better matches</span>' +
-                        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
-                        '<button type="button" class="nm-complete-prefs-btn" data-go-prefs="1">Complete preferences</button>' +
+                        '<div class="nm-prefs-lead">' + sparkIco +
+                        '<div class="nm-prefs-copy"><span class="nm-complete-prefs-text">Get sharper match scores</span><span class="nm-prefs-sub">Complete your preferences to see better matches</span></div>' +
+                        '</div>' +
+                        '<div class="nm-prefs-acts">' +
                         goalButtons +
-                        '<button type="button" class="ghb" data-snooze-prefs="24" style="height:34px;padding:0 12px;font-size:12.5px">Later</button>' +
+                        '<button type="button" class="nm-complete-prefs-btn" data-go-prefs="1">Finish</button>' +
+                        '<button type="button" class="nm-prefs-close" data-snooze-prefs="24" aria-label="Dismiss">' + closeSvg + '</button>' +
                         '</div></div>';
                 } else if (!isPureHost && isProfileCalibrated() && habitCount < 3 && !isPrefsSnoozed() && S.cat !== 2) {
                     const remainingHabits = Math.max(1, 3 - habitCount);
@@ -3056,13 +3062,16 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const heroCity = (S.city || (currentProfile && currentProfile.city) || "India");
                 if (S.cat === 2) {
                     heroTitleEl.textContent = "Find compatible roommates & flatmates";
-                    heroSubEl.textContent = "Browse room seekers, Team-Up partners, and verified live-in hosts in " + heroCity + ".";
+                    heroSubEl.textContent = "";
+                    heroSubEl.style.display = "none";
                 } else if (S.cat === 3) {
                     heroTitleEl.textContent = "PG & coliving stays that fit you";
                     heroSubEl.textContent = "Managed shared stays in " + heroCity + " with verified details and match scores.";
+                    heroSubEl.style.display = "";
                 } else {
                     heroTitleEl.textContent = "Find a room that fits your life";
-                    heroSubEl.textContent = "Verified places in " + heroCity + ", matched to you.";
+                    heroSubEl.textContent = "";
+                    heroSubEl.style.display = "none";
                 }
             }
             const editPrefsBtn = $("btn-edit-prefs");
@@ -3477,6 +3486,10 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 }
                 return;
             }
+            if (e.target.closest("[data-waitlist-city]")) {
+                pop("c");
+                return;
+            }
             const bWaitLoc = e.target.closest("[data-waitlist-loc]");
             if (bWaitLoc) {
                 S.q = bWaitLoc.getAttribute("data-waitlist-loc") || "";
@@ -3490,7 +3503,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const emailEl = $("nm-waitlist-email");
                 const msgEl = $("nm-waitlist-msg");
                 const email = emailEl ? emailEl.value.trim() : "";
-                const city = (S.city && S.city !== "All Cities") ? S.city : ((cities && cities[0]) || "Chennai");
+                const city = bWaitSubmit.getAttribute("data-waitlist-city-name");
+                if (!city) { pop("c"); return; }
                 bWaitSubmit.disabled = true;
                 joinAvailabilityWaitlistBackend({ email: email, city: city, locality: S.q || "", category: cat }).then(function () {
                     if (msgEl) { msgEl.style.color = "var(--ok)"; msgEl.textContent = "You are on the list! We will notify you when matches open in " + city + "."; }
@@ -5625,7 +5639,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
 
             const contextSub = info
                 ? '<button class="hd2-listing-link" ' + (info.idx >= 0 ? (info.kind === "pg" ? 'data-g="' + info.idx + '"' : 'data-i="' + info.idx + '"') : (info.id ? 'data-view-room-id="' + esc(info.id) + '"' : '')) + ' title="View listing details">' + esc(info.title) + (info.rent ? ' · ' + fmt(info.rent) + '/mo' : '') + '</button>'
-                : '<span>' + (verifiedPeer ? "ID verified" : "Member") + ' · ' + matchNote + '</span>';
+                : '<span>' + (verifiedPeer ? "ID verified" : "Roommate chat") + (matchNote && matchNote !== "Member" ? ' · ' + matchNote : '') + '</span>';
 
             const morePopup = S.showHdMore ? (
                 '<div class="hd-more-popup">' +
@@ -7387,7 +7401,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     const hasActiveListing = MY && MY.some(function (l) { return l && l.st === "Active"; });
                     const hasLiveInOwnedListing = MY && MY.some(function (l) { return l && l.st === "Active" && l.f && l.f.isLiveInRoom === true; });
                     const activeListing = MY && MY.find(function (l) { return l && l.st === "Active"; });
-                    const cityName = (S.city && S.city !== "All Cities" ? S.city : "") || (ME && (ME.city || ME.area)) || (activeListing && (activeListing.city || activeListing.loc)) || "";
+                    const cityName = (S.city && S.city !== "All Cities" ? S.city : "") || (ME && ME.city) || (activeListing && activeListing.city) || "";
                     const allCitiesBtn = (S.city && S.city !== "All Cities" && S.city !== "All")
                         ? '<button class="nm-btn-outline" data-select-city=""><span>Browse All Cities</span></button>'
                         : '';
@@ -7464,29 +7478,31 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                             ) +
                             '</div></div></div>';
                     }
-                    const nearbyRm = (localitiesByCity[Object.keys(localitiesByCity).find(c => citiesMatch(c, cityName)) || ''] || LOC).slice(0, 5);
-                    const nearbyRmHtml = nearbyRm.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:12px 0 6px"><span style="font-size:12px;color:var(--ink2);width:100%;margin-bottom:2px">Try nearby localities:</span>' + nearbyRm.map(function (loc) { return '<button type="button" class="pill" data-waitlist-loc="' + esc(loc) + '" style="height:30px;padding:0 12px;font-size:12px">' + esc(loc) + '</button>'; }).join('') + '</div>' : '';
-                    const waitlistRmHtml = '<div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line);width:100%;max-width:380px"><div style="font-size:13px;font-weight:600;margin-bottom:8px;color:var(--ink)">Notify me when roommates join ' + esc(cityName) + '</div><div style="display:flex;gap:8px"><input type="email" id="nm-waitlist-email" placeholder="you@example.com" value="' + esc((authUser && authUser.email) || '') + '" style="flex:1;height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--sf);color:var(--ink);font-size:13.5px"><button type="button" class="msgb" data-waitlist-submit="roommates" style="width:auto;height:40px;padding:0 16px;font-size:13px">Notify me</button></div><div id="nm-waitlist-msg" style="font-size:12px;margin-top:6px;color:var(--ok)"></div></div>';
-                    return '<div class="empty"><div class="nm-empty-card">' +
+                    const nearbyRm = cityName ? (localitiesByCity[Object.keys(localitiesByCity).find(c => citiesMatch(c, cityName)) || ''] || []).slice(0, 4) : [];
+                    const nearbyRmHtml = nearbyRm.length ? '<div class="nm-waitlist-locs">' + nearbyRm.map(function (loc) { return '<button type="button" class="nm-loc-chip" data-waitlist-loc="' + esc(loc) + '">' + esc(loc) + '</button>'; }).join('') + '</div>' : '';
+                    const waitlistRmHtml = !cityName ? '<button type="button" class="nm-waitlist-btn" data-waitlist-city>Choose a city for alerts</button>' : '<div class="nm-waitlist-form"><div class="nm-waitlist-bar"><input type="email" id="nm-waitlist-email" placeholder="Enter your email" value="' + esc((authUser && authUser.email) || '') + '" aria-label="Email for roommate alerts"><button type="button" class="nm-waitlist-btn" data-waitlist-city-name="' + esc(cityName) + '" data-waitlist-submit="roommates">Notify me</button></div><div id="nm-waitlist-msg" role="status" class="nm-waitlist-msg"></div></div>';
+                    const rmSecondaryHtml = '<div class="nm-empty-foot">' +
+                        (allCitiesBtn ? '<button type="button" class="nm-link-btn" data-select-city="">All cities</button><span class="nm-foot-sep">·</span>' : '') +
+                        (authUser
+                            ? '<button type="button" class="nm-link-btn" data-go-teamup="1">Create roommate profile</button><span class="nm-foot-sep">·</span><button type="button" class="nm-link-btn" data-n="post">Post a room</button>'
+                            : '<button type="button" class="nm-link-btn" data-n="signin">Sign in to connect</button>'
+                        ) +
+                        '</div>';
+                    return '<div class="empty"><div class="nm-empty-card nm-empty-zen">' +
                         '<div class="nm-empty-icon-wrap">' +
-                        '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+                        '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">' +
                         '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>' +
                         '<circle cx="9" cy="7" r="4"/>' +
                         '<path d="M22 21v-2a4 4 0 0 0-3-3.87"/>' +
                         '<path d="M16 3.13a4 4 0 0 1 0 7.75"/>' +
                         '</svg>' +
                         '</div>' +
-                        '<h3 class="nm-empty-title">No Roommate Candidates Right Now</h3>' +
-                        '<p class="nm-empty-desc">Roommates displays opted-in Team-Up seekers looking to rent together and verified live-in hosts in ' + esc(cityName) + '.</p>' +
+                        '<h3 class="nm-empty-title">No roommates' + (cityName ? ' in ' + esc(cityName) : '') + ' yet</h3>' +
+                        '<p class="nm-empty-desc">Get notified when verified roommates join.</p>' +
+                        waitlistRmHtml +
                         nearbyRmHtml +
-                        '<div class="nm-empty-actions">' +
-                        allCitiesBtn +
-                        (authUser
-                            ? '<button class="nm-btn-primary" data-go-teamup="1"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Create Roommate Profile</span></button>' +
-                            '<button class="nm-btn-outline" data-n="post"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span>Post a Room</span></button>'
-                            : '<button class="nm-btn-primary" data-n="signin"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg><span>Sign in to Connect</span></button>'
-                        ) +
-                        '</div>' + waitlistRmHtml + '</div></div>';
+                        rmSecondaryHtml +
+                        '</div></div>';
                 }
                 if (S.rmRole && S.rmRole !== 'all') {
                     return '<div class="empty"><div class="nm-empty-card">' +
@@ -7529,26 +7545,24 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if ((S.cat === 3 ? G.length : S.cat === 1 ? D.length : D.length + G.length) === 0 &&
                 !S.q && !S.min && S.max >= 100000 && S.move >= 999 && !S.types.length && !S.furn && !S.ver && S.gender === "Any" && !S.propertyType) {
                 const waitCat = S.cat === 3 ? "pg" : "rooms";
-                const waitCity = (S.city && S.city !== "All Cities") ? S.city : ((cities && cities[0]) || "Chennai");
-                const nearbyPl = (localitiesByCity[Object.keys(localitiesByCity).find(c => citiesMatch(c, waitCity)) || ''] || LOC).slice(0, 5);
-                const nearbyPlHtml = nearbyPl.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:12px 0 6px"><span style="font-size:12px;color:var(--ink2);width:100%;margin-bottom:2px">Explore nearby localities:</span>' + nearbyPl.map(function (loc) { return '<button type="button" class="pill" data-waitlist-loc="' + esc(loc) + '" style="height:30px;padding:0 12px;font-size:12px">' + esc(loc) + '</button>'; }).join('') + '</div>' : '';
-                const waitlistPlHtml = '<div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line);width:100%;max-width:380px"><div style="font-size:13px;font-weight:600;margin-bottom:8px;color:var(--ink)">Notify me when ' + (S.cat === 3 ? 'PG &amp; coliving stays' : 'places') + ' open in ' + esc(waitCity) + '</div><div style="display:flex;gap:8px"><input type="email" id="nm-waitlist-email" placeholder="you@example.com" value="' + esc((authUser && authUser.email) || '') + '" style="flex:1;height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--sf);color:var(--ink);font-size:13.5px"><button type="button" class="msgb" data-waitlist-submit="' + waitCat + '" style="width:auto;height:40px;padding:0 16px;font-size:13px">Notify me</button></div><div id="nm-waitlist-msg" style="font-size:12px;margin-top:6px;color:var(--ok)"></div></div>';
-                return '<div class="empty"><div class="nm-empty-card">' +
+                const waitCity = (S.city && S.city !== "All Cities") ? S.city : "";
+                const nearbyPl = waitCity ? (localitiesByCity[Object.keys(localitiesByCity).find(c => citiesMatch(c, waitCity)) || ''] || []).slice(0, 4) : [];
+                const nearbyPlHtml = nearbyPl.length ? '<div class="nm-waitlist-locs">' + nearbyPl.map(function (loc) { return '<button type="button" class="nm-loc-chip" data-waitlist-loc="' + esc(loc) + '">' + esc(loc) + '</button>'; }).join('') + '</div>' : '';
+                const waitlistPlHtml = !waitCity ? '<button type="button" class="nm-waitlist-btn" data-waitlist-city>Choose a city for alerts</button>' : '<div class="nm-waitlist-form"><div class="nm-waitlist-bar"><input type="email" id="nm-waitlist-email" placeholder="Enter your email" value="' + esc((authUser && authUser.email) || '') + '" aria-label="Email for listing alerts"><button type="button" class="nm-waitlist-btn" data-waitlist-city-name="' + esc(waitCity) + '" data-waitlist-submit="' + waitCat + '">Notify me</button></div><div id="nm-waitlist-msg" role="status" class="nm-waitlist-msg"></div></div>';
+                const plLabel = S.cat === 3 ? 'PG &amp; coliving' : 'places';
+                return '<div class="empty"><div class="nm-empty-card nm-empty-zen">' +
                     '<div class="nm-empty-icon-wrap">' +
-                    '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+                    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">' +
                     '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>' +
                     '<polyline points="9 22 9 12 15 12 15 22"/>' +
                     '</svg>' +
                     '</div>' +
-                    '<h3 class="nm-empty-title">' + (S.cat === 3 ? 'No PG &amp; Coliving Stays Right Now' : 'No Places Available Right Now') + '</h3>' +
-                    '<p class="nm-empty-desc">New ' + (S.cat === 3 ? 'PGs and coliving spaces' : 'places') + (S.city ? ' in ' + esc(S.city) : '') + ' will appear here when they are available.</p>' +
+                    '<h3 class="nm-empty-title">No ' + plLabel + (waitCity ? ' in ' + esc(waitCity) : '') + ' yet</h3>' +
+                    '<p class="nm-empty-desc">Get notified when a verified ' + (S.cat === 3 ? 'stay' : 'place') + ' opens.</p>' +
+                    waitlistPlHtml +
                     nearbyPlHtml +
-                    '<div class="nm-empty-actions">' +
-                    '<button class="nm-btn-primary" data-open-post="1">' +
-                    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>' +
-                    '<span>Post a Room</span>' +
-                    '</button>' +
-                    '</div>' + waitlistPlHtml + '</div></div>';
+                    '<div class="nm-empty-foot"><span>Have a spare room?</span> <button type="button" class="nm-link-btn" data-open-post="1">Post a room →</button></div>' +
+                    '</div></div>';
             }
             if (S.hiMatch) {
                 return '<div class="empty"><div class="nm-empty-card">' +
