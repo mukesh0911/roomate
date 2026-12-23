@@ -3,9 +3,10 @@ import { toUserFriendlyError } from '@/lib/errorMessage';
 import { useAuth } from '@/hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { X, User, Building2, ShieldCheck, Loader2, Eye, EyeOff, BedDouble, Users, Home, Layers, Compass, ChevronRight } from 'lucide-react';
+import { X, User, Building2, ShieldCheck, Loader2, Eye, EyeOff, Search, Home, ChevronRight } from 'lucide-react';
 import { DEMO_MODE_ENABLED, DPDP_NOTICE_VERSION } from '@/lib/runtimeConfig';
-import { getSafeReturnDestination } from '@/lib/roleNavigation';
+import { getPostIntentDestination, getSafeReturnDestination } from '@/lib/roleNavigation';
+import { hasCompletedIntentOnboarding, markIntentOnboardingDoneLocal, type PrimaryOnboardingIntent } from '@/lib/userIntent';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -48,7 +49,7 @@ export default function AuthModal({
     };
   }, [isOpen, onClose]);
   const navigate = useNavigate();
-  const { signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword, refreshProfile, createDemoAccount } = useAuth();
+  const { signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword, refreshProfile, applyOptimisticProfile, createDemoAccount } = useAuth();
   const [mode, setMode] = useState<'signin' | 'signup' | 'reset' | 'intent'>('signin');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -62,6 +63,13 @@ export default function AuthModal({
   const signInBusy = authBusy || loadingRole !== null;
   const [pendingRedirect, setPendingRedirect] = useState('');
   const [pendingUid, setPendingUid] = useState('');
+  // Preload ExplorePage and backend modules while the user reads the 2-intent picker
+  // so clicking either choice transitions instantaneously with zero cold-chunk stall.
+  useEffect(() => {
+    if (!isOpen || mode !== 'intent') return;
+    void import('@/pages/ExplorePage');
+    void import('@/lib/nestmateBackend');
+  }, [isOpen, mode]);
   useEffect(() => {
     if (!isOpen) {
       setMode('signin');
@@ -75,10 +83,8 @@ export default function AuthModal({
   const continueAfterAuth = (authRes: any) => {
     const safeRedirect = getSafeReturnDestination(redirectAfterLogin) || '';
     const uid = authRes?.user?.uid || '';
-    const skippedKey = uid ? `nm_onboarding_skipped:${uid}` : '';
-    let skipped = false;
-    try { skipped = Boolean(skippedKey) && localStorage.getItem(skippedKey) === '1'; } catch { /* ignore */ }
-    if (authRes?.isNew || (authRes?.onboardingComplete === false && !skipped)) {
+    const alreadyOnboarded = hasCompletedIntentOnboarding(authRes?.profile || authRes, uid);
+    if (authRes?.isNew || !alreadyOnboarded) {
       setPendingRedirect(safeRedirect);
       setPendingUid(uid);
       setMode('intent');
@@ -86,7 +92,7 @@ export default function AuthModal({
       return;
     }
     onClose();
-    navigate(safeRedirect || '/explore');
+    navigate(safeRedirect || '/explore?tab=rooms');
   };
   const submitAuth = async (google = false) => {
     if (submitting.current) return;
@@ -125,50 +131,42 @@ export default function AuthModal({
 
   if (!isOpen) return null;
 
-  const chooseIntent = async (intent: 'find_room' | 'team_up' | 'have_room' | 'both' | 'explore') => {
+  const chooseIntent = (intent: PrimaryOnboardingIntent) => {
     if (submitting.current) return;
     submitting.current = true;
     setIntentBusy(true);
     setAuthError('');
-    try {
-      if (intent !== 'explore') {
-        const activeIntents = intent === 'team_up'
-          ? ['find_room', 'team_up']
-          : intent === 'both'
-            ? ['find_room', 'have_room']
-            : [intent];
-        const { updateUserProfileBackend } = await import('@/lib/nestmateBackend');
-        await updateUserProfileBackend({
-          role: intent === 'have_room' ? 'owner' : 'seeker',
-          housingIntent: activeIntents.length === 1 ? activeIntents[0] : '',
-          housingPreferences: { activeIntents },
-        });
-        if (pendingUid) {
-          try { localStorage.removeItem(`nm_onboarding_skipped:${pendingUid}`); } catch { /* ignore */ }
-        }
-        await refreshProfile();
-      } else if (pendingUid) {
-        try { localStorage.setItem(`nm_onboarding_skipped:${pendingUid}`, '1'); } catch { /* ignore */ }
-      }
-      onClose();
-      const nonProfileRedirect = pendingRedirect && !pendingRedirect.startsWith('/profile') ? pendingRedirect : '';
-      if (intent === 'have_room') {
-        navigate(nonProfileRedirect || '/explore?post=1');
-      } else if (intent === 'team_up') {
-        navigate('/profile?section=prefs&intent=team_up&returnTo=' + encodeURIComponent(nonProfileRedirect || '/explore?tab=roommates'));
-      } else if (intent === 'both') {
-        navigate('/profile?section=prefs&intent=both&returnTo=' + encodeURIComponent(nonProfileRedirect || '/explore?tab=rooms'));
-      } else if (intent === 'find_room') {
-        navigate('/profile?section=prefs&returnTo=' + encodeURIComponent(nonProfileRedirect || '/explore?tab=rooms'));
-      } else {
-        navigate(pendingRedirect || '/explore');
-      }
-    } catch (error: any) {
-      setAuthError(toUserFriendlyError(error, 'Could not save your starting goal. Please try again.', 'auth:intent'));
-    } finally {
-      submitting.current = false;
-      setIntentBusy(false);
-    }
+
+    const canonicalIntent = intent === 'list_room' ? 'have_room' : 'find_room';
+    const nextRole = intent === 'list_room' ? 'owner' : 'seeker';
+    const selectedAt = new Date().toISOString();
+    const uid = pendingUid;
+    const target = getPostIntentDestination(intent, pendingRedirect);
+    const intentPatch = {
+      role: nextRole as 'owner' | 'seeker',
+      housingIntent: canonicalIntent,
+      housingPreferences: { activeIntents: [canonicalIntent] as ('find_room' | 'have_room')[] },
+      intentOnboardingComplete: true,
+      intentSelectedAt: selectedAt,
+    };
+
+    // 0ms optimistic update: persist flag locally, update in-memory profile,
+    // close modal and navigate immediately so there is zero blocking delay.
+    if (uid) markIntentOnboardingDoneLocal(uid);
+    applyOptimisticProfile(intentPatch, uid);
+    submitting.current = false;
+    setIntentBusy(false);
+    onClose();
+    navigate(target);
+
+    // Persist server-side in the background without blocking route transition.
+    void import('@/lib/nestmateBackend')
+      .then(({ updateUserProfileBackend }) => updateUserProfileBackend(intentPatch))
+      .then(() => refreshProfile(uid || undefined))
+      .catch((error: any) => {
+        console.error('Background onboarding intent save failed:', error);
+        toast.error(toUserFriendlyError(error, 'Could not save your starting goal. You can update it in Profile.', 'auth:intent'));
+      });
   };
 
   const handleDemoLogin = async (role: 'seeker' | 'owner') => {
@@ -205,59 +203,54 @@ export default function AuthModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="relative min-w-0 px-6 pt-5 pb-5 sm:px-7 sm:pt-6 sm:pb-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
-        <button
-          disabled={signInBusy || intentBusy}
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute top-3 right-3 w-8 h-8 rounded-full text-[#78726A] hover:text-[#1C1B1A] hover:bg-[#F5F3EF] transition-colors flex items-center justify-center focus-visible:outline-[#C84214]"
-        >
-          <X className="w-[17px] h-[17px]" strokeWidth={1.9} />
-        </button>
+          <button
+            disabled={signInBusy || intentBusy}
+            onClick={onClose}
+            aria-label="Close"
+            className="absolute top-3 right-3 w-8 h-8 rounded-full text-[#78726A] hover:text-[#1C1B1A] hover:bg-[#F5F3EF] transition-colors flex items-center justify-center focus-visible:outline-[#C84214]"
+          >
+            <X className="w-[17px] h-[17px]" strokeWidth={1.9} />
+          </button>
 
-        <div className="text-center pb-4">
-          <div className="mx-auto mb-2.5 w-9 h-9 rounded-[11px] bg-gradient-to-br from-[#DA5520] to-[#B5370D] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_4px_12px_-4px_rgba(181,55,13,0.45)] flex items-center justify-center">
-            <svg viewBox="0 0 24 24" className="w-[18px] h-[18px] fill-white" aria-hidden="true">
-              <path d="M12 3 3 10.6V20a1 1 0 0 0 1 1h5.5v-5.5h5V21H20a1 1 0 0 0 1-1v-9.4L12 3Z" />
-            </svg>
+          <div className="text-center pb-4">
+            <div className="mx-auto mb-2.5 w-9 h-9 rounded-[11px] bg-gradient-to-br from-[#DA5520] to-[#B5370D] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_4px_12px_-4px_rgba(181,55,13,0.45)] flex items-center justify-center">
+              <svg viewBox="0 0 24 24" className="w-[18px] h-[18px] fill-white" aria-hidden="true">
+                <path d="M12 3 3 10.6V20a1 1 0 0 0 1 1h5.5v-5.5h5V21H20a1 1 0 0 0 1-1v-9.4L12 3Z" />
+              </svg>
+            </div>
+            <h2 id="auth-modal-title" className="text-[21px] font-medium text-[#181716] tracking-[-0.025em] leading-tight">
+              {mode === 'intent' ? 'What brings you here?' : mode === 'reset' ? 'Reset password' : mode === 'signup' ? 'Create your account' : (title === 'Sign in to Connect with Roommates' ? 'Welcome back' : title)}
+            </h2>
+            <p className="text-[13.5px] text-[#6E6A63] mt-1.5 leading-snug">
+              {mode === 'intent' ? 'Choose your starting goal. You can switch anytime.' : mode === 'reset' ? 'We will send a reset link to your email.' : mode === 'signup' ? 'Join NestMate — zero brokerage.' : (resolvedSubtitle === 'Sign in or create an account to access your NestMate account.' || resolvedSubtitle === 'Sign in or create an account to access this section.' ? 'Verified rooms & roommates, zero brokerage.' : resolvedSubtitle)}
+            </p>
           </div>
-          <h2 id="auth-modal-title" className="text-[20px] font-semibold text-[#181716] tracking-[-0.025em] leading-tight">
-            {mode === 'intent' ? 'What brings you here?' : mode === 'reset' ? 'Reset password' : mode === 'signup' ? 'Create your account' : (title === 'Sign in to Connect with Roommates' ? 'Welcome back' : title)}
-          </h2>
-          <p className="text-[13px] text-[#6E6A63] mt-1 leading-snug">
-            {mode === 'intent' ? 'Pick a starting goal. You can change it anytime.' : mode === 'reset' ? 'We will send a reset link to your email.' : mode === 'signup' ? 'Join NestMate — zero brokerage.' : (resolvedSubtitle === 'Sign in or create an account to access your NestMate account.' || resolvedSubtitle === 'Sign in or create an account to access this section.' ? 'Verified rooms & roommates, zero brokerage.' : resolvedSubtitle)}
-          </p>
-        </div>
 
           {mode === 'intent' ? (
-            <div className="space-y-2.5" aria-label="Choose your starting goal">
-              {[
-                ['find_room', 'Find a room', 'Set your city, budget, and matching preferences.', BedDouble],
-                ['team_up', 'Team up with roommates', 'Build your preferences and appear in roommate discovery.', Users],
-                ['have_room', 'List a room or flat', 'Create a listing and manage interested applicants.', Home],
-                ['both', 'Find a room and host too', 'Start with room preferences; list a place whenever you are ready.', Layers],
-                ['explore', 'Explore first', 'Browse rooms now and choose a goal later.', Compass],
-              ].map(([value, label, description, Icon]) => {
-                const IconComponent = Icon as typeof BedDouble;
-                return (
-                  <button
-                    key={value as string}
-                    type="button"
-                    disabled={intentBusy}
-                    onClick={() => void chooseIntent(value as 'find_room' | 'team_up' | 'have_room' | 'both' | 'explore')}
-                    className="group w-full flex items-center gap-3.5 rounded-2xl border border-[#E7E2DA] bg-white p-3.5 text-left hover:border-[#F0541E] hover:bg-[#FFF8F5] transition-all disabled:opacity-60"
-                  >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF1EA] text-[#F0541E] group-hover:bg-[#F0541E] group-hover:text-white transition-colors">
-                      <IconComponent className="h-4.5 w-4.5" aria-hidden="true" />
-                    </span>
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-sm font-bold text-[#14171F]">{label as string}</span>
-                      <span className="mt-0.5 block text-xs text-[#525866] leading-snug">{description as string}</span>
-                    </span>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-[#9CA3AF] group-hover:text-[#F0541E] transition-colors" aria-hidden="true" />
-                  </button>
-                );
-              })}
-              {intentBusy && <p role="status" className="text-center text-xs text-ink/60">Saving your choice…</p>}
+            <div className="space-y-2.5 pt-1" aria-label="Choose your starting goal">
+              {([
+                ['find_room', 'Find a Room', 'Browse rooms, flats, and compatible flatmates.', Search],
+                ['list_room', 'List a Room', 'Add photos and details to reach verified seekers.', Home],
+              ] as const).map(([value, label, description, Icon]) => (
+                <button
+                  key={value}
+                  type="button"
+                  data-onboarding-intent={value}
+                  disabled={intentBusy}
+                  onClick={() => void chooseIntent(value)}
+                  className="group w-full flex items-center gap-3.5 rounded-2xl border border-[#E8E4DE] bg-[#FAF9F7] hover:bg-white px-4 py-4 text-left hover:border-[#C84214]/45 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C84214]/25 disabled:opacity-60"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white border border-[#EAE6E0] text-[#C84214] group-hover:bg-[#FFF5F0] group-hover:border-[#C84214]/25 transition-colors">
+                    <Icon className="h-[18px] w-[18px]" strokeWidth={1.6} aria-hidden="true" />
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-[15px] font-medium text-[#181716] tracking-[-0.01em]">{label}</span>
+                    <span className="mt-0.5 block text-[12.5px] text-[#6E6A63] leading-snug">{description}</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[#A8A29A] group-hover:text-[#C84214] group-hover:translate-x-0.5 transition-all" strokeWidth={1.7} aria-hidden="true" />
+                </button>
+              ))}
+              {intentBusy && <p role="status" className="text-center text-xs text-[#6E6A63] pt-1">Saving your choice…</p>}
               {authError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{authError}</p>}
             </div>
           ) : <>
@@ -334,80 +327,80 @@ export default function AuthModal({
               </>
             )}
 
-          <form className="space-y-2.5" onSubmit={(event) => { event.preventDefault(); void submitAuth(); }}>
-            {mode === 'signup' && (
-              <label className="block text-[12px] font-medium text-[#3F3D39]">Full name
+            <form className="space-y-2.5" onSubmit={(event) => { event.preventDefault(); void submitAuth(); }}>
+              {mode === 'signup' && (
+                <label className="block text-[12px] font-medium text-[#3F3D39]">Full name
+                  <input
+                    className="mt-1 w-full h-10 rounded-xl border border-[#E2DED7] bg-[#FAF9F7] px-3.5 text-[14px] text-[#181716] placeholder:text-[#9A958D] focus:bg-white focus:border-[#C84214] focus:outline-none focus:ring-2 focus:ring-[#C84214]/12 transition-colors"
+                    type="text"
+                    autoComplete="name"
+                    minLength={2}
+                    maxLength={80}
+                    placeholder="Your full name"
+                    required
+                    value={fullName}
+                    onChange={(event) => setFullName(event.target.value)}
+                  />
+                </label>
+              )}
+              <label className="block text-[12px] font-medium text-[#3F3D39]">Email
                 <input
                   className="mt-1 w-full h-10 rounded-xl border border-[#E2DED7] bg-[#FAF9F7] px-3.5 text-[14px] text-[#181716] placeholder:text-[#9A958D] focus:bg-white focus:border-[#C84214] focus:outline-none focus:ring-2 focus:ring-[#C84214]/12 transition-colors"
-                  type="text"
-                  autoComplete="name"
-                  minLength={2}
-                  maxLength={80}
-                  placeholder="Your full name"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
                   required
-                  value={fullName}
-                  onChange={(event) => setFullName(event.target.value)}
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
                 />
               </label>
-            )}
-            <label className="block text-[12px] font-medium text-[#3F3D39]">Email
-              <input
-                className="mt-1 w-full h-10 rounded-xl border border-[#E2DED7] bg-[#FAF9F7] px-3.5 text-[14px] text-[#181716] placeholder:text-[#9A958D] focus:bg-white focus:border-[#C84214] focus:outline-none focus:ring-2 focus:ring-[#C84214]/12 transition-colors"
-                type="email"
-                autoComplete="email"
-                placeholder="you@example.com"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            </label>
-            {mode !== 'reset' && <label className="block text-[12px] font-medium text-[#3F3D39]">Password
-              <div className="relative mt-1">
-                <input
-                  className="w-full h-10 rounded-xl border border-[#E2DED7] bg-[#FAF9F7] pl-3.5 pr-10 text-[14px] text-[#181716] placeholder:text-[#9A958D] focus:bg-white focus:border-[#C84214] focus:outline-none focus:ring-2 focus:ring-[#C84214]/12 transition-colors"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                  minLength={mode === 'signup' ? 8 : undefined}
-                  placeholder="Enter password"
-                  required
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                />
-                <button
-                  type="button"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  onClick={() => setShowPassword(v => !v)}
-                  className="absolute right-0.5 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center text-[#858077] hover:text-[#1C1B1A] rounded-lg"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </label>}
-            {mode === 'signup' && (
-              <label className="flex items-start gap-2.5 rounded-xl border border-[#EAE6DF] bg-[#FAF8F5] px-3 py-2 text-[11.5px] leading-snug text-[#5D5A54] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={ageConsentAccepted}
-                  onChange={(event) => setAgeConsentAccepted(event.target.checked)}
-                  required
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#D8CFC3] accent-[#C84214]"
-                />
-                <span>
-                  I confirm that I am <strong className="text-[#181716]">18 years or older</strong> and consent to NestMate processing my account details under the{' '}
-                  <a href="/privacy" target="_blank" rel="noopener noreferrer" className="font-medium text-[#B83B11] underline underline-offset-2">Privacy Notice (DPDP)</a> and{' '}
-                  <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-medium text-[#B83B11] underline underline-offset-2">Terms</a>.
-                </span>
-              </label>
-            )}
-            {authError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 font-medium">{authError}</p>}
-            <button disabled={signInBusy} className="w-full h-10 mt-1 rounded-xl bg-[#C84214] text-white text-[13.5px] font-semibold tracking-[-0.01em] hover:bg-[#B1380F] active:scale-[0.99] transition-all disabled:opacity-60" type="submit">{authBusy ? 'Please wait…' : mode === 'signup' ? 'Create account' : mode === 'reset' ? 'Send reset link' : 'Sign in with email'}</button>
-          </form>
-          <div className="mt-3.5 flex items-center justify-center gap-3 text-[12.5px] text-[#6E6A63]">
-            <button type="button" disabled={signInBusy} className="hover:text-[#181716] font-medium transition-colors" onClick={() => { setMode(mode === 'signup' ? 'signin' : 'signup'); setAuthError(''); }}>{mode === 'signup' ? 'Sign in instead' : 'Create account'}</button>
-            <span className="text-[#D4CFC7]" aria-hidden="true">·</span>
-            <button type="button" disabled={signInBusy} className="hover:text-[#181716] font-medium transition-colors" onClick={() => { setMode(mode === 'reset' ? 'signin' : 'reset'); setAuthError(''); }}>{mode === 'reset' ? 'Back to sign in' : 'Forgot password?'}</button>
-          </div>
-        </>}
+              {mode !== 'reset' && <label className="block text-[12px] font-medium text-[#3F3D39]">Password
+                <div className="relative mt-1">
+                  <input
+                    className="w-full h-10 rounded-xl border border-[#E2DED7] bg-[#FAF9F7] pl-3.5 pr-10 text-[14px] text-[#181716] placeholder:text-[#9A958D] focus:bg-white focus:border-[#C84214] focus:outline-none focus:ring-2 focus:ring-[#C84214]/12 transition-colors"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                    minLength={mode === 'signup' ? 8 : undefined}
+                    placeholder="Enter password"
+                    required
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    onClick={() => setShowPassword(v => !v)}
+                    className="absolute right-0.5 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center text-[#858077] hover:text-[#1C1B1A] rounded-lg"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </label>}
+              {mode === 'signup' && (
+                <label className="flex items-start gap-2.5 rounded-xl border border-[#EAE6DF] bg-[#FAF8F5] px-3 py-2 text-[11.5px] leading-snug text-[#5D5A54] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={ageConsentAccepted}
+                    onChange={(event) => setAgeConsentAccepted(event.target.checked)}
+                    required
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#D8CFC3] accent-[#C84214]"
+                  />
+                  <span>
+                    I confirm that I am <strong className="text-[#181716]">18 years or older</strong> and consent to NestMate processing my account details under the{' '}
+                    <a href="/privacy" target="_blank" rel="noopener noreferrer" className="font-medium text-[#B83B11] underline underline-offset-2">Privacy Notice (DPDP)</a> and{' '}
+                    <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-medium text-[#B83B11] underline underline-offset-2">Terms</a>.
+                  </span>
+                </label>
+              )}
+              {authError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 font-medium">{authError}</p>}
+              <button disabled={signInBusy} className="w-full h-10 mt-1 rounded-xl bg-[#C84214] text-white text-[13.5px] font-medium tracking-[-0.01em] hover:bg-[#B1380F] active:scale-[0.99] transition-all disabled:opacity-60" type="submit">{authBusy ? 'Please wait…' : mode === 'signup' ? 'Create account' : mode === 'reset' ? 'Send reset link' : 'Sign in with email'}</button>
+            </form>
+            <div className="mt-3.5 flex items-center justify-center gap-3 text-[12.5px] text-[#6E6A63]">
+              <button type="button" disabled={signInBusy} className="hover:text-[#181716] font-medium transition-colors" onClick={() => { setMode(mode === 'signup' ? 'signin' : 'signup'); setAuthError(''); }}>{mode === 'signup' ? 'Sign in instead' : 'Create account'}</button>
+              <span className="text-[#D4CFC7]" aria-hidden="true">·</span>
+              <button type="button" disabled={signInBusy} className="hover:text-[#181716] font-medium transition-colors" onClick={() => { setMode(mode === 'reset' ? 'signin' : 'reset'); setAuthError(''); }}>{mode === 'reset' ? 'Back to sign in' : 'Forgot password?'}</button>
+            </div>
+          </>}
         </div>
       </div>
     </div>

@@ -1068,6 +1068,739 @@
   }
 }
 
+/* ==========================================================================
+   Quiet Editorial Polish — Post a Room Wizard (#pf)
+   Keeps the exact clean layout while softening weights, strokes, and shadows
+   for a calm, refined product feel (Light + Dark mode).
+   ========================================================================== */
+.nm-explore-root .pf {
+  background: var(--sf);
+}
+
+.nm-explore-root .pft {
+  height: 60px;
+  padding: 0 24px;
+  border-bottom: 1px solid rgba(28, 27, 26, 0.07);
+  background: var(--sf);
+}
+
+.nm-explore-root .pft .lgm {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  border-radius: 9px;
+  background: #c84214;
+  box-shadow: none;
+}
+
+.nm-explore-root .pft .lgm svg {
+  width: 16px;
+  height: 16px;
+}
+
+.nm-explore-root .pseg {
+  gap: 8px;
+  max-width: 440px;
+}
+
+.nm-explore-root .pseg i {
+  height: 2.5px;
+  background: #e8e4de;
+}
+
+.nm-explore-root .pseg i.on {
+  background: #c84214;
+}
+
+.nm-explore-root .pstr {
+  gap: 9px;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: #6f6a63;
+}
+
+.nm-explore-root .pft .pring,
+.nm-explore-root .pfp .pring {
+  width: 34px;
+  height: 34px;
+  background: conic-gradient(#c84214 calc(var(--m) * 1%), #ebe7e1 0);
+}
+
+.nm-explore-root .pft .pring::before,
+.nm-explore-root .pfp .pring::before {
+  inset: 2.5px;
+  background: var(--sf);
+}
+
+.nm-explore-root .pft .pring b,
+.nm-explore-root .pfp .pring b {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #5c5750;
+  font-variant-numeric: tabular-nums;
+}
+
+.nm-explore-root .pft .ghb[data-p="exit"] {
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid rgba(28, 27, 26, 0.12);
+  border-radius: 999px;
+  background: var(--sf);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.nm-explore-root .pft .ghb[data-p="exit"]:hover {
+  background: #f6f3ee;
+  border-color: rgba(28, 27, 26, 0.22);
+}
+
+/* Form Typography — calm 400/500 hierarchy (no loud 700/800 blocks) */
+.nm-explore-root .pfm {
+  padding: 44px 36px 48px;
+}
+
+.nm-explore-root .pfi2 {
+  width: min(540px, 100%);
+}
+
+.nm-explore-root .pfi2 .eb {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: #a65232;
+}
+
+.nm-explore-root .pfi2 h2 {
+  font-size: clamp(24px, 3vw, 28px);
+  font-weight: 500;
+  letter-spacing: -0.024em;
+  line-height: 1.18;
+  color: var(--ink);
+  margin: 8px 0 8px;
+}
+
+.nm-explore-root .pfi2 .sub {
+  font-size: 14.5px;
+  font-weight: 400;
+  line-height: 1.55;
+  color: #6f6a63;
+  margin-bottom: 26px;
+}
+
+/* Refined Upload Drop Zone — hairline dashed neutral + thin-stroke icon */
+.nm-explore-root .pf .drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 44px 24px;
+  border: 1px dashed rgba(28, 27, 26, 0.18);
+  border-radius: 18px;
+  background: #faf9f7;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.nm-explore-root .pf .drop:hover,
+.nm-explore-root .pf .drop:focus-visible {
+  border-color: rgba(200, 66, 20, 0.45);
+  background: #fcfaf7;
+  outline: none;
+}
+
+.nm-explore-root .pff.e .drop {
+  border-color: rgba(217, 45, 32, 0.55);
+  background: #fff9f8;
+}
+
+.nm-explore-root .pf .drop .nm-drop-ico {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #ffffff;
+  border: 1px solid rgba(28, 27, 26, 0.08);
+  color: #c84214;
+  margin-bottom: 6px;
+  box-shadow: 0 1px 2px rgba(28, 27, 26, 0.04);
+}
+
+.nm-explore-root .pf .drop .nm-drop-ico svg {
+  width: 22px;
+  height: 22px;
+}
+
+.nm-explore-root .pf .drop b {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  margin: 0;
+}
+
+.nm-explore-root .pf .drop span {
+  font-size: 13px;
+  font-weight: 400;
+  color: #7c766e;
+  margin: 0;
+}
+
+/* Right Preview Rail — remove redundant double box & orange glow */
+.nm-explore-root .pfp {
+  background: #faf9f7;
+  border-left: 1px solid rgba(28, 27, 26, 0.06);
+  padding: 44px 32px;
+}
+
+.nm-explore-root .pfp .sk {
+  position: sticky;
+  top: 44px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.nm-explore-root .pfp .sk .ph,
+.nm-explore-root .pfp .sk i {
+  animation: none;
+  background: #f1eee9;
+}
+
+.nm-explore-root .pfp .pvh {
+  margin-bottom: 14px;
+}
+
+.nm-explore-root .pfp .pvh b {
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.nm-explore-root .pfp .pvh span {
+  font-size: 12px;
+  font-weight: 400;
+  color: #7c766e;
+  margin-top: 2px;
+}
+
+.nm-explore-root .pfp .card.pvc {
+  border-radius: 16px;
+  border: 1px solid rgba(28, 27, 26, 0.08);
+  background: var(--sf);
+  box-shadow: 0 1px 2px rgba(28, 27, 26, 0.03), 0 14px 32px -22px rgba(28, 27, 26, 0.16);
+}
+
+.nm-explore-root .pfp .pvc .tag {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  background: rgba(255, 255, 255, 0.92);
+  color: #3f3b36;
+  border: 1px solid rgba(28, 27, 26, 0.08);
+  box-shadow: none;
+}
+
+.nm-explore-root .pfp .pvc-empty {
+  padding: 18px;
+  text-align: center;
+  line-height: 1.4;
+  gap: 8px;
+  background: #f2efea;
+  color: #7c766e;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.nm-explore-root .pfp .pvc-empty svg {
+  width: 26px;
+  height: 26px;
+  stroke-width: 1.4;
+  color: #a69f96;
+  opacity: 1;
+}
+
+.nm-explore-root .pfp .pvc .bd .t {
+  font-size: 14.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.nm-explore-root .pfp .pvc .loc,
+.nm-explore-root .pfp .pvc .fx > div {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: #6f6a63;
+}
+
+.nm-explore-root .pfp .pvc .pr b {
+  font-size: 17.5px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.nm-explore-root .pfp .pvc .pr span {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: #7c766e;
+}
+
+.nm-explore-root .pfp .hint {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(28, 27, 26, 0.07);
+  background: var(--sf);
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 400;
+  color: #5c5750;
+}
+
+.nm-explore-root .pfp .hint b {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+/* Consistent Quiet Weight Across Steps 2–5 */
+.nm-explore-root .pfm .pff > label:not(.pf-checkcard) {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.nm-explore-root .pfm .pot button {
+  border: 1px solid rgba(28, 27, 26, 0.1);
+  border-radius: 14px;
+}
+
+.nm-explore-root .pfm .pot button[aria-pressed="true"] {
+  border-color: rgba(200, 66, 20, 0.55);
+  background: #fff9f5;
+  box-shadow: 0 0 0 1px rgba(200, 66, 20, 0.25);
+}
+
+.nm-explore-root .pfm .pot b {
+  font-weight: 500;
+  font-size: 14.5px;
+}
+
+.nm-explore-root .pfm .pot .ic {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: #faf3ee;
+  color: #c84214;
+}
+
+.nm-explore-root .pfm .pfc button {
+  border-color: rgba(28, 27, 26, 0.12);
+  font-weight: 450;
+  font-size: 13.5px;
+}
+
+.nm-explore-root .pfm .pfc button[aria-pressed="true"] {
+  background: #fff6f1;
+  border-color: rgba(200, 66, 20, 0.45);
+  color: #a6350f;
+  font-weight: 500;
+}
+
+.nm-explore-root .pfm .pin,
+.nm-explore-root .pfm .tx,
+.nm-explore-root .pfm .pselect {
+  border-color: rgba(28, 27, 26, 0.12);
+  border-radius: 12px;
+  font-weight: 400;
+}
+
+.nm-explore-root .pfm .rv b {
+  font-weight: 500;
+}
+
+/* Bottom Bar — flat, calm, razor-sharp CTA (no orange glow) */
+.nm-explore-root .pfbar {
+  padding: 12px 28px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid rgba(28, 27, 26, 0.07);
+  background: var(--sf);
+}
+
+.nm-explore-root .pfbar .gb,
+.nm-explore-root .pfbar .pvb {
+  height: 40px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 500;
+  border-color: rgba(28, 27, 26, 0.12);
+}
+
+.nm-explore-root .pfbar .go2 {
+  height: 40px;
+  padding: 0 22px;
+  border-radius: 10px;
+  background: #c84214;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  box-shadow: none;
+  transition: background-color 0.15s ease;
+}
+
+.nm-explore-root .pfbar .go2:hover:not(:disabled) {
+  background: #b1380f;
+  box-shadow: none;
+}
+
+@media (max-width: 900px) {
+  .nm-explore-root .pfm {
+    padding: 24px 18px 32px;
+  }
+
+  .nm-explore-root .pf .drop {
+    padding: 36px 18px;
+  }
+
+  .nm-explore-root .pfbar {
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* ==========================================================================
+   Quiet Editorial Goal Switcher (/profile overview, Edit profile, /listings)
+   ========================================================================== */
+.nm-explore-root .phd.pho .btns .msgb {
+  width: auto;
+  flex: none;
+  height: 38px;
+  padding: 0 18px;
+  font-weight: 500;
+}
+
+.nm-explore-root .phd.pho .btns .ghb {
+  height: 38px;
+  font-weight: 500;
+}
+
+.nm-explore-root .nm-goal-card .nm-goal-head,
+.nm-explore-root .nm-goal-edit-card .nm-goal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.nm-explore-root .nm-goal-card h3,
+.nm-explore-root .nm-goal-edit-card h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.nm-explore-root .nm-goal-card .s2,
+.nm-explore-root .nm-goal-edit-card .s2 {
+  margin: 3px 0 0;
+  font-size: 13px;
+  font-weight: 400;
+  color: #6f6a63;
+  line-height: 1.45;
+}
+
+.nm-explore-root .nm-goal-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 12px;
+  background: #f4f1ec;
+  border: 1px solid rgba(28, 27, 26, 0.08);
+  flex: none;
+}
+
+.nm-explore-root .nm-goal-switch button {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 0;
+  background: transparent;
+  color: #5c5750;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.nm-explore-root .nm-goal-switch button:hover:not(:disabled):not([aria-pressed="true"]) {
+  color: var(--ink);
+}
+
+.nm-explore-root .nm-goal-switch button[aria-pressed="true"] {
+  background: var(--sf);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(28, 27, 26, 0.08);
+}
+
+.nm-explore-root .nm-goal-switch button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.nm-explore-root .nm-goal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.nm-explore-root .nm-goal-opt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 15px;
+  border-radius: 14px;
+  border: 1px solid rgba(28, 27, 26, 0.1);
+  background: #faf9f7;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.nm-explore-root .nm-goal-opt:hover {
+  background: var(--sf);
+  border-color: rgba(28, 27, 26, 0.22);
+}
+
+.nm-explore-root .nm-goal-opt[aria-pressed="true"] {
+  background: var(--sf);
+  border-color: rgba(200, 66, 20, 0.55);
+  box-shadow: 0 0 0 1px rgba(200, 66, 20, 0.18);
+}
+
+.nm-explore-root .nm-goal-ico {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--sf);
+  border: 1px solid rgba(28, 27, 26, 0.08);
+  color: #6f6a63;
+  display: grid;
+  place-items: center;
+}
+
+.nm-explore-root .nm-goal-opt[aria-pressed="true"] .nm-goal-ico {
+  background: #fff5f0;
+  border-color: rgba(200, 66, 20, 0.22);
+  color: #c84214;
+}
+
+.nm-explore-root .nm-goal-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.nm-explore-root .nm-goal-meta b {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.nm-explore-root .nm-goal-meta span {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: #6f6a63;
+}
+
+.nm-explore-root .nm-goal-check {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid rgba(28, 27, 26, 0.18);
+  background: var(--sf);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+}
+
+.nm-explore-root .nm-goal-opt[aria-pressed="true"] .nm-goal-check {
+  border-color: #c84214;
+  background: #c84214;
+}
+
+.nm-explore-root .ml-header-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.nm-explore-root .nm-ml-switch-btn {
+  height: 34px;
+  padding: 0 13px;
+  font-size: 12.5px;
+  font-weight: 500;
+  border-radius: 999px;
+  border: 1px solid rgba(28, 27, 26, 0.12);
+  background: var(--sf);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.nm-explore-root .nm-ml-switch-btn:hover {
+  background: #f6f3ee;
+  border-color: rgba(28, 27, 26, 0.24);
+}
+
+@media (max-width: 720px) {
+  .nm-explore-root .nm-goal-switch {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .nm-explore-root .nm-goal-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+:root[data-theme="dark"] .nm-explore-root .nm-goal-switch {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+:root[data-theme="dark"] .nm-explore-root .nm-goal-switch button[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .nm-explore-root .nm-goal-opt {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+:root[data-theme="dark"] .nm-explore-root .nm-goal-ico {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .nm-explore-root .nm-goal-switch {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .nm-goal-switch button[aria-pressed="true"] {
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    box-shadow: none;
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .nm-goal-opt {
+    background: rgba(255, 255, 255, 0.03);
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .nm-goal-ico {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+}
+
+:root[data-theme="dark"] .nm-explore-root .pft,
+:root[data-theme="dark"] .nm-explore-root .pfbar {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+:root[data-theme="dark"] .nm-explore-root .pseg i {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+:root[data-theme="dark"] .nm-explore-root .pfp {
+  background: rgba(255, 255, 255, 0.02);
+  border-left-color: rgba(255, 255, 255, 0.08);
+}
+
+:root[data-theme="dark"] .nm-explore-root .pf .drop {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+:root[data-theme="dark"] .nm-explore-root .pf .drop .nm-drop-ico {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #ff9c70;
+}
+
+:root[data-theme="dark"] .nm-explore-root .pfp .pvc-empty,
+:root[data-theme="dark"] .nm-explore-root .pfp .sk .ph {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+:root[data-theme="dark"] .nm-explore-root .pfp .card.pvc,
+:root[data-theme="dark"] .nm-explore-root .pfp .hint,
+:root[data-theme="dark"] .nm-explore-root .pft .ghb[data-p="exit"] {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .nm-explore-root .pft,
+  :root:not([data-theme="light"]) .nm-explore-root .pfbar {
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .pseg i {
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .pfp {
+    background: rgba(255, 255, 255, 0.02);
+    border-left-color: rgba(255, 255, 255, 0.08);
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .pf .drop {
+    background: rgba(255, 255, 255, 0.03);
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .pf .drop .nm-drop-ico {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.1);
+    color: #ff9c70;
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .pfp .pvc-empty,
+  :root:not([data-theme="light"]) .nm-explore-root .pfp .sk .ph {
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .pfp .card.pvc,
+  :root:not([data-theme="light"]) .nm-explore-root .pfp .hint,
+  :root:not([data-theme="light"]) .nm-explore-root .pft .ghb[data-p="exit"] {
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+}
+
 .nm-explore-root .hd2 .visit-primary-btn svg {
   stroke: var(--ink);
 }

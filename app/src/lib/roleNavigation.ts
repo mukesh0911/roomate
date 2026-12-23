@@ -45,6 +45,24 @@ export function getPostOnboardingDestination(
 }
 
 /**
+ * Resolves direct post-signup destination for the simplified 2-intent flow:
+ * - 'list_room' jumps straight into the Post Room wizard (/explore?post=1)
+ * - 'find_room' jumps straight into Matching Preferences (/profile?section=prefs&returnTo=...)
+ */
+export function getPostIntentDestination(
+  intent: 'find_room' | 'list_room',
+  returnDestination?: string | null
+): string {
+  const safe = getSafeReturnDestination(returnDestination);
+  if (intent === 'list_room') {
+    if (safe && (safe.includes('post=1') || safe.includes('action=post'))) return safe;
+    return '/explore?post=1';
+  }
+  const returnTarget = (safe && !safe.startsWith('/profile')) ? safe : '/explore';
+  return `/profile?section=prefs&returnTo=${encodeURIComponent(returnTarget)}`;
+}
+
+/**
  * Returns the appropriate dashboard route depending on authentication and role.
  * Includes optional tab persistence.
  */

@@ -98,6 +98,8 @@ export interface UserProfile {
   occupancyPreference?: string;
   preferencesComplete?: boolean;
   onboardingComplete: boolean;
+  intentOnboardingComplete?: boolean;
+  intentSelectedAt?: string;
   isPremium: boolean;
   isVerified: boolean;
   phoneVerified?: boolean;
@@ -412,6 +414,24 @@ export function useAuth() {
     setAuthSingleton({ profile: p });
   }, []);
 
+  const applyOptimisticProfile = useCallback((patch: Partial<UserProfile>, uid?: string) => {
+    const targetUid = uid || auth.currentUser?.uid;
+    if (!targetUid || auth.currentUser?.uid !== targetUid) return;
+    const base = authSingleton.profile && authSingleton.profile.uid === targetUid
+      ? authSingleton.profile
+      : null;
+    if (!base) return;
+    setAuthSingleton({
+      profile: {
+        ...base,
+        ...patch,
+        housingPreferences: patch.housingPreferences
+          ? { ...(base.housingPreferences || { activeIntents: [] }), ...patch.housingPreferences }
+          : base.housingPreferences,
+      },
+    });
+  }, []);
+
   const refreshProfile = useCallback(async (uid?: string): Promise<UserProfile | null> => {
     const currentUser = auth.currentUser;
     const profileUid = uid || currentUser?.uid;
@@ -444,7 +464,7 @@ export function useAuth() {
    * Returns { isNew, role, onboardingComplete } for post-login routing.
    */
   const signInWithEmail = useCallback(
-    async (email: string, password: string): Promise<{ isNew: boolean; role: string | null; onboardingComplete: boolean }> => {
+    async (email: string, password: string): Promise<{ isNew: boolean; role: string | null; onboardingComplete: boolean; intentOnboardingComplete: boolean; user: FirebaseUser; profile: UserProfile | null }> => {
       setError(null);
       try {
         const result = await signInWithEmailAndPassword(auth, email, password);
@@ -501,12 +521,20 @@ export function useAuth() {
             );
             setProfile(await hydrateOwnProfile({ ...newProfile, phone, email: userEmail }));
             setUser(firebaseUser);
-            return { isNew: true, role: null, onboardingComplete: false };
+            return { isNew: true, role: null, onboardingComplete: false, intentOnboardingComplete: false, user: firebaseUser, profile: newProfile };
           } else {
             const data = userSnap.data() as UserProfile;
-            setProfile(await hydrateOwnProfile({ ...data, uid: firebaseUser.uid }));
+            const hydrated = await hydrateOwnProfile({ ...data, uid: firebaseUser.uid });
+            setProfile(hydrated);
             setUser(firebaseUser);
-            return { isNew: false, role: data.role || null, onboardingComplete: !!data.onboardingComplete };
+            const hasIntent = Boolean(
+              data.intentOnboardingComplete === true ||
+              data.onboardingComplete === true ||
+              (typeof data.housingIntent === 'string' && data.housingIntent.trim().length > 0) ||
+              (Array.isArray(data.housingPreferences?.activeIntents) && data.housingPreferences.activeIntents.length > 0) ||
+              data.role === 'owner' || data.role === 'seeker'
+            );
+            return { isNew: false, role: data.role || null, onboardingComplete: !!data.onboardingComplete, intentOnboardingComplete: hasIntent, user: firebaseUser, profile: hydrated };
           }
         } finally {
           activeSignupUid = null;
@@ -532,7 +560,7 @@ export function useAuth() {
    * Creates a minimal Firestore profile; caller lands on /explore and can calibrate via Matching Preferences.
    */
   const signUpWithEmail = useCallback(
-    async (email: string, password: string, fullName?: string): Promise<{ isNew: boolean; role: string | null; onboardingComplete: boolean; email: string | null }> => {
+    async (email: string, password: string, fullName?: string): Promise<{ isNew: boolean; role: string | null; onboardingComplete: boolean; intentOnboardingComplete: boolean; email: string | null; user: FirebaseUser }> => {
       setError(null);
       try {
         const result = await createUserWithEmailAndPassword(auth, email, password);
@@ -580,7 +608,9 @@ export function useAuth() {
             isNew: true,
             role: null,
             onboardingComplete: false,
+            intentOnboardingComplete: false,
             email: userEmail,
+            user: firebaseUser,
           };
         } finally {
           activeSignupUid = null;
@@ -622,7 +652,7 @@ export function useAuth() {
    * Google Sign-in flow
    * Continues seamlessly, creates profile if new.
    */
-  const signInWithGoogle = useCallback(async (returnTo?: string): Promise<{ isNew: boolean; role?: string | null; onboardingComplete?: boolean; email?: string | null; hasPhone: boolean }> => {
+  const signInWithGoogle = useCallback(async (returnTo?: string): Promise<{ isNew: boolean; role?: string | null; onboardingComplete?: boolean; intentOnboardingComplete?: boolean; email?: string | null; hasPhone: boolean; user?: FirebaseUser; profile?: UserProfile | null }> => {
     setError(null);
     const provider = new GoogleAuthProvider();
     try {
@@ -684,7 +714,7 @@ export function useAuth() {
           setProfile(await hydrateOwnProfile({ ...newProfile, phone, email }));
           setUser(firebaseUser);
           const hasPhone = !!firebaseUser.phoneNumber;
-          return { isNew: true, role: null, onboardingComplete: false, email: firebaseUser.email, hasPhone };
+          return { isNew: true, role: null, onboardingComplete: false, intentOnboardingComplete: false, email: firebaseUser.email, hasPhone, user: firebaseUser, profile: newProfile };
         } else {
           const existingProfile = userSnap.data() as UserProfile;
           if (googlePhoto && (!existingProfile.avatar || existingProfile.avatar.trim() === '' || existingProfile.avatar.includes('dicebear'))) {
@@ -694,7 +724,14 @@ export function useAuth() {
           setProfile(hydrated);
           setUser(firebaseUser);
           const hasPhone = existingProfile.phoneVerified === true || !!firebaseUser.phoneNumber || !!(hydrated.phone && hydrated.phone.trim().length > 0);
-          return { isNew: false, role: existingProfile.role || null, onboardingComplete: !!existingProfile.onboardingComplete, email: firebaseUser.email, hasPhone };
+          const hasIntent = Boolean(
+            existingProfile.intentOnboardingComplete === true ||
+            existingProfile.onboardingComplete === true ||
+            (typeof existingProfile.housingIntent === 'string' && existingProfile.housingIntent.trim().length > 0) ||
+            (Array.isArray(existingProfile.housingPreferences?.activeIntents) && existingProfile.housingPreferences.activeIntents.length > 0) ||
+            existingProfile.role === 'owner' || existingProfile.role === 'seeker'
+          );
+          return { isNew: false, role: existingProfile.role || null, onboardingComplete: !!existingProfile.onboardingComplete, intentOnboardingComplete: hasIntent, email: firebaseUser.email, hasPhone, user: firebaseUser, profile: hydrated };
         }
       } finally {
         activeSignupUid = null;
@@ -829,5 +866,6 @@ export function useAuth() {
     // Shared
     logout,
     refreshProfile,
+    applyOptimisticProfile,
   };
 }

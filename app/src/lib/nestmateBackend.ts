@@ -2088,14 +2088,36 @@ export async function saveUserBookmarkBackend(id: string, isRoom: boolean, isSav
   });
 }
 
+const profileWriteQueues = new Map<string, Promise<void>>();
+
 /**
  * Persist owner/seeker profile & matching preference updates to `users/{uid}`.
- * Recovers via `setDoc` when an authenticated account is missing its initial user doc,
- * and routes governed preference/profile fields through `updatePreferencesV2`.
+ * Serializes concurrent writes per user so optimistic background intent saves
+ * never race with rapid follow-up Matching Preferences submissions.
  */
 export async function updateUserProfileBackend(profileData: Record<string, any>): Promise<void> {
   const user = auth.currentUser;
   if (!user) throw new Error('Sign in required to save changes.');
+  const uid = user.uid;
+  const previous = profileWriteQueues.get(uid) || Promise.resolve();
+  let runPromise: Promise<void>;
+  runPromise = previous
+    .catch(() => { /* keep queue healthy after an earlier error */ })
+    .then(() => executeUserProfileUpdate(user, profileData));
+  profileWriteQueues.set(uid, runPromise);
+  try {
+    await runPromise;
+  } finally {
+    if (profileWriteQueues.get(uid) === runPromise) {
+      profileWriteQueues.delete(uid);
+    }
+  }
+}
+
+async function executeUserProfileUpdate(
+  user: NonNullable<typeof auth.currentUser>,
+  profileData: Record<string, any>,
+): Promise<void> {
 
   const userRef = doc(db, 'users', user.uid);
   const incomingName = typeof profileData?.name === 'string' ? profileData.name.trim() : '';
@@ -2148,7 +2170,7 @@ export async function updateUserProfileBackend(profileData: Record<string, any>)
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-      await updateUserProfileBackend(profileData);
+      await executeUserProfileUpdate(user, profileData);
       return;
     }
 

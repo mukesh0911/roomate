@@ -612,10 +612,14 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
       await dialog.getByLabel('Email', { exact: true }).fill(persona.email);
       await dialog.getByLabel('Password', { exact: true }).fill(AUDIT_PASSWORD);
       await dialog.getByRole('button', { name: 'Sign in with email', exact: true }).click();
-      const exploreFirst = dialog.getByRole('button', { name: /Explore first/i });
+      const intentOption = dialog.locator('[data-onboarding-intent="find_room"]');
       await Promise.race([
         page.waitForURL(url => url.pathname === '/explore', { timeout: 25_000 }),
-        exploreFirst.waitFor({ state: 'visible', timeout: 25_000 }).then(() => exploreFirst.click()),
+        intentOption.waitFor({ state: 'visible', timeout: 25_000 }).then(async () => {
+          // Keep unassigned fixture genuinely uncalibrated when closing the intent prompt
+          await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+          await page.goto('/explore', { waitUntil: 'domcontentloaded' });
+        }),
       ]);
       await page.waitForURL(url => url.pathname === '/explore', { timeout: 25_000 });
       await context.storageState({

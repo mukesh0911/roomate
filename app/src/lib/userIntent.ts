@@ -174,6 +174,7 @@ export function normalizeLegacyHousingIntent(raw: any): {
       return { intents: ['team_up'], isAmbiguous: false, originalValue: raw };
 
     case 'have_room':
+    case 'list_room':
     case 'roommate_for_my_room':
     case 'room available':
     case 'live-in host':
@@ -281,6 +282,61 @@ export function buildCanonicalPreferencesFromLegacy(profile: any): UserHousingPr
     moveInDate: profile?.moveInDate || profile?.availableFrom || undefined,
     isActivelySearching: profile?.status === 'active' && profile?.onboardingComplete === true,
   };
+}
+
+export type PrimaryOnboardingIntent = 'find_room' | 'list_room';
+
+const INTENT_DONE_KEY_PREFIX = 'nm_intent_done:';
+const LEGACY_SKIPPED_KEY_PREFIX = 'nm_onboarding_skipped:';
+
+export function markIntentOnboardingDoneLocal(uid?: string | null): void {
+  if (!uid) return;
+  try {
+    localStorage.setItem(`${INTENT_DONE_KEY_PREFIX}${uid}`, '1');
+    localStorage.removeItem(`${LEGACY_SKIPPED_KEY_PREFIX}${uid}`);
+  } catch { /* ignore storage restrictions */ }
+}
+
+/**
+ * Returns true when an account has already completed (or been assigned) an
+ * onboarding goal, so returning users are never re-prompted on sign-in.
+ */
+export function hasCompletedIntentOnboarding(
+  profile: Partial<UserProfile> | any | null | undefined,
+  uid?: string | null
+): boolean {
+  if (profile) {
+    if (profile.intentOnboardingComplete === true) return true;
+    if (profile.onboardingComplete === true) return true;
+    if (typeof profile.housingIntent === 'string' && profile.housingIntent.trim().length > 0) return true;
+    if (Array.isArray(profile.housingPreferences?.activeIntents) && profile.housingPreferences.activeIntents.length > 0) return true;
+    if (profile.role === 'owner' || profile.role === 'seeker' || profile.role === 'admin') return true;
+  }
+  const effectiveUid = uid || profile?.uid || '';
+  if (effectiveUid) {
+    try {
+      if (localStorage.getItem(`${INTENT_DONE_KEY_PREFIX}${effectiveUid}`) === '1') return true;
+      if (localStorage.getItem(`${LEGACY_SKIPPED_KEY_PREFIX}${effectiveUid}`) === '1') return true;
+    } catch { /* ignore storage restrictions */ }
+  }
+  return false;
+}
+
+/**
+ * Resolves the simplified 2-choice primary mode from any stored profile state.
+ * Preserves compatibility with legacy 'team_up', 'have_room', and landlord accounts.
+ */
+export function getPrimaryOnboardingIntent(
+  profile: Partial<UserProfile> | any | null | undefined
+): PrimaryOnboardingIntent {
+  if (!profile) return 'find_room';
+  const intents: string[] = Array.isArray(profile.housingPreferences?.activeIntents)
+    ? profile.housingPreferences.activeIntents
+    : [];
+  if (profile.role === 'owner') return 'list_room';
+  if (profile.housingIntent === 'have_room' || profile.housingIntent === 'list_room') return 'list_room';
+  if (intents.includes('have_room') && !intents.includes('find_room') && !intents.includes('team_up')) return 'list_room';
+  return 'find_room';
 }
 
 /**
