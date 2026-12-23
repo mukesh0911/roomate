@@ -3885,7 +3885,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 pfbarEl.innerHTML = sanitizeRenderedHtml(
                     PF.pub
                         ? ''
-                        : (s ? '<button type="button" class="gb" data-p="bk"><span aria-hidden="true">←</span> Back</button>' : '')
+                        : (s ? '<button type="button" class="gb" data-p="bk"><span aria-hidden="true">←</span> Back</button>' : '<span class="pfbar-step">Step 1 of 5</span>')
                         + '<div class="pfbar-actions">'
                         + '<button type="button" class="pvb" data-p="pv" aria-expanded="' + (isPreviewOpen ? 'true' : 'false') + '">' + (isPreviewOpen ? 'Hide preview' : 'Preview') + '</button>'
                         + (s == 4
@@ -3983,10 +3983,48 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 }
             }
             else if (s == 0) {
+                const countPct = Math.min(100, Math.round((p.ph.length / 4) * 100));
+                const stackedIcon = '<div class="nm-drop-emblem" aria-hidden="true">' +
+                    '<span class="nm-drop-card is-left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg></span>' +
+                    '<span class="nm-drop-card is-center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m21 15-4.5-4.5L7 19"/></svg></span>' +
+                    '<span class="nm-drop-card is-right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg></span>' +
+                    '</div>';
                 const dropContent = PF.compressing
-                    ? '<div class="drop-loading" style="display:flex;flex-direction:column;align-items:center;gap:12px"><div class="drop-spinner"></div><b style="font-size:16px">Optimizing & adding photos...</b><span style="color:var(--ink2);font-size:13.5px">Please wait a moment</span></div>'
-                    : '<svg viewBox="0 0 84 84"><rect x="8" y="18" width="68" height="52" rx="12" fill="var(--bs)"/><rect x="8" y="18" width="68" height="52" rx="12" fill="none" stroke="#f0541e" stroke-width="2"/><circle cx="42" cy="44" r="13" fill="#f0541e"/><circle cx="42" cy="44" r="6" fill="#fff"/><rect x="28" y="12" width="20" height="9" rx="4" fill="#f0541e"/></svg><b>Tap to upload or drag photos here</b><span>JPG or PNG · up to 10 photos</span>';
-                h = '<h2>Show your place</h2><p class="sub">Good light and a tidy room make the first impression. Your first photo is the cover.</p>' + fl("ph", "", '<label for="pfile" class="drop' + (PF.compressing ? ' is-loading' : '') + '" id="drop" role="button" tabindex="0"><input type="file" id="pfile" name="photos" accept="image/*" multiple style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0,0,0,0);pointer-events:none">' + dropContent + '</label>' + (p.ph.length ? '<div class="thumbs">' + p.ph.map(function (u, i) { return '<div class="th"><img src="' + u + '" alt=""><button type="button" class="rmv" data-p="rm" data-q="' + i + '" aria-label="Remove photo">×</button>' + (i ? '<button type="button" class="mk" data-p="cv" data-q="' + i + '">Make cover</button>' : '<span class="cv">Cover</span>') + '</div>'; }).join("") + '</div>' : ''), p.ph.length ? p.ph.length + " of 10 added" + (p.ph.length < 4 ? " · four or more works best" : "") : "");
+                    ? '<div class="drop-loading"><div class="drop-spinner"></div><b>Optimizing &amp; adding photos…</b><span>Compressing for fast mobile loading</span></div>'
+                    : stackedIcon +
+                      '<div class="nm-drop-copy">' +
+                        '<b>' + (p.ph.length ? 'Add more photos' : 'Add photos of your place') + '</b>' +
+                        '<span>First photo becomes your cover<br>JPG, PNG or WebP · up to 10 photos</span>' +
+                      '</div>' +
+                      '<span class="nm-drop-cta"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>' + (p.ph.length ? 'Upload more' : 'Choose photos') + '</span></span>';
+                const countBar = p.ph.length
+                    ? '<div class="nm-ph-meter" role="status" aria-live="polite">' +
+                        '<div class="nm-ph-meter-row"><b>' + p.ph.length + ' of 10 added</b><span>' + (p.ph.length >= 4 ? 'Great gallery · ready to shine' : (4 - p.ph.length) + ' more recommended') + '</span></div>' +
+                        '<div class="nm-ph-track"><i style="width:' + countPct + '%"></i></div>' +
+                      '</div>'
+                    : '';
+                const shotGuide = '<div class="nm-shot-section">' +
+                    '<div class="nm-shot-hd"><span>Recommended shots</span><small>4+ photos recommended</small></div>' +
+                    '<div class="nm-shot-grid">' +
+                      '<div class="nm-shot-card"><span class="nm-shot-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg></span><div><b>The bedroom</b><small>Wide shot from doorway</small></div></div>' +
+                      '<div class="nm-shot-card"><span class="nm-shot-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg></span><div><b>Natural light</b><small>Daytime, curtains open</small></div></div>' +
+                      '<div class="nm-shot-card"><span class="nm-shot-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16a1 1 0 0 1 1 1v3a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4v-3a1 1 0 0 1 1-1Z"/><path d="M6 12V5a2 2 0 0 1 2-2h3v2.25"/></svg></span><div><b>Bathroom</b><small>Tidy mirror &amp; shower</small></div></div>' +
+                      '<div class="nm-shot-card"><span class="nm-shot-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M9 20v-5h6v5"/></svg></span><div><b>Shared space</b><small>Living, kitchen or balcony</small></div></div>' +
+                    '</div>' +
+                    '<div class="nm-pf-tip">' +
+                      '<span class="nm-pf-tip-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>' +
+                      '<p>Listings with <b>clear, unedited photos</b> earn up to <b>3× more replies</b>. Skip phone numbers, watermarks, or broker logos.</p>' +
+                    '</div>' +
+                  '</div>';
+                h = '<h2>Show your place</h2><p class="sub">Good light and a tidy room make the best first impression. You can reorder or swap photos anytime.</p>' +
+                    fl("ph", "",
+                        '<label for="pfile" class="drop nm-drop-v2' + (PF.compressing ? ' is-loading' : '') + (p.ph.length ? ' is-compact' : '') + '" id="drop" role="button" tabindex="0">' +
+                        '<input type="file" id="pfile" name="photos" accept="image/*" multiple style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0,0,0,0);pointer-events:none">' +
+                        dropContent + '</label>' +
+                        countBar +
+                        (p.ph.length ? '<div class="thumbs">' + p.ph.map(function (u, i) { return '<div class="th"><img src="' + u + '" alt=""><button type="button" class="rmv" data-p="rm" data-q="' + i + '" aria-label="Remove photo">×</button>' + (i ? '<button type="button" class="mk" data-p="cv" data-q="' + i + '">Make cover</button>' : '<span class="cv">Cover</span>') + '</div>'; }).join("") + '</div>' : '') +
+                        shotGuide,
+                    "");
             }
             else if (s == 1) {
                 const curCity = p.city;
