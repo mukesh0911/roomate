@@ -2116,8 +2116,7 @@ export async function updateUserProfileBackend(profileData: Record<string, any>)
   if (!user) throw new Error('Sign in required to save changes.');
   const uid = user.uid;
   const previous = profileWriteQueues.get(uid) || Promise.resolve();
-  let runPromise: Promise<void>;
-  runPromise = previous
+  const runPromise: Promise<void> = previous
     .catch(() => { /* keep queue healthy after an earlier error */ })
     .then(() => executeUserProfileUpdate(user, profileData));
   profileWriteQueues.set(uid, runPromise);
