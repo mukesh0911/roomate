@@ -1443,7 +1443,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const matchRingVal = rmMatchScore !== null ? rmMatchScore : (detailKnown.length > 0 ? Math.round((detailPassed.length / detailKnown.length) * 100) : 0);
             const missingHabitsOnly = Boolean(detailCompat && Array.isArray(detailCompat.missingFactors) && detailCompat.missingFactors.some(function (m) { return /habit/i.test(String(m)); }));
             const matchSubText = rmMatchScore !== null
-                ? 'Canonical fit · Tap for breakdown'
+                ? 'Based on your preferences · Tap for details'
                 : (!isProfileCalibrated()
                     ? 'Set preferences to see match %'
                     : (detailKnown.length > 0
@@ -3891,7 +3891,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             return out;
         }
-        function pf0() { return { s: 0, ph: [], city: S.city || currentProfile?.city || "", type: "", bhk: "", loc: "", title: "", desc: "", rent: "", dep: "", av: "", furn: "", inc: [], lk: "1 roommate", gd: "Any", lf: [], qs: [], er: {}, pub: 0, edit: null, isLiveInRoom: false, showHostCard: false, hostBio: (currentProfile && typeof currentProfile.bio === "string") ? currentProfile.bio : "", savedStatus: "", householdLifestyle: { answers: {} } }; }
+        function pf0() { return { s: 0, ph: [], city: S.city || currentProfile?.city || "", type: "", bhk: "", loc: "", title: "", desc: "", rent: "", dep: "", av: "", furn: "", inc: [], lk: "1 roommate", gd: "Any", lf: [], qs: [], er: {}, pub: 0, edit: null, isLiveInRoom: false, showHostCard: false, showHostHabits: false, hostBio: (currentProfile && typeof currentProfile.bio === "string") ? currentProfile.bio : "", savedStatus: "", householdLifestyle: { answers: {} } }; }
         let PF = pf0();
         function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
         function pk(k, v, m) { return 'data-pk="' + k + '" data-pv="' + esc(v) + '"' + (m ? ' data-m="1"' : '') + ' aria-pressed="' + (m ? PF[k].indexOf(v) > -1 : PF[k] === v) + '"'; }
@@ -4006,7 +4006,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '<div style="width:60px;height:60px;margin:0 auto 14px;border-radius:50%;background:#faf3ee;border:1px solid rgba(200,66,20,.14);display:grid;place-items:center;color:#c84214">' +
                         '<svg style="width:26px;height:26px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>' +
                         '</div>' +
-                        '<div style="display:inline-block;padding:4px 12px;border-radius:999px;background:#faf3ee;border:1px solid rgba(200,66,20,.14);color:#a65232;font-size:11.5px;font-weight:500;letter-spacing:.01em;margin-bottom:10px">Listing saved · Verification required</div>' +
+                        '<div style="display:inline-block;padding:4px 12px;border-radius:999px;background:#faf3ee;border:1px solid rgba(200,66,20,.14);color:#a65232;font-size:11.5px;font-weight:500;letter-spacing:.01em;margin-bottom:10px">Saved · Verify ID to go live</div>' +
                         '<h2 style="font-size:24px;font-weight:500;letter-spacing:-0.024em;margin-bottom:8px;color:var(--ink)">Almost live — verify to publish</h2>' +
                         '<div class="v-alert" style="background:#faf9f7;border:1px solid rgba(28,27,26,.08);border-radius:14px;padding:14px 16px;margin:16px auto;max-width:440px;text-align:left">' +
                         '<div style="display:flex;gap:11px;align-items:flex-start">' +
@@ -4097,7 +4097,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         ["Place", esc(placeMain) + placeTitle, 1],
                         ["Rent", esc((+p.rent ? fmt(+p.rent) + " / month" : "–") + " · deposit " + (p.dep !== "" ? fmt(+p.dep) : "–") + " · " + (p.av || "–") + " · " + (p.furn || "–")), 2],
                         ["People", esc((p.type === "PG / Coliving" ? (p.bedCapacity || "?") + " beds" : p.lk) + " · gender: " + p.gd + (p.lf.length ? " · " + p.lf.length + " lifestyle tags" : "")), 3],
-                        ["Residence", esc(p.isLiveInRoom === true ? "Resident Host (you live here)" : "Non-resident Landlord / Owner"), 3],
+                        ["Residence", esc(p.isLiveInRoom === true ? "Yes, I live here" : "No, I rent it out"), 3],
                         ["Screening", esc(p.qs.length ? p.qs.length + " question" + (p.qs.length > 1 ? "s" : "") : "None"), 3]
                     ].map(function (r) {
                         return '<div class="rv"><div><small>' + esc(r[0]) + '</small><b>' + r[1] + '</b></div><button type="button" data-p="go" data-q="' + esc(r[2]) + '">Edit</button></div>';
@@ -4105,37 +4105,45 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     '<p class="hp" style="margin-top:18px">By publishing you agree to the Terms and confirm you are allowed to list this place.</p>';
             }
             if (s == 3 && !p.pub)
-                h += '<div class="pff" style="margin-top:18px"><label>Do you live at this property too?</label><div class="pot" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">' +
-                    '<button type="button" data-set-livein="1" aria-pressed="' + (p.isLiveInRoom === true) + '"><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="' + PI[1] + '"/></svg></span><div><b>Yes, I live here (Resident Host)</b><span class="d">I am looking for a flatmate to share with. Shows your listing in Rooms &amp; flats and your host profile in Roommates.</span></div></button>' +
-                    '<button type="button" data-set-livein="0" aria-pressed="' + (p.isLiveInRoom !== true) + '"><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="' + PI[0] + '"/></svg></span><div><b>No, Non-resident Landlord / Owner</b><span class="d">I do not live with tenants. Published in Rooms &amp; flats only (kept out of Roommates).</span></div></button>' +
+                h += '<div class="pff" style="margin-top:20px"><label>Will you live here too?</label><div class="pot" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">' +
+                    '<button type="button" data-set-livein="1" aria-pressed="' + (p.isLiveInRoom === true) + '"><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="' + PI[1] + '"/></svg></span><div><b>Yes, I live here</b><span class="d">Share this home with a flatmate.</span></div></button>' +
+                    '<button type="button" data-set-livein="0" aria-pressed="' + (p.isLiveInRoom !== true) + '"><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="' + PI[0] + '"/></svg></span><div><b>No, I rent it out</b><span class="d">Only list the space; don&#39;t show me as a roommate.</span></div></button>' +
                     '</div><label class="pf-checkcard" for="resident-confirm" style="display:none"><input type="checkbox" id="resident-confirm" ' + (p.isLiveInRoom === true ? 'checked' : '') + '></label>' +
                     (p.isLiveInRoom === true
                         ? '<div class="nm-pf-hostcard">' +
                         '<label class="nm-vis-optin-row" for="pf-show-host-card">' +
                         '<input type="checkbox" id="pf-show-host-card"' + (p.showHostCard === true ? ' checked' : '') + '>' +
-                        '<span><b>Also show my host profile in Roommates</b><small>Opt in so compatible seekers can see you alongside this listing once it goes live.</small></span>' +
+                        '<span><b>Show me in Roommates</b><small>Let compatible flatmates find you next to this listing.</small></span>' +
                         '</label>' +
                         (p.showHostCard === true && !((currentProfile && currentProfile.bio) || '').trim()
-                            ? '<div class="nm-vis-field" style="margin-top:10px"><label for="pf-host-bio">Short host intro <span style="font-weight:400;color:var(--ink2)">(required for Roommates)</span></label>' +
-                            '<textarea id="pf-host-bio" class="tx" maxlength="280" placeholder="A quick line about your routine, work &amp; vibe">' + esc(p.hostBio || '') + '</textarea>' +
+                            ? '<div class="nm-vis-field" style="margin-top:10px"><label for="pf-host-bio">Short intro</label>' +
+                            '<textarea id="pf-host-bio" class="tx" maxlength="280" placeholder="A line or two about your routine and vibe">' + esc(p.hostBio || '') + '</textarea>' +
                             (p.er && p.er.hostBio ? '<div class="er" style="display:block;color:#d92d20;font-size:13px;margin-top:4px">' + esc(p.er.hostBio) + '</div>' : '') +
                             '</div>'
-                            : (p.showHostCard === true ? '<div class="hp" style="margin-top:6px">Your existing profile intro will be shown on your host card.</div>' : '')) +
+                            : '') +
                         (function () {
                             const curH = mapHouseholdLifestyleAnswers(p.lf, p.householdLifestyle && p.householdLifestyle.answers, currentProfile);
+                            const filledCount = ['diet', 'smoking', 'sleep', 'guests', 'cleanliness'].filter(function (k) { return Boolean(curH[k]); }).length;
                             const row = function (key, label, opts) {
-                                return '<div class="nm-vis-field" style="margin-top:10px"><label>' + esc(label) + '</label><div class="pfc">' +
+                                return '<div class="nm-vis-field"><label>' + esc(label) + '</label><div class="pfc">' +
                                     opts.map(function (o) {
                                         return '<button type="button" data-pf-hl="' + key + '" data-pf-hlv="' + o[0] + '" aria-pressed="' + (curH[key] === o[0]) + '">' + esc(o[1]) + '</button>';
                                     }).join('') + '</div></div>';
                             };
-                            return '<div style="margin-top:12px;padding-top:12px;border-top:1px solid rgba(28,27,26,.08)">' +
-                                '<div class="hp" style="margin:0 0 2px"><b>Household routine</b> (powers Match % for seekers)</div>' +
-                                row('diet', 'Diet', [['veg', 'Veg'], ['egg', 'Egg'], ['non_veg', 'Non-veg'], ['flexible', 'Flexible']]) +
-                                row('smoking', 'Smoking', [['never', 'Non-smoker'], ['outside', 'Outside only'], ['regular', 'Smoker']]) +
-                                row('sleep', 'Sleep', [['early', 'Early riser'], ['late', 'Night owl'], ['flexible', 'Flexible']]) +
-                                row('guests', 'Guests', [['rarely', 'Rarely'], ['sometimes', 'Sometimes'], ['often', 'Often']]) +
-                                row('cleanliness', 'Cleanliness', [['high', 'Very tidy'], ['regular', 'Tidy'], ['relaxed', 'Relaxed']]) +
+                            return '<div class="nm-pf-habits-wrap">' +
+                                '<button type="button" class="nm-pf-habits-toggle" data-pf-toggle-habits="1" aria-expanded="' + Boolean(p.showHostHabits) + '">' +
+                                '<span>' + (p.showHostHabits ? 'Hide living habits' : (filledCount ? ('Living habits (' + filledCount + '/5 added) · Edit') : '+ Add living habits (optional)')) + '</span>' +
+                                '<span aria-hidden="true">' + (p.showHostHabits ? '▴' : '▾') + '</span>' +
+                                '</button>' +
+                                (p.showHostHabits
+                                    ? '<div class="nm-pf-habits-grid">' +
+                                    row('diet', 'Diet', [['veg', 'Veg'], ['egg', 'Egg'], ['non_veg', 'Non-veg'], ['flexible', 'Flexible']]) +
+                                    row('smoking', 'Smoking', [['never', 'Non-smoker'], ['outside', 'Outside only'], ['regular', 'Smoker']]) +
+                                    row('sleep', 'Sleep', [['early', 'Early riser'], ['late', 'Night owl'], ['flexible', 'Flexible']]) +
+                                    row('guests', 'Guests', [['rarely', 'Rarely'], ['sometimes', 'Sometimes'], ['often', 'Often']]) +
+                                    row('cleanliness', 'Cleanliness', [['high', 'Very tidy'], ['regular', 'Tidy'], ['relaxed', 'Relaxed']]) +
+                                    '</div>'
+                                    : '') +
                                 '</div>';
                         })() +
                         '</div>'
@@ -4170,6 +4178,18 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
         }
         addDocListener("click", function (event) {
+            const toggleHabitsBtn = event.target.closest("[data-pf-toggle-habits]");
+            if (toggleHabitsBtn && $("pf") && $("pf").classList.contains("o")) {
+                PF.showHostHabits = !PF.showHostHabits;
+                pf();
+                if (PF.showHostHabits) {
+                    setTimeout(function () {
+                        const gridEl = document.querySelector(".nm-pf-habits-grid");
+                        if (gridEl && gridEl.scrollIntoView) gridEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                    }, 30);
+                }
+                return;
+            }
             const hlBtn = event.target.closest("[data-pf-hl]");
             if (hlBtn && $("pf") && $("pf").classList.contains("o")) {
                 const k = hlBtn.getAttribute("data-pf-hl");
@@ -6824,7 +6844,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const discoverySectionHtml = '<div class="cd">' +
                 '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">' +
                 '<div>' +
-                '<h3 style="margin:0 0 4px">Roommate Discovery Visibility</h3>' +
+                '<h3 style="margin:0 0 4px">Show me in Roommates</h3>' +
                 '<p class="s2" style="margin:0">Control whether your profile appears in public roommate search results.</p>' +
                 '</div>' +
                 '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
@@ -6860,8 +6880,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     '<div class="rw" style="border:0;padding:0"><i class="ni g">' + IS.ver + '</i>' +
                     '<div><b>Identity document reviewed</b><small>' +
                     (isHost
-                        ? 'Your submitted identity document passed manual review. Your room listings are now active and published to discovery.'
-                        : 'Your submitted identity document passed manual review. Your profile now features the Verified badge across roommate discovery.') +
+                        ? 'Your ID is verified. Your rooms can now go live.'
+                        : 'Your ID is verified. You now have the Verified badge on your profile.') +
                     '</small></div></div>' +
                     '<div style="margin-top:14px">' +
                     (isHost
@@ -6875,8 +6895,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     '<div class="rw" style="border:0;padding:0"><i class="ni">' + IC.sh + '</i>' +
                     '<div><b>Verification Under Review</b><small>' +
                     (isHost
-                        ? 'Your document has been submitted and is currently being reviewed by our moderation team. Your listings will automatically be activated once verified.'
-                        : 'Your document has been submitted and is currently being reviewed by our moderation team. Your profile will receive the Verified trust badge once reviewed.') +
+                        ? 'We received your ID and are reviewing it now. Your rooms can go live once approved.'
+                        : 'We received your ID and are reviewing it now. Your Verified badge will appear once approved.') +
                     '</small></div></div>' +
                     '<div style="margin-top:14px">' +
                     (isHost
@@ -7058,8 +7078,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     '</div>'
                     : '';
                 h += '<div class="cd nm-vis-card">' +
-                    '<div class="nm-vis-head"><div><h3 style="margin:0 0 4px">Roommate discovery</h3><p class="hp" style="margin:0">' + esc(privVis.summaryText) + '</p></div><span class="nm-vis-pill ' + privPillClass + '">' + privPillText + '</span></div>' +
-                    '<div class="pfc" style="margin:12px 0 6px">' + [["discoverable", "Discoverable"], ["hidden", "Hidden from discovery"]].map(function (x) { return '<button data-vis="' + x[0] + '" aria-pressed="' + (TG.vis === x[0]) + '"' + (settingsInFlight ? ' disabled' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>' +
+                    '<div class="nm-vis-head"><div><h3 style="margin:0 0 4px">Appear in Roommates</h3><p class="hp" style="margin:0">' + esc(privVis.summaryText) + '</p></div><span class="nm-vis-pill ' + privPillClass + '">' + privPillText + '</span></div>' +
+                    '<div class="pfc" style="margin:12px 0 6px">' + [["discoverable", "Visible"], ["hidden", "Hidden"]].map(function (x) { return '<button data-vis="' + x[0] + '" aria-pressed="' + (TG.vis === x[0]) + '"' + (settingsInFlight ? ' disabled' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>' +
                     privFieldsHtml +
                     '<p class="hp" style="margin-top:8px">Your basic identity remains visible in existing conversations and applications even when hidden from Roommates.</p></div>';
             }
@@ -8380,7 +8400,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (t.closest("[data-n=\"signin\"]")) {
                 openAuthModal({
                     title: 'Sign in to discover roommates',
-                    subtitle: 'Sign in or create your profile, then return to roommate discovery.',
+                    subtitle: 'Sign in to browse roommates and connect.',
                     redirect: currentReturnDestination(),
                 });
                 return;
@@ -9319,7 +9339,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12.5"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>' +
                         '</span>' +
                         '<div class="ml-ver-notice-copy">' +
-                        '<b class="ml-ver-notice-title">Verification required to publish your rooms</b>' +
+                        '<b class="ml-ver-notice-title">Verify your ID to make your rooms live</b>' +
                         '<span class="ml-ver-notice-desc">Your room listing cannot appear in discovery until your identity is verified.</span>' +
                         '</div>' +
                         '</div>' +

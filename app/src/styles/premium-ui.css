@@ -1158,8 +1158,56 @@
 }
 
 /* Form Typography — calm 400/500 hierarchy (no loud 700/800 blocks) */
+.nm-explore-root .pfb {
+  scroll-padding-top: 24px;
+  scroll-padding-bottom: 96px;
+}
+
 .nm-explore-root .pfm {
-  padding: 44px 36px 48px;
+  padding: 40px 36px 96px;
+}
+
+.nm-explore-root .nm-pf-habits-wrap {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(28, 27, 26, 0.08);
+}
+
+.nm-explore-root .nm-pf-habits-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: transparent;
+  border: 0;
+  padding: 6px 2px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.nm-explore-root .nm-pf-habits-toggle:hover {
+  color: var(--brand, #c84214);
+}
+
+.nm-explore-root .nm-pf-habits-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 10px;
+  padding-bottom: 12px;
+}
+
+:root[data-theme="dark"] .nm-explore-root .nm-pf-habits-wrap {
+  border-top-color: rgba(255, 255, 255, 0.09);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .nm-explore-root .nm-pf-habits-wrap {
+    border-top-color: rgba(255, 255, 255, 0.09);
+  }
 }
 
 .nm-explore-root .pfi2 {

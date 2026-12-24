@@ -1,7 +1,7 @@
 import { answerValue, preferenceAnswers } from './preferenceSchema';
 import { resolveUserHousingIntent } from './userIntent';
 
-export const verificationCopy = 'Identity verified. Your listing appears in Explore once listing review is approved and availability is active.';
+export const verificationCopy = 'ID verified. Your room appears in Explore once approved and set to active.';
 
 export function genderChoice(value: unknown) {
   const normalized = typeof value === 'string' ? value.trim().toLowerCase() : '';

@@ -1,4 +1,4 @@
-// Generated from src/lib/compatibilityV3.ts (ad2d05179d637ff6719bd1eb6f8cd409ad6ff321b1dc2f1aaee4bdd2239a2ca5).
+// Generated from src/lib/compatibilityV3.ts (a94f37d30054864470060d807d0c81ff455b5c1981e9d3cc4efe175ea1f15c5e).
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -155,7 +155,7 @@ function roomFit(seeker = {}, listing = {}) {
   const factors = [
     { key: "budget", label: "Budget", weight: 25, known: budgetKnown, points: budgetKnown ? b >= rent ? 25 : b >= rent * 0.85 ? 20 : b >= rent * 0.75 ? 12 : 0 : 0, explanation: !budgetKnown ? "Budget not fully specified" : b >= rent ? "Rent fits your budget" : "Rent exceeds your budget" },
     { key: "location", label: "Location", weight: 20, known: locationKnown, points: sameCity ? areas(seeker).includes(norm(listing.locality)) ? 20 : 14 : 0, explanation: !locationKnown ? "Location not fully specified" : sameCity ? "Same target city" : "Different target cities" },
-    { key: "eligibility", label: "Declared eligibility", weight: 20, known: eligibilityKnown, points: eligibilityKnown && (["any", "co-ed", "coed"].includes(gender) || required && mine === required) ? 20 : 0, explanation: !eligibilityKnown ? "Gender requirement not fully specified" : required && mine && mine !== required ? "Declared gender eligibility differs" : "Meets declared gender eligibility" },
+    { key: "eligibility", label: "Gender match", weight: 20, known: eligibilityKnown, points: eligibilityKnown && (["any", "co-ed", "coed"].includes(gender) || required && mine === required) ? 20 : 0, explanation: !eligibilityKnown ? "Gender preference not added yet" : required && mine && mine !== required ? "Different gender preference" : "Gender preference matches" },
     { key: "household", label: "Household lifestyle", weight: 20, known: comparisons.length >= 5, missingEvidence: comparisons.length >= 5 ? void 0 : [`${5 - comparisons.length} more living habit${5 - comparisons.length === 1 ? "" : "s"} needed`], points: comparisons.length >= 5 ? 20 * comparisons.filter(Boolean).length / comparisons.length : 0, explanation: "Confirmed habits compared with this household" },
     { key: "preferences", label: "Room and occupancy", weight: 15, known: typeKnown || occupancyKnown, evidenceWeight: (typeKnown ? 8 : 0) + (occupancyKnown ? 7 : 0), missingEvidence: [...!typeKnown ? ["Room preferences"] : [], ...!occupancyKnown ? ["Occupancy preferences"] : []], points: (typeKnown && (anyType || preferred.includes(roomType)) ? 8 : 0) + (occupancyKnown && (anyOccupancy || occupancy(seeker) === occupancy(listing)) ? 7 : 0), explanation: "Room and occupancy preferences compared" }
   ];
