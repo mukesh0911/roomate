@@ -149,7 +149,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
             <h1 id="h1"></h1>
             <div className="nm-rm-desktop-roles" id="nm-rm-desktop-roles" role="group" aria-label="Roommate type">
               <button type="button" data-rm-role="all" aria-pressed="true">All</button>
-              <button type="button" data-rm-role="team_up" aria-pressed="false">Seekers &amp; Team Up</button>
+              <button type="button" data-rm-role="team_up" aria-pressed="false">Seekers</button>
               <button type="button" data-rm-role="hosts" aria-pressed="false">Hosts</button>
             </div>
             <p id="n"></p>
@@ -163,16 +163,16 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
                   aria-controls="rm-role-dd-menu"
                   aria-expanded="false"
                 >
-                  <span id="rm-role-dd-label">All roommates</span>
+                  <span id="rm-role-dd-label">All</span>
                   <span className="nm-rm-caret" aria-hidden="true">&#9662;</span>
                 </button>
                 <div className="nm-rm-role-menu" id="rm-role-dd-menu" role="menu" aria-labelledby="btn-rm-role-dd">
                   <button type="button" className="nm-rm-role-opt sel" role="menuitemradio" aria-checked="true" data-rm-role="all">
-                    <span>All roommates</span>
+                    <span>All</span>
                     <span className="nm-rm-chk" aria-hidden="true">&#10003;</span>
                   </button>
                   <button type="button" className="nm-rm-role-opt" role="menuitemradio" aria-checked="false" data-rm-role="team_up">
-                    <span>Looking to team up</span>
+                    <span>Seekers</span>
                     <span className="nm-rm-chk" aria-hidden="true">&#10003;</span>
                   </button>
                   <button type="button" className="nm-rm-role-opt" role="menuitemradio" aria-checked="false" data-rm-role="hosts">
@@ -190,31 +190,6 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
               <button className="pill" id="fb" aria-label="Filters" title="Filters">
                 <svg className="i" style={{ width: '18px', height: '18px' }} viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
                 Filters<span className="cnt" id="cnt">0</span>
-              </button>
-              <button
-                className="pill edit-prefs-pill"
-                id="btn-edit-prefs"
-                type="button"
-                data-go-prefs="1"
-                aria-label="Edit preferences"
-                title="Edit preferences"
-                style={{ display: 'none' }}
-              >
-                <svg
-                  className="i"
-                  style={{ width: '15px', height: '15px' }}
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                </svg>
-                <span>Preferences</span>
               </button>
               <button
                 type="button"
@@ -274,7 +249,8 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
             <div className="sec"><h3>Move-in</h3><div className="sg" data-g="move"><button data-v="999" aria-pressed="true">Any time</button><button data-v="7">Within 7 days</button><button data-v="15">Within 15 days</button><button data-v="30">Within 30 days</button></div></div>
             <div className="sec nm-room-type-filter" id="sec-place"><h3>Place</h3><div className="sg" id="types"><button data-v="Private room" aria-pressed="false">Private room</button><button data-v="Shared room" aria-pressed="false">Shared room</button><button data-v="Full flat" aria-pressed="false">Full flat</button></div></div>
             <div className="sec"><h3>Roommate gender</h3><div className="sg" data-g="gender"><button data-v="Any" aria-pressed="true">Any</button><button data-v="Female">Female</button><button data-v="Male">Male</button></div></div>
-            <div className="sec" id="sec-match-score"><h3>Compatibility</h3><div className="sg" id="match-opts"><button type="button" id="hm" data-k="himatch" aria-pressed="false">Fits my requirements</button></div></div>
+            <div className="sec nm-pg-opts-sec" id="sec-pg-opts"><h3>Stay type &amp; meals</h3><div className="sg" id="pg-opts"><button type="button" data-pg-k="coliving" aria-pressed="false">Coliving only</button><button type="button" data-pg-k="meals" aria-pressed="false">Meals included</button><button type="button" data-pg-k="single" aria-pressed="false">Single sharing</button><button type="button" data-pg-k="shared" aria-pressed="false">Shared room</button></div></div>
+            <div className="sec" id="sec-match-score"><h3>Compatibility</h3><div className="sg" id="match-opts"><button type="button" id="hm" data-k="himatch" aria-pressed="false">High match (70%+)</button></div></div>
             <div className="sec" id="sec-good-to-have"><h3>Good to have</h3><div className="sg" id="opts"><button data-k="furn" id="opt-furn" aria-pressed="false">Fully furnished</button><button data-k="ver" aria-pressed="false">Verified only</button></div></div>
           </div>
           <footer><button className="ln" id="rs">Reset all</button><button className="apply" id="ap"></button></footer>
@@ -293,6 +269,13 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
               <span className="nm-teamup-row-text">
                 <b>Preview my card</b>
                 <small>See how your card appears to roommates</small>
+              </span>
+              <span className="nm-teamup-chev" aria-hidden="true">&#8250;</span>
+            </button>
+            <button type="button" className="nm-teamup-row" id="nm-teamup-prefs-row" data-go-prefs="1">
+              <span className="nm-teamup-row-text">
+                <b>Edit preferences</b>
+                <small>Update budget, city, areas &amp; living habits</small>
               </span>
               <span className="nm-teamup-chev" aria-hidden="true">&#8250;</span>
             </button>

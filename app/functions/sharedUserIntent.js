@@ -1,4 +1,4 @@
-// Generated from src/lib/userIntent.ts (b373bda658bab2c01d22301ed293ea2574d4e31771c53a77123bfe0668775f64).
+// Generated from src/lib/userIntent.ts (1683606ebb7bb18c004b87af188f89d3e9483ca75110785613c2eee667a9454c).
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -20,8 +20,11 @@ var stdin_exports = {};
 __export(stdin_exports, {
   buildCanonicalPreferencesFromLegacy: () => buildCanonicalPreferencesFromLegacy,
   getPreferredRoommateGender: () => getPreferredRoommateGender,
+  getPrimaryOnboardingIntent: () => getPrimaryOnboardingIntent,
   getUserInitials: () => getUserInitials,
   getUserIntent: () => getUserIntent,
+  hasCompletedIntentOnboarding: () => hasCompletedIntentOnboarding,
+  markIntentOnboardingDoneLocal: () => markIntentOnboardingDoneLocal,
   normalizeLegacyHousingIntent: () => normalizeLegacyHousingIntent,
   resolveUserHousingIntent: () => resolveUserHousingIntent,
   validateHousingPreferences: () => validateHousingPreferences,
@@ -70,6 +73,7 @@ function normalizeLegacyHousingIntent(raw) {
     case "team-up":
       return { intents: ["team_up"], isAmbiguous: false, originalValue: raw };
     case "have_room":
+    case "list_room":
     case "roommate_for_my_room":
     case "room available":
     case "live-in host":
@@ -146,6 +150,42 @@ function buildCanonicalPreferencesFromLegacy(profile) {
     moveInDate: profile?.moveInDate || profile?.availableFrom || void 0,
     isActivelySearching: profile?.status === "active" && profile?.onboardingComplete === true
   };
+}
+const INTENT_DONE_KEY_PREFIX = "nm_intent_done:";
+const LEGACY_SKIPPED_KEY_PREFIX = "nm_onboarding_skipped:";
+function markIntentOnboardingDoneLocal(uid) {
+  if (!uid) return;
+  try {
+    localStorage.setItem(`${INTENT_DONE_KEY_PREFIX}${uid}`, "1");
+    localStorage.removeItem(`${LEGACY_SKIPPED_KEY_PREFIX}${uid}`);
+  } catch {
+  }
+}
+function hasCompletedIntentOnboarding(profile, uid) {
+  if (profile) {
+    if (profile.intentOnboardingComplete === true) return true;
+    if (profile.onboardingComplete === true) return true;
+    if (typeof profile.housingIntent === "string" && profile.housingIntent.trim().length > 0) return true;
+    if (Array.isArray(profile.housingPreferences?.activeIntents) && profile.housingPreferences.activeIntents.length > 0) return true;
+    if (profile.role === "owner" || profile.role === "seeker" || profile.role === "admin") return true;
+  }
+  const effectiveUid = uid || profile?.uid || "";
+  if (effectiveUid) {
+    try {
+      if (localStorage.getItem(`${INTENT_DONE_KEY_PREFIX}${effectiveUid}`) === "1") return true;
+      if (localStorage.getItem(`${LEGACY_SKIPPED_KEY_PREFIX}${effectiveUid}`) === "1") return true;
+    } catch {
+    }
+  }
+  return false;
+}
+function getPrimaryOnboardingIntent(profile) {
+  if (!profile) return "find_room";
+  const intents = Array.isArray(profile.housingPreferences?.activeIntents) ? profile.housingPreferences.activeIntents : [];
+  if (profile.role === "owner") return "list_room";
+  if (profile.housingIntent === "have_room" || profile.housingIntent === "list_room") return "list_room";
+  if (intents.includes("have_room") && !intents.includes("find_room") && !intents.includes("team_up")) return "list_room";
+  return "find_room";
 }
 function resolveUserHousingIntent(user, userListings, options) {
   const rawSources = {

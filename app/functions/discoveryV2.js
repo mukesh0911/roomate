@@ -96,7 +96,9 @@ function createDiscoveryV2({ getDb, HttpsError, now = Date.now }) {
         const fit = uid === id ? null : household ? roomFit(own || {}, household) : teamUpFit(own || {}, source);
         return { uid: id, name: source.name.slice(0, 80), avatar: safeImage(source.avatar), city, localities: localities.slice(0, 3),
           bio: String(source.bio || '').slice(0, 280), profession: String(source.profession || '').slice(0, 64),
-          budget: positive(source.housingPreferences?.budgetMax || source.budget) || null, moveInDate: source.moveInDate || source.housingPreferences?.moveInTimeline || source.moveInTimeline || '',
+          budget: positive(source.housingPreferences?.budgetMax || source.budget) || null,
+          residentListingRent: household ? positive(household.partnerShare || household.monthlyRent || household.totalRent) || null : null,
+          moveInDate: source.moveInDate || source.housingPreferences?.moveInTimeline || source.moveInTimeline || '',
           isVerified: source.isVerified === true, activeIntents: resolved.activeIntents,
           residentListingId: household?.id || null, sourceRevision: ms(source.updatedAt), fit, schemaVersion: 2 };
       }
@@ -157,9 +159,16 @@ function createDiscoveryV2({ getDb, HttpsError, now = Date.now }) {
         else matches = !f.localityId || (index.localityIds || []).includes(f.localityId);
         if (matches && !(people && s.id === uid)) {
           const result = await record(s.id);
-          // Do not serve a stale projection under old filters or ordering.
-          if (result && result.sourceRevision === index.sourceRevision) {
-            if (!people || (!f.min || result.budget >= f.min) && (f.max === null || result.budget && result.budget <= f.max)) records.push(result);
+          if (people) {
+            // `record()` always re-reads authoritative users/{uid} state (consent, status, blocks, intent),
+            // so allow fresh records even if sequential writes momentarily drift ahead of projectPersonV2.
+            if (result && (!f.localityId || (result.localities || []).map(slug).includes(f.localityId))) {
+              const effectiveBudget = result.budget || result.residentListingRent || 0;
+              if ((!f.min || effectiveBudget >= f.min) && (f.max === null || (effectiveBudget > 0 && effectiveBudget <= f.max))) records.push(result);
+            }
+          } else if (result && result.sourceRevision === index.sourceRevision) {
+            // Do not serve a stale place projection under old rent filters or ordering.
+            records.push(result);
           }
         }
         if (records.length === size) break;

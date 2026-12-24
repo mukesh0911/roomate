@@ -63,7 +63,11 @@ export function buildExploreLocation(state: ExploreRouteState): string {
     set('chat', state.chatId);
     set('app', state.appId, '');
   }
-  if (nav === 'profile') { set('section', state.section, 'profile'); set('settingsTab', state.settingsTab, 0); }
+  if (nav === 'profile') {
+    const sec = state.section || 'profile';
+    set('section', sec, 'profile');
+    if (sec === 'settings') set('settingsTab', state.settingsTab, 0);
+  }
   if (nav === 'connections') set('requests', state.requests ?? 0);
   if (nav === 'saved') set('sub', state.savedSub, 0);
   if (['compare','applicants'].includes(state.nav)) nav = 'listings';

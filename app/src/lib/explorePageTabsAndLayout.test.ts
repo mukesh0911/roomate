@@ -246,19 +246,16 @@ describe('ExplorePage Unified Portal & Layout Architecture', () => {
       const engine = readFileSync(resolve(__dirname, 'exploreEngine.js'), 'utf8');
       const css = readCompactExploreCss();
 
-      // 1. "Fits my requirements" moved to Filters panel under "Match score" section
+      // 1. "High match (70%+)" inside Filters panel under Compatibility section
       expect(page).toContain('id="sec-match-score"');
       expect(page).toContain('<h3>Compatibility</h3>');
-      expect(page).toContain('<button type="button" id="hm" data-k="himatch" aria-pressed="false">Fits my requirements</button>');
+      expect(page).toContain('<button type="button" id="hm" data-k="himatch" aria-pressed="false">High match (70%+)</button>');
       expect(engine).toContain('(S.hiMatch ? 1 : 0)');
 
-      // 2. "Edit preferences" button in toolbar between #fb and .vt
-      expect(page).toContain('id="btn-edit-prefs"');
+      // 2. "Edit preferences" tucked cleanly inside the Roommates profile sheet (toolbar stays calm)
+      expect(page).toContain('id="nm-teamup-prefs-row"');
       expect(page).toContain('data-go-prefs="1"');
-      expect(page).toContain('aria-label="Edit preferences"');
-      expect(engine).toContain('const editPrefsBtn = $("btn-edit-prefs");');
-      expect(engine).toContain('const isRoommatesTab = N === "explore" && S.cat === 2;');
-      expect(engine).toContain('const showEditBtn = Boolean(authUser) && (isRoommatesTab || (N === "explore" && isCalibrated));');
+      expect(engine).toContain('if ($("nm-teamup-prefs-row")) {');
 
       // 3. Removed green "Personalized Matching Active" strip
       expect(engine).not.toContain('class="nm-calibrated-bar"');

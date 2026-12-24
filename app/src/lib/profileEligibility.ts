@@ -58,6 +58,41 @@ export function needsRoommateConsentConfirmation(profile: ProfileLike | null | u
 
 export type MissingRoommatePublishField = 'name' | 'city' | 'localities' | 'bio' | 'goal';
 
+export const ROOMMATE_FIELD_LABELS: Record<MissingRoommatePublishField, string> = {
+  name: 'Full name',
+  city: 'City',
+  localities: 'Locality',
+  bio: 'Short intro',
+  goal: 'Roommate goal',
+};
+
+/**
+ * Counts distinct answered lifestyle habits across legacy quizAnswers,
+ * personalLifestyle (v1), and preferencesV2 (v2).
+ */
+export function countPersonalHabitAnswers(profile: ProfileLike | null | undefined): number {
+  const keys = new Set<string>();
+  const quiz = profile?.quizAnswers;
+  if (quiz && typeof quiz === 'object' && !Array.isArray(quiz)) {
+    for (const [k, v] of Object.entries(quiz)) {
+      if (v && !['food_pref', 'smoking'].includes(k)) keys.add(k === 'smoke' ? 'smoking' : k === 'clean' ? 'cleanliness' : k);
+    }
+  }
+  const v1 = profile?.personalLifestyle?.version === 1 ? profile.personalLifestyle.answers : null;
+  if (v1 && typeof v1 === 'object') {
+    for (const [k, v] of Object.entries(v1)) {
+      if (v) keys.add(k);
+    }
+  }
+  const prefAnswers = profile?.preferencesV2?.schemaVersion === 2 ? profile.preferencesV2.answers : null;
+  if (prefAnswers && typeof prefAnswers === 'object') {
+    for (const [k, v] of Object.entries(prefAnswers)) {
+      if (k.startsWith('personal.') && (v as any)?.state === 'answered') keys.add(k.slice('personal.'.length));
+    }
+  }
+  return keys.size;
+}
+
 /**
  * Mirrors preferenceService.js publish preconditions exactly so the UI can
  * guide users directly to the missing field instead of showing a generic error.
@@ -83,4 +118,81 @@ export function getMissingRoommatePublishFields(
   if (!bio) missing.push('bio');
   if (!intents.some(i => i === 'team_up' || i === 'have_room')) missing.push('goal');
   return missing;
+}
+
+export interface RoommateVisibilityStatus {
+  isVisible: boolean;
+  needsConsentConfirm: boolean;
+  missingFields: MissingRoommatePublishField[];
+  missingHabitsCount: number;
+  canPublishNow: boolean;
+  hasActiveLiveInListing: boolean;
+  summaryText: string;
+}
+
+/**
+ * Single source of truth for whether a member's profile can appear in the
+ * Roommates discovery tab, which exact prerequisites are still missing, and
+ * what copy/CTA to show across Preferences, Privacy, and Explore.
+ */
+export function getRoommateVisibilityStatus(
+  profile: ProfileLike | null | undefined,
+  options?: {
+    hasActiveLiveInListing?: boolean;
+    extraIntents?: string[] | null;
+    draftOverrides?: {
+      name?: string;
+      city?: string;
+      localities?: string[];
+      bio?: string;
+      intents?: string[];
+    };
+  },
+): RoommateVisibilityStatus {
+  const hasActiveLiveInListing = options?.hasActiveLiveInListing === true;
+  const overrides = options?.draftOverrides;
+  const effectiveProfile: ProfileLike = {
+    ...(profile || {}),
+    ...(overrides?.name !== undefined ? { name: overrides.name } : {}),
+    ...(overrides?.city !== undefined ? { city: overrides.city } : {}),
+    ...(overrides?.localities !== undefined ? { localities: overrides.localities } : {}),
+    ...(overrides?.bio !== undefined ? { bio: overrides.bio } : {}),
+  };
+  const extraIntents = [
+    ...(Array.isArray(options?.extraIntents) ? options!.extraIntents! : []),
+    ...(Array.isArray(overrides?.intents) ? overrides!.intents! : []),
+    ...(hasActiveLiveInListing ? ['have_room'] : []),
+  ];
+  const missingFields = getMissingRoommatePublishFields(effectiveProfile, extraIntents);
+  const canPublishNow = missingFields.length === 0;
+  const needsConsentConfirm = needsRoommateConsentConfirmation(profile);
+  const isVisible = hasConfirmedRoommateConsent(profile) && canPublishNow;
+  const missingHabitsCount = Math.max(0, 5 - countPersonalHabitAnswers(profile));
+
+  let summaryText: string;
+  if (isVisible) {
+    summaryText = hasActiveLiveInListing
+      ? 'Your live-in host card is visible in Roommates (hidden from your own feed).'
+      : 'Your profile is visible in Roommates (hidden from your own feed).';
+  } else if (missingFields.length > 0) {
+    const labels = missingFields.map(f => ROOMMATE_FIELD_LABELS[f].toLowerCase());
+    const joined = labels.length === 1
+      ? labels[0]
+      : `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
+    summaryText = `Add ${joined} to appear in Roommates.`;
+  } else if (needsConsentConfirm) {
+    summaryText = 'Confirm consent once to keep your profile visible in Roommates.';
+  } else {
+    summaryText = 'Ready to publish — turn on visibility anytime to appear in Roommates.';
+  }
+
+  return {
+    isVisible,
+    needsConsentConfirm,
+    missingFields,
+    missingHabitsCount,
+    canPublishNow,
+    hasActiveLiveInListing,
+    summaryText,
+  };
 }

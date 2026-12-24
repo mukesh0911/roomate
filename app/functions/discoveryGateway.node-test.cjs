@@ -50,10 +50,12 @@ test('physical projection excludes identity anonymously and all unknown private 
  assert.equal(projected.monthlyRent,12000);
  for(const key of ['ownerId','ownerName','email','address','nested'])assert.equal(projected[key],undefined);
 });
-test('anonymous people and incomplete members are denied',async()=>{
- const h=harness({'users/c':{status:'active',onboardingComplete:false}});
+test('anonymous people and restricted members are denied while active incomplete members can browse read-only',async()=>{
+ const h=harness({'users/c':{status:'active',onboardingComplete:false},'users/s':{status:'suspended',onboardingComplete:false}});
  await assert.rejects(h.read({data:{action:'people'}}),{code:'unauthenticated'});
- await assert.rejects(h.read({auth:{uid:'c'},data:{action:'people'}}),{code:'permission-denied'});
+ await assert.rejects(h.read({auth:{uid:'s'},data:{action:'people'}}),{code:'permission-denied'});
+ const readOnly=await h.read({auth:{uid:'c'},data:{action:'people'}});
+ assert.deepEqual(readOnly.records.map(r=>r.uid),['a','b']);
  assert.equal((await h.interaction({auth:{uid:'c'},data:{targetUid:'b',listingId:'room'}})).accepted,false);
 });
 test('public person response exposes neither raw quiz nor future private fields',async()=>{
@@ -241,4 +243,69 @@ test('V2 obeys room and PG freshness boundaries and reuses owner reads within a 
   assert.deepEqual(preferred.localityIds, ['hsr-layout']);
   docs.splice(1);
   assert.equal((await service.read({ data: { limit: 1 } })).hasMore, false);
+});
+
+test('people city filter matches preferredCities and live-in listing city even when top-level city differs or is empty', async () => {
+  const now = Date.now();
+  const h = harness({
+    'users/a': { name: 'Seeker Viewer', status: 'active', onboardingComplete: true, city: 'Chennai', localities: ['Adyar'], housingPreferences: { activeIntents: ['find_room'] } },
+    'users/host': {
+      name: 'Moonfall Host', status: 'active', isVerified: true, onboardingComplete: true,
+      city: '', localities: ['Anna Nagar'], bio: 'Quiet engineer.',
+      roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
+      housingPreferences: { activeIntents: ['have_room'], associatedListingId: 'moonfall' },
+    },
+    'users/pref_only': {
+      name: 'Pref Only', status: 'active', onboardingComplete: true,
+      city: 'Bengaluru', localities: ['Velachery'], bio: 'Relocating to Chennai.',
+      roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
+      housingPreferences: { activeIntents: ['team_up'], preferredCities: ['Chennai'], preferredLocalities: ['Velachery'] },
+    },
+    'listings/moonfall': {
+      ownerId: 'host', title: 'Moonfall', city: 'Chennai', locality: 'Anna Nagar', status: 'active', monthlyRent: 10000,
+      isLiveInRoom: true, publicationVersion: 2, ownerVerified: true, contentApprovedVersion: 'v1', lastConfirmedAt: { toMillis: () => now },
+    },
+  });
+  const res = await h.read({ auth: { uid: 'a' }, data: { action: 'people', city: 'Chennai', limit: 12 } });
+  assert.deepEqual(res.records.map(r => r.uid).sort(), ['host', 'pref_only']);
+  const hostRecord = res.records.find(r => r.uid === 'host');
+  assert.equal(hostRecord.listingRent, 10000);
+  assert.equal(hostRecord.listingCity, 'Chennai');
+  assert.equal(hostRecord.listingLocality, 'Anna Nagar');
+});
+
+test('V2 people filter keeps live-in hosts matching rent range and tolerates sequential write sourceRevision drift', async () => {
+  const { createDiscoveryV2, normalizePerson } = require('./discoveryV2');
+  const now = Date.now();
+  const hostProfile = {
+    name: 'Live Host', status: 'active', isVerified: true,
+    city: 'Chennai', localities: ['Anna Nagar'], bio: 'Working pro.',
+    roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1,
+    housingPreferences: { activeIntents: ['have_room'], associatedListingId: 'moonfall' },
+    updatedAt: { toMillis: () => now + 5000 }, // drifted ahead of index snapshot
+  };
+  const staleIndex = normalizePerson({ ...hostProfile, updatedAt: { toMillis: () => now } });
+  const records = {
+    'discoveryConfig/v2': { ready: true },
+    'users/viewer': { status: 'active', city: 'Chennai', localities: ['Anna Nagar'] },
+    'users/host': hostProfile,
+  };
+  const listing = {
+    ownerId: 'host', title: 'Moonfall', city: 'Chennai', locality: 'Anna Nagar', status: 'active',
+    monthlyRent: 10000, partnerShare: 10000, isLiveInRoom: true,
+    publicationVersion: 2, ownerVerified: true, contentApprovedVersion: 'v1', lastConfirmedAt: { toMillis: () => now },
+  };
+  const db = {
+    doc: path => ({ get: async () => ({ exists: !!records[path], data: () => records[path] }) }),
+    collection: name => {
+      if (name === 'listings') {
+        return { where() { return this; }, limit() { return this; }, get: async () => ({ docs: [{ id: 'moonfall', data: () => listing }], size: 1 }) };
+      }
+      return { where() { return this; }, orderBy() { return this; }, limit() { return this; }, get: async () => ({ docs: [{ id: 'host', data: () => staleIndex }], size: 1 }) };
+    },
+  };
+  const service = createDiscoveryV2({ getDb: () => db, HttpsError, now: () => now });
+  const res = await service.read({ auth: { uid: 'viewer' }, data: { action: 'people', filters: { city: 'Chennai', min: 8000, max: 15000 }, limit: 12 } });
+  assert.deepEqual(res.records.map(r => r.uid), ['host']);
+  assert.equal(res.records[0].residentListingRent, 10000);
 });

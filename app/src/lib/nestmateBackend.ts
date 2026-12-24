@@ -151,8 +151,22 @@ function buildManageListingFields(listingData: any, imagesOverride?: string[]): 
     fields.occupancy = fields.roomType === 'Shared room' ? 'shared' : 'single';
   }
   if (listingData.isLiveInRoom === true) {
-    // Listing restrictions and the residents’ routines are separate evidence.
-    fields.householdLifestyle = { answers: { ...listingData.householdLifestyle?.answers } };
+    // Only forward server-allowlisted household lifestyle values for live-in listings.
+    const allowed: Record<string, string[]> = {
+      diet: ['veg', 'non_veg', 'egg', 'flexible'],
+      smoking: ['never', 'outside', 'regular'],
+      sleep: ['early', 'late', 'flexible'],
+      cleanliness: ['high', 'regular', 'relaxed'],
+      guests: ['often', 'sometimes', 'rarely'],
+      pets: ['none', 'has_pets', 'no_pets', 'pet_friendly'],
+    };
+    const rawAnswers = listingData.householdLifestyle?.answers || {};
+    const cleanAnswers: Record<string, string> = {};
+    for (const [k, vals] of Object.entries(allowed)) {
+      const v = typeof rawAnswers[k] === 'string' ? rawAnswers[k].trim().toLowerCase() : '';
+      if (v && vals.includes(v)) cleanAnswers[k] = v;
+    }
+    fields.householdLifestyle = { answers: cleanAnswers };
   }
   if (imagesOverride !== undefined) {
     fields.images = imagesOverride;
@@ -363,7 +377,9 @@ export function mapFirestoreUser(d: any, currentUserProfile?: any, userListings?
       ? 'Very tidy'
       : (cleanRaw === 'relaxed' ? 'Relaxed' : (cleanRaw ? 'Tidy' : '')));
   const budget = Number(data.budget || 0);
-  const budgetStr = budget > 0 ? `\u20b9${budget.toLocaleString('en-IN')}` : 'Not provided';
+  const hostListingRent = Number(data.listingRent || data.residentListingRent || 0);
+  const effectiveRentOrBudget = budget > 0 ? budget : (hostListingRent > 0 ? hostListingRent : 0);
+  const budgetStr = effectiveRentOrBudget > 0 ? `\u20b9${effectiveRentOrBudget.toLocaleString('en-IN')}` : 'Not provided';
 
   const matchPct = Number.isFinite(data.compatibilityScore) ? data.compatibilityScore : null;
   const tags: string[] = [];

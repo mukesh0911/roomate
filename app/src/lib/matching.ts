@@ -215,6 +215,8 @@ export interface RoomMatchBreakdown {
   calibrated?: boolean;
   hasProfilePreferences?: boolean;
   engineVersion?: string;
+  missingFactors?: string[];
+  factorKnown?: { budget?: boolean; location?: boolean; gender?: boolean; rules?: boolean; preference?: boolean };
   reasons: string[];
   caveats: string[];
 }
@@ -654,27 +656,38 @@ export function resolveCanonicalRoomCompatibility(
       precomputed.seekerFingerprint === canonicalSeekerFingerprint(seeker))
   ) {
     if (isV3Match && Array.isArray(precomputed.factors)) {
-      if (typeof precomputed.score === 'number' && Number.isFinite(precomputed.score)) {
-        const byKey = new Map<string, any>(precomputed.factors.map((f: any) => [f.key, f]));
-        const bF = byKey.get('budget'), lF = byKey.get('location'), eF = byKey.get('eligibility'), hF = byKey.get('household'), pF = byKey.get('preferences');
-        return {
-          score: Math.max(0, Math.min(100, Math.round(precomputed.score))),
-          budgetScore: Number(bF?.points) || 0,
-          locationScore: Number(lF?.points) || 0,
-          genderScore: Number(eF?.points) || 0,
-          rulesScore: Number(hF?.points) || 0,
-          preferenceScore: Number(pF?.points) || 0,
-          trustScore: 0,
-          budgetPct: bF?.known ? Math.round(((Number(bF.points) || 0) / 25) * 100) : null,
-          locationPct: lF?.known ? Math.round(((Number(lF.points) || 0) / 20) * 100) : null,
-          lifestylePct: hF?.known ? Math.round(((Number(hF.points) || 0) / 20) * 100) : null,
-          calibrated: true,
-          hasProfilePreferences: true,
-          engineVersion: String(precomputed.engineVersion),
-          reasons: Array.isArray(precomputed.reasons) ? precomputed.reasons : [],
-          caveats: Array.isArray(precomputed.caveats) ? precomputed.caveats : [],
-        };
-      }
+      const byKey = new Map<string, any>(precomputed.factors.map((f: any) => [f.key, f]));
+      const bF = byKey.get('budget'), lF = byKey.get('location'), eF = byKey.get('eligibility'), hF = byKey.get('household'), pF = byKey.get('preferences');
+      const hasScore = typeof precomputed.score === 'number' && Number.isFinite(precomputed.score);
+      const knownCount = [bF, lF, eF, hF, pF].filter(f => f?.known === true).length;
+      const missingFactors = Array.isArray(precomputed.missingFactors)
+        ? precomputed.missingFactors.filter((m: any) => typeof m === 'string' && m.trim())
+        : [];
+      return {
+        score: hasScore ? Math.max(0, Math.min(100, Math.round(precomputed.score))) : 0,
+        budgetScore: bF?.known ? (Number(bF.points) || 0) : 0,
+        locationScore: lF?.known ? (Number(lF.points) || 0) : 0,
+        genderScore: eF?.known ? (Number(eF.points) || 0) : 0,
+        rulesScore: hF?.known ? (Number(hF.points) || 0) : 0,
+        preferenceScore: pF?.known ? (Number(pF.points) || 0) : 0,
+        trustScore: 0,
+        budgetPct: bF?.known ? Math.round(((Number(bF.points) || 0) / 25) * 100) : null,
+        locationPct: lF?.known ? Math.round(((Number(lF.points) || 0) / 20) * 100) : null,
+        lifestylePct: hF?.known ? Math.round(((Number(hF.points) || 0) / 20) * 100) : null,
+        calibrated: hasScore,
+        hasProfilePreferences: hasScore || knownCount > 0,
+        engineVersion: String(precomputed.engineVersion),
+        missingFactors,
+        factorKnown: {
+          budget: Boolean(bF?.known),
+          location: Boolean(lF?.known),
+          gender: Boolean(eF?.known),
+          rules: Boolean(hF?.known),
+          preference: Boolean(pF?.known),
+        },
+        reasons: Array.isArray(precomputed.reasons) ? precomputed.reasons : [],
+        caveats: Array.isArray(precomputed.caveats) ? precomputed.caveats : [],
+      };
     } else if (isV2Match && typeof precomputed.score === "number" && Number.isFinite(precomputed.score)) {
       return {
         score: Math.max(0, Math.min(100, Math.round(precomputed.score))),

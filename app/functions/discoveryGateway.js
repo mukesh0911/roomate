@@ -89,6 +89,8 @@ function projectPerson(uid, data, resolved, viewer, contextListing = null, viewe
   const budgetRaw = Number.isFinite(budgetCandidate) && budgetCandidate > 0 ? budgetCandidate : 0;
   const moveIn = text(data.moveInDate, 64) || text(data.housingPreferences?.moveInTimeline || data.moveInTimeline, 64) || text(candidateListing?.availableFrom, 64) || '';
   const lifestyleSummary = safeLifestyleSummary(data);
+  const candidateRent = candidateListing ? Number(candidateListing.partnerShare || candidateListing.monthlyRent || candidateListing.totalRent || 0) : 0;
+  const hostListingRent = Number.isFinite(candidateRent) && candidateRent > 0 ? candidateRent : 0;
   return { uid, name: text(data.name, 80), avatar: image(data.avatar || candidateListing?.ownerAvatar), city,
     localities, ageRange: text(data.ageRange, 32), budgetRange: text(data.budgetRange, 32),
     bio: text(data.bio, 280),
@@ -107,7 +109,10 @@ function projectPerson(uid, data, resolved, viewer, contextListing = null, viewe
       compatibilityListingId: text(candidateListing.id, 128),
       listingId: text(candidateListing.id, 128),
       listingTitle: text(candidateListing.title, 80),
-      roomType: text(candidateListing.roomType || candidateListing.flatType, 64)
+      roomType: text(candidateListing.roomType || candidateListing.flatType, 64),
+      ...(hostListingRent > 0 ? { listingRent: hostListingRent } : {}),
+      ...(candidateListing.city ? { listingCity: text(candidateListing.city, 64) } : {}),
+      ...(candidateListing.locality ? { listingLocality: text(candidateListing.locality, 80) } : {}),
     } : compatListing?.id ? {
       compatibilityListingId: text(compatListing.id, 128)
     } : {}),
@@ -429,7 +434,9 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
       };
     }
     const isPeople = action === 'people' || action === 'person';
-    const own = isPeople ? await viewer(db, request.auth, action === 'people', accounts) : null;
+    // Active signed-in members can browse opted-in Roommates read-only even before finishing onboarding prefs;
+    // Connect/Message and publishing one's own card still enforce full eligibility and consent separately.
+    const own = isPeople ? await viewer(db, request.auth, false, accounts) : null;
     const viewerProfile = (own && request.auth) ? { ...own, uid: request.auth.uid } : null;
     const viewerListings = (isPeople && request.auth) ? (await db.collection('listings').where('ownerId','==',request.auth.uid).where('status','==','active').limit(10).get()).docs.map(doc => ({ ...doc.data(), id: doc.id })).filter(l => publishedFor(l, own) && !isDemoRecord(l, l.id)) : [];
     if (action === 'place') {
@@ -485,19 +492,22 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
       return [...set].filter(Boolean).slice(0, 30);
     };
     const cityVariants = hasCityFilter ? cityVariantsForQuery(trimmedCity) : [];
-    if (hasCityFilter) baseQuery = cityVariants.length > 1 ? baseQuery.where('city', 'in', cityVariants) : baseQuery.where('city', '==', trimmedCity);
+    const cityVariantSet = hasCityFilter ? new Set(cityVariants.map(c => c.toLowerCase())) : null;
+    // For people, evaluate city match after resolving preferredCities and active live-in listings
+    // so hosts/seekers whose top-level `city` differs or is empty are never dropped silently.
+    if (hasCityFilter && !isPeople) baseQuery = cityVariants.length > 1 ? baseQuery.where('city', 'in', cityVariants) : baseQuery.where('city', '==', trimmedCity);
     baseQuery = isPeople ? baseQuery.orderBy('__name__') : baseQuery.orderBy('createdAt','desc');
     let startCursor = null;
     if (data.cursor) {
       const cursor = await db.doc(`${collection}/${id(data.cursor,'cursor')}`).get();
       // A guessed private/draft cursor must not become a private-record or account-status oracle.
-      if (!cursor.exists || (!isPeople && cursor.data().status !== 'active') || (isPeople && cursor.data().roommateDiscoveryEnabled !== true) || (hasCityFilter && !cityVariants.includes(cursor.data().city))) fail('failed-precondition','Refresh discovery to continue.');
+      if (!cursor.exists || (!isPeople && cursor.data().status !== 'active') || (isPeople && cursor.data().roommateDiscoveryEnabled !== true) || (!isPeople && hasCityFilter && !cityVariants.includes(cursor.data().city))) fail('failed-precondition','Refresh discovery to continue.');
       startCursor = cursor;
     }
     let records = [];
     let lastPage = { docs: [], size: 0 };
     let scannedTotal = 0;
-    const maxBatchLoops = isPeople ? 4 : 1;
+    const maxBatchLoops = isPeople ? (hasCityFilter ? 8 : 4) : 1;
     for (let batchIdx = 0; batchIdx < maxBatchLoops; batchIdx++) {
       let query = startCursor ? baseQuery.startAfter(startCursor) : baseQuery;
       const page = await query.limit(size).get();
@@ -523,7 +533,16 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
             const eligible = await eligiblePerson(db,snap.id,candidate);
             if (eligible) {
               const ctx = resolvePersonContextListing(viewerListings, eligible.listings);
-              projected[index] = projectPerson(snap.id, candidate, eligible.resolved, viewerProfile, ctx.candidateListing, ctx.viewerListing);
+              const personRecord = projectPerson(snap.id, candidate, eligible.resolved, viewerProfile, ctx.candidateListing, ctx.viewerListing);
+              if (cityVariantSet) {
+                const candCities = [
+                  personRecord.city,
+                  ...(Array.isArray(candidate.housingPreferences?.preferredCities) ? candidate.housingPreferences.preferredCities : []),
+                  ...eligible.listings.filter(l => l.isLiveInRoom === true).map(l => l.city),
+                ].map(c => String(c || '').trim().toLowerCase()).filter(Boolean);
+                if (!candCities.some(c => cityVariantSet.has(c))) continue;
+              }
+              projected[index] = personRecord;
             }
           } else {
             const place = await visiblePlace(db,snap,accounts);

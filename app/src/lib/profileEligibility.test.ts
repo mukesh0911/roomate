@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  countPersonalHabitAnswers,
   getMissingRoommatePublishFields,
+  getRoommateVisibilityStatus,
   hasConfirmedRoommateConsent,
   hasSharedProfileEssentials,
   isRoommateDiscoverable,
@@ -69,5 +71,59 @@ describe('shared profile and roommate-discovery eligibility', () => {
       bio: 'Working professional looking for a chill flatmate.',
       housingPreferences: { activeIntents: ['team_up'] },
     })).toEqual([]);
+  });
+
+  it('counts personal habits across legacy, v1, and v2 schemas', () => {
+    expect(countPersonalHabitAnswers({
+      quizAnswers: { diet: 'Vegetarian', food_pref: 'veg', smoke: 'Non-smoker', smoking: 'never' },
+      personalLifestyle: { version: 1, answers: { sleep: 'early' } },
+      preferencesV2: { schemaVersion: 2, revision: 1, answers: { 'personal.guests': { state: 'answered', value: 'rarely' } } },
+    })).toBe(4);
+  });
+
+  it('computes dynamic visibility status with draft overrides and live-in host auto-goal', () => {
+    const findOnly = {
+      name: 'Asha',
+      city: 'Chennai',
+      localities: ['Anna Nagar'],
+      bio: '',
+      roommateDiscoveryEnabled: false,
+      housingPreferences: { activeIntents: ['find_room' as const] },
+    };
+    const withoutLiveIn = getRoommateVisibilityStatus(findOnly);
+    expect(withoutLiveIn.missingFields).toEqual(['bio', 'goal']);
+    expect(withoutLiveIn.canPublishNow).toBe(false);
+    expect(withoutLiveIn.summaryText).toContain('short intro');
+    expect(withoutLiveIn.summaryText).toContain('roommate goal');
+
+    const withLiveIn = getRoommateVisibilityStatus(findOnly, { hasActiveLiveInListing: true });
+    expect(withLiveIn.missingFields).toEqual(['bio']);
+    expect(withLiveIn.canPublishNow).toBe(false);
+
+    const withDraftBio = getRoommateVisibilityStatus(findOnly, {
+      hasActiveLiveInListing: true,
+      draftOverrides: { bio: 'Calm software engineer living in Anna Nagar.' },
+    });
+    expect(withDraftBio.missingFields).toEqual([]);
+    expect(withDraftBio.canPublishNow).toBe(true);
+
+    const legacyEnabled = getRoommateVisibilityStatus({
+      ...findOnly,
+      bio: 'Calm software engineer living in Anna Nagar.',
+      roommateDiscoveryEnabled: true,
+      housingPreferences: { activeIntents: ['team_up' as const] },
+    });
+    expect(legacyEnabled.isVisible).toBe(false);
+    expect(legacyEnabled.needsConsentConfirm).toBe(true);
+
+    const live = getRoommateVisibilityStatus({
+      ...findOnly,
+      bio: 'Calm software engineer living in Anna Nagar.',
+      roommateDiscoveryEnabled: true,
+      roommateDiscoveryConsentVersion: 1,
+      housingPreferences: { activeIntents: ['have_room' as const] },
+    }, { hasActiveLiveInListing: true });
+    expect(live.isVisible).toBe(true);
+    expect(live.summaryText).toContain('hidden from your own feed');
   });
 });

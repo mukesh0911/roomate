@@ -3935,29 +3935,36 @@ body.pf-open .nm-explore-root .toast,
 }
 
 .nm-explore-root .pf-done-primary {
-  height: 46px;
-  padding: 0 24px;
+  height: 42px;
+  padding: 0 22px;
   border: 0;
-  border-radius: 12px;
-  background: var(--g);
+  border-radius: 10px;
+  background: #c84214;
   color: #fff;
-  font-size: 14.5px;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  box-shadow: 0 4px 14px -4px rgba(240, 84, 30, .45)
+  box-shadow: none;
+  transition: background-color 0.15s ease;
+}
+
+.nm-explore-root .pf-done-primary:hover {
+  background: #b1380f;
 }
 
 .nm-explore-root .pf-done-sec {
-  height: 46px;
-  padding: 0 20px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  height: 42px;
+  padding: 0 18px;
+  border: 1px solid rgba(28, 27, 26, 0.14);
+  border-radius: 10px;
   background: var(--sf);
   color: var(--ink);
-  font-size: 14.5px;
+  font-size: 13.5px;
+  font-weight: 500;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -14299,11 +14306,11 @@ html.lock {
 .nm-explore-root .ml-tip-card {
   display: flex;
   align-items: center;
-  gap: 14px;
-  background: #fffaf5;
-  border: 1px dashed #ffd8c7;
-  border-radius: 16px;
-  padding: 14px 18px;
+  gap: 12px;
+  background: #faf9f7;
+  border: 1px solid rgba(28, 27, 26, 0.08);
+  border-radius: 14px;
+  padding: 12px 16px;
   box-sizing: border-box;
 }
 
@@ -22421,12 +22428,14 @@ button.nm-teamup-row:active {
 }
 
 .nm-explore-root .acm .svb {
+  z-index: 20;
+  margin-top: 16px;
   border: 1px solid rgba(28, 27, 26, .1);
   border-radius: 14px;
   background: rgba(255, 255, 255, .96);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 10px 30px -10px rgba(28, 27, 26, .16);
+  box-shadow: 0 8px 24px -12px rgba(28, 27, 26, .16);
   padding: 10px 12px 10px 16px;
 }
 

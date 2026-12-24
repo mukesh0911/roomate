@@ -148,13 +148,12 @@ describe('Phase 3 Production UX Suite', () => {
     expect(engine).toContain('class="ml-menu-dropdown"');
   });
 
-  it('13. verifies Edit preferences toolbar button is available for all authenticated users on Roommates tab or when calibrated', () => {
-    expect(engine).toContain('const isRoommatesTab = N === "explore" && S.cat === 2;');
-    expect(engine).toContain('const showEditBtn = Boolean(authUser) && (isRoommatesTab || (N === "explore" && isCalibrated));');
+  it('13. verifies Edit preferences is cleanly accessible inside the Roommates profile sheet', () => {
+    expect(engine).toContain('if ($("nm-teamup-prefs-row")) {');
   });
 
-  it('14. verifies loadRoommatesPage guards people discovery behind authenticated onboardingComplete', () => {
-    expect(engine).toContain('if (!authUser || !currentProfile || currentProfile.onboardingComplete !== true)');
+  it('14. verifies loadRoommatesPage guards people discovery behind authenticated profile (read-only allowed before onboardingComplete)', () => {
+    expect(engine).toContain('if (!authUser || !currentProfile)');
   });
 
   it('15. verifies My Listings requires contentApprovedVersion before offering self-publish for V2 pending listings', () => {
@@ -185,10 +184,9 @@ describe('Phase 3 Production UX Suite', () => {
     expect(engine).not.toContain('<h1>Compare</h1>');
   });
 
-  it('19. verifies Roommates role sub-filters, honest data-conn CTA, and Step 4 live-in residence chooser', () => {
-    expect(engine).toContain('data-rm-role="\' + item[0] + \'"');
-    expect(engine).toContain("['team_up', 'Seekers & Team Up']");
-    expect(engine).toContain("['hosts', 'Hosts with a Room']");
+  it('19. verifies simplified Roommates role sub-filters, honest data-conn CTA, and Step 4 live-in residence chooser', () => {
+    expect(engine).toContain('rmRoleLabels = { all: "All", team_up: "Seekers", hosts: "Hosts" }');
+    expect(engine).not.toContain('class="subt nm-rm-role-tabs"');
     expect(engine).toContain('data-conn="\' + i + \'"');
     expect(engine).toContain('data-set-livein="1"');
     expect(engine).toContain('Yes, I live here (Resident Host)');
@@ -201,13 +199,11 @@ describe('Phase 3 Production UX Suite', () => {
     expect(css).toContain('top: calc(100% + 8px);');
   });
 
-  it('21. preserves original horizontal sliding mobile tabs and profile card while refining promo/card spacing', () => {
-    expect(engine).toContain('class="nm-roommate-promo-bar is-live"');
-    expect(engine).toContain('class="nm-roommate-promo-acts"');
-    expect(engine).toContain('class="lm-wrap nm-lm-status"');
+  it('21. preserves original horizontal sliding mobile tabs and profile card while removing duplicate grid chrome', () => {
+    expect(engine).not.toContain('class="nm-roommate-promo-bar is-live"');
+    expect(engine).not.toContain('class="lm-wrap nm-lm-status"');
     expect(css).toContain('.nm-explore-root .subt');
     expect(css).toContain('overflow-x: auto');
-    expect(css).toContain('.nm-explore-root .subt:not(.nm-rm-role-tabs)');
     expect(css).toContain('.nm-explore-root article.card.rm.nm-rm-v2');
   });
 

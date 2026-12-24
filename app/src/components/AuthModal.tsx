@@ -219,7 +219,7 @@ export default function AuthModal({
               </svg>
             </div>
             <h2 id="auth-modal-title" className="text-[21px] font-medium text-[#181716] tracking-[-0.025em] leading-tight">
-              {mode === 'intent' ? 'What brings you here?' : mode === 'reset' ? 'Reset password' : mode === 'signup' ? 'Create your account' : (title === 'Sign in to Connect with Roommates' ? 'Welcome back' : title)}
+              {mode === 'intent' ? 'What brings you here?' : mode === 'reset' ? 'Reset password' : mode === 'signup' ? 'Create your account' : (title === 'Sign in to Connect with Roommates' || title === 'Welcome back' ? 'Continue to NestMate' : title)}
             </h2>
             <p className="text-[13.5px] text-[#6E6A63] mt-1.5 leading-snug">
               {mode === 'intent' ? 'Choose your starting goal. You can switch anytime.' : mode === 'reset' ? 'We will send a reset link to your email.' : mode === 'signup' ? 'Join NestMate — zero brokerage.' : (resolvedSubtitle === 'Sign in or create an account to access your NestMate account.' || resolvedSubtitle === 'Sign in or create an account to access this section.' ? 'Verified rooms & roommates, zero brokerage.' : resolvedSubtitle)}
