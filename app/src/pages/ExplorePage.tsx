@@ -331,7 +331,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
           <div className="nm-breakdown-header">
             <div className="nm-breakdown-score-badge">
               <span className="nm-breakdown-score-num" id="nm-modal-score">0%</span>
-              <span>Match</span>
+              <span id="nm-modal-score-label">Match</span>
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <h3 id="nm-modal-title">Compatibility Breakdown</h3>

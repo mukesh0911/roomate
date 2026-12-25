@@ -75,7 +75,20 @@ export default function App() {
     <RouteErrorBoundary resetKey={location.pathname + location.search}>
       {(authModalOpen || hasOpenedAuth) && (
         <Suspense fallback={null}>
-          <Toaster position="top-center" richColors closeButton />
+          <Toaster
+            position="top-center"
+            richColors
+            closeButton
+            offset={12}
+            toastOptions={{
+              style: {
+                borderRadius: '10px',
+                fontSize: '13px',
+                fontWeight: 500,
+                boxShadow: '0 4px 12px rgba(28, 27, 26, 0.12)',
+              },
+            }}
+          />
         </Suspense>
       )}
       {authModalOpen && (

@@ -13,7 +13,8 @@
   --errb: #fde8e5;
   --errt: #b42318;
   --brandt: #c2410c;
-  --g: linear-gradient(135deg, #ff8a3d 0%, #f0541e 55%, #d9400b 100%);
+  --brand: #fa4f24;
+  --g: linear-gradient(180deg, #ff5d33 0%, #f54a1f 100%);
   color-scheme: light;
 }
 
@@ -577,7 +578,7 @@
 .nm-admin-root .pri {
   background: var(--g);
   color: #fff;
-  box-shadow: 0 8px 18px -10px rgba(240, 84, 30, 0.8);
+  box-shadow: none;
 }
 
 .nm-admin-root .pri:disabled {
@@ -835,21 +836,27 @@
   margin-top: 6px;
 }
 
-/* Toast */
+/* Toast — sleek top-edge bar (matches Explore & sonner) */
 .nm-admin-root .toast {
   position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  bottom: auto;
   left: 50%;
-  bottom: 28px;
-  transform: translate(-50%, 20px);
-  background: var(--ink);
-  color: var(--bg);
-  padding: 12px 20px;
-  border-radius: 999px;
-  font-weight: 600;
+  transform: translate(-50%, -10px);
+  max-width: min(440px, calc(100vw - 24px));
+  background: #1c1b1a;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 14px rgba(28, 27, 26, 0.14);
+  padding: 9px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
   opacity: 0;
   pointer-events: none;
-  transition: 0.25s;
-  z-index: 50;
+  transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.2, 0.7, 0.2, 1);
+  z-index: 220;
 }
 
 .nm-admin-root .toast.o {

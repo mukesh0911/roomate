@@ -1,4 +1,4 @@
-// Generated from src/lib/matching.ts (13b94205ed4464e960ad892c7ae8269a389b90e4fe52c8ec96d2e92a29a76b29).
+// Generated from src/lib/matching.ts (bd72702b3f27715bf60674ce96a7afd91dc73c4b3fb4ce86fc1f4092598c738c).
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -396,10 +396,31 @@ function resolveCanonicalRoomCompatibility(seeker = {}, listing = {}, owner = {}
       const byKey = new Map(precomputed.factors.map((f) => [f.key, f]));
       const bF = byKey.get("budget"), lF = byKey.get("location"), eF = byKey.get("eligibility"), hF = byKey.get("household"), pF = byKey.get("preferences");
       const hasScore = typeof precomputed.score === "number" && Number.isFinite(precomputed.score);
-      const knownCount = [bF, lF, eF, hF, pF].filter((f) => f?.known === true).length;
+      const knownFactors = [bF, lF, eF, hF, pF].filter((f) => f?.known === true);
+      const knownCount = knownFactors.length;
+      const computedKnownPoints = knownFactors.reduce((sum, f) => sum + (Number(f.points) || 0), 0);
+      const computedKnownWeight = knownFactors.reduce((sum, f) => sum + (Number(f.evidenceWeight ?? f.weight) || 0), 0);
+      const knownPoints = typeof precomputed.knownPoints === "number" && Number.isFinite(precomputed.knownPoints) ? Math.round(precomputed.knownPoints) : Math.round(computedKnownPoints);
+      const knownWeight = typeof precomputed.knownWeight === "number" && Number.isFinite(precomputed.knownWeight) ? precomputed.knownWeight : typeof precomputed.coverage === "number" && Number.isFinite(precomputed.coverage) ? precomputed.coverage : computedKnownWeight;
+      const conflicts = Array.isArray(precomputed.conflicts) ? precomputed.conflicts : [];
+      let partialScore = null;
+      if (!hasScore) {
+        if (typeof precomputed.partialScore === "number" && Number.isFinite(precomputed.partialScore)) {
+          partialScore = Math.max(0, Math.min(100, Math.round(precomputed.partialScore)));
+        } else if (knownWeight >= 50) {
+          let est = Math.round(computedKnownPoints / knownWeight * 100);
+          if (conflicts.includes("Different cities")) est = Math.min(60, Math.round(est * 0.6));
+          if (conflicts.includes("Listing gender requirement differs")) est = Math.min(40, est);
+          partialScore = Math.max(0, Math.min(100, est));
+        }
+      }
       const missingFactors = Array.isArray(precomputed.missingFactors) ? precomputed.missingFactors.filter((m) => typeof m === "string" && m.trim()) : [];
       return {
         score: hasScore ? Math.max(0, Math.min(100, Math.round(precomputed.score))) : 0,
+        partialScore,
+        knownPoints,
+        knownWeight,
+        coverage: knownWeight,
         budgetScore: bF?.known ? Number(bF.points) || 0 : 0,
         locationScore: lF?.known ? Number(lF.points) || 0 : 0,
         genderScore: eF?.known ? Number(eF.points) || 0 : 0,

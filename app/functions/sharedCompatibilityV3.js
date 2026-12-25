@@ -1,4 +1,4 @@
-// Generated from src/lib/compatibilityV3.ts (a94f37d30054864470060d807d0c81ff455b5c1981e9d3cc4efe175ea1f15c5e).
+// Generated from src/lib/compatibilityV3.ts (63f88b167a412dda9010af317ae01cfeb81a97930bc4d8df812bf1062dbe2c0d).
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -81,16 +81,29 @@ function revision(p) {
 function finish(kind, factors, conflicts, inputs, nonResidentWeightPool = 0) {
   const missingFactors = factors.flatMap((f) => f.missingEvidence || (!f.known ? [f.label] : []));
   const known = factors.filter((f) => f.known);
-  let score = nonResidentWeightPool > 0 && known.length >= 3 ? Math.round(known.reduce((n, f) => n + f.points, 0) / nonResidentWeightPool * 100) : Math.round(known.reduce((n, f) => n + f.points, 0));
+  const knownPoints = known.reduce((n, f) => n + f.points, 0);
+  const knownWeight = known.reduce((n, f) => n + (f.evidenceWeight ?? f.weight), 0);
+  let score = nonResidentWeightPool > 0 && known.length >= 3 ? Math.round(knownPoints / nonResidentWeightPool * 100) : Math.round(knownPoints);
   if (conflicts.includes("Different cities")) score = Math.min(60, Math.round(score * 0.6));
   if (conflicts.includes("Listing gender requirement differs")) score = Math.min(40, score);
+  const finalScore = !missingFactors.length ? Math.max(0, Math.min(100, score)) : null;
+  let partialScore = null;
+  if (finalScore === null && knownWeight >= 50) {
+    let est = Math.round(knownPoints / knownWeight * 100);
+    if (conflicts.includes("Different cities")) est = Math.min(60, Math.round(est * 0.6));
+    if (conflicts.includes("Listing gender requirement differs")) est = Math.min(40, est);
+    partialScore = Math.max(0, Math.min(100, est));
+  }
   return {
     kind,
     meetsRequirements: !missingFactors.length && !conflicts.length,
-    score: !missingFactors.length ? Math.max(0, Math.min(100, score)) : null,
+    score: finalScore,
+    partialScore,
+    knownPoints: Math.round(knownPoints),
+    knownWeight,
     factors,
     conflicts,
-    coverage: known.reduce((n, f) => n + (f.evidenceWeight ?? f.weight), 0),
+    coverage: knownWeight,
     missingFactors,
     engineVersion: FIT_VERSION,
     sourceRevision: inputs.map(revision).join(":"),
@@ -144,7 +157,7 @@ function roomFit(seeker = {}, listing = {}) {
     }
   }
   const roomType = normRoomType(listing.roomType), preferred = types(seeker);
-  const anyType = noPreference(seeker, "search.roomTypes"), anyOccupancy = noPreference(seeker, "search.occupancy");
+  const anyType = noPreference(seeker, "search.roomTypes") || preferred.includes("any"), anyOccupancy = noPreference(seeker, "search.occupancy") || occupancy(seeker) === "any";
   const typeKnown = !!roomType && (preferred.length > 0 || anyType), occupancyKnown = (!!occupancy(seeker) || anyOccupancy) && !!occupancy(listing);
   const budgetKnown = !!b && !!rent;
   const eligibilityKnown = !!required && !!mine || ["any", "co-ed", "coed"].includes(gender);

@@ -94,7 +94,7 @@
   padding: 0 15px;
   border: 0;
   border-radius: 9px;
-  background: #c84214;
+  background: #fa4f24;
   color: #fff;
   font-size: 13px;
   font-weight: 550;
@@ -105,7 +105,7 @@
 }
 
 .nm-explore-root .nm-waitlist-btn:hover {
-  background: #b1380f;
+  background: #e64319;
 }
 
 .nm-explore-root .nm-waitlist-btn:active {
@@ -416,15 +416,15 @@
 }
 
 .nm-explore-root .nm-btn-primary {
-  background: #c84214;
+  background: #fa4f24;
   color: #fff;
-  border: 1px solid #c84214;
+  border: 1px solid #fa4f24;
   box-shadow: none;
 }
 
 .nm-explore-root .nm-btn-primary:hover {
-  background: #b1380f;
-  border-color: #b1380f;
+  background: #e64319;
+  border-color: #e64319;
   filter: none;
   transform: none;
   box-shadow: none;
@@ -485,16 +485,9 @@
 .nm-explore-root .hero {
   position: relative;
   overflow: hidden;
-  border-radius: 22px;
-  background:
-    radial-gradient(520px 240px at 86% -18%, rgba(255, 224, 194, 0.24), transparent 62%),
-    radial-gradient(360px 220px at 14% 112%, rgba(120, 28, 4, 0.26), transparent 68%),
-    linear-gradient(126deg, #d8521f 0%, #c64113 52%, #a9320c 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    inset 0 -1px 0 rgba(88, 22, 4, 0.14),
-    0 18px 36px -22px rgba(169, 50, 12, 0.45),
-    0 4px 12px -4px rgba(169, 50, 12, 0.14);
+  border-radius: 20px;
+  background: linear-gradient(135deg, #ff6338 0%, #f24b22 100%);
+  box-shadow: 0 1px 2px rgba(28, 27, 26, 0.06);
 }
 
 .nm-explore-root .hero::before {
@@ -516,7 +509,7 @@
   font-weight: 600;
   letter-spacing: -0.032em;
   line-height: 1.14;
-  text-shadow: 0 1px 2px rgba(88, 22, 4, 0.12);
+  text-shadow: none;
 }
 
 .nm-explore-root .hero .cats {
@@ -554,12 +547,10 @@
 
 .nm-explore-root .hero .chip[aria-pressed="true"] {
   background: #fff;
-  color: #a8320b;
-  border-color: rgba(255, 255, 255, 0.95);
+  color: #d63d17;
+  border-color: #fff;
   font-weight: 600;
-  box-shadow:
-    0 2px 8px rgba(88, 22, 4, 0.16),
-    0 1px 2px rgba(88, 22, 4, 0.08);
+  box-shadow: 0 1px 3px rgba(28, 27, 26, 0.1);
 }
 
 .nm-explore-root .hero .chip[aria-pressed="true"]:hover {
@@ -2790,5 +2781,257 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+}
+
+/* ==========================================================================
+   Product Hunt-Inspired Polish Layer (Clean Vibrant Orange, Zero Muddy Shadows,
+   Non-Overlapping Top Notification Bar, Slim Mobile Preferences Actions)
+   ========================================================================== */
+.nm-explore-root {
+  --brand: #fa4f24;
+  --brandt: #c83c17;
+  --bs: #fff3ee;
+  --g: linear-gradient(180deg, #ff5d33 0%, #f54a1f 100%);
+  --line: #e7e5e4;
+}
+
+:root[data-theme="dark"] .nm-explore-root,
+.nm-explore-root[data-theme="dark"] {
+  --brand: #ff613b;
+  --brandt: #ff9475;
+  --bs: rgba(250, 79, 36, 0.15);
+  --g: linear-gradient(180deg, #ff6a42 0%, #f54f24 100%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .nm-explore-root,
+  .nm-explore-root:not([data-theme="light"]) {
+    --brand: #ff613b;
+    --brandt: #ff9475;
+    --bs: rgba(250, 79, 36, 0.15);
+    --g: linear-gradient(180deg, #ff6a42 0%, #f54f24 100%);
+  }
+}
+
+/* Flat crisp primary actions — no dark orange glow or blackish drop shadows */
+.nm-explore-root .post,
+.nm-explore-root .msgb,
+.nm-explore-root .fab,
+.nm-explore-root .apply,
+.nm-explore-root .lg,
+.nm-explore-root .lgm,
+.nm-explore-root .go,
+.nm-explore-root .nm-waitlist-btn,
+.nm-explore-root .pr-popup .ob-banner-btn {
+  background: var(--brand);
+  border-color: var(--brand);
+  box-shadow: none !important;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.nm-explore-root .post:hover,
+.nm-explore-root .msgb:hover,
+.nm-explore-root .fab:hover,
+.nm-explore-root .apply:hover,
+.nm-explore-root .nm-waitlist-btn:hover,
+.nm-explore-root .pr-popup .ob-banner-btn:hover {
+  background: #e64319;
+  border-color: #e64319;
+  filter: none;
+}
+
+.nm-explore-root .post:active,
+.nm-explore-root .msgb:active,
+.nm-explore-root .fab:active,
+.nm-explore-root .apply:active {
+  transform: scale(0.985);
+}
+
+/* Neutral clean card & modal elevation */
+.nm-explore-root .card {
+  box-shadow: 0 1px 2px rgba(28, 27, 26, 0.03);
+  border-color: var(--line);
+}
+
+.nm-explore-root .nm-breakdown-card {
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 32px rgba(28, 27, 26, 0.12);
+}
+
+.nm-explore-root .nm-breakdown-score-badge {
+  border-radius: 14px;
+  border: 1.5px solid var(--brand);
+  background: var(--bs);
+  color: var(--brandt);
+}
+
+.nm-explore-root .nm-breakdown-score-badge.is-partial {
+  border: 1.5px dashed rgba(250, 79, 36, 0.55);
+  background: var(--bs);
+  color: var(--brandt);
+}
+
+.nm-explore-root .nm-bar-fill {
+  background: var(--brand);
+}
+
+/* Partial-fit pill matching modal estimate */
+.nm-explore-root .mp.mp-partial {
+  background: rgba(255, 255, 255, 0.96);
+  color: #1c1b1a;
+  border: 1px solid rgba(250, 79, 36, 0.32) !important;
+  box-shadow: 0 1px 3px rgba(28, 27, 26, 0.08);
+}
+
+.nm-explore-root .mp.mp-partial i {
+  background: conic-gradient(var(--brand) calc(var(--m, 0) * 1%), #ebe8e4 0);
+}
+
+/* Consistent crisp icon stroke weight */
+.nm-explore-root .bb .nv .ic svg {
+  stroke-width: 1.75;
+}
+
+/* Top-edge non-overlapping notification bar (replaces floating oval toast) */
+.nm-explore-root .toast {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  bottom: auto !important;
+  left: 50%;
+  transform: translate(-50%, -10px);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  max-width: min(440px, calc(100vw - 24px));
+  padding: 9px 10px 9px 14px;
+  border-radius: 10px;
+  background: #1c1b1a;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 14px rgba(28, 27, 26, 0.14);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.2, 0.7, 0.2, 1);
+  z-index: 220;
+}
+
+.nm-explore-root .toast.o {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.nm-explore-root .toast .nm-toast-msg {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.nm-explore-root .toast .nm-toast-undo {
+  flex: 0 0 auto;
+  color: #ff9475;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  padding: 2px 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.nm-explore-root .toast .nm-toast-close {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 16px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.nm-explore-root .toast .nm-toast-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+:root[data-theme="dark"] .nm-explore-root .toast {
+  background: #2b2927;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .nm-explore-root .toast {
+    background: #2b2927;
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+}
+
+/* Slim mobile preferences CTA & remove double bottom empty void */
+@media (max-width: 900px) {
+  .nm-explore-root .acm {
+    padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .nm-explore-root .pr-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 6px;
+    margin: 14px 0 8px !important;
+  }
+
+  .nm-explore-root .pr-actions .msgb {
+    width: 100%;
+    height: 44px !important;
+    min-height: 44px !important;
+    padding: 0 18px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    box-shadow: none !important;
+  }
+
+  .nm-explore-root .pr-actions .ghb {
+    width: 100%;
+    height: 38px !important;
+    min-height: 38px !important;
+    padding: 0 14px;
+    border-radius: 10px;
+    font-size: 13.5px;
+    font-weight: 500;
+    background: transparent;
+    border-color: transparent;
+    color: var(--ink2);
+  }
+}
+
+/* Dark mode & mobile polish for partial badge */
+:root[data-theme="dark"] .nm-explore-root .mp.mp-partial {
+  background: rgba(26, 25, 24, 0.94);
+  color: #f3f1ee;
+  border-color: rgba(255, 97, 59, 0.4) !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .nm-explore-root .mp.mp-partial {
+    background: rgba(26, 25, 24, 0.94);
+    color: #f3f1ee;
+    border-color: rgba(255, 97, 59, 0.4) !important;
   }
 }

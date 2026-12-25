@@ -22,7 +22,20 @@ function createPreferenceService({getDb,fieldValue,HttpsError,now=Date.now}) {
     else if(key==='roommateDiscoveryEnabled'){if(typeof value!=='boolean')fail('invalid-argument','Check profile visibility.');profile[key]=value;profile.roommateDiscoveryConsentVersion=1;}
     else {const max={name:80,city:64,bio:280,profession:64,gender:30,avatar:4096}[key];if(typeof value!=='string'||value.length>max)fail('invalid-argument','Check your '+key+'.');profile[key]=value.trim();}
    }
-   const next={...p,...profile};if(next.roommateDiscoveryConsentVersion===1&&next.roommateDiscoveryEnabled===true&&(!next.name?.trim()||!next.city?.trim()||!next.localities?.length||!next.bio?.trim()||!intents.some(i=>['team_up','have_room'].includes(i))))fail('failed-precondition','Add your introduction and a roommate goal before publishing.');
+   const next={...p,...profile};
+   const hadGoal=Array.isArray(p.housingPreferences?.activeIntents)&&p.housingPreferences.activeIntents.some(i=>['team_up','have_room'].includes(i));
+   const isEnabling=profile.roommateDiscoveryEnabled===true;
+   const isClearing=(profile.name!==undefined&&!profile.name.trim())||(profile.city!==undefined&&!profile.city.trim())||(profile.localities!==undefined&&!profile.localities.length)||(profile.bio!==undefined&&!profile.bio.trim());
+   const isDroppingGoal=hadGoal&&data.intents!==undefined&&!intents.some(i=>['team_up','have_room'].includes(i));
+   if((isEnabling||isClearing||isDroppingGoal)&&next.roommateDiscoveryConsentVersion===1&&next.roommateDiscoveryEnabled===true){
+    const missing=[];
+    if(!next.name?.trim())missing.push('your name');
+    if(!next.city?.trim())missing.push('your city');
+    if(!next.localities?.length)missing.push('a locality');
+    if(!next.bio?.trim())missing.push('a short intro');
+    if(!intents.some(i=>['team_up','have_room'].includes(i)))missing.push('a roommate goal');
+    if(missing.length)fail('failed-precondition','Add '+missing.join(', ')+' before appearing in Roommates.');
+   }
    if(data.searching!==undefined&&typeof data.searching!=='boolean')fail('invalid-argument','Check your search status.');
    const revision=data.expectedRevision+1;
    const outcome={};if(data.outcome!==undefined){if(!['housing_found','team_up_agreed','moved_in','still_looking'].includes(data.outcome))fail('invalid-argument','Choose a valid housing outcome.');outcome.housingOutcome={kind:data.outcome,source:'self_reported',declaredAt:fieldValue.serverTimestamp()};}

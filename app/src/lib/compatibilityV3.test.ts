@@ -83,4 +83,32 @@ describe('versioned evidence-based fit', () => {
     const allergic = { ...person, desiredRoommatePreferences: { pets: 'not_accepts' } };
     expect(teamUpFit(hasPet, allergic).score).toBeLessThan(teamUpFit(person, person).score);
   });
+  it('exposes partialScore when coverage >= 50% and keeps score null until missing factors are provided', () => {
+    const seekerMissingOcc = {
+      ...person,
+      localities: ['Velachery'],
+      occupancyPreference: '',
+      personalLifestyle: { version: 1, answers: { ...answers, petsOwnership: 'none' } },
+    };
+    const moonfall = {
+      ...room,
+      locality: 'Anna Nagar',
+      monthlyRent: 10000,
+      houseRules: ['Vegetarian', 'No smoking', 'No pets'],
+      householdLifestyle: { answers: { sleep: 'early', cleanliness: 'high', guests: 'rarely' } },
+    };
+    const fit = roomFit(seekerMissingOcc, moonfall);
+    expect(fit.score).toBeNull();
+    expect(fit.coverage).toBe(93);
+    expect(fit.knownPoints).toBe(87);
+    expect(fit.knownWeight).toBe(93);
+    expect(fit.partialScore).toBe(94);
+    expect(fit.missingFactors).toContain('Occupancy preferences');
+    // Setting occupancyPreference: 'any' unlocks the full score
+    const unlocked = roomFit({ ...seekerMissingOcc, occupancyPreference: 'any' }, moonfall);
+    expect(unlocked.score).toBe(94);
+    expect(unlocked.meetsRequirements).toBe(true);
+    // Low coverage keeps partialScore null
+    expect(roomFit({ city: 'Chennai', budget: 20000 }, { ...room, preferredGender: '' }).partialScore).toBeNull();
+  });
 });
