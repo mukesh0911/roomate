@@ -2878,14 +2878,18 @@
 }
 
 /* Partial-fit pill matching modal estimate */
-.nm-explore-root .mp.mp-partial {
+.nm-explore-root .mp.mp-partial,
+.nm-explore-root .mc.match-partial,
+.nm-explore-root .apc-match-wrap.match-partial {
   background: rgba(255, 255, 255, 0.96);
   color: #1c1b1a;
   border: 1px solid rgba(250, 79, 36, 0.32) !important;
   box-shadow: 0 1px 3px rgba(28, 27, 26, 0.08);
 }
 
-.nm-explore-root .mp.mp-partial i {
+.nm-explore-root .mp.mp-partial i,
+.nm-explore-root .mc.match-partial i,
+.nm-explore-root .apc-match-wrap.match-partial i {
   background: conic-gradient(var(--brand) calc(var(--m, 0) * 1%), #ebe8e4 0);
 }
 
@@ -3022,14 +3026,18 @@
 }
 
 /* Dark mode & mobile polish for partial badge */
-:root[data-theme="dark"] .nm-explore-root .mp.mp-partial {
+:root[data-theme="dark"] .nm-explore-root .mp.mp-partial,
+:root[data-theme="dark"] .nm-explore-root .mc.match-partial,
+:root[data-theme="dark"] .nm-explore-root .apc-match-wrap.match-partial {
   background: rgba(26, 25, 24, 0.94);
   color: #f3f1ee;
   border-color: rgba(255, 97, 59, 0.4) !important;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .nm-explore-root .mp.mp-partial {
+  :root:not([data-theme="light"]) .nm-explore-root .mp.mp-partial,
+  :root:not([data-theme="light"]) .nm-explore-root .mc.match-partial,
+  :root:not([data-theme="light"]) .nm-explore-root .apc-match-wrap.match-partial {
     background: rgba(26, 25, 24, 0.94);
     color: #f3f1ee;
     border-color: rgba(255, 97, 59, 0.4) !important;

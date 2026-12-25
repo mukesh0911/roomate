@@ -368,6 +368,69 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             return 0;
         }
+        function toCanonicalListingSignal(rawListing) {
+            if (!rawListing) return {};
+            const f = rawListing.f && typeof rawListing.f === 'object' ? rawListing.f : {};
+            const rentNum = Number(rawListing.rent || f.partnerShare || f.monthlyRent || f.totalRent || f.rentAmount || rawListing.monthlyRent || rawListing.partnerShare || 0);
+            const locStr = rawListing.loc || f.locality || rawListing.locality || '';
+            const cityStr = rawListing.city || f.city || (currentProfile && currentProfile.city) || '';
+            const rtStr = f.roomType || f.type || rawListing.roomType || rawListing.type || '';
+            return Object.assign({}, f, rawListing, {
+                id: rawListing.id || f.id || '',
+                monthlyRent: rentNum > 0 ? rentNum : (f.monthlyRent || rawListing.monthlyRent || 0),
+                partnerShare: rentNum > 0 ? rentNum : (f.partnerShare || rawListing.partnerShare || 0),
+                locality: locStr,
+                city: cityStr,
+                roomType: rtStr,
+            });
+        }
+        function v3FitToBreakdown(v3Fit) {
+            if (!v3Fit || typeof v3Fit !== 'object') return null;
+            if (!Array.isArray(v3Fit.factors)) return v3Fit;
+            const byKey = {};
+            v3Fit.factors.forEach(function (fc) { if (fc && fc.key) byKey[fc.key] = fc; });
+            const bF = byKey.budget, lF = byKey.location, eF = byKey.eligibility, hF = byKey.household, pF = byKey.preferences;
+            const hasScore = typeof v3Fit.score === 'number' && Number.isFinite(v3Fit.score);
+            const knownFactors = [bF, lF, eF, hF, pF].filter(function (fc) { return fc && fc.known === true; });
+            const kw = typeof v3Fit.knownWeight === 'number' && Number.isFinite(v3Fit.knownWeight)
+                ? v3Fit.knownWeight
+                : (typeof v3Fit.coverage === 'number' && Number.isFinite(v3Fit.coverage)
+                    ? v3Fit.coverage
+                    : knownFactors.reduce(function (s, fc) { return s + (Number(fc.evidenceWeight != null ? fc.evidenceWeight : fc.weight) || 0); }, 0));
+            const kp = typeof v3Fit.knownPoints === 'number' && Number.isFinite(v3Fit.knownPoints)
+                ? Math.round(v3Fit.knownPoints)
+                : Math.round(knownFactors.reduce(function (s, fc) { return s + (Number(fc.points) || 0); }, 0));
+            const partialScore = hasScore ? null : resolveDisplayPartialScore(v3Fit);
+            return {
+                score: hasScore ? Math.max(0, Math.min(100, Math.round(v3Fit.score))) : 0,
+                partialScore: partialScore,
+                knownPoints: kp,
+                knownWeight: kw,
+                coverage: kw,
+                budgetScore: bF && bF.known ? (Number(bF.points) || 0) : 0,
+                locationScore: lF && lF.known ? (Number(lF.points) || 0) : 0,
+                genderScore: eF && eF.known ? (Number(eF.points) || 0) : 0,
+                rulesScore: hF && hF.known ? (Number(hF.points) || 0) : 0,
+                preferenceScore: pF && pF.known ? (Number(pF.points) || 0) : 0,
+                trustScore: 0,
+                budgetPct: bF && bF.known ? Math.round(((Number(bF.points) || 0) / 25) * 100) : null,
+                locationPct: lF && lF.known ? Math.round(((Number(lF.points) || 0) / 20) * 100) : null,
+                lifestylePct: hF && hF.known ? Math.round(((Number(hF.points) || 0) / 20) * 100) : null,
+                calibrated: hasScore,
+                hasProfilePreferences: hasScore || knownFactors.length > 0,
+                engineVersion: String(v3Fit.engineVersion || ''),
+                missingFactors: Array.isArray(v3Fit.missingFactors) ? v3Fit.missingFactors.slice() : [],
+                factorKnown: {
+                    budget: Boolean(bF && bF.known),
+                    location: Boolean(lF && lF.known),
+                    gender: Boolean(eF && eF.known),
+                    rules: Boolean(hF && hF.known),
+                    preference: Boolean(pF && pF.known),
+                },
+                reasons: Array.isArray(v3Fit.reasons) ? v3Fit.reasons.slice() : [],
+                caveats: Array.isArray(v3Fit.caveats) ? v3Fit.caveats.slice() : [],
+            };
+        }
         function calcRoommateMatch(x, y) {
             if (!currentProfile || !x || !x[17])
                 return null;
@@ -377,22 +440,25 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const targetListing = isHostWithListing
                 ? (x[13] ? (MY.find(function (l) { return l && l.id === x[13]; }) || MY[0]) : MY[0])
                 : null;
-            const activeListing = targetListing
-                ? (targetListing.f
-                    ? Object.assign({}, targetListing.f, { id: targetListing.id, monthlyRent: targetListing.rent, partnerShare: targetListing.rent, locality: targetListing.loc, city: targetListing.city || (targetListing.f && targetListing.f.city) || (currentProfile && currentProfile.city) || '', roomType: targetListing.type })
-                    : Object.assign({}, targetListing, { monthlyRent: targetListing.rent, partnerShare: targetListing.rent, locality: targetListing.loc, city: targetListing.city || (currentProfile && currentProfile.city) || '', roomType: targetListing.type }))
-                : undefined;
-            const v3Fit = activeListing && activeListing.isLiveInRoom === true
-                ? roomFit(x[17], activeListing)
-                : teamUpFit(currentProfile, x[17]);
-            const v3Score = v3Fit && typeof v3Fit.score === 'number' && Number.isFinite(v3Fit.score) ? v3Fit.score : null;
-            const hasCanonicalServerScore = Object.prototype.hasOwnProperty.call(x[17], 'compatibilityScore') && x[17].compatibilityScore !== 34 && (x[17].compatibilityScore === null || (typeof x[17].compatibilityScore === 'number' && Number.isFinite(x[17].compatibilityScore)));
-            const fallbackScore = v3Score !== null
-                ? v3Score
-                : (hasCanonicalServerScore
-                    ? x[17].compatibilityScore
-                    : calculateProfileCompatibility(currentProfile, x[17], activeListing).score);
-            return resolvePersonContextMatchScore(x[9], fallbackScore, x[13] || (activeListing && activeListing.id));
+            const activeListing = targetListing ? toCanonicalListingSignal(targetListing) : undefined;
+            const serverCompat = x[17].compatibility;
+            const hasServerV3 = Boolean(serverCompat && typeof serverCompat.engineVersion === 'string' && serverCompat.engineVersion.indexOf('canonical-v3') === 0);
+            let canonicalScore = null;
+            if (hasServerV3) {
+                canonicalScore = (typeof serverCompat.score === 'number' && Number.isFinite(serverCompat.score))
+                    ? Math.max(0, Math.min(100, Math.round(serverCompat.score)))
+                    : null;
+            } else if (Object.prototype.hasOwnProperty.call(x[17], 'compatibilityScore') && (x[17].compatibilityScore === null || (typeof x[17].compatibilityScore === 'number' && Number.isFinite(x[17].compatibilityScore)))) {
+                canonicalScore = x[17].compatibilityScore === null ? null : Math.max(0, Math.min(100, Math.round(x[17].compatibilityScore)));
+            } else {
+                const v3Fit = activeListing && activeListing.isLiveInRoom === true
+                    ? roomFit(x[17], activeListing)
+                    : teamUpFit(currentProfile, x[17]);
+                canonicalScore = (v3Fit && typeof v3Fit.score === 'number' && Number.isFinite(v3Fit.score))
+                    ? Math.max(0, Math.min(100, Math.round(v3Fit.score)))
+                    : null;
+            }
+            return resolvePersonContextMatchScore(x[9], canonicalScore, x[13] || (activeListing && activeListing.id));
         }
         function calcPGFit(g) {
             if (!currentProfile || !g || !g[18])
@@ -749,13 +815,16 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const cardCompat = x[17] && x[17].compatibility;
             const cardKnown = cardCompat && Array.isArray(cardCompat.factors) ? cardCompat.factors.filter(function (f) { return f && f.known; }) : [];
             const cardPassed = cardKnown.filter(function (f) { return f.points > 0; });
-            const fitInlineHtml = (typeof rScore === 'number' && Number.isFinite(rScore) && rScore > 0)
+            const cardPartial = (typeof rScore === 'number' && Number.isFinite(rScore)) ? null : resolveDisplayPartialScore(cardCompat);
+            const fitInlineHtml = (typeof rScore === 'number' && Number.isFinite(rScore))
                 ? '<button type="button" class="rm-inline-match" data-why-match="rm_' + i + '" aria-label="' + rScore + '% compatibility — view breakdown" title="View compatibility breakdown"><i style="--m:' + rScore + '"></i><span>' + rScore + '% match</span></button>'
-                : (!isProfileCalibrated()
+                : (!isProfileCalibrated() && !(Array.isArray(MY) && MY.length > 0)
                     ? '<button type="button" class="rm-inline-match is-muted" data-go-prefs="1" title="Set matching preferences"><span>Set preferences</span></button>'
-                    : (cardKnown.length > 0
-                        ? '<button type="button" class="rm-inline-match is-partial" data-why-match="rm_' + i + '" title="View compatibility checks"><span>Fits ' + cardPassed.length + '/' + cardKnown.length + ' checks</span></button>'
-                        : ''));
+                    : (cardPartial !== null
+                        ? '<button type="button" class="rm-inline-match is-partial" data-why-match="rm_' + i + '" title="Estimated fit from available checks · Tap for details"><i style="--m:' + cardPartial + '"></i><span>~' + cardPartial + '% est.</span></button>'
+                        : (cardKnown.length > 0
+                            ? '<button type="button" class="rm-inline-match is-partial" data-why-match="rm_' + i + '" title="View compatibility checks"><span>Fits ' + cardPassed.length + '/' + cardKnown.length + ' checks</span></button>'
+                            : '')));
             const init = (x && x[0] && x[0].length <= 3) ? x[0] : (x && x[1] ? x[1].split(' ').map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase() : 'RM');
             const hasPhoto = Boolean(x && x[10] && typeof x[10] === 'string' && /^(https?:|data:image\/)/.test(x[10]));
             const photoHtml = hasPhoto
@@ -946,30 +1015,40 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         const CONNECTION_BUSY = {};
         const APPLICATION_ANS = {};
         const APPLICATION_MATCH = {};
-        function getApplicantListingMatchScore(k, i) {
+        function getApplicantListingFit(k, i) {
             const entry = APPLICATION_MATCH[k + ':' + i];
-            if (entry && typeof entry.score === 'number' && Number.isFinite(entry.score) && entry.score > 0) return entry.score;
+            if (entry && entry.breakdown && typeof entry.breakdown === 'object') return entry.breakdown;
             const listingId = MY[k] && MY[k].id;
             const uid = RM[i] && RM[i][9];
             if (listingId && uid) {
                 const byId = APPLICATION_MATCH[listingId + ':' + uid];
-                if (byId && typeof byId.score === 'number' && Number.isFinite(byId.score) && byId.score > 0) return byId.score;
+                if (byId && byId.breakdown && typeof byId.breakdown === 'object') return byId.breakdown;
             }
             if (MY[k] && RM[i]) {
-                const listing = MY[k].f ? { ...MY[k].f, rent: MY[k].rent, loc: MY[k].loc, id: MY[k].id } : MY[k];
-                const applicant = RM[i][17] || {};
-                const canonical = calculateCanonicalRoomCompatibility(applicant, listing, currentProfile || {});
-                if (canonical && typeof canonical.score === 'number' && Number.isFinite(canonical.score)) return canonical.score;
+                return roomFit(RM[i][17] || {}, toCanonicalListingSignal(MY[k]));
             }
             return null;
         }
+        function getApplicantListingMatchScore(k, i) {
+            const entry = APPLICATION_MATCH[k + ':' + i];
+            if (entry && typeof entry.score === 'number' && Number.isFinite(entry.score)) return Math.round(entry.score);
+            const listingId = MY[k] && MY[k].id;
+            const uid = RM[i] && RM[i][9];
+            if (listingId && uid) {
+                const byId = APPLICATION_MATCH[listingId + ':' + uid];
+                if (byId && typeof byId.score === 'number' && Number.isFinite(byId.score)) return Math.round(byId.score);
+            }
+            const fit = getApplicantListingFit(k, i);
+            if (fit && typeof fit.score === 'number' && Number.isFinite(fit.score)) return Math.round(fit.score);
+            return null;
+        }
         function resolvePersonContextMatchScore(uid, fallbackScore, listingIdHint) {
-            const fallback = (typeof fallbackScore === "number" && Number.isFinite(fallbackScore) && fallbackScore !== 34) ? fallbackScore : null;
+            const fallback = (typeof fallbackScore === "number" && Number.isFinite(fallbackScore)) ? Math.round(fallbackScore) : null;
             if (!uid) return fallback;
             const defaultListingId = (Array.isArray(MY) && MY[0] && MY[0].id) ? MY[0].id : "";
             const hint = listingIdHint ? String(listingIdHint) : defaultListingId;
-            if (hint && APPLICATION_MATCH[hint + ":" + uid] && typeof APPLICATION_MATCH[hint + ":" + uid].score === "number" && Number.isFinite(APPLICATION_MATCH[hint + ":" + uid].score) && APPLICATION_MATCH[hint + ":" + uid].score > 0) {
-                return APPLICATION_MATCH[hint + ":" + uid].score;
+            if (hint && APPLICATION_MATCH[hint + ":" + uid] && typeof APPLICATION_MATCH[hint + ":" + uid].score === "number" && Number.isFinite(APPLICATION_MATCH[hint + ":" + uid].score)) {
+                return Math.round(APPLICATION_MATCH[hint + ":" + uid].score);
             }
             if (LIVE_CONNS && typeof LIVE_CONNS === "object") {
                 const allConns = [].concat(LIVE_CONNS.accepted || [], LIVE_CONNS.received || [], LIVE_CONNS.sent || []);
@@ -979,8 +1058,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     const peer = lc.fromUserId === uid ? lc.fromUserId : (lc.toUserId === uid ? lc.toUserId : "");
                     if (!peer) continue;
                     if (hint && lc.listingId && lc.listingId !== hint) continue;
-                    if (typeof lc.matchScore === "number" && Number.isFinite(lc.matchScore) && lc.matchScore > 0 && lc.matchScore !== 34) {
-                        return lc.matchScore;
+                    if (typeof lc.matchScore === "number" && Number.isFinite(lc.matchScore)) {
+                        return Math.round(lc.matchScore);
                     }
                 }
             }
@@ -990,16 +1069,16 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     if (!thr || thr.p !== uid) continue;
                     const thrListingId = (thr.listingSnapshot && thr.listingSnapshot.id) || (thr.ctx && thr.ctx[1]) || "";
                     if (hint && thrListingId && thrListingId !== hint) continue;
-                    if (typeof thr.liveMatchScore === "number" && Number.isFinite(thr.liveMatchScore) && thr.liveMatchScore > 0 && thr.liveMatchScore !== 34) {
-                        return thr.liveMatchScore;
+                    if (typeof thr.liveMatchScore === "number" && Number.isFinite(thr.liveMatchScore)) {
+                        return Math.round(thr.liveMatchScore);
                     }
-                    if (thrListingId && APPLICATION_MATCH[thrListingId + ":" + uid] && typeof APPLICATION_MATCH[thrListingId + ":" + uid].score === "number" && Number.isFinite(APPLICATION_MATCH[thrListingId + ":" + uid].score) && APPLICATION_MATCH[thrListingId + ":" + uid].score > 0) {
-                        return APPLICATION_MATCH[thrListingId + ":" + uid].score;
+                    if (thrListingId && APPLICATION_MATCH[thrListingId + ":" + uid] && typeof APPLICATION_MATCH[thrListingId + ":" + uid].score === "number" && Number.isFinite(APPLICATION_MATCH[thrListingId + ":" + uid].score)) {
+                        return Math.round(APPLICATION_MATCH[thrListingId + ":" + uid].score);
                     }
                     const card = Array.isArray(thr.m) && thr.m.find(function (msg) {
-                        return msg && msg[7] === "application_card" && msg[8] && Number.isFinite(Number(msg[8].matchScore)) && Number(msg[8].matchScore) !== 34;
+                        return msg && msg[7] === "application_card" && msg[8] && msg[8].matchScore !== null && Number.isFinite(Number(msg[8].matchScore));
                     });
-                    if (card && Number(card[8].matchScore) > 0) {
+                    if (card) {
                         return Math.round(Number(card[8].matchScore));
                     }
                 }
@@ -1008,33 +1087,19 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const targetL = hint ? (MY.find(function (l) { return l && l.id === hint; }) || MY[0]) : MY[0];
                 if (targetL) {
                     const byApp = APPLICATION_MATCH[targetL.id + ":" + uid];
-                    if (byApp && typeof byApp.score === "number" && Number.isFinite(byApp.score) && byApp.score > 0) {
-                        return byApp.score;
+                    if (byApp && typeof byApp.score === "number" && Number.isFinite(byApp.score)) {
+                        return Math.round(byApp.score);
                     }
                     const targetPerson = RM.find(function (m) { return m && m[9] === uid; });
-                    if (targetPerson) {
-                        const seekerSig = targetPerson[17] || {
-                            name: targetPerson[1],
-                            city: (currentProfile && currentProfile.city) || targetL.city || '',
-                            locality: targetPerson[3] || '',
-                            localities: targetPerson[3] ? [targetPerson[3]] : [],
-                            budget: (targetPerson[4] && targetPerson[4] !== 'Flexible') ? parseBudget(targetPerson[4])[1] : 35000,
-                            gender: targetPerson[11] || '',
-                            onboardingComplete: true,
-                        };
-                        const roomSig = {
-                            id: targetL.id,
-                            title: targetL.t,
-                            monthlyRent: targetL.rent,
-                            partnerShare: targetL.rent,
-                            locality: targetL.loc,
-                            city: targetL.city || (currentProfile && currentProfile.city) || '',
-                            roomType: targetL.type || 'Full flat',
-                            preferredGender: 'Any',
-                        };
-                        const fit = calculateCanonicalRoomCompatibility(seekerSig, roomSig, currentProfile || {});
-                        if (typeof fit.score === "number" && Number.isFinite(fit.score) && fit.score > 0) {
-                            return fit.score;
+                    if (targetPerson && fallback === null) {
+                        const serverCompat = targetPerson[17] && targetPerson[17].compatibility;
+                        const hasServerV3 = Boolean(serverCompat && typeof serverCompat.engineVersion === 'string' && serverCompat.engineVersion.indexOf('canonical-v3') === 0);
+                        if (!hasServerV3) {
+                            const seekerSig = targetPerson[17] || {};
+                            const fit = roomFit(seekerSig, toCanonicalListingSignal(targetL));
+                            if (fit && typeof fit.score === "number" && Number.isFinite(fit.score)) {
+                                return Math.round(fit.score);
+                            }
                         }
                     }
                 }
@@ -1044,9 +1109,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     return d && (hint ? d[12] === hint : d[20] === uid);
                 });
                 if (room) {
-                    const roomFit = calcRoomMatch(room);
-                    const roomScore = (roomFit && typeof roomFit.total === "number" && Number.isFinite(roomFit.total)) ? roomFit.total : room[11];
-                    if (typeof roomScore === "number" && Number.isFinite(roomScore) && roomScore > 0) return roomScore;
+                    const roomFitRes = calcRoomMatch(room);
+                    const roomScore = (roomFitRes && typeof roomFitRes.total === "number" && Number.isFinite(roomFitRes.total)) ? roomFitRes.total : room[11];
+                    if (typeof roomScore === "number" && Number.isFinite(roomScore)) return Math.round(roomScore);
                 }
             }
             if (Array.isArray(G)) {
@@ -1471,19 +1536,23 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const detailKnown = detailCompat && Array.isArray(detailCompat.factors) ? detailCompat.factors.filter(function (fc) { return fc && fc.known; }) : [];
             const detailPassed = detailKnown.filter(function (fc) { return fc.points > 0; });
             const rmMatchScore = typeof x[7] === 'number' ? x[7] : (typeof x[7] === 'string' && !isNaN(parseInt(x[7])) ? parseInt(x[7]) : null);
-            const matchDisplayStr = rmMatchScore !== null ? rmMatchScore + '%' : (detailKnown.length > 0 ? (detailPassed.length + '/' + detailKnown.length) : '—');
-            const matchRingVal = rmMatchScore !== null ? rmMatchScore : (detailKnown.length > 0 ? Math.round((detailPassed.length / detailKnown.length) * 100) : 0);
+            const detailPartial = rmMatchScore !== null ? null : resolveDisplayPartialScore(detailCompat);
+            const detailCoverage = detailCompat && typeof detailCompat.coverage === 'number' ? Math.round(detailCompat.coverage) : 0;
+            const matchDisplayStr = rmMatchScore !== null ? rmMatchScore + '%' : (detailPartial !== null ? ('~' + detailPartial + '%') : (detailKnown.length > 0 ? (detailPassed.length + '/' + detailKnown.length) : '—'));
+            const matchRingVal = rmMatchScore !== null ? rmMatchScore : (detailPartial !== null ? detailPartial : (detailKnown.length > 0 ? Math.round((detailPassed.length / detailKnown.length) * 100) : 0));
             const missingHabitsOnly = Boolean(detailCompat && Array.isArray(detailCompat.missingFactors) && detailCompat.missingFactors.some(function (m) { return /habit/i.test(String(m)); }));
             const matchSubText = rmMatchScore !== null
                 ? 'Based on your preferences · Tap for details'
-                : (!isProfileCalibrated()
+                : (!isProfileCalibrated() && !(Array.isArray(MY) && MY.length > 0)
                     ? 'Set preferences to see match %'
-                    : (detailKnown.length > 0
-                        ? (missingHabitsOnly ? (esc(f) + ' hasn\'t added habits yet · Tap for details') : 'Partial fit so far · Tap for details')
-                        : 'Ask about habits when you connect'));
+                    : (detailPartial !== null
+                        ? ((detailCoverage > 0 ? ('Based on ' + detailCoverage + '% of checks · ') : 'Estimated fit · ') + 'Tap for details')
+                        : (detailKnown.length > 0
+                            ? (missingHabitsOnly ? (esc(f) + ' hasn\'t added habits yet · Tap for details') : 'Partial fit so far · Tap for details')
+                            : 'Ask about habits when you connect')));
             const ringTitle = rmMatchScore !== null
                 ? 'Compatibility'
-                : (detailKnown.length > 0 ? (detailPassed.length === detailKnown.length ? 'Strong start' : 'Partial fit') : 'New profile');
+                : (detailPartial !== null ? 'Est. fit' : (detailKnown.length > 0 ? (detailPassed.length === detailKnown.length ? 'Strong start' : 'Partial fit') : 'New profile'));
             const ringBlock = rmMatchScore !== null
                 ? '<div class="cr" data-why-match="rm_' + i + '" role="button" tabindex="0" style="cursor:pointer" title="View compatibility breakdown"><div class="ring" style="--m:' + matchRingVal + '"><b>' + matchDisplayStr + '</b></div><div><b>' + ringTitle + '</b><small>' + matchSubText + '</small></div></div>'
                 : (!isProfileCalibrated() && !isHostOnlyWithoutSeekerPrefs(currentProfile, MY)
@@ -2222,24 +2291,22 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         }
                     }
 
-                    let canonicalScore = 0;
+                    let canonicalScore = null;
                     let matchReasons = [];
                     if (matchedListing) {
-                        const roomFit = calcRoomMatch(matchedListing);
-                        if (typeof roomFit.total === 'number' && roomFit.total > 0) {
-                            canonicalScore = roomFit.total;
-                            matchReasons = roomFit.reasons || [];
+                        const roomFitRes = calcRoomMatch(matchedListing);
+                        if (typeof roomFitRes.total === 'number' && Number.isFinite(roomFitRes.total)) {
+                            canonicalScore = roomFitRes.total;
+                            matchReasons = roomFitRes.reasons || [];
                         }
-                    } else if (targetPerson && targetPerson[17]) {
-                        const personFit = calculateProfileCompatibility(currentProfile || {}, targetPerson[17]);
-                        if (typeof personFit.score === 'number' && personFit.score > 0) {
-                            canonicalScore = Math.round(personFit.score);
-                            matchReasons = personFit.reasons || [];
-                        } else if (typeof targetPerson[7] === 'number' && targetPerson[7] > 0) {
-                            canonicalScore = targetPerson[7];
+                    } else if (targetPerson && targetPerson[17] && targetPerson[17].compatibility) {
+                        const sc = targetPerson[17].compatibility;
+                        if (typeof sc.score === 'number' && Number.isFinite(sc.score)) {
+                            canonicalScore = Math.round(sc.score);
                         }
-                    } else if (typeof targetPerson[7] === 'number' && targetPerson[7] > 0) {
-                        canonicalScore = targetPerson[7];
+                        if (Array.isArray(sc.reasons)) matchReasons = sc.reasons;
+                    } else if (targetPerson && typeof targetPerson[7] === 'number' && Number.isFinite(targetPerson[7])) {
+                        canonicalScore = Math.round(targetPerson[7]);
                     }
 
                     if (targetListingId && matchedListing) {
@@ -2583,7 +2650,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const moveInHtml = app.moveIn ? '<div style="margin-bottom:8px;display:flex;gap:8px;flex-wrap:wrap"><span style="font-size:12px;padding:3px 10px;border-radius:999px;background:var(--bs);color:var(--ink2);font-weight:600">Move-in: ' + esc(app.moveIn) + '</span></div>' : '';
                 const noteHtml = app.note ? '<div style="margin:0 0 10px;font-size:12.5px;color:var(--ink2);border-left:3px solid var(--brand);padding:6px 10px;background:rgba(240,84,30,.04);border-radius:0 8px 8px 0"><b>Your note:</b> ' + esc(app.note) + '</div>' : '';
 
-                const matchBadgeHtml = (typeof app.matchScore === 'number' && Number.isFinite(app.matchScore) && app.matchScore > 0)
+                const matchBadgeHtml = (typeof app.matchScore === 'number' && Number.isFinite(app.matchScore))
                     ? '<span class="mp ' + matchTierClass(Math.round(app.matchScore)) + '" style="pointer-events:none;font-size:11.5px">' + Math.round(app.matchScore) + '% match</span>'
                     : '';
 
@@ -4358,22 +4425,34 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (person && currentProfile) {
                     title = person[1] || 'Roommate Compatibility';
                     locality = person[3] || '';
-                    const isHostWithListing = Array.isArray(MY) && MY.length > 0;
-                    const targetListing = isHostWithListing ? (person[13] ? (MY.find(function (l) { return l && l.id === person[13]; }) || MY[0]) : MY[0]) : null;
-                    const viewerEntity = targetListing ? (targetListing.f ? Object.assign({}, targetListing.f, { rent: targetListing.rent, loc: targetListing.loc, id: targetListing.id }) : targetListing) : null;
-                    const hostListingIdForModal = (person[17] && (person[17].listingId || person[17].compatibilityListingId)) || person[13] || '';
-                    const loadedHostPlace = hostListingIdForModal ? D.find(function (d) { return d && d[12] === hostListingIdForModal; }) : null;
-                    if (viewerEntity && viewerEntity.isLiveInRoom === true) {
-                        breakdown = calculateCanonicalRoomCompatibility(person[17] || {}, viewerEntity, currentProfile);
-                        score = breakdown.score;
-                    } else if (loadedHostPlace && loadedHostPlace[21] && loadedHostPlace[21].isLiveInRoom === true) {
-                        const hostPlaceObj = Object.assign({}, loadedHostPlace[21], { monthlyRent: loadedHostPlace[3], partnerShare: loadedHostPlace[3] });
-                        breakdown = resolveCanonicalRoomCompatibility(currentProfile, hostPlaceObj);
-                        score = breakdown.calibrated ? breakdown.score : null;
+                    const serverCompat = person[17] && person[17].compatibility;
+                    const hasServerV3 = Boolean(serverCompat && typeof serverCompat.engineVersion === 'string' && serverCompat.engineVersion.indexOf('canonical-v3') === 0 && Array.isArray(serverCompat.factors));
+                    if (hasServerV3) {
+                        if (serverCompat.kind === 'team_up') {
+                            teamFit = serverCompat;
+                            score = (typeof serverCompat.score === 'number' && Number.isFinite(serverCompat.score)) ? Math.round(serverCompat.score) : null;
+                        } else {
+                            breakdown = v3FitToBreakdown(serverCompat);
+                            score = breakdown && breakdown.calibrated ? breakdown.score : null;
+                        }
                     } else {
-                        teamFit = teamUpFit(currentProfile, person[17] || {});
-                        const profCompat = calculateProfileCompatibility(currentProfile, person[17] || {});
-                        score = (teamFit && typeof teamFit.score === 'number') ? teamFit.score : (typeof person[7] === 'number' ? person[7] : profCompat.score);
+                        const isHostWithListing = Array.isArray(MY) && MY.length > 0;
+                        const targetListing = isHostWithListing ? (person[13] ? (MY.find(function (l) { return l && l.id === person[13]; }) || MY[0]) : MY[0]) : null;
+                        const viewerEntity = targetListing ? toCanonicalListingSignal(targetListing) : null;
+                        const hostListingIdForModal = (person[17] && (person[17].listingId || person[17].compatibilityListingId)) || person[13] || '';
+                        const loadedHostPlace = hostListingIdForModal ? D.find(function (d) { return d && d[12] === hostListingIdForModal; }) : null;
+                        if (viewerEntity && viewerEntity.isLiveInRoom === true) {
+                            const v3Host = roomFit(person[17] || {}, viewerEntity);
+                            breakdown = v3FitToBreakdown(v3Host);
+                            score = breakdown && breakdown.calibrated ? breakdown.score : null;
+                        } else if (loadedHostPlace && loadedHostPlace[21] && loadedHostPlace[21].isLiveInRoom === true) {
+                            const hostPlaceObj = Object.assign({}, loadedHostPlace[21], { monthlyRent: loadedHostPlace[3], partnerShare: loadedHostPlace[3] });
+                            breakdown = resolveCanonicalRoomCompatibility(currentProfile, hostPlaceObj);
+                            score = breakdown.calibrated ? breakdown.score : null;
+                        } else {
+                            teamFit = teamUpFit(currentProfile, person[17] || {});
+                            score = (teamFit && typeof teamFit.score === 'number' && Number.isFinite(teamFit.score)) ? Math.round(teamFit.score) : null;
+                        }
                     }
                 }
             } else if (typeof roomIndex === 'string' && roomIndex.startsWith('ap_')) {
@@ -4385,9 +4464,15 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (listing && applicant) {
                     title = applicant[1] || 'Applicant Compatibility';
                     locality = applicant[3] || '';
-                    const lObj = listing.f ? Object.assign({}, listing.f, { rent: listing.rent, loc: listing.loc, id: listing.id }) : listing;
-                    breakdown = calculateCanonicalRoomCompatibility(applicant[17] || {}, lObj, currentProfile || {});
-                    score = (APPLICATION_MATCH[k + ':' + i] && typeof APPLICATION_MATCH[k + ':' + i].score === 'number') ? APPLICATION_MATCH[k + ':' + i].score : breakdown.score;
+                    const apFit = getApplicantListingFit(k, i);
+                    if (apFit && Array.isArray(apFit.factors)) {
+                        breakdown = v3FitToBreakdown(apFit);
+                        score = breakdown && breakdown.calibrated ? breakdown.score : null;
+                    } else {
+                        const fallbackFit = roomFit(applicant[17] || {}, toCanonicalListingSignal(listing));
+                        breakdown = v3FitToBreakdown(fallbackFit);
+                        score = breakdown && breakdown.calibrated ? breakdown.score : null;
+                    }
                 }
             } else if (typeof roomIndex === 'string' && roomIndex.startsWith('pg_')) {
                 const idx = Number(roomIndex.replace('pg_', ''));
@@ -8833,12 +8918,16 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 ? '<img src="' + esc(x[10]) + '" alt="" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'" class="apc-av-img"><span class="apc-av-fallback" style="display:none">' + esc(init) + '</span>'
                 : '<span class="apc-av-fallback">' + esc(init) + '</span>';
 
+            const apFitObj = getApplicantListingFit(k, i);
             const matchVal = getApplicantListingMatchScore(k, i);
             const hasMatchScore = typeof matchVal === 'number' && Number.isFinite(matchVal);
-            const matchTier = hasMatchScore ? (matchVal >= 75 ? 'match-high' : matchVal >= 50 ? 'match-mid' : 'match-low') : 'match-neutral';
+            const apPartial = hasMatchScore ? null : resolveDisplayPartialScore(apFitObj);
+            const matchTier = hasMatchScore ? (matchVal >= 75 ? 'match-high' : matchVal >= 50 ? 'match-mid' : 'match-low') : (apPartial !== null ? 'match-partial' : 'match-neutral');
             const matchBtnMarkup = hasMatchScore
                 ? '<button type="button" data-why-match="ap_' + k + '_' + i + '" title="View compatibility breakdown" style="border:none;background:none;cursor:pointer;padding:0;font:inherit;color:inherit;display:inline-flex;align-items:center"><i style="--m:' + esc(matchVal) + '"></i>' + esc(matchVal) + '% match</button>'
-                : '<button type="button" data-why-match="ap_' + k + '_' + i + '" title="View compatibility breakdown" style="border:none;background:none;cursor:pointer;padding:0;font:inherit;color:inherit;display:inline-flex;align-items:center;color:var(--ink2)"><i style="background:#868e96"></i>Not enough info</button>';
+                : (apPartial !== null
+                    ? '<button type="button" data-why-match="ap_' + k + '_' + i + '" title="Estimated fit from available checks · Tap for details" style="border:none;background:none;cursor:pointer;padding:0;font:inherit;color:inherit;display:inline-flex;align-items:center"><i style="--m:' + esc(apPartial) + '"></i>~' + esc(apPartial) + '% est.</button>'
+                    : '<button type="button" data-why-match="ap_' + k + '_' + i + '" title="View compatibility breakdown" style="border:none;background:none;cursor:pointer;padding:0;font:inherit;color:inherit;display:inline-flex;align-items:center;color:var(--ink2)"><i style="background:#868e96"></i>Add details</button>');
 
             // Row 2: One muted line: Role · Locality (NEVER duplicate occupation in chips!)
             const occ = (x[2] || '').trim();
@@ -8937,9 +9026,11 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     '</div>';
             }
             const s = stg(k, i);
+            const apDetailFit = getApplicantListingFit(k, i);
             const matchVal = getApplicantListingMatchScore(k, i);
             const hasMatchVal = typeof matchVal === 'number' && Number.isFinite(matchVal);
-            const matchTier = hasMatchVal ? (matchVal >= 75 ? 'match-high' : matchVal >= 50 ? 'match-mid' : 'match-low') : 'match-neutral';
+            const apDetailPartial = hasMatchVal ? null : resolveDisplayPartialScore(apDetailFit);
+            const matchTier = hasMatchVal ? (matchVal >= 75 ? 'match-high' : matchVal >= 50 ? 'match-mid' : 'match-low') : (apDetailPartial !== null ? 'match-partial' : 'match-neutral');
             const f = fit(i, l);
             const budgetVal = bn(x[4] || "")[1] > 0 ? esc(x[4]) : "Flexible";
             const headline = [(x[2] || '').trim(), (x[3] || '').trim()].filter(Boolean).join(' · ') || 'NestMate seeker';
@@ -8964,8 +9055,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '</div>' +
                 '<div class="ap-dt-sub">' + esc(headline) + '</div>' +
                 '<div class="ap-dt-match-row">' +
-                '<span class="mc ' + matchTier + '"><i style="' + (hasMatchVal ? ('--m:' + esc(matchVal)) : 'background:#868e96') + '"></i>' + (hasMatchVal ? (esc(matchVal) + '% match') : 'Not enough info') + '</span>' +
-                '<span class="ap-dt-score-hint">' + (!hasMatchVal ? 'Complete details to calculate compatibility' : matchVal >= 75 ? 'Great fit for this room' : matchVal >= 50 ? 'Good potential match' : 'Moderate match') + '</span>' +
+                '<span class="mc ' + matchTier + '"><i style="' + (hasMatchVal ? ('--m:' + esc(matchVal)) : (apDetailPartial !== null ? ('--m:' + esc(apDetailPartial)) : 'background:#868e96')) + '"></i>' + (hasMatchVal ? (esc(matchVal) + '% match') : (apDetailPartial !== null ? ('~' + esc(apDetailPartial) + '% est.') : 'Add details')) + '</span>' +
+                '<span class="ap-dt-score-hint">' + (hasMatchVal ? (matchVal >= 75 ? 'Great fit for this room' : matchVal >= 50 ? 'Good potential match' : 'Moderate match') : (apDetailPartial !== null ? 'Estimated fit from available checks' : 'Complete details to calculate compatibility')) + '</span>' +
                 '</div>' +
                 '</div>' +
                 '</div>';
@@ -11279,8 +11370,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                                 }
                             });
                             const directMatch = applicant.matchBreakdown;
-                            const canonicalApplicantScore = directMatch && directMatch.score !== null
-                                ? directMatch.score
+                            const canonicalApplicantScore = directMatch && typeof directMatch.score === 'number' && Number.isFinite(directMatch.score)
+                                ? Math.max(0, Math.min(100, Math.round(directMatch.score)))
                                 : (typeof applicant.matchScore === 'number' && Number.isFinite(applicant.matchScore) ? Math.max(0, Math.min(100, Math.round(applicant.matchScore))) : null);
 
                             if (idx === -1) {
