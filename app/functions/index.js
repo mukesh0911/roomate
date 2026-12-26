@@ -107,7 +107,7 @@ const invalidateDiscovery = (collection, event) => signalChange(collection, even
 exports.invalidateConnectionDiscovery = onDocumentWritten({ document: 'connections/{id}', region: 'us-central1', retry: true }, event => invalidateDiscovery('connections', event));
 exports.invalidateApplicationDiscovery = onDocumentWritten({ document: 'applications/{id}', region: 'us-central1', retry: true }, event => invalidateDiscovery('applications', event));
 const COMPATIBILITY_LISTING_FIELDS = ['rentAmount', 'monthlyRent', 'partnerShare', 'totalRent', 'rent', 'city', 'locality', 'preferredGender', 'genderPreference', 'houseRules', 'roomType', 'occupancy', 'occupancyPreference', 'preferredOccupancy', 'ownerQuizAnswers', 'isLiveInRoom', 'householdLifestyle', 'priceUnit', 'title', 'images', 'status'];
-const COMPATIBILITY_USER_FIELDS = ['preferencesV2', 'budget', 'budgetMax', 'housingPreferences', 'city', 'localities', 'locality', 'gender', 'preferredRoomTypes', 'occupancyPreference', 'preferredOccupancy', 'quizAnswers', 'householdExpectations', 'personalLifestyle', 'desiredRoommatePreferences', 'occupancyPreference', 'onboardingComplete'];
+const COMPATIBILITY_USER_FIELDS = ['preferencesV2', 'budget', 'budgetMax', 'housingPreferences', 'city', 'localities', 'locality', 'gender', 'preferredRoomTypes', 'occupancyPreference', 'preferredOccupancy', 'quizAnswers', 'householdExpectations', 'personalLifestyle', 'desiredRoommatePreferences', 'occupancy', 'onboardingComplete'];
 const compatFieldsChanged = (before, after, keys) => {
   if (!before || !after) return true;
   return keys.some((k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null));

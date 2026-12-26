@@ -266,3 +266,17 @@ test('V2 application admission checks current publisher identity before any side
   const { service } = makeFakeDb(fixture);
   assert.equal((await service.submitRoomApplication({ auth: { uid: 'seeker' }, data: { listingId: 'room1', answers: { 'Do you smoke?': 'No', 'When do you move in?': 'Next month' } } })).status, 'pending');
 });
+
+test('a pending listing introduction blocks Apply until withdrawal or acceptance', async () => {
+  const { store, service } = makeFakeDb({
+    ...baseFixture(),
+    'applicationLocks/room1___seeker': { introductionId: 'intro' },
+    'connections/intro': { fromUserId: 'seeker', toUserId: 'host', listingId: 'room1', status: 'pending' },
+  });
+  const request = { auth: { uid: 'seeker' }, data: { listingId: 'room1', note: 'Interested in the room',
+    answers: { 'Do you smoke?': 'No', 'When do you move in?': 'Next month' } } };
+  await assert.rejects(service.submitRoomApplication(request), /Withdraw your message request/);
+  assert.equal([...store.keys()].some(key => key.startsWith('applications/')), false);
+  store.get('connections/intro').status = 'withdrawn';
+  assert.ok((await service.submitRoomApplication(request)).applicationId);
+});

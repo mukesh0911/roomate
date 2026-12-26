@@ -10,7 +10,8 @@ describe('Phase 2 extracted helpers & WebP compression target', () => {
     expect(formatHumanMoveIn('')).toBe('Flexible');
     expect(formatHumanMoveIn('Not provided')).toBe('Flexible');
     expect(formatHumanMoveIn('2026-12-14')).toBe('From 14 Dec');
-    expect(formatHumanMoveIn('Next month')).toBe('From Next month');
+    expect(formatHumanMoveIn('Next month')).toBe('Next month');
+    expect(formatHumanMoveIn('Within 2 weeks')).toBe('Within 2 weeks');
   });
 
   it('resolves roommate role labels consistently', () => {

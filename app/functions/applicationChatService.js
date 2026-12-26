@@ -171,6 +171,16 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
       const apABRef = db.doc(`acceptedPairs/${uid}_${ownerId}`);
       const apBARef = db.doc(`acceptedPairs/${ownerId}_${uid}`);
 
+      // Older introductions predate the per-listing lock. Check the pair
+      // registry for those too, validating the listing before blocking Apply.
+      const introductionId = lockSnap.data()?.introductionId ||
+        (await tx.get(db.doc(`connectionPairs/${uid}___${ownerId}`))).data()?.connectionId;
+      if (introductionId) {
+        const intro = (await tx.get(db.doc('connections/' + introductionId))).data();
+        if (intro?.status === 'pending' && intro.toUserId === ownerId && intro.fromUserId === uid && intro.listingId === listingId) {
+          fail('failed-precondition', 'Withdraw your message request or wait for a reply before applying.');
+        }
+      }
       const oldAppId = lockSnap.exists ? lockSnap.data()?.applicationId : '';
       const oldAppRef = oldAppId ? db.doc(`applications/${oldAppId}`) : null;
 
@@ -780,24 +790,27 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
     let updated = 0;
     // Retry against current sources so late trigger delivery cannot restore an
     // older score/explanation pair after a newer preference or listing edit.
-    await Promise.all([...appDocs.keys()].map(async id => {
-      const changed = await db.runTransaction(async tx => {
-        const appRef = db.doc(`applications/${id}`), current = await tx.get(appRef);
-        const app = current.data();
-        if (!app || !activeStatuses.includes(app.status)) return false;
-        const [applicantSnap, placeSnap] = await Promise.all([tx.get(db.doc(`users/${app.applicantId}`)), tx.get(db.doc(`listings/${app.listingId}`))]);
-        if (!applicantSnap.exists || !placeSnap.exists) return false;
-        const applicant = applicantSnap.data(), place = placeSnap.data();
-        const roomRef = app.roomId ? db.doc(`chatRooms/${app.roomId}`) : null;
-        const cardRef = app.roomId ? db.doc(`chatRooms/${app.roomId}/messages/app_${id}_card`) : null;
-        const [room, card] = await Promise.all([roomRef ? tx.get(roomRef) : null, cardRef ? tx.get(cardRef) : null]);
-        const match = safeMatchSummary(applicant, { ...place, id: app.listingId }, {}), snapshot = sanitizeListingSnapshot(app.listingId, place);
-        tx.set(appRef, { matchScore: match.score, matchReasons: match.reasons, scoringVersion: match.scoringVersion, fit: match.fit, matchUpdatedAt: fieldValue.serverTimestamp() }, { merge: true });
-        if (card?.exists) tx.set(cardRef, { payload: { ...card.data().payload, listingTitle: snapshot.title, listingRent: snapshot.rent, listingLocality: snapshot.locality, listingImage: snapshot.image, listingSnapshot: snapshot, applicantBudget: Number(applicant.housingPreferences?.budgetMax || applicant.budget || applicant.budgetMax || 0), matchScore: match.score, matchReasons: match.reasons, scoringVersion: match.scoringVersion, fit: match.fit } }, { merge: true });
-        if (room?.exists && room.data().listingId === app.listingId) tx.set(roomRef, { listingSnapshot: snapshot, compatibilityUpdatedAt: fieldValue.serverTimestamp() }, { merge: true });
-        return true;
-      });
-      if (changed) updated++;
+    const ids = appDocs.keys();
+    await Promise.all(Array.from({ length: Math.min(6, appDocs.size) }, async () => {
+      for (const id of ids) {
+        const changed = await db.runTransaction(async tx => {
+          const appRef = db.doc(`applications/${id}`), current = await tx.get(appRef);
+          const app = current.data();
+          if (!app || !activeStatuses.includes(app.status)) return false;
+          const [applicantSnap, placeSnap] = await Promise.all([tx.get(db.doc(`users/${app.applicantId}`)), tx.get(db.doc(`listings/${app.listingId}`))]);
+          if (!applicantSnap.exists || !placeSnap.exists) return false;
+          const applicant = applicantSnap.data(), place = placeSnap.data();
+          const roomRef = app.roomId ? db.doc(`chatRooms/${app.roomId}`) : null;
+          const cardRef = app.roomId ? db.doc(`chatRooms/${app.roomId}/messages/app_${id}_card`) : null;
+          const [room, card] = await Promise.all([roomRef ? tx.get(roomRef) : null, cardRef ? tx.get(cardRef) : null]);
+          const match = safeMatchSummary(applicant, { ...place, id: app.listingId }, {}), snapshot = sanitizeListingSnapshot(app.listingId, place);
+          tx.set(appRef, { matchScore: match.score, matchReasons: match.reasons, scoringVersion: match.scoringVersion, fit: match.fit, matchUpdatedAt: fieldValue.serverTimestamp() }, { merge: true });
+          if (card?.exists) tx.set(cardRef, { payload: { ...card.data().payload, listingTitle: snapshot.title, listingRent: snapshot.rent, listingLocality: snapshot.locality, listingImage: snapshot.image, listingSnapshot: snapshot, applicantBudget: Number(applicant.housingPreferences?.budgetMax || applicant.budget || applicant.budgetMax || 0), matchScore: match.score, matchReasons: match.reasons, scoringVersion: match.scoringVersion, fit: match.fit } }, { merge: true });
+          if (room?.exists && room.data().listingId === app.listingId) tx.set(roomRef, { listingSnapshot: snapshot, compatibilityUpdatedAt: fieldValue.serverTimestamp() }, { merge: true });
+          return true;
+        });
+        if (changed) updated++;
+      }
     }));
     return { updated };
   }

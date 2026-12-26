@@ -108,10 +108,10 @@ export default function AccountActionPage({ action }: { action: 'deletion' | 'ne
             </div>
           </div>
 
-          {isLoading && (
+          {(isLoading || (uid && status === undefined && !error)) && (
             <div role="status" className="flex items-center gap-2.5 rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-4 py-3 text-sm text-[#525866]">
               <Loader2 className="h-4 w-4 animate-spin text-[#F0541E]" aria-hidden="true" />
-              <span>Checking your account…</span>
+              <span>{isLoading ? 'Checking your account…' : 'Loading account options…'}</span>
             </div>
           )}
 

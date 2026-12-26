@@ -1,5 +1,5 @@
 /** Shared, pure evidence model. Private answers never belong in its output. */
-export const FIT_VERSION = 'canonical-v3.3-requirements';
+export const FIT_VERSION = 'canonical-v3.4-habits';
 export type FitKind = 'room' | 'team_up';
 export interface FitFactor {
   key: string; label: string; weight: number; points: number;
@@ -16,7 +16,29 @@ type RecordLike = Record<string, any>;
 const norm = (v: unknown) => typeof v === 'string' ? v.trim().toLowerCase() : '';
 const positive = (v: unknown) => Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0;
 const v2=(p:RecordLike)=>p.preferencesV2?.schemaVersion===2;
-const answer=(p:RecordLike,key:string)=>p.preferencesV2?.answers?.[key]?.state==='answered'?p.preferencesV2.answers[key].value:undefined;
+// A partially migrated account can have a v2 envelope but only a legacy
+// budget entry. Never override an explicit skip, clear or not-applicable.
+function answer(p: RecordLike, key: string): any {
+  const answers = p.preferencesV2?.answers || {};
+  if (Object.hasOwn(answers, key)) return answers[key]?.state === 'answered' ? answers[key].value : undefined;
+  const housing = p.housingPreferences || {};
+  switch (key) {
+    case 'search.cities': return housing.preferredCities;
+    case 'search.localities': return housing.preferredLocalities;
+    case 'search.roomTypes': return p.preferredRoomTypes ?? housing.preferredRoomTypes;
+    case 'search.occupancy': return p.occupancyPreference ?? housing.occupancyPreference;
+    case 'search.budgetMax':
+      if (Object.hasOwn(answers, 'budget')) return answers.budget?.state === 'answered' ? answers.budget.value?.max : undefined;
+      return housing.budgetMax ?? p.budgetMax ?? p.budget;
+  }
+  if (key.startsWith('personal.')) {
+    const name = key.slice(9);
+    const alias = habitAliases[name];
+    if (alias && Object.hasOwn(answers, 'personal.' + alias)) return answer(p, 'personal.' + alias);
+    if (p.personalLifestyle?.version === 1) return habitValue(p.personalLifestyle.answers || {}, name);
+  }
+  return undefined;
+}
 const CITY_ALIASES: Record<string, string> = {
   bangalore: 'bengaluru',
   bombay: 'mumbai',
@@ -41,12 +63,28 @@ const searchCities = (p: RecordLike): string[] => {
   const values = Array.isArray(declared) ? declared : [];
   return [...new Set((values.length || v2(p) ? values : [p.city]).map(normalizeCity).filter(Boolean))];
 };
-const areas = (p: RecordLike): string[] => (v2(p)?answer(p,'search.localities')||[]:p.housingPreferences?.preferredLocalities || p.localities || []).map(norm);
+const areas = (p: RecordLike): string[] => {
+  const values = v2(p) ? answer(p,'search.localities') : p.housingPreferences?.preferredLocalities || p.localities;
+  return Array.isArray(values) ? values.map(norm).filter(Boolean) : [];
+};
 const budget = (p: RecordLike) => positive(v2(p)?answer(p,'search.budgetMax'):p.housingPreferences?.budgetMax || p.budgetMax || p.budget);
-const types = (p: RecordLike): string[] => {const value=v2(p)?answer(p,'search.roomTypes'):p.preferredRoomTypes;return Array.isArray(value)?value.map(normRoomType).filter(Boolean):[];};
+const types = (p: RecordLike): string[] => {const value=v2(p)?answer(p,'search.roomTypes'):p.preferredRoomTypes ?? p.housingPreferences?.preferredRoomTypes;return Array.isArray(value)?value.map(normRoomType).filter(Boolean):[];};
 const occupancy = (p: RecordLike) => norm(v2(p)?answer(p,'search.occupancy')==='any'?'':answer(p,'search.occupancy'):p.occupancyPreference || p.preferredOccupancy || p.occupancy);
-const noPreference=(p:RecordLike,key:string)=>p.preferencesV2?.answers?.[key]?.state==='answered'&&p.preferencesV2.answers[key].value==='any';
+const noPreference = (p: RecordLike, key: string) => v2(p) && answer(p, key) === 'any';
 
+// Accept historic field names only inside explicitly confirmed answer sets.
+const habitAliases: Record<string, string> = { smoking: 'smoke', cleanliness: 'clean' };
+const habitLabels: Record<string, Record<string, string>> = {
+  diet: { vegetarian: 'veg', 'non-vegetarian': 'non_veg', eggetarian: 'egg' },
+  smoking: { 'non-smoker': 'never', 'outside only': 'outside', smoker: 'regular' },
+  sleep: { 'early riser': 'early', 'night owl': 'late', before_10: 'early', after_12: 'late' },
+  cleanliness: { 'very tidy': 'high', tidy: 'regular', 'neat & regular': 'regular' },
+};
+function habitValue(source: RecordLike, key: string) {
+  const raw = norm(source[key] ?? (habitAliases[key] ? source[habitAliases[key]] : undefined));
+  const labels = habitLabels[key];
+  return labels && Object.hasOwn(labels, raw) ? labels[raw] : raw;
+}
 const HABIT_KEYS = ['diet', 'smoking', 'drinking', 'sleep', 'cleanliness', 'privacy', 'guests', 'workFromHome', 'petsOwnership', 'noise'] as const;
 
 /** Unproven legacy quiz data remains stored, but cannot assert personal habits. */
@@ -59,7 +97,8 @@ export function confirmedHabits(p: RecordLike = {}): Record<string, string> {
   if (!source || typeof source !== 'object' || Array.isArray(source)) return {};
   const result: Record<string, string> = {};
   for (const key of HABIT_KEYS) {
-    if (norm(source[key])) result[key] = norm(source[key]);
+    const value = habitValue(source, key);
+    if (value) result[key] = value;
   }
   return result;
 }
@@ -97,7 +136,7 @@ function finish(kind: FitKind, factors: FitFactor[], conflicts: string[], inputs
   };
 }
 export function roomFit(seeker: RecordLike = {}, listing: RecordLike = {}): FitResult {
-  const rent = positive(listing.rentAmount || listing.partnerShare || listing.monthlyRent || listing.totalRent);
+  const rent = positive(listing.rentAmount || listing.partnerShare || listing.monthlyRent || listing.totalRent || listing.rent);
   const b = budget(seeker), cities = searchCities(seeker), bCity = normalizeCity(listing.city);
   const locationKnown = cities.length > 0 && !!bCity, sameCity = cities.includes(bCity);
   const gender = norm(listing.preferredGender || listing.genderPreference), mine = norm(seeker.gender);
@@ -123,12 +162,12 @@ export function roomFit(seeker: RecordLike = {}, listing: RecordLike = {}): FitR
   // compared with a no-pets household requirement.
   const ownership = v2(seeker) ? answer(seeker,'personal.petsOwnership') : seeker.personalLifestyle?.version === 1 ? seeker.personalLifestyle.answers?.petsOwnership : undefined;
   const hasExplicitOwnership = ['none', 'has_pets'].includes(ownership);
-  compare('pets', rules.includes('no pets') || ['no_pets','none'].includes(norm(listing.householdLifestyle?.pets ?? listing.householdLifestyle?.answers?.pets)), hasExplicitOwnership ? ownership : undefined, 'none', 'Pets conflict with house rules');
-  const household = listing.householdLifestyle?.answers || {};
+  compare('pets', rules.includes('no pets') || (listing.isLiveInRoom !== false && ['no_pets','none'].includes(norm(listing.householdLifestyle?.pets ?? listing.householdLifestyle?.answers?.pets))), hasExplicitOwnership ? ownership : undefined, 'none', 'Pets conflict with house rules');
+  const household = listing.isLiveInRoom === false ? {} : listing.householdLifestyle?.answers || {};
   for (const key of ['diet', 'smoking', 'sleep', 'cleanliness', 'guests']) {
-    if (!comparedKeys.has(key) && habits[key] && norm(household[key])) {
+    if (!comparedKeys.has(key) && habits[key] && habitValue(household, key)) {
       comparedKeys.add(key);
-      comparisons.push(habits[key] === norm(household[key]));
+      comparisons.push(habits[key] === habitValue(household, key));
     }
   }
   if (!comparedKeys.has('pets') && hasExplicitOwnership && norm(household.pets)) {
@@ -153,7 +192,7 @@ export function roomFit(seeker: RecordLike = {}, listing: RecordLike = {}): FitR
     { key: 'budget', label: 'Budget', weight: 25, known: budgetKnown, points: budgetKnown ? (b >= rent ? 25 : b >= rent * .85 ? 20 : b >= rent * .75 ? 12 : 0) : 0, explanation: !budgetKnown ? 'Budget not fully specified' : (b >= rent ? 'Rent fits your budget' : 'Rent exceeds your budget') },
     { key: 'location', label: 'Location', weight: 20, known: locationKnown, points: sameCity ? (areas(seeker).includes(norm(listing.locality)) ? 20 : 14) : 0, explanation: !locationKnown ? 'Location not fully specified' : (sameCity ? 'Same target city' : 'Different target cities') },
     { key: 'eligibility', label: 'Gender match', weight: 20, known: eligibilityKnown, points: eligibilityKnown && (['any', 'co-ed', 'coed'].includes(gender) || (required && mine === required)) ? 20 : 0, explanation: !eligibilityKnown ? 'Gender preference not added yet' : (required && mine && mine !== required ? 'Different gender preference' : 'Gender preference matches') },
-    { key: 'household', label: 'Household lifestyle', weight: 20, known: comparisons.length >= 5, missingEvidence: comparisons.length >= 5 ? undefined : [`${5 - comparisons.length} more living habit${5 - comparisons.length === 1 ? '' : 's'} needed`], points: comparisons.length >= 5 ? 20 * comparisons.filter(Boolean).length / comparisons.length : 0, explanation: 'Confirmed habits compared with this household' },
+    { key: 'household', label: 'Household lifestyle', weight: 20, known: comparisons.length >= 5, missingEvidence: comparisons.length >= 5 ? [] : [`${5 - comparisons.length} more living habit${5 - comparisons.length === 1 ? '' : 's'} needed`], points: comparisons.length >= 5 ? 20 * comparisons.filter(Boolean).length / comparisons.length : 0, explanation: 'Confirmed habits compared with this household' },
     { key: 'preferences', label: 'Room and occupancy', weight: 15, known: typeKnown || occupancyKnown, evidenceWeight: (typeKnown ? 8 : 0) + (occupancyKnown ? 7 : 0), missingEvidence: [...(!typeKnown ? ['Room preferences'] : []), ...(!occupancyKnown ? ['Occupancy preferences'] : [])], points: (typeKnown && (anyType||preferred.includes(roomType)) ? 8 : 0) + (occupancyKnown && (anyOccupancy||occupancy(seeker) === occupancy(listing)) ? 7 : 0), explanation: 'Room and occupancy preferences compared' },
   ];
   if (missingRules.length) factors[2].missingEvidence = [...(!eligibilityKnown ? ['Declared eligibility'] : []), ...missingRules];

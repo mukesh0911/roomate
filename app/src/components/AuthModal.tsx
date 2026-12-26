@@ -66,8 +66,8 @@ export default function AuthModal({
   // Preload ExplorePage and backend modules while the user reads the 2-intent picker
   // so clicking either choice transitions instantaneously with zero cold-chunk stall.
   useEffect(() => {
-    if (!isOpen || mode !== 'intent') return;
-    void import('@/pages/ExplorePage');
+    if (!isOpen || (mode !== 'signup' && mode !== 'intent')) return;
+    void import('@/pages/ExplorePage').catch(() => { /* Router retries on navigation. */ });
     void import('@/lib/nestmateBackend');
   }, [isOpen, mode]);
   useEffect(() => {

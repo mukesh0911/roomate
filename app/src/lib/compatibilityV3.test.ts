@@ -112,3 +112,24 @@ describe('versioned evidence-based fit', () => {
     expect(roomFit({ city: 'Chennai', budget: 20000 }, { ...room, preferredGender: '' }).partialScore).toBeNull();
   });
 });
+
+it('uses confirmed legacy declarations for absent v2 keys but respects explicit skips', () => {
+  const profile = {
+    housingPreferences: { preferredCities: ['Chennai'], preferredLocalities: ['Adyar'], preferredRoomTypes: ['Private room'] },
+    occupancyPreference: 'single',
+    personalLifestyle: { version: 1, answers: { diet: 'veg', smoke: 'never', clean: 'high', sleep: 'early', guests: 'rarely' } },
+    preferencesV2: { schemaVersion: 2, answers: { budget: { state: 'answered', value: { max: 20000 } } } },
+  };
+  const listing = { ...room, isLiveInRoom: true, householdLifestyle: { answers } };
+  const fit = roomFit(profile, listing);
+  expect(fit.score).toBe(100);
+  // Firestore rejects even nested undefined values when persisting application cards.
+  expect(JSON.parse(JSON.stringify(fit))).toStrictEqual(fit);
+  const skipped = { ...profile, preferencesV2: { schemaVersion: 2, answers: {
+    ...profile.preferencesV2.answers, 'personal.smoking': { state: 'skipped' },
+    'search.budgetMax': { state: 'unanswered' },
+  } } };
+  expect(confirmedHabits(skipped)).not.toHaveProperty('smoking');
+  expect(roomFit(skipped, listing).score).toBeNull();
+  expect(roomFit(skipped, listing).factors.find(f => f.key === 'budget')?.known).toBe(false);
+});

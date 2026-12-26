@@ -8,6 +8,7 @@ export function formatHumanMoveIn(val: unknown): string {
   const s = String(val).trim();
   if (/^(now|immediately|immediate|asap)$/i.test(s)) return 'Move in now';
   if (/^flexible/i.test(s)) return 'Flexible';
+  if (/^(within|next|this|in|by)\s/i.test(s)) return s;
   const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (iso) {
     const dt = new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));

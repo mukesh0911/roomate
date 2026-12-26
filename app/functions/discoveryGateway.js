@@ -25,7 +25,7 @@ function roomFitForResidents(viewer, candidate, listing) { return calculateCanon
 
 // Explicit transport records: never spread a private source document into a response.
 const PLACE_TEXT = ['title', 'city', 'locality', 'flatType', 'roomType', 'furnishing', 'preferredGender', 'genderPreference', 'availableFrom', 'description', 'propertyType', 'occupancy', 'occupancyPreference', 'preferredOccupancy', 'gender', 'food', 'foodType', 'sharingType', 'foodAmenities', 'operatorName', 'priceUnit'];
-const PLACE_NUMBERS = ['partnerShare', 'totalRent', 'monthlyRent', 'rent', 'deposit', 'maintenance', 'partnersNeeded', 'totalBeds', 'availableBeds'];
+const PLACE_NUMBERS = ['rentAmount', 'partnerShare', 'totalRent', 'monthlyRent', 'rent', 'deposit', 'maintenance', 'partnersNeeded', 'totalBeds', 'availableBeds'];
 const PLACE_FLAGS = ['ownerVerified', 'isOwnerVerified', 'isFurnished', 'isLiveInRoom', 'mealsIncluded'];
 const PLACE_LISTS = ['images', 'amenities', 'houseRules', 'screeningQuestions', 'includedInRent', 'rules', 'facilities'];
 const active = data => data && (data.status || 'active') === 'active';
@@ -64,10 +64,12 @@ function projectPlace(id, data, authenticated) {
     ? (Array.isArray(data.images) ? data.images.slice(0, 20).map(image).filter(Boolean) : [])
     : strings(data[key], 30, 2000);
   for (const key of ['createdAt', 'updatedAt', 'expiresAt']) if (timestamp(data[key])) record[key] = timestamp(data[key]);
-  if (data.householdLifestyle && typeof data.householdLifestyle === 'object' && data.householdLifestyle.answers && typeof data.householdLifestyle.answers === 'object') {
+  if (data.isLiveInRoom !== false && data.householdLifestyle && typeof data.householdLifestyle === 'object' && data.householdLifestyle.answers && typeof data.householdLifestyle.answers === 'object') {
     const cleanAnswers = {};
     for (const key of ['diet', 'smoking', 'sleep', 'cleanliness', 'guests', 'pets']) {
-      if (typeof data.householdLifestyle.answers[key] === 'string') cleanAnswers[key] = text(data.householdLifestyle.answers[key], 32);
+      const source = data.householdLifestyle.answers;
+      const value = source[key] ?? (key === 'smoking' ? source.smoke : key === 'cleanliness' ? source.clean : undefined);
+      if (typeof value === 'string') cleanAnswers[key] = text(value, 32);
     }
     if (Object.keys(cleanAnswers).length) record.householdLifestyle = { answers: cleanAnswers };
   }
@@ -167,9 +169,9 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
     if (!resolved.isLiveInHost && candidate.roommateDiscoveryEnabled !== true) return null;
     return { resolved, listings: candidateListings };
   }
-  function resolvePersonContextListing(viewerListings, candidateListings) {
-    const liveCandidate = Array.isArray(candidateListings) ? candidateListings.find(l => l?.isLiveInRoom === true) : null;
-    const liveViewer = Array.isArray(viewerListings) ? viewerListings.find(l => l?.isLiveInRoom === true) : null;
+  function resolvePersonContextListing(viewerListings, candidateListings, candidateId, viewerId) {
+    const liveCandidate = candidateListings.find(l => l.id === candidateId && l.isLiveInRoom === true);
+    const liveViewer = viewerListings.find(l => l.id === viewerId && l.isLiveInRoom === true);
     return { candidateListing: liveCandidate || null, viewerListing: liveViewer || null };
   }
   const blocked = (a, b, aId, bId) => (a.blockedUserIds || []).includes(bId) || (b.blockedUserIds || []).includes(aId);
@@ -444,6 +446,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
     const own = isPeople ? await viewer(db, request.auth, false, accounts) : null;
     const viewerProfile = (own && request.auth) ? { ...own, uid: request.auth.uid } : null;
     const viewerListings = (isPeople && request.auth) ? (await db.collection('listings').where('ownerId', '==', request.auth.uid).where('status', '==', 'active').limit(10).get()).docs.map(doc => ({ ...doc.data(), id: doc.id })).filter(l => publishedFor(l, own) && !isDemoRecord(l, l.id)) : [];
+    const viewerListingId = viewerProfile ? resolveUserHousingIntent(viewerProfile, viewerListings).associatedListingId : null;
     if (action === 'place') {
       const snap = await db.doc(`listings/${id(data.id)}`).get(), place = await visiblePlace(db, snap, accounts);
       if (!place) {
@@ -461,7 +464,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
       const isBlocked = (own && candidate && request.auth) ? blocked(own, candidate, request.auth.uid, uid) : false;
       const eligible = candidate && !isBlocked ? await eligiblePerson(db, uid, candidate) : null;
       if (eligible) {
-        const ctx = resolvePersonContextListing(viewerListings, eligible.listings);
+        const ctx = resolvePersonContextListing(viewerListings, eligible.listings, eligible.resolved.associatedListingId, viewerListingId);
         return { record: projectPerson(uid, candidate, eligible.resolved, viewerProfile, ctx.candidateListing, ctx.viewerListing), schemaVersion: 1 };
       }
       if (!request.auth) {
@@ -537,7 +540,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
             if ((request.auth && snap.id === request.auth.uid) || (own && request.auth && blocked(own, candidate, request.auth.uid, snap.id))) continue;
             const eligible = await eligiblePerson(db, snap.id, candidate);
             if (eligible) {
-              const ctx = resolvePersonContextListing(viewerListings, eligible.listings);
+              const ctx = resolvePersonContextListing(viewerListings, eligible.listings, eligible.resolved.associatedListingId, viewerListingId);
               const personRecord = projectPerson(snap.id, candidate, eligible.resolved, viewerProfile, ctx.candidateListing, ctx.viewerListing);
               if (cityVariantSet) {
                 const candCities = [

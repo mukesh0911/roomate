@@ -202,6 +202,7 @@ export interface OwnerMatchSignal {
 export const COMPATIBILITY_ENGINE_VERSION = "canonical-v2";
 
 export interface RoomMatchBreakdown {
+  factors?: { known: boolean; points: number; weight: number }[];
   score: number;
   partialScore?: number | null;
   knownPoints?: number;
@@ -622,7 +623,11 @@ export function canonicalSeekerFingerprint(seeker: any = {}): string {
     sortedQuiz,
   ];
   if (s.preferencesV2?.schemaVersion === 2 || s.personalLifestyle?.version === 1 || s.desiredRoommatePreferences) {
-    parts.push(s.preferencesV2?.revision ?? null, s.desiredRoommatePreferences || null);
+    parts.push(s.preferencesV2?.revision ?? null, s.desiredRoommatePreferences || null,
+      s.housingPreferences?.preferredCities, s.housingPreferences?.preferredRoomTypes,
+      s.housingPreferences?.occupancyPreference, s.personalLifestyle?.answers);
+    const inputs = s.preferencesV2?.schemaVersion === 2 ? s.preferencesV2.answers : s.personalLifestyle?.answers;
+    parts.push(Object.keys(inputs || {}).sort().map(key => [key, inputs[key]?.state ?? '', inputs[key]?.value ?? inputs[key]]));
   }
   return JSON.stringify(parts);
 }
@@ -689,6 +694,7 @@ export function resolveCanonicalRoomCompatibility(
         ? precomputed.missingFactors.filter((m: any) => typeof m === 'string' && m.trim())
         : [];
       return {
+        factors: precomputed.factors,
         score: hasScore ? Math.max(0, Math.min(100, Math.round(precomputed.score))) : 0,
         partialScore,
         knownPoints,

@@ -1,4 +1,4 @@
-// Generated from src/lib/matching.ts (bd72702b3f27715bf60674ce96a7afd91dc73c4b3fb4ce86fc1f4092598c738c).
+// Generated from src/lib/matching.ts (019dfccdd4efd0d3c7a263aa44116c1e8b0d8b8586fb6325ee5a376389e45735).
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -380,7 +380,16 @@ function canonicalSeekerFingerprint(seeker = {}) {
     sortedQuiz
   ];
   if (s.preferencesV2?.schemaVersion === 2 || s.personalLifestyle?.version === 1 || s.desiredRoommatePreferences) {
-    parts.push(s.preferencesV2?.revision ?? null, s.desiredRoommatePreferences || null);
+    parts.push(
+      s.preferencesV2?.revision ?? null,
+      s.desiredRoommatePreferences || null,
+      s.housingPreferences?.preferredCities,
+      s.housingPreferences?.preferredRoomTypes,
+      s.housingPreferences?.occupancyPreference,
+      s.personalLifestyle?.answers
+    );
+    const inputs = s.preferencesV2?.schemaVersion === 2 ? s.preferencesV2.answers : s.personalLifestyle?.answers;
+    parts.push(Object.keys(inputs || {}).sort().map((key) => [key, inputs[key]?.state ?? "", inputs[key]?.value ?? inputs[key]]));
   }
   return JSON.stringify(parts);
 }
@@ -416,6 +425,7 @@ function resolveCanonicalRoomCompatibility(seeker = {}, listing = {}, owner = {}
       }
       const missingFactors = Array.isArray(precomputed.missingFactors) ? precomputed.missingFactors.filter((m) => typeof m === "string" && m.trim()) : [];
       return {
+        factors: precomputed.factors,
         score: hasScore ? Math.max(0, Math.min(100, Math.round(precomputed.score))) : 0,
         partialScore,
         knownPoints,

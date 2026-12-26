@@ -1,4 +1,4 @@
-// Generated from src/lib/preferenceSchema.ts (33fa612919ccda8df031cf52edbffe7c8a9ce626f6d0279557c47b68ebe996f6).
+// Generated from src/lib/preferenceSchema.ts (3f2f2f4aa601ab81829563be8b3d1b42de387195470d57436e124e4970b6de06).
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -321,24 +321,31 @@ function validatePreferencePatch(patch, intents, now) {
   return result;
 }
 function preferenceAnswers(profile) {
-  if (profile?.preferencesV2?.schemaVersion === 2) return profile.preferencesV2.answers || {};
+  const explicit = profile?.preferencesV2?.schemaVersion === 2 ? profile.preferencesV2.answers || {} : {};
+  const legacyBudget = explicit.budget;
   const out = {}, p = profile || {}, h = p.housingPreferences || {};
   const set = (key, v) => {
     if (v !== void 0 && v !== null && v !== "" && v !== 0 && (!Array.isArray(v) || v.length)) out[key] = { state: "answered", value: v };
   };
-  const normalizedRoomTypes = Array.isArray(p.preferredRoomTypes) ? p.preferredRoomTypes.map((t) => t === "Full flat" ? "Entire flat" : t) : p.preferredRoomTypes;
+  const roomTypes = p.preferredRoomTypes ?? h.preferredRoomTypes;
+  const normalizedRoomTypes = Array.isArray(roomTypes) ? roomTypes.map((t) => t === "Full flat" ? "Entire flat" : t) : roomTypes;
   set("search.cities", h.preferredCities);
   set("search.localities", h.preferredLocalities);
   set("search.budgetMin", h.budgetMin);
-  set("search.budgetMax", h.budgetMax || p.budget);
+  set("search.budgetMax", legacyBudget ? legacyBudget.state === "answered" ? legacyBudget.value?.max : void 0 : h.budgetMax || p.budgetMax || p.budget);
   set("search.moveIn", h.moveInDate || p.moveInDate);
   set("search.roomTypes", normalizedRoomTypes);
-  set("search.occupancy", p.occupancyPreference);
+  set("search.occupancy", p.occupancyPreference ?? h.occupancyPreference);
   const rawGenderPref = p.roommateGenderPreference || p.quizAnswers?.roommate_gender;
   const genderPrefRaw = typeof rawGenderPref === "string" ? rawGenderPref.trim().toLowerCase() : "";
   if (["any", "female", "male"].includes(genderPrefRaw)) set("desired.gender", genderPrefRaw);
   if (p.personalLifestyle?.version === 1) {
-    for (const [key, v] of Object.entries(p.personalLifestyle.answers || {})) if (key !== "pets") set("personal." + key, v);
+    for (const [key, v] of Object.entries(p.personalLifestyle.answers || {})) if (!["pets", "smoke", "clean"].includes(key)) set("personal." + key, v);
+  }
+  for (const [alias, key] of [["smoke", "smoking"], ["clean", "cleanliness"]]) {
+    const old = explicit["personal." + alias];
+    if (old) out["personal." + key] = old;
+    else if (p.personalLifestyle?.version === 1 && !out["personal." + key]) set("personal." + key, p.personalLifestyle.answers?.[alias]);
   }
   for (const [key, v] of Object.entries(p.desiredRoommatePreferences || {})) set("desired." + key, v);
   const valid = {};
@@ -347,6 +354,9 @@ function preferenceAnswers(profile) {
       Object.assign(valid, validatePreferencePatch({ [key]: value }, h.activeIntents || [], Date.now()));
     } catch {
     }
+  }
+  for (const field of preferenceFields) {
+    if (Object.hasOwn(explicit, field.key)) valid[field.key] = explicit[field.key];
   }
   return valid;
 }

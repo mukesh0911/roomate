@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const { projectPlace, isDemoRecord } = require('./discoveryGateway');
 const { resolveUserHousingIntent } = require('./sharedUserIntent');
+const { canonicalSeekerFingerprint } = require('./sharedMatching');
 const { roomFit, teamUpFit } = require('./sharedCompatibilityV3');
 const { isPgListing, isPgFull } = require('./pgInventory');
 const { availableInventory, publishedFor, freshnessDaysFor, DAY_MS } = require('./listingEligibility');
@@ -67,16 +68,29 @@ function createDiscoveryV2({ getDb, HttpsError, now = Date.now }) {
   }
   async function read(request) {
     const db = getDb(), data = request.data || {}, uid = request.auth?.uid;
-    const readiness = await db.doc('discoveryConfig/v2').get();
+    const [readiness, ownSnap] = await Promise.all([
+      db.doc('discoveryConfig/v2').get(),
+      uid ? db.doc(`users/${uid}`).get() : null,
+    ]);
     if (readiness.data()?.operations?.discovery === false) fail('failed-precondition', 'Discovery is temporarily unavailable. Please try again later.');
     const action = data.action || 'places', people = action === 'people' || action === 'person';
     if (!['places', 'place', 'people', 'person'].includes(action)) fail('invalid-argument', 'Unsupported discovery action.');
-    const own = uid ? (await db.doc(`users/${uid}`).get()).data() : null;
+    const own = ownSnap?.data();
     if (people && !uid) fail('unauthenticated', 'Sign in to browse people. Personal profiles are visible to members only.');
     if (people && !active(own)) fail('permission-denied', 'An active account is required to browse people.');
     const blocked = target => !!uid && ((own?.blockedUserIds || []).includes(target.uid) || (target.blockedUserIds || []).includes(uid));
     const readAt = now();
     const owners = new Map();
+    let viewerHome;
+    function getViewerHome() {
+      viewerHome ??= db.collection('listings').where('ownerId', '==', uid).where('status', '==', 'active').limit(30).get().then(snapshot => {
+        const places = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }))
+          .filter(p => publishedFor(p, own, readAt) && !isDemoRecord(p, p.id));
+        const resolved = resolveUserHousingIntent({ ...own, uid }, places);
+        return places.find(p => p.id === resolved.associatedListingId && p.isLiveInRoom === true);
+      });
+      return viewerHome;
+    }
     async function record(id) {
       if (!validId(id)) fail('invalid-argument', 'Invalid record ID.');
       const snap = await db.doc(`${people ? 'users' : 'listings'}/${id}`).get();
@@ -93,24 +107,25 @@ function createDiscoveryV2({ getDb, HttpsError, now = Date.now }) {
         const resolved = resolveUserHousingIntent({ ...source, uid: id }, validListings);
         if (!resolved.isDiscoveryEligible) return null;
         const household = resolved.isLiveInHost ? validListings.find(p => p.id === resolved.associatedListingId) : null;
-        const fit = uid === id ? null : household ? roomFit(own || {}, household) : teamUpFit(own || {}, source);
+        const home = !household && uid !== id ? await getViewerHome() : null;
+        const fit = uid === id ? null : household ? roomFit(own, household) : home ? roomFit(source, home) : teamUpFit(own, source);
         return { uid: id, name: source.name.slice(0, 80), avatar: safeImage(source.avatar), city, localities: localities.slice(0, 3),
           bio: String(source.bio || '').slice(0, 280), profession: String(source.profession || '').slice(0, 64),
           budget: positive(source.housingPreferences?.budgetMax || source.budget) || null,
           residentListingRent: household ? positive(household.partnerShare || household.monthlyRent || household.totalRent) || null : null,
           moveInDate: source.moveInDate || source.housingPreferences?.moveInTimeline || source.moveInTimeline || '',
           isVerified: source.isVerified === true, activeIntents: resolved.activeIntents,
-          residentListingId: household?.id || null, sourceRevision: ms(source.updatedAt), fit, schemaVersion: 2 };
+          residentListingId: household?.id || null, compatibilityListingId: household?.id || home?.id || null, sourceRevision: ms(source.updatedAt), fit, schemaVersion: 2 };
       }
       const n = normalizePlace(source);
       if (!n.public || isDemoRecord(source, id) || !validId(source.ownerId) || !n.confirmedAtMs || !availableInventory(source, readAt)) return null;
       if (!owners.has(source.ownerId)) {
-        owners.set(source.ownerId, (await db.doc('users/' + source.ownerId).get()).data());
+        owners.set(source.ownerId, db.doc('users/' + source.ownerId).get().then(snap => snap.data()));
       }
-      const owner = owners.get(source.ownerId);
+      const owner = await owners.get(source.ownerId);
       if (!active(owner) || isDemoRecord(owner, source.ownerId) || !publishedFor(source, owner, readAt)) return null;
       return { ...projectPlace(id, source, !!uid), ...n, availability: readAt - n.confirmedAtMs >= freshnessDaysFor(source).staleDays * DAY_MS ? 'needs_confirmation' : 'available',
-        fit: uid && active(own) ? roomFit(own, source) : null, schemaVersion: 2 };
+        fit: uid && active(own) ? { ...roomFit(own, source), seekerFingerprint: canonicalSeekerFingerprint(own) } : null, schemaVersion: 2 };
     }
     if (['place', 'person'].includes(action)) {
       const result = await record(data.id);
@@ -148,17 +163,25 @@ function createDiscoveryV2({ getDb, HttpsError, now = Date.now }) {
       const batchSize = Math.min(24, 240 - scanned);
       const page = await query.limit(batchSize).get();
       if (!page.size) { exhausted = true; break; }
-      for (const s of page.docs) {
-        scanned++; last = s;
-        const index = s.data();
-        let matches = true;
-        if (!people) matches = (!f.category || index.category === f.category) && (!f.localityId || index.localityId === f.localityId)
-          && (!f.priceUnit || index.priceUnit === f.priceUnit) && index.rentAmount >= f.min && (f.max === null || index.rentAmount <= f.max)
-          && (!f.availableBy || !!index.availableFromDay && index.availableFromDay <= f.availableBy)
-          && (!f.roomType || roomTypeKey(index.roomType) === roomTypeKey(f.roomType)) && (!f.furnishing || canonical(index.furnishing) === canonical(f.furnishing)) && (!f.eligibility || canonical(index.eligibility) === canonical(f.eligibility));
-        else matches = !f.localityId || (index.localityIds || []).includes(f.localityId);
-        if (matches && !(people && s.id === uid)) {
-          const result = await record(s.id);
+      // Hydrate at most four candidates at once. Consume in index order,
+      // advancing the cursor only across records actually considered.
+      for (let i = 0; i < page.docs.length && records.length < size;) {
+        const batch = page.docs.slice(i, i + Math.min(4, size - records.length));
+        i += batch.length;
+        const projected = await Promise.all(batch.map(s => {
+          const index = s.data();
+          let matches = true;
+          if (!people) matches = (!f.category || index.category === f.category) && (!f.localityId || index.localityId === f.localityId)
+            && (!f.priceUnit || index.priceUnit === f.priceUnit) && index.rentAmount >= f.min && (f.max === null || index.rentAmount <= f.max)
+            && (!f.availableBy || !!index.availableFromDay && index.availableFromDay <= f.availableBy)
+            && (!f.roomType || roomTypeKey(index.roomType) === roomTypeKey(f.roomType)) && (!f.furnishing || canonical(index.furnishing) === canonical(f.furnishing)) && (!f.eligibility || canonical(index.eligibility) === canonical(f.eligibility));
+          else matches = !f.localityId || (index.localityIds || []).includes(f.localityId);
+          return matches && !(people && s.id === uid) ? record(s.id) : null;
+        }));
+        for (const [offset, result] of projected.entries()) {
+          const s = batch[offset], index = s.data();
+          scanned++;
+          last = s;
           if (people) {
             // `record()` always re-reads authoritative users/{uid} state (consent, status, blocks, intent),
             // so allow fresh records even if sequential writes momentarily drift ahead of projectPersonV2.
@@ -171,7 +194,6 @@ function createDiscoveryV2({ getDb, HttpsError, now = Date.now }) {
             records.push(result);
           }
         }
-        if (records.length === size) break;
       }
       if (page.size < batchSize && last === page.docs.at(-1)) { exhausted = true; break; }
       if (records.length === size) break;

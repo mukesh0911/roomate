@@ -45,24 +45,32 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
     if (!rootRef.current || isPrivateAuthBlocked) return;
     controlsRef.current = null;
 
-    // The imperative renderer also writes native history. Re-read the current
-    // URL when auth UID transitions remount it, rather than a stale route snapshot.
-    const cleanup = mountExploreEngine({
-      initialNav,
-      location: { pathname: window.location.pathname },
-      searchParams: new URLSearchParams(window.location.search),
-      user: authSnapshotRef.current.user,
-      profile: authSnapshotRef.current.profile,
-      openAuthModal,
-      refreshProfile,
-      logout,
-      navigate,
-      onReady: (controls) => {
-        controlsRef.current = controls;
-      },
+    let cancelled = false;
+    let cleanup: (() => void) | undefined;
+    // React can clean up a mount before the first paint. Avoid starting
+    // duplicate subscriptions and rendering a discarded route in that case.
+    queueMicrotask(() => {
+      if (cancelled || !rootRef.current) return;
+      // The imperative renderer also writes native history. Re-read the current
+      // URL when auth UID transitions remount it, rather than a stale route snapshot.
+      cleanup = mountExploreEngine({
+        initialNav,
+        location: { pathname: window.location.pathname },
+        searchParams: new URLSearchParams(window.location.search),
+        user: authSnapshotRef.current.user,
+        profile: authSnapshotRef.current.profile,
+        openAuthModal,
+        refreshProfile,
+        logout,
+        navigate,
+        onReady: (controls) => {
+          controlsRef.current = controls;
+        },
+      });
     });
 
     return () => {
+      cancelled = true;
       controlsRef.current = null;
       if (typeof cleanup === 'function') cleanup();
     };
@@ -330,7 +338,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
         <div className="nm-breakdown-card">
           <div className="nm-breakdown-header">
             <div className="nm-breakdown-score-badge">
-              <span className="nm-breakdown-score-num" id="nm-modal-score">0%</span>
+              <span className="nm-breakdown-score-num" id="nm-modal-score">—</span>
               <span id="nm-modal-score-label">Match</span>
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>

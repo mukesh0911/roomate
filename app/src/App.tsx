@@ -85,7 +85,7 @@ export default function App() {
                 borderRadius: '10px',
                 fontSize: '13px',
                 fontWeight: 500,
-                boxShadow: '0 4px 12px rgba(28, 27, 26, 0.12)',
+                boxShadow: 'none',
               },
             }}
           />

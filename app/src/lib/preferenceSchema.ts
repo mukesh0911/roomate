@@ -43,19 +43,31 @@ export function validatePreferencePatch(patch: unknown, intents: string[], now: 
   return result;
 }
 export function preferenceAnswers(profile: any): Record<string,PreferenceAnswer> {
-  if (profile?.preferencesV2?.schemaVersion===2) return profile.preferencesV2.answers || {};
+  const explicit = profile?.preferencesV2?.schemaVersion === 2 ? profile.preferencesV2.answers || {} : {};
+  const legacyBudget = explicit.budget;
+
   const out: Record<string,PreferenceAnswer>={}, p=profile||{}, h=p.housingPreferences||{};
   const set=(key:string,v:unknown)=>{if(v!==undefined&&v!==null&&v!==''&&v!==0&&(!Array.isArray(v)||v.length))out[key]={state:'answered',value:v};};
-  const normalizedRoomTypes = Array.isArray(p.preferredRoomTypes) ? p.preferredRoomTypes.map((t: unknown) => t === 'Full flat' ? 'Entire flat' : t) : p.preferredRoomTypes;
-  set('search.cities',h.preferredCities);set('search.localities',h.preferredLocalities);set('search.budgetMin',h.budgetMin);set('search.budgetMax',h.budgetMax||p.budget);set('search.moveIn',h.moveInDate||p.moveInDate);set('search.roomTypes',normalizedRoomTypes);set('search.occupancy',p.occupancyPreference);
+  const roomTypes = p.preferredRoomTypes ?? h.preferredRoomTypes;
+  const normalizedRoomTypes = Array.isArray(roomTypes) ? roomTypes.map((t: unknown) => t === 'Full flat' ? 'Entire flat' : t) : roomTypes;
+  set('search.cities',h.preferredCities);set('search.localities',h.preferredLocalities);set('search.budgetMin',h.budgetMin);set('search.budgetMax',legacyBudget ? (legacyBudget.state === 'answered' ? legacyBudget.value?.max : undefined) : h.budgetMax || p.budgetMax || p.budget);set('search.moveIn',h.moveInDate||p.moveInDate);set('search.roomTypes',normalizedRoomTypes);set('search.occupancy',p.occupancyPreference ?? h.occupancyPreference);
   const rawGenderPref = p.roommateGenderPreference || p.quizAnswers?.roommate_gender;
   const genderPrefRaw = typeof rawGenderPref === 'string' ? rawGenderPref.trim().toLowerCase() : '';
   if (['any', 'female', 'male'].includes(genderPrefRaw)) set('desired.gender', genderPrefRaw);
   // Only versioned explicit personal declarations are retained. Ambiguous pet
   // labels and unproven quiz origins must be reconfirmed, never guessed.
-  if(p.personalLifestyle?.version===1) for(const [key,v] of Object.entries(p.personalLifestyle.answers||{})) if(key!=='pets')set('personal.'+key,v);
+  if(p.personalLifestyle?.version===1) for(const [key,v] of Object.entries(p.personalLifestyle.answers||{})) if(!['pets','smoke','clean'].includes(key))set('personal.'+key,v);
+  for (const [alias, key] of [['smoke','smoking'], ['clean','cleanliness']]) {
+    const old = explicit['personal.' + alias];
+    if (old) out['personal.' + key] = old;
+    else if (p.personalLifestyle?.version === 1 && !out['personal.' + key]) set('personal.' + key, p.personalLifestyle.answers?.[alias]);
+  }
   for(const [key,v] of Object.entries(p.desiredRoommatePreferences||{})) set('desired.'+key,v);
-  const valid:Record<string,PreferenceAnswer>={};for(const [key,value]of Object.entries(out)){try{Object.assign(valid,validatePreferencePatch({[key]:value},h.activeIntents||[],Date.now()));}catch{/* Preserve ambiguous legacy values on the source, not as confirmed evidence. */}}return valid;
+  const valid:Record<string,PreferenceAnswer>={};for(const [key,value]of Object.entries(out)){try{Object.assign(valid,validatePreferencePatch({[key]:value},h.activeIntents||[],Date.now()));}catch{/* Preserve ambiguous legacy values on the source, not as confirmed evidence. */}}
+  for (const field of preferenceFields) {
+    if (Object.hasOwn(explicit, field.key)) valid[field.key] = explicit[field.key];
+  }
+  return valid;
 }
 export const answerValue=(answers:Record<string,PreferenceAnswer>,key:string):any=>answers[key]?.state==='answered'?(answers[key] as {state:'answered';value:unknown}).value:undefined;
 export function preferenceCompleteness(answers:Record<string,PreferenceAnswer>, intents:string[]) {

@@ -134,6 +134,17 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
         }
       }
       if (current) return { connectionId: current.id, status: 'pending', reused: true, schemaVersion: 2 };
+      // Serialize introductions and applications on the same listing/seeker lock.
+      const intentRef = data.listingId ? db.doc(`applicationLocks/${data.listingId}___${uid}`) : null;
+      if (intentRef) {
+        const appId = (await tx.get(intentRef)).data()?.applicationId;
+        if (appId) {
+          const app = (await tx.get(db.doc('applications/' + appId))).data();
+          if (['pending', 'shortlisted', 'selected'].includes(app?.status)) {
+            fail('already-exists', 'You already applied. Open your application in Inbox.');
+          }
+        }
+      }
       const ledgerData = ledger.exists ? ledger.data() : {};
       const reconciled = reconcileLedger(ledgerData, window, nowMs);
       const stillCountedRecipients = reconciled.rawRecipients.filter(id => !reconciled.releasedRecipients.has(id));
@@ -175,6 +186,7 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
         schemaVersion: 2,
       });
       const lock = { participants: [uid, target], connectionId: connection.id };
+      if (intentRef) tx.set(intentRef, { listingId: data.listingId, applicantId: uid, introductionId: connection.id }, { merge: true });
       tx.set(ownLock, lock);
       tx.set(reverseLock, lock);
       const nextRecipients = [...new Set([...stillCountedRecipients, target])];
