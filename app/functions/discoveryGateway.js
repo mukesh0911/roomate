@@ -24,10 +24,10 @@ function safeLifestyleSummary(data) {
 function roomFitForResidents(viewer, candidate, listing) { return calculateCanonicalRoomCompatibility(listing.ownerId === candidate.uid ? viewer : candidate, listing); }
 
 // Explicit transport records: never spread a private source document into a response.
-const PLACE_TEXT = ['title','city','locality','flatType','roomType','furnishing','preferredGender','genderPreference','availableFrom','description','propertyType','occupancy','occupancyPreference','preferredOccupancy','gender','food','foodType','operatorName','priceUnit'];
-const PLACE_NUMBERS = ['partnerShare','totalRent','monthlyRent','rent','deposit','maintenance','partnersNeeded','totalBeds','availableBeds'];
-const PLACE_FLAGS = ['ownerVerified','isOwnerVerified','isFurnished','isLiveInRoom'];
-const PLACE_LISTS = ['images','amenities','houseRules','screeningQuestions','includedInRent','rules','facilities'];
+const PLACE_TEXT = ['title', 'city', 'locality', 'flatType', 'roomType', 'furnishing', 'preferredGender', 'genderPreference', 'availableFrom', 'description', 'propertyType', 'occupancy', 'occupancyPreference', 'preferredOccupancy', 'gender', 'food', 'foodType', 'sharingType', 'foodAmenities', 'operatorName', 'priceUnit'];
+const PLACE_NUMBERS = ['partnerShare', 'totalRent', 'monthlyRent', 'rent', 'deposit', 'maintenance', 'partnersNeeded', 'totalBeds', 'availableBeds'];
+const PLACE_FLAGS = ['ownerVerified', 'isOwnerVerified', 'isFurnished', 'isLiveInRoom', 'mealsIncluded'];
+const PLACE_LISTS = ['images', 'amenities', 'houseRules', 'screeningQuestions', 'includedInRent', 'rules', 'facilities'];
 const active = data => data && (data.status || 'active') === 'active';
 const seededAccountIds = new Set(['user_ananya_chennai', 'user_karthik_chennai', 'user_rohit_bengaluru']);
 function isDemoRecord(data, id = '') {
@@ -61,12 +61,12 @@ function projectPlace(id, data, authenticated) {
   for (const key of PLACE_NUMBERS) if (data[key] !== '' && data[key] != null && Number.isFinite(Number(data[key])) && Number(data[key]) >= 0) record[key] = Number(data[key]);
   for (const key of PLACE_FLAGS) if (typeof data[key] === 'boolean') record[key] = data[key];
   for (const key of PLACE_LISTS) record[key] = key === 'images'
-    ? (Array.isArray(data.images) ? data.images.slice(0,20).map(image).filter(Boolean) : [])
+    ? (Array.isArray(data.images) ? data.images.slice(0, 20).map(image).filter(Boolean) : [])
     : strings(data[key], 30, 2000);
-  for (const key of ['createdAt','updatedAt','expiresAt']) if (timestamp(data[key])) record[key] = timestamp(data[key]);
+  for (const key of ['createdAt', 'updatedAt', 'expiresAt']) if (timestamp(data[key])) record[key] = timestamp(data[key]);
   if (data.householdLifestyle && typeof data.householdLifestyle === 'object' && data.householdLifestyle.answers && typeof data.householdLifestyle.answers === 'object') {
     const cleanAnswers = {};
-    for (const key of ['diet','smoking','sleep','cleanliness','guests','pets']) {
+    for (const key of ['diet', 'smoking', 'sleep', 'cleanliness', 'guests', 'pets']) {
       if (typeof data.householdLifestyle.answers[key] === 'string') cleanAnswers[key] = text(data.householdLifestyle.answers[key], 32);
     }
     if (Object.keys(cleanAnswers).length) record.householdLifestyle = { answers: cleanAnswers };
@@ -91,7 +91,8 @@ function projectPerson(uid, data, resolved, viewer, contextListing = null, viewe
   const lifestyleSummary = safeLifestyleSummary(data);
   const candidateRent = candidateListing ? Number(candidateListing.partnerShare || candidateListing.monthlyRent || candidateListing.totalRent || 0) : 0;
   const hostListingRent = Number.isFinite(candidateRent) && candidateRent > 0 ? candidateRent : 0;
-  return { uid, name: text(data.name, 80), avatar: image(data.avatar || candidateListing?.ownerAvatar), city,
+  return {
+    uid, name: text(data.name, 80), avatar: image(data.avatar || candidateListing?.ownerAvatar), city,
     localities, ageRange: text(data.ageRange, 32), budgetRange: text(data.budgetRange, 32),
     bio: text(data.bio, 280),
     ...(lifestyleSummary ? { lifestyleSummary } : {}),
@@ -103,6 +104,7 @@ function projectPerson(uid, data, resolved, viewer, contextListing = null, viewe
     profession: text(data.profession || data.occupation, 64),
     age: Number(data.age) || null,
     isVerified: data.isVerified === true || candidateListing?.isOwnerVerified === true,
+    phoneVerified: data.phoneVerified === true,
     compatibility, meetsRequirements: compatibility.meetsRequirements, compatibilityScore: compatibility.score, compatibilityReasons: compatibility.reasons,
     compatibilityCaveats: compatibility.caveats,
     ...(candidateListing?.id ? {
@@ -116,7 +118,8 @@ function projectPerson(uid, data, resolved, viewer, contextListing = null, viewe
     } : compatListing?.id ? {
       compatibilityListingId: text(compatListing.id, 128)
     } : {}),
-    schemaVersion: 1 };
+    schemaVersion: 1
+  };
 }
 function createDiscoveryGateway({ getDb, HttpsError }) {
   const fail = (code, message) => { throw new HttpsError(code, message); };
@@ -216,10 +219,10 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
     if (!peer) fail('not-found', 'Member unavailable.');
     const roomRef = request.data?.roomId ? db.doc('chatRooms/' + id(request.data.roomId, 'roomId')) : null;
     const [sent, received, applications, applicants, room] = await Promise.all([
-      db.collection('connections').where('fromUserId','==',uid).where('toUserId','==',targetUid).get(),
-      db.collection('connections').where('fromUserId','==',targetUid).where('toUserId','==',uid).get(),
-      roomRef ? null : db.collection('applications').where('ownerId','==',uid).where('applicantId','==',targetUid).limit(1).get(),
-      roomRef ? null : db.collection('applications').where('ownerId','==',targetUid).where('applicantId','==',uid).limit(1).get(),
+      db.collection('connections').where('fromUserId', '==', uid).where('toUserId', '==', targetUid).get(),
+      db.collection('connections').where('fromUserId', '==', targetUid).where('toUserId', '==', uid).get(),
+      roomRef ? null : db.collection('applications').where('ownerId', '==', uid).where('applicantId', '==', targetUid).limit(1).get(),
+      roomRef ? null : db.collection('applications').where('ownerId', '==', targetUid).where('applicantId', '==', uid).limit(1).get(),
       roomRef?.get(),
     ]);
     let known = [sent, received, applications, applicants].some(snap => snap && !snap.empty);
@@ -247,7 +250,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
     let accepted = false;
     if (active(peer) && !isBlocked) {
       const collections = ['acceptedPairs', 'listingPairs'];
-      const refs = collections.flatMap(collection => [uid+'_'+targetUid, targetUid+'_'+uid]
+      const refs = collections.flatMap(collection => [uid + '_' + targetUid, targetUid + '_' + uid]
         .map(key => db.doc(collection + '/' + key)));
       const grants = await db.getAll(...refs);
       for (const grant of grants) {
@@ -265,11 +268,13 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
         return inScope(c) && c.status === 'accepted' && fresh(c, c.fromUserId === uid ? own : peer, c.fromUserId === uid ? peer : own);
       });
     }
-    const deleted = ['deleting','deleted'].includes(peer.status);
-    const pending = !isBlocked && active(peer) ? [...sent.docs, ...received.docs].filter(d => { const c = d.data(); return inScope(c) && c.status === 'pending' && fresh(c, c.fromUserId === uid ? own : peer, c.fromUserId === uid ? peer : own); }).sort((a,b) => millis(b.data().createdAt) - millis(a.data().createdAt))[0] : null;
-    return { active: active(peer), blocked: isBlocked, accepted, pending: pending ? { id: pending.id, incoming: pending.data().toUserId === uid } : null,
+    const deleted = ['deleting', 'deleted'].includes(peer.status);
+    const pending = !isBlocked && active(peer) ? [...sent.docs, ...received.docs].filter(d => { const c = d.data(); return inScope(c) && c.status === 'pending' && fresh(c, c.fromUserId === uid ? own : peer, c.fromUserId === uid ? peer : own); }).sort((a, b) => millis(b.data().createdAt) - millis(a.data().createdAt))[0] : null;
+    return {
+      active: active(peer), blocked: isBlocked, accepted, pending: pending ? { id: pending.id, incoming: pending.data().toUserId === uid } : null,
       peerRevokedAtMs: millis(peer.communicationRevokedAt?.[uid]), peerPersonRevokedAtMs: millis(peer.personCommunicationRevokedAt?.[uid]),
-      identity: { uid: targetUid, name: deleted ? 'Deleted member' : text(peer.name,80), avatar: deleted ? '' : image(peer.avatar), isVerified: !deleted && peer.isVerified === true } };
+      identity: { uid: targetUid, name: deleted ? 'Deleted member' : text(peer.name, 80), avatar: deleted ? '' : image(peer.avatar), isVerified: !deleted && peer.isVerified === true }
+    };
   }
   async function placeRecord(db, snap, place, auth, accounts) {
     const own = auth && await account(db, auth.uid, accounts);
@@ -292,7 +297,7 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
   }
   async function read(request) {
     const db = getDb(), accounts = new Map(), data = request.data || {}, action = data.action;
-    if (!['places','place','people','person','listingCompatibility','listingApplicantsCompatibility','stats'].includes(action)) fail('invalid-argument','Unsupported discovery operation.');
+    if (!['places', 'place', 'people', 'person', 'listingCompatibility', 'listingApplicantsCompatibility', 'stats'].includes(action)) fail('invalid-argument', 'Unsupported discovery operation.');
     if (action === 'stats') {
       try {
         const [usersSnap, listingsSnap] = await Promise.all([
@@ -438,23 +443,23 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
     // Connect/Message and publishing one's own card still enforce full eligibility and consent separately.
     const own = isPeople ? await viewer(db, request.auth, false, accounts) : null;
     const viewerProfile = (own && request.auth) ? { ...own, uid: request.auth.uid } : null;
-    const viewerListings = (isPeople && request.auth) ? (await db.collection('listings').where('ownerId','==',request.auth.uid).where('status','==','active').limit(10).get()).docs.map(doc => ({ ...doc.data(), id: doc.id })).filter(l => publishedFor(l, own) && !isDemoRecord(l, l.id)) : [];
+    const viewerListings = (isPeople && request.auth) ? (await db.collection('listings').where('ownerId', '==', request.auth.uid).where('status', '==', 'active').limit(10).get()).docs.map(doc => ({ ...doc.data(), id: doc.id })).filter(l => publishedFor(l, own) && !isDemoRecord(l, l.id)) : [];
     if (action === 'place') {
-      const snap = await db.doc(`listings/${id(data.id)}`).get(), place = await visiblePlace(db,snap,accounts);
+      const snap = await db.doc(`listings/${id(data.id)}`).get(), place = await visiblePlace(db, snap, accounts);
       if (!place) {
         if (data.allowUnavailable === true) return { record: null, unavailable: true, schemaVersion: 1 };
-        fail('not-found','Listing unavailable.');
+        fail('not-found', 'Listing unavailable.');
       }
-      return { record: await placeRecord(db,snap,place,request.auth,accounts), schemaVersion:1 };
+      return { record: await placeRecord(db, snap, place, request.auth, accounts), schemaVersion: 1 };
     }
     if (action === 'person') {
-      const uid = id(data.id), candidate = await account(db,uid,accounts);
+      const uid = id(data.id), candidate = await account(db, uid, accounts);
       if (uid === request.auth?.uid) {
         if (data.allowUnavailable === true) return { record: null, unavailable: true, schemaVersion: 1 };
         fail('not-found', 'Member unavailable.');
       }
-      const isBlocked = (own && candidate && request.auth) ? blocked(own,candidate,request.auth.uid,uid) : false;
-      const eligible = candidate && !isBlocked ? await eligiblePerson(db,uid,candidate) : null;
+      const isBlocked = (own && candidate && request.auth) ? blocked(own, candidate, request.auth.uid, uid) : false;
+      const eligible = candidate && !isBlocked ? await eligiblePerson(db, uid, candidate) : null;
       if (eligible) {
         const ctx = resolvePersonContextListing(viewerListings, eligible.listings);
         return { record: projectPerson(uid, candidate, eligible.resolved, viewerProfile, ctx.candidateListing, ctx.viewerListing), schemaVersion: 1 };
@@ -463,13 +468,13 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
         if (data.allowUnavailable === true) return { record: null, unavailable: true, schemaVersion: 1 };
         fail('not-found', 'Member unavailable.');
       }
-      const context = await resolveInteraction({auth:request.auth,data:{targetUid:uid}},accounts);
-      return { record: context.identity, schemaVersion:1 };
+      const context = await resolveInteraction({ auth: request.auth, data: { targetUid: uid } }, accounts);
+      return { record: context.identity, schemaVersion: 1 };
     }
     const SEEDED_UIDS = new Set(['user_ananya_chennai', 'user_karthik_chennai', 'user_rohit_bengaluru']);
-    const size = Math.min(24,Math.max(1,Number.isInteger(data.limit) ? data.limit : 12));
+    const size = Math.min(24, Math.max(1, Number.isInteger(data.limit) ? data.limit : 12));
     const collection = isPeople ? 'users' : 'listings';
-    let baseQuery = isPeople ? db.collection('users').where('roommateDiscoveryEnabled','==',true) : db.collection('listings').where('status','==','active');
+    let baseQuery = isPeople ? db.collection('users').where('roommateDiscoveryEnabled', '==', true) : db.collection('listings').where('status', '==', 'active');
     // Status eligibility for users is enforced via active()/eligiblePerson() because legacy signups may omit status.
     const rawCity = typeof data.city === 'string' ? data.city.trim() : '';
     const trimmedCity = text(rawCity, 64);
@@ -496,12 +501,12 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
     // For people, evaluate city match after resolving preferredCities and active live-in listings
     // so hosts/seekers whose top-level `city` differs or is empty are never dropped silently.
     if (hasCityFilter && !isPeople) baseQuery = cityVariants.length > 1 ? baseQuery.where('city', 'in', cityVariants) : baseQuery.where('city', '==', trimmedCity);
-    baseQuery = isPeople ? baseQuery.orderBy('__name__') : baseQuery.orderBy('createdAt','desc');
+    baseQuery = isPeople ? baseQuery.orderBy('__name__') : baseQuery.orderBy('createdAt', 'desc');
     let startCursor = null;
     if (data.cursor) {
-      const cursor = await db.doc(`${collection}/${id(data.cursor,'cursor')}`).get();
+      const cursor = await db.doc(`${collection}/${id(data.cursor, 'cursor')}`).get();
       // A guessed private/draft cursor must not become a private-record or account-status oracle.
-      if (!cursor.exists || (!isPeople && cursor.data().status !== 'active') || (isPeople && cursor.data().roommateDiscoveryEnabled !== true) || (!isPeople && hasCityFilter && !cityVariants.includes(cursor.data().city))) fail('failed-precondition','Refresh discovery to continue.');
+      if (!cursor.exists || (!isPeople && cursor.data().status !== 'active') || (isPeople && cursor.data().roommateDiscoveryEnabled !== true) || (!isPeople && hasCityFilter && !cityVariants.includes(cursor.data().city))) fail('failed-precondition', 'Refresh discovery to continue.');
       startCursor = cursor;
     }
     let records = [];
@@ -523,14 +528,14 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
         await preloadAccounts(db, owners, accounts);
       }
       const projected = new Array(page.docs.length); let next = 0;
-      await Promise.all(Array.from({length:Math.min(6,page.docs.length)}, async () => {
+      await Promise.all(Array.from({ length: Math.min(6, page.docs.length) }, async () => {
         while (next < page.docs.length) {
           const index = next++, snap = page.docs[index], candidate = snap.data();
           if (isPeople) {
             if (SEEDED_UIDS.has(snap.id) || snap.id.startsWith('demo_') || snap.id.startsWith('mock_')) continue;
             if (candidate.role === 'admin' || candidate.isAdmin === true) continue;
-            if ((request.auth && snap.id === request.auth.uid) || (own && request.auth && blocked(own,candidate,request.auth.uid,snap.id))) continue;
-            const eligible = await eligiblePerson(db,snap.id,candidate);
+            if ((request.auth && snap.id === request.auth.uid) || (own && request.auth && blocked(own, candidate, request.auth.uid, snap.id))) continue;
+            const eligible = await eligiblePerson(db, snap.id, candidate);
             if (eligible) {
               const ctx = resolvePersonContextListing(viewerListings, eligible.listings);
               const personRecord = projectPerson(snap.id, candidate, eligible.resolved, viewerProfile, ctx.candidateListing, ctx.viewerListing);
@@ -545,8 +550,8 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
               projected[index] = personRecord;
             }
           } else {
-            const place = await visiblePlace(db,snap,accounts);
-            if (place) projected[index] = await placeRecord(db,snap,place,request.auth,accounts);
+            const place = await visiblePlace(db, snap, accounts);
+            if (place) projected[index] = await placeRecord(db, snap, place, request.auth, accounts);
           }
         }
       }));

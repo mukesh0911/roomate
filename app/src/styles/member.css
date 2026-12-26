@@ -165,14 +165,26 @@
   display:grid; grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr)); gap:16px;
   font-size:15px; font-weight:500; overflow-wrap:anywhere;
 }
-.nm-explore-root .pg-view .kf > div { background:#faf8f5; border-radius:16px; padding:16px }
+.nm-explore-root .pg-view .kf > div { background:var(--sunk); border-radius:16px; padding:16px }
 .nm-explore-root .pg-view .kf b { overflow-wrap:anywhere }
 .nm-explore-root .mg .ch1-title { letter-spacing:-.025em; font-weight:600 }
 .nm-explore-root .mg .cl .cf { gap:4px; padding-block:10px }
 .nm-explore-root .mg .cl .chip[aria-pressed=true] { background:#f0ede8; color:var(--ink); border-color:transparent; font-weight:600 }
 :root[data-theme="dark"] .nm-explore-root .mg .cl .chip[aria-pressed=true] { background:rgba(255,255,255,.1); color:var(--ink) }
+:root[data-theme="dark"] .nm-explore-root .pf.post-finished .pfb,
+:root[data-theme="dark"] .nm-explore-root .habit-grid > div { background:var(--bg) }
+:root[data-theme="dark"] .nm-explore-root .post-finished .pfi2 { background:var(--sf) }
+:root[data-theme="dark"] .nm-explore-root .member-cover,
+:root[data-theme="dark"] .nm-explore-root .person-view .mn > section:first-child { background:linear-gradient(115deg, rgba(250,79,36,.14), rgba(26,25,24,.96) 60%, rgba(16,185,129,.08)) }
+:root[data-theme="dark"] .nm-explore-root .move-cost { background:rgba(16,185,129,.14); color:#6ee7b7 }
 @media (prefers-color-scheme:dark) {
   :root:not([data-theme="light"]) .nm-explore-root .mg .cl .chip[aria-pressed=true] { background:rgba(255,255,255,.1); color:var(--ink) }
+  :root:not([data-theme="light"]) .nm-explore-root .pf.post-finished .pfb,
+  :root:not([data-theme="light"]) .nm-explore-root .habit-grid > div { background:var(--bg) }
+  :root:not([data-theme="light"]) .nm-explore-root .post-finished .pfi2 { background:var(--sf) }
+  :root:not([data-theme="light"]) .nm-explore-root .member-cover,
+  :root:not([data-theme="light"]) .nm-explore-root .person-view .mn > section:first-child { background:linear-gradient(115deg, rgba(250,79,36,.14), rgba(26,25,24,.96) 60%, rgba(16,185,129,.08)) }
+  :root:not([data-theme="light"]) .nm-explore-root .move-cost { background:rgba(16,185,129,.14); color:#6ee7b7 }
 }
 .nm-explore-root .mg .cs:focus-within { box-shadow:none }
 @media(min-width: 901px) {

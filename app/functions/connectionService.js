@@ -151,11 +151,22 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
         fail('resource-exhausted', `Daily limit of ${DAILY_REQUEST_LIMIT} new introductions reached. Try again after ${new Date(window.dailyRenewsAt).toISOString()}.`);
       }
       const senderSummaryLocs = senderLocs.length ? senderLocs : (senderPrefLocs.length ? senderPrefLocs : (typeof a.locality === 'string' && a.locality.trim() ? [a.locality.trim()] : []));
+      const cleanMoveIn = typeof data.moveIn === 'string' ? data.moveIn.trim().slice(0, 64) : '';
+      const cleanScreeningAnswers = {};
+      if (data.screeningAnswers && typeof data.screeningAnswers === 'object' && !Array.isArray(data.screeningAnswers)) {
+        for (const [k, v] of Object.entries(data.screeningAnswers).slice(0, 10)) {
+          if (typeof k === 'string' && k.trim() && typeof v === 'string' && v.trim()) {
+            cleanScreeningAnswers[k.trim().slice(0, 240)] = v.trim().slice(0, 2000);
+          }
+        }
+      }
       tx.set(connection, {
         fromUserId: uid,
         toUserId: target,
         status: 'pending',
         note,
+        ...(cleanMoveIn ? { moveIn: cleanMoveIn } : {}),
+        ...(Object.keys(cleanScreeningAnswers).length ? { screeningAnswers: cleanScreeningAnswers } : {}),
         senderSummary: { name: a.name, city: senderCity, localities: senderSummaryLocs.slice(0, 3), profession: String(a.profession || '').slice(0, 64) },
         ...(data.listingId ? { listingId: data.listingId } : {}),
         createdAt: fieldValue.serverTimestamp(),

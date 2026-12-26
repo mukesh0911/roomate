@@ -112,10 +112,18 @@ export default function AuthModal({
         }
         const { recordDpdpConsentBackend } = await import('@/lib/nestmateBackend');
         authRes = await signUpWithEmail(email.trim(), password, fullName.trim());
-        await Promise.allSettled([
+        const consentResults = await Promise.allSettled([
           recordDpdpConsentBackend('age_18_plus', { noticeVersion: DPDP_NOTICE_VERSION, ageConfirmed18Plus: true }),
           recordDpdpConsentBackend('privacy_terms', { noticeVersion: DPDP_NOTICE_VERSION, ageConfirmed18Plus: true }),
         ]);
+        const failedConsents = consentResults.filter(r => r.status === 'rejected');
+        if (failedConsents.length) {
+          console.warn('[AuthModal] DPDP consent write failed, retrying once:', failedConsents);
+          await Promise.allSettled([
+            ...(consentResults[0].status === 'rejected' ? [recordDpdpConsentBackend('age_18_plus', { noticeVersion: DPDP_NOTICE_VERSION, ageConfirmed18Plus: true })] : []),
+            ...(consentResults[1].status === 'rejected' ? [recordDpdpConsentBackend('privacy_terms', { noticeVersion: DPDP_NOTICE_VERSION, ageConfirmed18Plus: true })] : []),
+          ]);
+        }
       }
       else authRes = await signInWithEmail(email.trim(), password);
       continueAfterAuth(authRes);

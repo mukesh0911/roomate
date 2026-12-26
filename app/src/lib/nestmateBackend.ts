@@ -357,22 +357,23 @@ export function mapFirestoreUser(d: any, currentUserProfile?: any, userListings?
     .toUpperCase() || 'RM';
   const exp = data.householdExpectations || {};
   const traits = data.lifestyleTraits || {};
+  const lsSummary = (data.lifestyleSummary && typeof data.lifestyleSummary === 'object') ? data.lifestyleSummary : {};
   const quiz = data.quizAnswers || {};
 
   // Truthful data extraction: Never fabricate synthetic lifestyle defaults
-  const diet = traits.diet || exp.dietPref || quiz.diet || quiz.food_pref || (data.lifestyle && data.lifestyle.diet) || '';
-  const smokeRaw = traits.smoking
+  const diet = traits.diet || lsSummary.diet || exp.dietPref || quiz.diet || quiz.food_pref || (data.lifestyle && data.lifestyle.diet) || '';
+  const smokeRaw = traits.smoking || lsSummary.smoke
     || (exp.smokingPolicy ? (exp.smokingPolicy === 'no_smoking' ? 'Non-smoker' : 'Smoker') : '')
     || (quiz.smoke ? (/non|never|no/i.test(String(quiz.smoke)) ? 'Non-smoker' : 'Smoker') : '')
     || (quiz.smoking ? (/never|no|non/i.test(String(quiz.smoking)) ? 'Non-smoker' : 'Smoker') : '');
   const smoking = smokeRaw;
-  const sleep = traits.sleep || exp.quietHoursPolicy || quiz.sleep || quiz.sleep_time || (data.lifestyle && data.lifestyle.sleep) || '';
-  const guests = traits.guests
+  const sleep = traits.sleep || lsSummary.sleep || exp.quietHoursPolicy || quiz.sleep || quiz.sleep_time || (data.lifestyle && data.lifestyle.sleep) || '';
+  const guests = traits.guests || lsSummary.guests
     || (exp.guestPolicy === 'guests_welcome' || /sometimes|welcome|yes|flex/i.test(String(quiz.guests || ''))
       ? 'Sometimes'
       : (/rarely|never|no/i.test(String(quiz.guests || '')) ? 'Rarely' : ''));
   const cleanRaw = String(quiz.clean || quiz.cleanliness || '').trim().toLowerCase();
-  const cleanliness = traits.cleanliness
+  const cleanliness = traits.cleanliness || lsSummary.clean
     || (exp.cleanlinessPolicy === 'high' || cleanRaw === 'very tidy' || cleanRaw === 'very' || cleanRaw === 'high'
       ? 'Very tidy'
       : (cleanRaw === 'relaxed' ? 'Relaxed' : (cleanRaw ? 'Tidy' : '')));
@@ -453,7 +454,7 @@ export function mapFirestorePG(docSnap: any, currentUserProfile?: any): PGItem {
     city: data.city || '',
     rent,
     sharingType: data.sharingType || 'Single/Shared',
-    foodAmenities: data.foodAmenities || (data.mealsIncluded ? 'Meals included' : 'Self-cooking'),
+    foodAmenities: data.foodAmenities || data.food || data.foodType || (data.mealsIncluded ? 'Meals included' : 'Self-cooking'),
     residentsGender: data.preferredGender || data.genderPreference || 'Co-ed',
     deposit: Number(data.deposit || 0),
     availableFrom: data.availableFrom || 'Not provided',
@@ -950,7 +951,7 @@ export function subscribeLiveUserChats(
   const attachments = attachmentScope ?? new ChatAttachments();
   const roomCache = new Map<string, { fingerprint: string; room: any }>();
   const roomMessagesCache = new Map<string, { sig: string; msgs: any[]; historyCursor: any; hasOlder: boolean }>();
-  const contextCache = new Map<string, any>();
+  const contextCache = new Map<string, { value: any; at: number }>();
   const compatCache = new Map<string, { score: number | null; reasons: string[]; breakdown: any; applicantBudget: number }>();
   try {
     const q = query(
@@ -998,8 +999,10 @@ export function subscribeLiveUserChats(
           if (otherUserId && !peerDeleted) {
             const ctxKey = `${otherUserId}::${docSnap.id}::${data.unlocked === true ? '1' : '0'}`;
             try {
-              context = contextCache.get(ctxKey) || await getInteractionContext(otherUserId, undefined, docSnap.id);
-              if (context) contextCache.set(ctxKey, context);
+              const cachedCtx = contextCache.get(ctxKey);
+              const freshCtx = cachedCtx && (Date.now() - cachedCtx.at < 10_000) ? cachedCtx.value : null;
+              context = freshCtx || await getInteractionContext(otherUserId, undefined, docSnap.id);
+              if (context && !freshCtx) contextCache.set(ctxKey, { value: context, at: Date.now() });
               const uSnap = gatewayDocument(context.identity);
               if (uSnap.exists()) {
                 const ud = uSnap.data();
@@ -1403,7 +1406,7 @@ export function subscribeLiveConnections(
 
     const resolvePendingListingScores = (conns: any[]) => {
       for (const c of conns) {
-        if (!c?.listingId || !['pending','accepted'].includes(c.status)) continue;
+        if (!c?.listingId || !['pending', 'accepted'].includes(c.status)) continue;
         const applicantId = c.fromUserId || userId;
         const revision = generation;
         const key = JSON.stringify([revision, c.listingId, applicantId, c.compatibilityUpdatedAt]);
@@ -1540,28 +1543,49 @@ export async function fetchListingApplicantsBackend(listingId: string): Promise<
  * Backend Mutations
  */
 /** Stage owned listing assets without publishing an edit. */
-export async function stageListingPhotosBackend(listingId: string, photos: unknown[]): Promise<string[]> {
-  if (!auth.currentUser || photos.length > 10) throw new Error('Sign in and choose up to 10 photos.');
-  const listing = await getDoc(doc(db, 'listings', listingId));
-  if (!listing.exists() || listing.data().ownerId !== auth.currentUser.uid) throw new Error('You cannot edit these photos.');
-  return uploadListingPhotos(listingId, photos);
+export interface StagePhotosOptions {
+  skipOwnershipCheck?: boolean;
+  onProgress?: (done: number, total: number) => void;
 }
 
-async function uploadListingPhotos(listingId: string, photos: unknown[]): Promise<string[]> {
+export async function stageListingPhotosBackend(
+  listingId: string,
+  photos: unknown[],
+  options: StagePhotosOptions = {},
+): Promise<string[]> {
+  if (!auth.currentUser || photos.length > 10) throw new Error('Sign in and choose up to 10 photos.');
+  if (!options.skipOwnershipCheck) {
+    const listing = await getDoc(doc(db, 'listings', listingId));
+    if (!listing.exists() || listing.data().ownerId !== auth.currentUser.uid) throw new Error('You cannot edit these photos.');
+  }
+  return uploadListingPhotos(listingId, photos, options.onProgress);
+}
+
+async function uploadListingPhotos(
+  listingId: string,
+  photos: unknown[],
+  onProgress?: (done: number, total: number) => void,
+): Promise<string[]> {
   if (photos.length > 10) throw new Error('Choose up to 10 listing photos.');
-  const urls: string[] = [];
-  for (const [index, photo] of photos.entries()) {
+  const total = photos.length;
+  let completed = 0;
+  const ownerId = auth.currentUser?.uid || '';
+  const indexed = photos.map((photo, index) => ({ photo, index }));
+
+  return mapConcurrent(indexed, 4, async ({ photo, index }) => {
     if (typeof photo === 'string' && /^https?:\/\//i.test(photo.trim())) {
-      urls.push(photo.trim());
-      continue;
+      completed++;
+      onProgress?.(completed, total);
+      return photo.trim();
     }
 
     let rawPhoto: unknown = photo;
     if (rawPhoto && typeof rawPhoto === 'object' && !(rawPhoto instanceof Blob)) {
       rawPhoto = (rawPhoto as any).url || (rawPhoto as any).src || (rawPhoto as any).data || rawPhoto;
       if (typeof rawPhoto === 'string' && /^https?:\/\//i.test(rawPhoto.trim())) {
-        urls.push(rawPhoto.trim());
-        continue;
+        completed++;
+        onProgress?.(completed, total);
+        return rawPhoto.trim();
       }
     }
 
@@ -1582,33 +1606,42 @@ async function uploadListingPhotos(listingId: string, photos: unknown[]): Promis
       throw new Error('Each photo must be smaller than 25 MB.');
     }
 
+    // Avoid re-compressing photos already compressed cleanly in the Post wizard
+    const alreadyCompact = image.size <= 220 * 1024 && /^image\/(webp|jpeg|jpg)$/i.test(image.type);
     let upload: Blob = image;
-    try {
-      upload = await compressImage(rawPhoto instanceof Blob ? rawPhoto : image, 1200, 1200, 0.82);
-    } catch {
-      upload = image;
+    if (!alreadyCompact) {
+      try {
+        upload = await compressImage(rawPhoto instanceof Blob ? rawPhoto : image, 1200, 1200, 0.8);
+      } catch {
+        upload = image;
+      }
     }
 
     let contentType = upload.type || image.type || 'image/jpeg';
     if (!/^image\/(jpeg|jpg|png|webp)$/i.test(contentType)) {
       contentType = 'image/jpeg';
     }
+    const ext = contentType === 'image/webp' ? 'webp' : contentType === 'image/png' ? 'png' : 'jpg';
 
     const uniqueId = generateSafeId();
-    const storageRef = ref(storage, `listings/${listingId}/${Date.now()}_${index}_${uniqueId}.jpg`);
+    const storageRef = ref(storage, `listings/${listingId}/${Date.now()}_${index}_${uniqueId}.${ext}`);
     const metadata = {
       contentType,
-      customMetadata: {
-        ownerId: auth.currentUser?.uid || '',
-      },
+      customMetadata: { ownerId },
     };
     const snapshot = await uploadBytesResumable(storageRef, upload, metadata);
-    urls.push(await getDownloadURL(snapshot.ref));
-  }
-  return urls;
+    const url = await getDownloadURL(snapshot.ref);
+    completed++;
+    onProgress?.(completed, total);
+    return url;
+  });
 }
 
-export async function createNewListingBackend(listingData: any, currentUser: any): Promise<any> {
+export async function createNewListingBackend(
+  listingData: any,
+  currentUser: any,
+  onProgress?: (done: number, total: number) => void,
+): Promise<any> {
   const user = currentUser || auth.currentUser;
   if (!user || user.uid !== auth.currentUser?.uid) throw new Error('Sign in to create a draft.');
   const photos: unknown[] = Array.isArray(listingData.ph) ? listingData.ph : [];
@@ -1625,7 +1658,9 @@ export async function createNewListingBackend(listingData: any, currentUser: any
   }, []);
   const result = await manageListingV2({ listingId, action: 'create', authority: true, fields: createFields });
   try {
-    const images = photos.length ? await stageListingPhotosBackend(listingId, photos) : [];
+    const images = photos.length
+      ? await stageListingPhotosBackend(listingId, photos, { skipOwnershipCheck: true, onProgress })
+      : [];
     const wantSubmit = listingData.status !== 'draft';
     if (wantSubmit || images.length) {
       const nextFields = buildManageListingFields({
@@ -1731,7 +1766,11 @@ export async function readListingRevisionBackend(listingId: string) {
   }
 }
 
-export async function updateListingBackend(listingId: string, updatedData: any): Promise<void> {
+export async function updateListingBackend(
+  listingId: string,
+  updatedData: any,
+  onProgress?: (done: number, total: number) => void,
+): Promise<void> {
   const revision = await readListingRevisionBackend(listingId);
   const expectedVersion = typeof updatedData.revisionVersion === 'string'
     ? updatedData.revisionVersion
@@ -1740,7 +1779,7 @@ export async function updateListingBackend(listingId: string, updatedData: any):
     throw new Error('This listing changed in another session. Reopen it before saving.');
   }
   const stagedImages = Array.isArray(updatedData.ph)
-    ? await stageListingPhotosBackend(listingId, updatedData.ph)
+    ? await stageListingPhotosBackend(listingId, updatedData.ph, { skipOwnershipCheck: true, onProgress })
     : undefined;
   const fields = buildManageListingFields(updatedData, stagedImages);
   await manageListingV2({

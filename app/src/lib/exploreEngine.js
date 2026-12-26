@@ -943,14 +943,14 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 ? '<button type="button" class="ghb nm-room-apply" data-apply-place="' + esc(x[12]) + '">Apply for room</button>'
                 : '';
             const sideCtas = isOwn
-                ? '<span class="tag nm-own-tag" style="background:rgba(12,166,120,0.14);color:var(--ok,#0ca678);font-weight:700;padding:6px 14px;border-radius:20px;font-size:13px;display:inline-block;margin-bottom:12px">Your Listing</span><button class="msgb big" data-la="edit" data-q="' + (x[12] || i) + '"><em>Edit Listing</em></button><button class="ghb" data-n="listings">Manage in My listings</button>'
+                ? '<span class="tag nm-own-tag" style="background:rgba(12,166,120,0.14);color:var(--ok,#0ca678);font-weight:700;padding:6px 14px;border-radius:20px;font-size:13px;display:inline-block;margin-bottom:12px">Your Listing</span><button class="msgb big" data-la="edit" data-q="' + esc(x[12] || '') + '"' + (!x[12] ? ' disabled' : '') + '><em>Edit Listing</em></button><button class="ghb" data-n="listings">Manage in My listings</button>'
                 : '<div class="room-side-actions" style="display:flex;flex-direction:column;gap:10px;width:100%;margin-bottom:16px">' +
                 applyBtn +
                 applyAction +
                 bookmarkButton(x[12], false, "detail") +
                 '</div>';
             const bottomCta = isOwn
-                ? '<button class="msgb" data-la="edit" data-q="' + (x[12] || i) + '"><em>Edit Listing</em></button>'
+                ? '<button class="msgb" data-la="edit" data-q="' + esc(x[12] || '') + '"' + (!x[12] ? ' disabled' : '') + '><em>Edit Listing</em></button>'
                 : '<div style="display:flex;align-items:center;gap:8px;margin-left:auto">' +
                 (hasActiveApp
                     ? '<button class="ghb nm-applied-btn" data-msg="r:' + i + '" style="height:42px;padding:0 16px;border-radius:12px;font-weight:700;font-size:13.5px;border-color:var(--brand);color:var(--brand);background:var(--bs)">View application</button>'
@@ -981,18 +981,23 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     : (rmMatch.total === null
                         ? (function () {
                             const bd = rmMatch.breakdown || {};
+                            const fk = bd.factorKnown || {};
+                            const partialEst = resolveDisplayPartialScore(bd);
                             const known = [
-                                ['Budget', bd.budgetKnown, bd.budgetPoints, 25],
-                                ['Location', bd.locationKnown, bd.locationPoints, 20],
-                                ['Gender', bd.genderKnown, bd.genderPoints, 20],
-                                ['Room', bd.preferencesKnown, bd.preferencesPoints, 15]
+                                ['Budget', fk.budget, bd.budgetScore],
+                                ['Location', fk.location, bd.locationScore],
+                                ['Gender', fk.gender, bd.genderScore],
+                                ['Lifestyle', fk.rules, bd.rulesScore],
+                                ['Room', fk.preference, bd.preferenceScore]
                             ].filter(function (f) { return f[1] === true; });
                             const passed = known.filter(function (f) { return Number(f[2]) > 0; }).length;
                             const missList = Array.isArray(bd.missingFactors) && bd.missingFactors.length
                                 ? bd.missingFactors.join(' · ')
-                                : 'Host hasn’t added living habits yet';
-                            const pctRing = known.length ? Math.round((passed / known.length) * 100) : 0;
-                            return '<section><div class="mh" data-why-match="room_' + i + '" role="button" tabindex="0" style="cursor:pointer"><div class="ring is-partial" style="--m:' + pctRing + '"><b>' + (known.length ? (passed + '/' + known.length) : '–') + '</b></div><div><h3 style="margin:0">' + (known.length && passed === known.length ? 'Strong start' : 'Partial match') + '</h3><span style="color:var(--ink2);font-size:14px">' + esc(missList) + ' · Tap for checks</span></div></div></section>';
+                                : 'Add remaining details to finalize';
+                            const pctRing = partialEst !== null ? partialEst : (known.length ? Math.round((passed / known.length) * 100) : 0);
+                            const ringTxt = partialEst !== null ? ('~' + partialEst + '%') : (known.length ? (passed + '/' + known.length) : '–');
+                            const ringHead = partialEst !== null ? 'Est. fit' : (known.length && passed === known.length ? 'Strong start' : 'Partial match');
+                            return '<section><div class="mh" data-why-match="room_' + i + '" role="button" tabindex="0" style="cursor:pointer"><div class="ring is-partial" style="--m:' + pctRing + '"><b>' + ringTxt + '</b></div><div><h3 style="margin:0">' + ringHead + '</h3><span style="color:var(--ink2);font-size:14px">' + esc(missList) + ' · Tap for details</span></div></div></section>';
                         })()
                         : '<section><div class="mh"><div class="ring" style="--m:' + rmMatch.total + '"><b>' + rmMatch.total + '%</b></div><div><h3 style="margin:0">Why this matches you</h3><span style="color:var(--ink2);font-size:14px">Based on your matching preferences</span></div></div><div class="bars">' + [['Budget', rmMatch.budgetPct], ['Location', rmMatch.locationPct], ['Lifestyle', rmMatch.lifestylePct]].map(function (factor) { return '<div>' + factor[0] + '<u style="--w:' + (factor[1] == null ? 0 : factor[1]) + '%"></u><b>' + (factor[1] == null ? 'Not specified' : factor[1] + '%') + '</b></div>'; }).join('') + '</div></section>')) +
                 '<section><div class="safe">' + IC.sh + '<div><b>Stay safe</b><br>Never pay before you visit and verify the place. <a href="/help">Read the Trust center</a></div></div><div style="text-align:center;margin-top:14px"><button class="ghb rpt-link" data-rpt="l" style="border:none;background:transparent;color:var(--ink2);font-size:13px;text-decoration:underline;cursor:pointer">⚐ Report this listing</button></div></section>' +
@@ -1001,7 +1006,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     const simImg = (y[13] && y[13][0]) ? '<img src="' + esc(y[13][0]) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">' : '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:var(--bs);color:var(--brand)"><svg style="width:36px;height:36px" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 11 12 3l9 8v9H3z"/></svg></div>';
                     return '<div data-i="' + k + '" role="button" tabindex="0"><div class="ph">' + simImg + '</div><b>' + esc(y[1]) + '</b><small>' + esc(y[2]) + ' · ' + fmt(y[3]) + '</small></div>';
                 }).join("") + '</div></section>' : '') + '</div>' +
-                '<aside class="ra"><div class="rc2"><div class="rp"><b>' + fmt(x[3]) + '</b><span> / month</span></div><div class="sm">Deposit ' + fmt(x[4]) + ' · ' + (x[6] == "Now" ? "Available now" : "From " + esc(x[6])) + '</div>' + sideCtas + '<div class="who"><div class="av2">' + posterAvContent + '</div><div>' + esc(posterName) + (x[9] ? ' <span style="color:var(--ok)">✓</span>' : '') + '<small>Posted this room</small></div></div></div></aside></div>' +
+                '<aside class="ra"><div class="rc2"><div class="rp"><b>' + fmt(x[3]) + '</b><span> / month</span></div><div class="sm">' + (x[21] && x[21].deposit != null ? ('Deposit ' + fmt(x[4])) : 'Deposit not provided') + ' · ' + (x[6] == "Now" ? "Available now" : "From " + esc(x[6])) + '</div>' + sideCtas + '<div class="who"><div class="av2">' + posterAvContent + '</div><div>' + esc(posterName) + (x[9] ? ' <span style="color:var(--ok)">✓</span>' : '') + '<small>Posted this room</small></div></div></div></aside></div>' +
                 '<div class="rbar"><div><b>' + fmt(x[3]) + '</b><span> / mo</span></div>' + bottomCta + '</div></div>';
         }
         const YOU = { b: [0, 0], areas: [], smoke: "", diet: "", sleep: "" };
@@ -1337,26 +1342,35 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 toast(toUserFriendlyError(error, 'Unable to start conversation with host right now.', 'explore:openHostChatRoom'));
             }
         }
+        function resolveCardRelationshipListingId(row) {
+            if (!row) return '';
+            return String(row[13] || (row[17] && (row[17].listingId || row[17].compatibilityListingId)) || '');
+        }
+        function isCandidateLiveInHost(row) {
+            if (!row) return false;
+            return Boolean((row[16] && row[16].isLiveInHost) || row[14] === 'live_in_host' || row[13] || (row[17] && row[17].listingId));
+        }
         function connectionActionButtons(i, big = false) {
-            const target = RM[i] && RM[i][9];
-            const relationship = relationshipState(authUser && authUser.uid, target, LIVE_CONNS, currentProfile && currentProfile.blockedUserIds || [], CH.map(function (c) { return { id: c.id, participants: c.raw && c.raw.participants || [authUser && authUser.uid, c.p], authorized: c.authorized === true }; }), RM[i]?.[13] || '');
+            const targetPersonRow = RM[i];
+            const target = targetPersonRow && targetPersonRow[9];
+            const relListingId = resolveCardRelationshipListingId(targetPersonRow);
+            const relationship = relationshipState(authUser && authUser.uid, target, LIVE_CONNS, currentProfile && currentProfile.blockedUserIds || [], CH.map(function (c) { return { id: c.id, participants: c.raw && c.raw.participants || [authUser && authUser.uid, c.p], authorized: c.authorized === true }; }), relListingId);
             const cls = big ? 'msgb big' : 'msgb';
             if (CONNECTION_BUSY[target])
-                return '<button class="' + cls + '" disabled>Sending request…</button>';
+                return '<button class="' + cls + '" disabled>Sending…</button>';
             if (relationship.state === 'accepted')
                 return '<button class="' + cls + '" data-msg="m:' + i + '">' + IC.chat + '<em>Message</em></button>';
             if (relationship.state === 'sent')
-                return '<span class="tag">Pending</span><button class="gh" data-withdraw="' + esc(relationship.connectionId) + '" data-r-idx="' + i + '">Withdraw</button>';
+                return '<span class="tag nm-pending-tag">Pending</span><button class="gh" data-withdraw="' + esc(relationship.connectionId) + '" data-r-idx="' + i + '">Withdraw</button>';
             if (relationship.state === 'received')
                 return '<button class="gh" data-conn-act="decline" data-conn-id="' + esc(relationship.connectionId) + '" data-r-idx="' + i + '">Decline</button><button class="' + cls + '" data-conn-act="accept" data-conn-id="' + esc(relationship.connectionId) + '" data-r-idx="' + i + '">Accept</button>';
             if (relationship.state === 'self')
                 return '<button class="' + cls + ' owner-edit-btn" data-la="profile" style="background:var(--sf);color:var(--brand);border:1.5px solid var(--brand);box-shadow:none" aria-label="Edit your profile">' + IC.edit + '<em>Edit</em></button>';
-            const label = { unavailable: 'Profile unavailable', blocked: 'Connection blocked', restricted: 'Connection unavailable' }[relationship.state];
+            const label = { unavailable: 'Profile unavailable', blocked: 'Connection blocked', restricted: 'Connection unavailable', declined: 'Request declined' }[relationship.state];
             if (label)
                 return '<button class="' + cls + '" disabled>' + label + '</button>';
-            const targetPersonRow = RM[i];
-            const hostListingId = (targetPersonRow && (targetPersonRow[13] || (targetPersonRow[17] && (targetPersonRow[17].listingId || targetPersonRow[17].compatibilityListingId)))) || '';
-            const isHostCard = Boolean(targetPersonRow && ((targetPersonRow[16] && targetPersonRow[16].isLiveInHost) || targetPersonRow[14] === 'live_in_host' || Boolean(hostListingId)));
+            const hostListingId = (targetPersonRow && (targetPersonRow[13] || (targetPersonRow[17] && targetPersonRow[17].listingId))) || '';
+            const isHostCard = isCandidateLiveInHost(targetPersonRow);
             if (isHostCard && hostListingId) {
                 const activeHostApp = (SEEKER_APPS || []).find(function (a) {
                     return a && String(a.listingId) === String(hostListingId) && ['pending', 'applied', 'shortlisted', 'selected', 'hired', 'roommate_connected', 'accepted_by_user'].includes(a.status);
@@ -1382,6 +1396,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             if (relation.state === 'blocked') return '<button class="' + baseCls + '" ' + (isOutline ? 'style="' + outlineStyle + '"' : '') + ' disabled>Connection blocked</button>';
             if (relation.state === 'restricted') return '<button class="' + baseCls + '" ' + (isOutline ? 'style="' + outlineStyle + '"' : '') + ' disabled>Unavailable</button>';
+            if (relation.state === 'declined') return '<button class="' + baseCls + '" ' + (isOutline ? 'style="' + outlineStyle + '"' : '') + ' disabled>Request declined</button>';
             if (relation.state === 'sent') return '<button class="ghb" data-withdraw="' + esc(relation.connectionId) + '" style="width:auto;height:44px;margin-top:0;padding:0 16px;white-space:nowrap;flex:none;justify-content:center">Withdraw</button>';
             if (relation.state === 'received') return '<div style="display:flex;align-items:center;gap:8px;width:100%;margin-top:10px"><button class="ghb" data-conn-act="decline" data-conn-id="' + esc(relation.connectionId) + '" style="flex:1;width:auto;height:44px;margin-top:0;justify-content:center">Decline</button><button class="msgb" data-conn-act="accept" data-conn-id="' + esc(relation.connectionId) + '" style="flex:1;width:auto;height:44px;margin-top:0;justify-content:center">Accept</button></div>';
             if (relation.state === 'accepted') return '<button class="' + baseCls + '" data-msg="' + kind + ':' + i + '" aria-label="Message the poster" ' + (isOutline ? 'style="' + outlineStyle + 'border-color:var(--brand);color:var(--brand);"' : '') + '>' + IC.chat + '<em>Message</em></button>';
@@ -2225,7 +2240,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         : ((targetPerson[17] && Array.isArray(targetPerson[17].screeningQuestions) && targetPerson[17].screeningQuestions.length > 0)
                             ? targetPerson[17].screeningQuestions
                             : []);
-                    const qs = rawQs.slice(0, 3);
+                    const qs = rawQs;
 
                     const note = (($('seeker-note') && $('seeker-note').value) || '').trim();
                     const moveBtn = document.querySelector('#cfo [data-set-move][aria-pressed="true"]');
@@ -2310,8 +2325,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     }
 
                     if (targetListingId && matchedListing) {
+                        let submittedAppId = '';
                         try {
-                            await submitApplicationBackend(targetListingId, answers, { note: note, moveIn: moveIn });
+                            submittedAppId = await submitApplicationBackend(targetListingId, answers, { note: note, moveIn: moveIn });
                         } catch (appErr) {
                             const errMsg = String(appErr?.message || '').toLowerCase();
                             const isDuplicate = appErr?.code === 'functions/already-exists' || errMsg.includes('already');
@@ -2319,7 +2335,30 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                                 toast(toUserFriendlyError(appErr, 'Could not submit application details.', 'explore:submitMateConnApp'));
                                 return;
                             }
+                            toast('Application already sent for this room.');
+                            return;
                         }
+                        if (submittedAppId) {
+                            SEEKER_APPS = (SEEKER_APPS || []).concat([{
+                                id: submittedAppId,
+                                listingId: targetListingId,
+                                applicantId: authUser.uid,
+                                note: note,
+                                moveIn: moveIn,
+                                screeningAnswers: answers,
+                                status: 'pending',
+                            }]);
+                        }
+                        const appRoomMeta = submittedAppId ? getSubmittedApplicationRoom(submittedAppId) : null;
+                        const cfoEl = $("cfo");
+                        if (cfoEl) cfoEl.classList.remove("o");
+                        toast('Application sent! Host will review your request.');
+                        if (appRoomMeta && appRoomMeta.roomId) {
+                            openInboxThread({ roomId: appRoomMeta.roomId, peerUid: targetUid, unlocked: Boolean(appRoomMeta.unlocked), inboxBox: appRoomMeta.inboxBox || 'requests', appId: submittedAppId });
+                        } else {
+                            render();
+                        }
+                        return;
                     }
 
                     const realConnId = await sendConnectionRequestBackend(targetUid, targetListingId || undefined, {
@@ -2405,15 +2444,33 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     questions.forEach((question, i) => { answers[question] = inputs[i]?.value.trim() || ""; });
                     const noteEl = $('app-note');
                     const noteVal = (noteEl && noteEl.value.trim()) || Object.values(answers).filter(Boolean).join(' · ') || 'Interested in applying for this room.';
-                    await submitApplicationBackend(b.dataset.appSubmit, answers, { note: noteVal });
+                    const newAppId = await submitApplicationBackend(b.dataset.appSubmit, answers, { note: noteVal });
+                    if (newAppId) {
+                        const alreadyInList = (SEEKER_APPS || []).some(function (a) { return a && (a.id === newAppId || String(a.listingId) === String(b.dataset.appSubmit)); });
+                        if (!alreadyInList) {
+                            SEEKER_APPS = (SEEKER_APPS || []).concat([{
+                                id: newAppId,
+                                listingId: b.dataset.appSubmit,
+                                applicantId: authUser && authUser.uid,
+                                note: noteVal,
+                                screeningAnswers: answers,
+                                status: 'pending',
+                            }]);
+                        }
+                    }
                     toast("Application submitted");
                     $("cfo").classList.remove("o");
                     restoreModalFocus();
+                    render();
                 }
                 else {
                     await updateApplicationStatusBackend(b.dataset.appOwn, b.dataset.status);
+                    SEEKER_APPS = (SEEKER_APPS || []).map(function (a) {
+                        return (a && a.id === b.dataset.appOwn) ? Object.assign({}, a, { status: b.dataset.status }) : a;
+                    });
                     toast("Application updated");
                     $("cfo").classList.remove("o");
+                    render();
                 }
             }
             catch (error) {
@@ -3490,7 +3547,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             };
 
             const actionText = stageLabels[nextStage] || nextStage;
-            const undoHtml = prevStage !== "New"
+            const canUndoTransition = prevStage !== "New" && nextStage !== "Selected" && nextStage !== "Declined";
+            const undoHtml = canUndoTransition
                 ? ' <button type="button" class="nm-toast-undo" data-ap-undo="' + idx + '" data-prev="' + esc(prevStage) + '" style="color:#fff;font-weight:700;text-decoration:underline;margin-left:8px;background:none;border:none;cursor:pointer">Undo</button>'
                 : '';
 
@@ -4376,35 +4434,32 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             PF.compressing = true;
             pf();
             try {
-                for (let i = 0; i < files.length; i++) {
-                    const file = files[i];
-                    try {
-                        const compressed = await compressImage(file, 1200, 1200, 0.8);
-                        const dataUrl = await new Promise((resolve, reject) => {
-                            const r = new FileReader();
-                            r.onload = () => resolve(r.result);
-                            r.onerror = reject;
-                            r.readAsDataURL(compressed);
-                        });
-                        if (dataUrl && typeof dataUrl === "string") {
-                            PF.ph.push(dataUrl);
-                        }
-                    } catch (_) {
+                const results = new Array(files.length).fill("");
+                let cursor = 0;
+                const readDataUrl = function (blob) {
+                    return new Promise(function (resolve) {
+                        const r = new FileReader();
+                        r.onload = function () { resolve(typeof r.result === "string" ? r.result : ""); };
+                        r.onerror = function () { resolve(""); };
+                        r.readAsDataURL(blob);
+                    });
+                };
+                const workers = Array.from({ length: Math.min(3, files.length) }, async function () {
+                    while (cursor < files.length) {
+                        const idx = cursor++;
+                        const file = files[idx];
                         try {
-                            const dataUrl = await new Promise((resolve) => {
-                                const r = new FileReader();
-                                r.onload = () => resolve(r.result);
-                                r.onerror = () => resolve("");
-                                r.readAsDataURL(file);
-                            });
-                            if (dataUrl && typeof dataUrl === "string") {
-                                PF.ph.push(dataUrl);
-                            }
-                        } catch (__) {
-                            /* skip unreadable */
+                            const compressed = await compressImage(file, 1200, 1200, 0.8);
+                            results[idx] = await readDataUrl(compressed);
+                        } catch (_) {
+                            try { results[idx] = await readDataUrl(file); } catch (__) { /* skip */ }
                         }
                     }
-                }
+                });
+                await Promise.all(workers);
+                results.forEach(function (dataUrl) {
+                    if (dataUrl) PF.ph.push(dataUrl);
+                });
             } finally {
                 PF.compressing = false;
                 PF.er = {};
@@ -4687,6 +4742,13 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         function closeMatchBreakdown() {
             const ov = $("nm-breakdown-ov");
             if (ov) ov.classList.remove("o");
+            try {
+                if (window.history && window.history.state && window.history.state.modalOverlay === 'breakdown') {
+                    const nextState = Object.assign({}, window.history.state);
+                    delete nextState.modalOverlay;
+                    window.history.replaceState(nextState, '', window.location.href);
+                }
+            } catch (_) { }
             if (typeof restoreModalFocus === "function") restoreModalFocus();
         }
 
@@ -5047,8 +5109,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             else if (id == "pdep")
                 PF.dep = t.value.replace(/\D/g, "");
             else
-                return; if (PF.er[{ ptitle: "title", pdesc: "desc", prent: "rent", pdep: "dep", pbedcapacity: "bedCapacity" }[id]]) {
-                    delete PF.er[{ ptitle: "title", pdesc: "desc", prent: "rent", pdep: "dep", pbedcapacity: "bedCapacity" }[id]];
+                return; if (PF.er[{ ptitle: "title", pdesc: "desc", ploc: "loc", prent: "rent", pdep: "dep", pbedcapacity: "bedCapacity" }[id]]) {
+                    delete PF.er[{ ptitle: "title", pdesc: "desc", ploc: "loc", prent: "rent", pdep: "dep", pbedcapacity: "bedCapacity" }[id]];
                     const f = t.closest(".pff");
                     if (f)
                         f.classList.remove("e");
@@ -5165,10 +5227,26 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 if (p.isLiveInRoom === true) {
                     p.householdLifestyle = { answers: mapHouseholdLifestyleAnswers(p.lf, p.householdLifestyle && p.householdLifestyle.answers, currentProfile) };
                 }
+                const setPubLabel = function (txt) {
+                    const pubBtn = document.querySelector('[data-p="pub"]');
+                    if (pubBtn) pubBtn.textContent = txt;
+                };
+                const totalPhotos = Array.isArray(p.ph) ? p.ph.length : 0;
+                const onUploadProgress = function (done, total) {
+                    if (disposed || PF !== p) return;
+                    setPubLabel(done < total ? ("Uploading " + done + "/" + total + "…") : "Submitting…");
+                };
+                if (totalPhotos > 0) setPubLabel("Uploading 0/" + totalPhotos + "…");
+                else setPubLabel("Submitting…");
                 const existingId = p.draftListingId || p.editListingId;
-                if (existingId) await updateListingBackend(existingId, { ...p, submitForReview: true });
-                else await createNewListingBackend(p, authUser);
+                if (existingId) await updateListingBackend(existingId, { ...p, submitForReview: true }, onUploadProgress);
+                else await createNewListingBackend(p, authUser, onUploadProgress);
                 if (disposed || PF !== p) return;
+                const isRevisionOnActive = Boolean(p.editListingId && p.wasAlreadyActive);
+                toast(isRevisionOnActive ? "Changes submitted — current listing stays live" : p.editListingId ? "Listing changes submitted for review" : "Listing submitted for review");
+                p.savedStatus = isRevisionOnActive ? "revision_pending" : "pending_verification";
+                p.pub = 1;
+                pf();
                 if (p.isLiveInRoom === true && p.showHostCard === true) {
                     const hostBio = String(p.hostBio || (currentProfile && currentProfile.bio) || '').trim();
                     const hostCity = String((currentProfile && currentProfile.city) || p.city || '').trim();
@@ -5189,25 +5267,28 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         }),
                         housingIntent: nextIntents.length === 1 ? nextIntents[0] : 'have_room',
                     };
-                    try {
-                        await updateUserProfileBackend(visUpdate);
-                        ME.bio = hostBio;
-                        ME.discover = true;
-                        ME.activeIntents = nextIntents.slice();
-                        if (visUpdate.city) ME.city = visUpdate.city;
-                        if (visUpdate.localities && visUpdate.localities[0]) ME.area = visUpdate.localities[0];
-                        TG.vis = 'discoverable';
-                        currentProfile = Object.assign({}, currentProfile || {}, visUpdate, { roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1 });
-                        void refreshProfile();
-                    } catch (visErr) {
+                    const prevMeSnap = Object.assign({}, ME, { activeIntents: Array.isArray(ME.activeIntents) ? ME.activeIntents.slice() : [] });
+                    const prevTgVis = TG.vis;
+                    const prevProfileSnap = currentProfile;
+                    // Optimistic update + non-blocking background save so submit feels instant
+                    ME.bio = hostBio;
+                    ME.discover = true;
+                    ME.activeIntents = nextIntents.slice();
+                    if (visUpdate.city) ME.city = visUpdate.city;
+                    if (visUpdate.localities && visUpdate.localities[0]) ME.area = visUpdate.localities[0];
+                    TG.vis = 'discoverable';
+                    currentProfile = Object.assign({}, currentProfile || {}, visUpdate, { roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1 });
+                    void updateUserProfileBackend(visUpdate).then(function () {
+                        if (!disposed) void refreshProfile();
+                    }).catch(function () {
+                        if (disposed) return;
+                        Object.assign(ME, prevMeSnap);
+                        TG.vis = prevTgVis;
+                        currentProfile = prevProfileSnap;
+                        render();
                         toast('Listing submitted. Finish your Roommates host card anytime from the Roommates tab.');
-                    }
+                    });
                 }
-                const isRevisionOnActive = Boolean(p.editListingId && p.wasAlreadyActive);
-                toast(isRevisionOnActive ? "Changes submitted — current listing stays live" : p.editListingId ? "Listing changes submitted for review" : "Listing submitted for review");
-                p.savedStatus = isRevisionOnActive ? "revision_pending" : "pending_verification";
-                p.pub = 1;
-                pf();
             }
             catch (error) {
                 console.error("[NestMate Save Listing Error]", error);
@@ -5246,7 +5327,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             f.editListingId = item.id;
             f.wasAlreadyActive = item.st === "Active";
             f.householdLifestyle = raw.householdLifestyle;
-            f.isLiveInRoom = Boolean(raw.isLiveInRoom);
+            f.isLiveInRoom = raw.isLiveInRoom === true ? true : (raw.isLiveInRoom === false ? false : null);
             f.title = raw.title || item.t || "";
             f.loc = raw.locality ?? item.loc ?? "";
             f.city = raw.city ?? item.city ?? "";
@@ -5319,6 +5400,21 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const k = +d.q, x = (MY[k] || MY.find(function (m) { return m && m.id === d.q; }));
                 if (d.la == "edit")
                     oed(d.q !== undefined ? d.q : k);
+                else if (d.la === "reconfirm") {
+                    if (!x || !x.id) { toast("Refresh this listing before confirming availability."); return; }
+                    b.disabled = true;
+                    b.textContent = "Confirming…";
+                    manageListingV2({ listingId: x.id, action: "reconfirm" }).then(function () {
+                        if (disposed) return;
+                        toast("Listing availability confirmed.");
+                        render();
+                    }).catch(function (err) {
+                        if (!disposed) toast(toUserFriendlyError(err, "Could not confirm availability. Try again.", "explore:reconfirm"));
+                    }).finally(function () {
+                        b.disabled = false;
+                        b.textContent = "Confirm still available";
+                    });
+                }
                 else if (d.la == "apl") {
                     const listingIdx = (k >= 0 && MY[k]) ? k : MY.findIndex(function (m) { return m && m.id === d.q; });
                     S.ck = listingIdx >= 0 ? listingIdx : k;
@@ -5376,26 +5472,27 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                             MY.splice(idxInMy, 1);
                             render();
                         }
-                        toast("Listing deleted");
-                        deleteListingBackend(x.id).catch(function (error) {
-                            if (idxInMy > -1) {
-                                MY.splice(idxInMy, 0, x);
+                        toast("Deleting listing…");
+                        deleteListingBackend(x.id).then(function () {
+                            if (!disposed) toast("Listing deleted");
+                        }).catch(function (error) {
+                            if (idxInMy > -1 && !MY.some(function (m) { return m && m.id === x.id; })) {
+                                MY.splice(Math.min(idxInMy, MY.length), 0, x);
                                 render();
                             }
-                            toast(error.message || "Could not delete listing.");
+                            if (!disposed) toast(error.message || "Could not delete listing.");
                         });
                     });
                 }
                 else if (d.la == "menu") {
                     e.stopPropagation();
-                    const menuEl = document.querySelector('[data-menu-box="' + d.q + '"]');
+                    const menuEl = document.querySelector('[data-menu-box="' + CSS.escape(String(d.q || '')) + '"]');
                     const wasOpen = menuEl && menuEl.classList.contains("o");
                     document.querySelectorAll(".ml-menu-dropdown.o").forEach(function (m) { m.classList.remove("o"); });
+                    document.querySelectorAll('[data-la="menu"][aria-expanded="true"]').forEach(function (btn) { btn.setAttribute("aria-expanded", "false"); });
                     if (!wasOpen && menuEl) {
                         menuEl.classList.add("o");
                         b.setAttribute("aria-expanded", "true");
-                    } else if (menuEl) {
-                        b.setAttribute("aria-expanded", "false");
                     }
                 }
                 else if (d.la == "fill") {
@@ -6457,8 +6554,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             if (room) {
                 const terminal = ["rejected", "withdrawn", "declined_by_applicant"].includes(nextStatus);
-                const unlocked = decision?.unlocked ?? (nextStatus === "selected" || nextStatus === "accepted_by_user" ? true : isThreadUnlocked(room));
-                const box = decision?.inboxBox || (unlocked ? "chats" : terminal ? "closed" : "requests");
+                const unlocked = nextStatus === "selected" ? true : (terminal ? false : isThreadUnlocked(room));
+                const box = unlocked ? "chats" : (terminal ? "closed" : "requests");
                 room.latestApplicationStatus = nextStatus;
                 room.authorized = unlocked;
                 room.unlocked = unlocked;
@@ -6664,6 +6761,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             else if (d.c2 !== undefined) {
                 declinePickerAppId = null;
+                S.selectedReqId = null;
                 S.cid = +d.c2;
                 S.chat = S.cid;
                 S.appId = (CH[S.cid] && CH[S.cid].latestApplicationId) || "";
@@ -6702,6 +6800,8 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 runInboxAppDecision(d.appId, "rejected", d.declineReason, b);
             }
             else if (d.selectConnId) {
+                S.cid = null;
+                S.appId = "";
                 S.selectedReqId = d.selectConnId;
                 render();
             }
@@ -6717,7 +6817,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 request.then(function (result) {
                     if (disposed) return;
                     if (act === "accepted") {
-                        if (S.nav === "messages" && S.inboxBox === "requests" && S.selectedReqId === connId) {
+                        if (S.nav === "messages" && currentInboxBox() === "requests" && S.selectedReqId === connId) {
                             S.selectedReqId = null;
                             openInboxThread({ roomId: result.roomId, peerUid, unlocked: true, inboxBox: "chats" });
                         }
@@ -7032,7 +7132,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '</div>';
 
             return '<h1>Edit profile</h1><div class="sub3">This is what people see when they open your profile.</div><div class="cd"><div class="phd">' + avm(d) + '<div><label for="efile" class="ghb" style="cursor:pointer" role="button" tabindex="0"><input type="file" id="efile" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none">Change photo</label>' + (d.ph ? ' <button class="ghb" data-rph="1">Remove</button>' : '') + '<div class="hp" style="margin-top:8px">A clear face photo builds trust.</div></div></div></div>' +
-                '<div class="cd">' + ff("n", "Full name", '<div class="pin"><input id="ed-n" aria-label="Full name" value="' + esc(d.n || '') + '" placeholder="Your name"></div>') + ff("job", "What do you do?", '<div class="pin"><input id="ed-job" value="' + esc(d.job || '') + '" placeholder="e.g. Product manager"></div>') + ff("city", "City", '<div class="pin"><input id="ed-city" aria-label="City" value="' + esc(d.city || '') + '" placeholder="Your city" maxlength="64"></div>') + ff("area", "Locality", '<div class="pin"><input id="ed-area" aria-label="Locality" value="' + esc(d.area || '') + '" placeholder="Your locality" maxlength="128"></div>') + ff("bio", "About you", '<textarea class="tx" id="ed-bio" maxlength="280" placeholder="A few lines about how you live">' + esc(d.bio || '') + '</textarea><div class="hp"><span id="bc">' + esc((d.bio || '').length) + '</span>/280</div>') + '</div>' +
+                '<div class="cd">' + ff("n", "Full name", '<div class="pin"><input id="ed-n" maxlength="80" aria-label="Full name" value="' + esc(d.n || '') + '" placeholder="Your name"></div>') + ff("job", "What do you do?", '<div class="pin"><input id="ed-job" value="' + esc(d.job || '') + '" placeholder="e.g. Product manager"></div>') + ff("city", "City", '<div class="pin"><input id="ed-city" aria-label="City" value="' + esc(d.city || '') + '" placeholder="Your city" maxlength="64"></div>') + ff("area", "Locality", '<div class="pin"><input id="ed-area" aria-label="Locality" value="' + esc(d.area || '') + '" placeholder="Your locality" maxlength="128"></div>') + ff("bio", "About you", '<textarea class="tx" id="ed-bio" maxlength="280" placeholder="A few lines about how you live">' + esc(d.bio || '') + '</textarea><div class="hp"><span id="bc">' + esc((d.bio || '').length) + '</span>/280</div>') + '</div>' +
                 intentCardsHtml +
                 (!isLandlord ? discoverySectionHtml : '') +
                 '<div class="cd"><h3>Lifestyle</h3><div class="s2">Used to calculate your match with rooms and roommates.</div>' + [["diet", "Diet", HABIT_OPTIONS.diet], ["smoke", "Smoking", HABIT_OPTIONS.smoke], ["sleep", "Sleep", HABIT_OPTIONS.sleep], ["pets", "Pets", HABIT_OPTIONS.pets], ["guests", "Guests", HABIT_OPTIONS.guests], ["clean", "Cleanliness", HABIT_OPTIONS.clean]].map(function (q) { return ff(q[0], q[1], chp(q[0], q[2])); }).join("") + '</div>' + sv();
@@ -7834,7 +7934,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     if (DR.bio.length > 280)
                         ER.bio = "Keep it under 280 characters";
                     if (DR.discover === true && (!DR.activeIntents || DR.activeIntents.length === 0)) {
-                        DR.activeIntents = ["find_room"];
+                        DR.activeIntents = [hasActiveLiveInOwnedListing() ? "have_room" : "team_up"];
                     }
                 }
                 else {
@@ -8248,7 +8348,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             return res.sort(function (a, b) { if (S.sort == "a") return a[2] - b[2]; if (S.sort == "d") return b[2] - a[2]; if (S.sort == "recent") return getListingTimeMs(b) - getListingTimeMs(a); const sa = typeof a[9] === "number" ? a[9] : (resolveDisplayPartialScore(calcPGFit(a)) ?? -1); const sb = typeof b[9] === "number" ? b[9] : (resolveDisplayPartialScore(calcPGFit(b)) ?? -1); return sb - sa; });
         }
-        function mix() { return list().concat(pgl()).sort(function (a, b) { const pa = a.pg ? a[2] : a[3], pb = b.pg ? b[2] : b[3], ma = a.pg ? a[9] : a[11], mb = b.pg ? b[9] : b[11]; return S.sort == "a" ? pa - pb : S.sort == "d" ? pb - pa : S.sort == "recent" ? (getListingTimeMs(b) - getListingTimeMs(a)) : mb - ma; }); }
+        function mix() { return list().concat(pgl()).sort(function (a, b) { const pa = a.pg ? a[2] : a[3], pb = b.pg ? b[2] : b[3]; if (S.sort == "a") return pa - pb; if (S.sort == "d") return pb - pa; if (S.sort == "recent") return getListingTimeMs(b) - getListingTimeMs(a); const ma = a.pg ? (typeof a[9] === "number" ? a[9] : (resolveDisplayPartialScore(calcPGFit(a)) ?? -1)) : (typeof a[11] === "number" ? a[11] : (resolveDisplayPartialScore(calcRoomMatch(a).breakdown) ?? -1)); const mb = b.pg ? (typeof b[9] === "number" ? b[9] : (resolveDisplayPartialScore(calcPGFit(b)) ?? -1)) : (typeof b[11] === "number" ? b[11] : (resolveDisplayPartialScore(calcRoomMatch(b).breakdown) ?? -1)); return mb - ma; }); }
         function pgc(x) {
             const i = G.indexOf(x);
             const pgCover = (x[12] && x[12][0]) ? x[12][0] : '';
@@ -8744,6 +8844,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 pop("");
             } if (e.target.id === "q" && e.key === "Enter" && !e.isComposing) {
                 e.preventDefault();
+                pop("");
                 sq(e.target.value.trim());
                 e.target.blur();
             } if ($("gv").classList.contains("o")) {
@@ -10172,10 +10273,40 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                             goToMatchingPrefs(currentReturnDestination());
                             return;
                         }
-                        await sendConnectionRequestBackend(targetUid, listingId, matchOpts);
+                        const tempConnId = 'pending_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                        const optSentRec = {
+                            id: tempConnId,
+                            fromUserId: authUser.uid,
+                            toUserId: targetUid,
+                            listingId: listingId || undefined,
+                            matchScore: typeof matchOpts.matchScore === 'number' ? matchOpts.matchScore : null,
+                            status: 'pending',
+                        };
+                        LIVE_CONNS.sent = (LIVE_CONNS.sent || []).filter(function (c) {
+                            return c && (c.toUserId !== targetUid || (c.listingId || '') !== (listingId || ''));
+                        }).concat([optSentRec]);
+                        CONN_ID_MAP[targetUid] = tempConnId;
+                        ub();
+                        render();
                         toast(listingId
                             ? "Listing communication request sent. The poster must accept before chat opens."
                             : "Communication request sent! Chat opens once accepted.");
+                        const realConnId = await sendConnectionRequestBackend(targetUid, listingId, matchOpts).catch(function (sendErr) {
+                            LIVE_CONNS.sent = (LIVE_CONNS.sent || []).filter(function (c) { return c && c.id !== tempConnId; });
+                            if (CONN_ID_MAP[targetUid] === tempConnId) delete CONN_ID_MAP[targetUid];
+                            if (!disposed) { ub(); render(); }
+                            throw sendErr;
+                        });
+                        if (realConnId && LIVE_CONNS.sent) {
+                            LIVE_CONNS.sent = LIVE_CONNS.sent
+                                .filter(function (c) { return c && c.id !== realConnId; })
+                                .map(function (c) { return (c && c.id === tempConnId) ? Object.assign({}, c, { id: realConnId }) : c; });
+                            if (!LIVE_CONNS.sent.some(function (c) { return c && c.id === realConnId; })) {
+                                LIVE_CONNS.sent.push(Object.assign({}, optSentRec, { id: realConnId }));
+                            }
+                            if (CONN_ID_MAP[targetUid] === tempConnId) CONN_ID_MAP[targetUid] = realConnId;
+                        }
+                        if (!disposed) render();
                     }
                     catch (requestError) {
                         toast(requestError.message);
@@ -10264,7 +10395,19 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     const jobs = [blockUserBackend(targetUid)];
                     if (personConnection) jobs.push(disconnectConnectionBackend(personConnection.id).catch(function () { return null; }));
                     Promise.all(jobs).then(function () {
+                        if (currentProfile) {
+                            const prevBlocked = Array.isArray(currentProfile.blockedUserIds) ? currentProfile.blockedUserIds : [];
+                            if (!prevBlocked.includes(targetUid)) {
+                                currentProfile = Object.assign({}, currentProfile, { blockedUserIds: prevBlocked.concat([targetUid]) });
+                            }
+                        }
+                        const notTarget = function (c) { return c && c.fromUserId !== targetUid && c.toUserId !== targetUid; };
+                        LIVE_CONNS.accepted = (LIVE_CONNS.accepted || []).filter(notTarget);
+                        LIVE_CONNS.received = (LIVE_CONNS.received || []).filter(notTarget);
+                        LIVE_CONNS.sent = (LIVE_CONNS.sent || []).filter(notTarget);
+                        delete CONN_ID_MAP[targetUid];
                         S.cid = null;
+                        ub();
                         toast("Member disconnected and blocked.");
                         render();
                     }).catch(function (error) {
@@ -10279,6 +10422,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const prevSent = (LIVE_CONNS.sent || []).slice();
                 const removedEntry = prevSent.find(function (c) { return c && c.id === connId; });
                 LIVE_CONNS.sent = prevSent.filter(function (c) { return c && c.id !== connId; });
+                if (removedEntry && removedEntry.toUserId && CONN_ID_MAP[removedEntry.toUserId] === connId) delete CONN_ID_MAP[removedEntry.toUserId];
                 if (rIdx > -1) CN[rIdx] = false;
                 ub();
                 render();
@@ -10432,7 +10576,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     });
                     return;
                 }
-                const relationship = relationshipState(authUser.uid, targetUid, LIVE_CONNS, currentProfile && currentProfile.blockedUserIds || [], CH.map(function (c) { return { id: c.id, participants: c.raw && c.raw.participants || [authUser && authUser.uid, c.p], authorized: c.authorized === true }; }), targetPerson[13] || '');
+                const relationship = relationshipState(authUser.uid, targetUid, LIVE_CONNS, currentProfile && currentProfile.blockedUserIds || [], CH.map(function (c) { return { id: c.id, participants: c.raw && c.raw.participants || [authUser && authUser.uid, c.p], authorized: c.authorized === true }; }), resolveCardRelationshipListingId(targetPerson));
                 if (relationship.state === 'sent') {
                     toast("Connection request already sent! Chat opens once accepted.");
                     return;
@@ -10459,10 +10603,11 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     go('edit');
                     return;
                 }
-                const targetListingId = targetPerson[13] || (targetPerson[17] && (targetPerson[17].listingId || targetPerson[17].compatibilityListingId)) || '';
-                if (targetListingId) {
+                const targetListingId = resolveCardRelationshipListingId(targetPerson);
+                const candidateHostListingId = (targetPerson[13] || (targetPerson[17] && targetPerson[17].listingId)) || '';
+                if (candidateHostListingId) {
                     const existingHostApp = (SEEKER_APPS || []).find(function (a) {
-                        return a && String(a.listingId) === String(targetListingId) && ['pending', 'applied', 'shortlisted', 'selected', 'hired', 'roommate_connected', 'accepted_by_user'].includes(a.status);
+                        return a && String(a.listingId) === String(candidateHostListingId) && ['pending', 'applied', 'shortlisted', 'selected', 'hired', 'roommate_connected', 'accepted_by_user'].includes(a.status);
                     });
                     if (existingHostApp) {
                         openChat("m", i);
@@ -10480,7 +10625,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     goToMatchingPrefs(currentReturnDestination(), 'team_up');
                     return;
                 }
-                const isHostRow = Boolean((targetPerson[16] && targetPerson[16].isLiveInHost) || targetPerson[14] === 'live_in_host' || targetListingId);
+                const isHostRow = isCandidateLiveInHost(targetPerson);
                 const matchOpts = {
                     note: isHostRow
                         ? ('Hi ' + personName.split(' ')[0] + ', I saw your room & host profile on NestMate and would love to connect.')
@@ -10510,7 +10655,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     if (!disposed) toast(isHostRow ? 'Connection request sent! Chat opens once accepted.' : 'Team-up request sent! Chat opens once accepted.');
                     const realId = connId || tempConnId;
                     if (LIVE_CONNS.sent) {
-                        LIVE_CONNS.sent.forEach(function (c) { if (c && c.id === tempConnId) c.id = realId; });
+                        LIVE_CONNS.sent = LIVE_CONNS.sent
+                            .filter(function (c) { return c && !(c.id === realId && c !== optSentRec); })
+                            .map(function (c) { return (c && c.id === tempConnId) ? Object.assign({}, c, { id: realId }) : c; });
                     }
                     if (CONN_ID_MAP[targetUid] === tempConnId) CONN_ID_MAP[targetUid] = realId;
                     if (!disposed) render();
@@ -10532,9 +10679,6 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             }
             else if (d.rs) {
                 reset();
-            }
-            else if (d.sqc) {
-                sq("");
             }
             else if (d.cm !== undefined) {
                 (chat = CH[+d.cm]);
@@ -11080,7 +11224,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 nextLocation.hash = window.location.hash;
             }
             const next = nextLocation.pathname + nextLocation.search + nextLocation.hash;
-            lastSyncedLocation = next;
+            lastSyncedLocation = nextLocation.pathname + nextLocation.search;
             if (next === window.location.pathname + window.location.search + window.location.hash) return;
             const previous = window.history.state || {};
             const scroll = { x: window.scrollX, y: window.scrollY };

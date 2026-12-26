@@ -108,12 +108,20 @@ export default function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginRoute />} />
           <Route path="/explore" element={<ExplorePage initialNav="explore" />} />
+          <Route path="/rooms" element={<Navigate to="/explore?tab=rooms" replace />} />
+          <Route path="/roommates" element={<Navigate to="/explore?tab=roommates" replace />} />
+          <Route path="/room" element={<ExplorePage initialNav="explore" />} />
+          <Route path="/pg" element={<ExplorePage initialNav="explore" />} />
+          <Route path="/roommate" element={<ExplorePage initialNav="explore" />} />
           <Route path="/saved" element={<ExplorePage initialNav="saved" />} />
+          <Route path="/inbox" element={<Navigate to="/messages" replace />} />
           <Route path="/messages" element={<ExplorePage initialNav="messages" />} />
           <Route path="/notifications" element={<ExplorePage initialNav="notifications" />} />
           <Route path="/connections" element={<ConnectionsRoute />} />
           <Route path="/listings" element={<ExplorePage initialNav="listings" />} />
           <Route path="/profile" element={<ExplorePage initialNav="profile" />} />
+          <Route path="/settings" element={<Navigate to="/profile?section=settings" replace />} />
+          <Route path="/verify" element={<Navigate to="/profile?section=verify" replace />} />
           <Route path="/account/delete" element={<AccountActionPage key="deletion" action="deletion" />} />
           <Route path="/newsletter" element={<AccountActionPage key="newsletter" action="newsletter" />} />
           <Route path="/admin" element={<AdminPage />} />

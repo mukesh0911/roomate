@@ -292,7 +292,6 @@ describe('production readiness backend behavior', () => {
   it('preserves stored room type and permits removing the last image via manageListingV2', async () => {
     expect(mapFirestoreListing({ flatType: '2BHK', roomType: 'Shared room' }).roomType).toBe('Shared room');
     fake.getDoc.mockResolvedValueOnce({ exists: () => true, data: () => ({ version: 'rev-0' }) });
-    fake.getDoc.mockResolvedValueOnce({ exists: () => true, data: () => ({ ownerId: 'me' }) });
     await updateListingBackend('r', { ph: [] });
     expect(fake.manageListing).toHaveBeenCalledWith(expect.objectContaining({
       listingId: 'r',
@@ -452,7 +451,6 @@ describe('production readiness backend behavior', () => {
     fake.getDoc.mockResolvedValueOnce({ exists: () => true, data: () => ({ version: 'rev-1' }) });
     fake.upload.mockImplementation(async reference => ({ ref: reference }));
     fake.getDownloadURL.mockResolvedValue('https://storage.example/replacement.png');
-    fake.getDoc.mockResolvedValueOnce({ exists: () => true, data: () => ({ ownerId: 'me' }) });
     await updateListingBackend('owned-listing', { ph: ['https://storage.example/kept.png', 'data:image/png;base64,iVBORw0KGgo='] });
     expect(fake.manageListing).toHaveBeenCalledWith(expect.objectContaining({
       listingId: 'owned-listing',

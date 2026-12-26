@@ -54,7 +54,7 @@ export function buildPersonalLifestylePatch(
 /** Whitelist editable fields; never infer role, trust, residency or housing intent. */
 export function buildProfileEditorUpdate(draft: ProfileEditorDraft, existing: ExistingProfile = {}) {
   const name = draft.n.trim(), city = draft.city.trim(), area = draft.area.trim();
-  if (name.length < 2 || name.length > 120) throw new Error('Enter a name between 2 and 120 characters.');
+  if (name.length < 2 || name.length > 80) throw new Error('Enter a name between 2 and 80 characters.');
   if (!city || city.length > 64) throw new Error('Enter your city.');
   if (!area || area.length > 128) throw new Error('Enter your locality.');
   if (draft.bio.length > 280) throw new Error('Keep your bio under 280 characters.');
@@ -228,7 +228,7 @@ export function buildMatchingPreferencesUpdate(
   let validatedName: string | undefined;
   if (typeof draft.name === 'string') {
     const tName = draft.name.trim();
-    if (tName.length < 2 || tName.length > 120) throw new Error('Enter your name (between 2 and 120 characters).');
+    if (tName.length < 2 || tName.length > 80) throw new Error('Enter your name (between 2 and 80 characters).');
     validatedName = tName;
   }
 

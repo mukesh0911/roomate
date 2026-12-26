@@ -208,10 +208,10 @@
 
 @media (max-width: 640px) {
   .nm-explore-root .subt:not(.nm-rm-role-tabs) {
-    margin: 0 -14px 8px !important;
-    padding-inline: 14px 28px !important;
+    margin: 0 -12px 8px !important;
+    padding-inline: 12px 24px !important;
     gap: 16px;
-    scroll-padding-inline: 14px;
+    scroll-padding-inline: 12px;
   }
 
   .nm-explore-root .subt:not(.nm-rm-role-tabs) .chip {

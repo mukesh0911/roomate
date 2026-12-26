@@ -82,17 +82,17 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
       <div className="app">
         <header className="top">
           <Link to="/" className="lgm" aria-label="NestMate home">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500 2.500 11H5v9h5.500v-6h3v6H19v-9h2.500z"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500 2.500 11H5v9h5.500v-6h3v6H19v-9h2.500z" /></svg>
           </Link>
           <div className="mtt" id="mtt"></div>
           <div className="search" role="search">
             <button className="city" data-pop="c" aria-label="Change city" aria-expanded="false" aria-controls="ppc">
-              {(profile?.city) || 'All Cities'} <svg className="i" style={{ width: '16px', height: '16px' }} viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+              {(profile?.city) || 'All Cities'} <svg className="i" style={{ width: '16px', height: '16px' }} viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
             </button>
             <input id="q" enterKeyHint="search" placeholder="Search" aria-label="Search by locality or landmark" />
             <button className="ib" id="sqc" data-sqc="1" style={{ display: 'none', minWidth: '40px', minHeight: '40px' }} aria-label="Clear search" title="Clear search">×</button>
             <button type="button" className="go" data-submit-search="1" aria-label="Submit search" title="Search">
-              <svg className="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/></svg>
+              <svg className="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500" /><path d="m16 16 4.500 4.500" /></svg>
             </button>
             <div className="pp" id="ppc"></div>
             <div className="pp" id="ppq"></div>
@@ -100,7 +100,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
           <div className="tr2" style={{ position: 'relative' }}>
             <button className="post" data-n="post" data-post-choice="1">+ Post</button>
             <button className="ib" data-pop="b" aria-label="Notifications" title="Notifications" aria-expanded="false" aria-controls="ppb">
-              <svg className="i" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 2h-15zM10 21h4"/></svg>
+              <svg className="i" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 2h-15zM10 21h4" /></svg>
               <span className="dot" style={{ display: 'none' }}></span>
             </button>
             <div className="pp" id="ppb"></div>
@@ -110,31 +110,31 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
           <span className="vh" id="pgt" role="status" aria-live="polite"></span>
           <div className="hero" id="hero">
             <svg className="art" viewBox="0 0 380 170" aria-hidden="true">
-              <circle cx="300" cy="46" r="74" fill="#fff" opacity=".09"/>
-              <circle cx="352" cy="140" r="54" fill="#fff" opacity=".08"/>
+              <circle cx="300" cy="46" r="74" fill="#fff" opacity=".09" />
+              <circle cx="352" cy="140" r="54" fill="#fff" opacity=".08" />
               <g fill="#fff" opacity=".17">
-                <rect x="120" y="82" width="38" height="88" rx="7"/>
-                <rect x="166" y="46" width="46" height="124" rx="7"/>
-                <rect x="220" y="96" width="36" height="74" rx="7"/>
+                <rect x="120" y="82" width="38" height="88" rx="7" />
+                <rect x="166" y="46" width="46" height="124" rx="7" />
+                <rect x="220" y="96" width="36" height="74" rx="7" />
               </g>
               <g fill="#fff" opacity=".55">
-                <rect x="130" y="96" width="7" height="9" rx="2"/>
-                <rect x="141" y="96" width="7" height="9" rx="2"/>
-                <rect x="130" y="112" width="7" height="9" rx="2"/>
-                <rect x="177" y="60" width="8" height="10" rx="2"/>
-                <rect x="191" y="60" width="8" height="10" rx="2"/>
-                <rect x="177" y="78" width="8" height="10" rx="2"/>
-                <rect x="191" y="96" width="8" height="10" rx="2"/>
-                <rect x="230" y="110" width="7" height="9" rx="2"/>
+                <rect x="130" y="96" width="7" height="9" rx="2" />
+                <rect x="141" y="96" width="7" height="9" rx="2" />
+                <rect x="130" y="112" width="7" height="9" rx="2" />
+                <rect x="177" y="60" width="8" height="10" rx="2" />
+                <rect x="191" y="60" width="8" height="10" rx="2" />
+                <rect x="177" y="78" width="8" height="10" rx="2" />
+                <rect x="191" y="96" width="8" height="10" rx="2" />
+                <rect x="230" y="110" width="7" height="9" rx="2" />
               </g>
-              <path d="M268 170v-66l36-30 36 30v66z" fill="#fff"/>
-              <rect x="293" y="132" width="22" height="38" rx="5" fill="#f0541e"/>
-              <rect x="276" y="108" width="12" height="12" rx="3" fill="#ffd0b5"/>
-              <rect x="320" y="108" width="12" height="12" rx="3" fill="#ffd0b5"/>
-              <path d="M226 40a15 15 0 1 1 30 0c0 12-15 28-15 28s-15-16-15-28z" fill="#fff"/>
-              <circle cx="241" cy="40" r="5.500" fill="#f0541e"/>
-              <path d="M196 16l3.500 9 9 3.500-9 3.500-3.500 9-3.500-9-9-3.500 9-3.500z" fill="#fff"/>
-              <path d="M350 70c0-6 9-8 12-2 3-6 12-4 12 2 0 7-12 14-12 14s-12-7-12-14z" fill="#fff" opacity=".85"/>
+              <path d="M268 170v-66l36-30 36 30v66z" fill="#fff" />
+              <rect x="293" y="132" width="22" height="38" rx="5" fill="#f0541e" />
+              <rect x="276" y="108" width="12" height="12" rx="3" fill="#ffd0b5" />
+              <rect x="320" y="108" width="12" height="12" rx="3" fill="#ffd0b5" />
+              <path d="M226 40a15 15 0 1 1 30 0c0 12-15 28-15 28s-15-16-15-28z" fill="#fff" />
+              <circle cx="241" cy="40" r="5.500" fill="#f0541e" />
+              <path d="M196 16l3.500 9 9 3.500-9 3.500-3.500 9-3.500-9-9-3.500 9-3.500z" fill="#fff" />
+              <path d="M350 70c0-6 9-8 12-2 3-6 12-4 12 2 0 7-12 14-12 14s-12-7-12-14z" fill="#fff" opacity=".85" />
             </svg>
             <h2 id="nm-hero-title" style={{ color: '#ffffff' }}>Find a room that fits your life</h2>
             <p id="nm-hero-sub" style={{ display: 'none' }}></p>
@@ -146,7 +146,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
             </div>
           </div>
           <div className="hd">
-            <h1 id="h1"></h1>
+            <h1 id="h1">All listings</h1>
             <div className="nm-rm-desktop-roles" id="nm-rm-desktop-roles" role="group" aria-label="Roommate type">
               <button type="button" data-rm-role="all" aria-pressed="true">All</button>
               <button type="button" data-rm-role="team_up" aria-pressed="false">Seekers</button>
@@ -188,7 +188,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
                 <option value="d">Price: high to low</option>
               </select>
               <button className="pill" id="fb" aria-label="Filters" title="Filters">
-                <svg className="i" style={{ width: '18px', height: '18px' }} viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+                <svg className="i" style={{ width: '18px', height: '18px' }} viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></svg>
                 Filters<span className="cnt" id="cnt">0</span>
               </button>
               <button
@@ -220,10 +220,10 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
               </button>
               <div className="vt">
                 <button aria-pressed="true" data-v="grid" aria-label="Grid view" title="Grid view">
-                  <svg className="i" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>
+                  <svg className="i" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><rect x="14" y="14" width="6" height="6" rx="1" /></svg>
                 </button>
                 <button aria-pressed="false" data-v="list" aria-label="List view" title="List view">
-                  <svg className="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+                  <svg className="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
                 </button>
               </div>
             </div>
@@ -234,7 +234,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
       <nav className="bb" id="bb"></nav>
       <div className="ov" id="ov">
         <div className="sh" role="dialog" aria-modal="true" aria-label="Filters">
-          <header>Filters<button className="ib" id="x" aria-label="Close"><svg className="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+          <header>Filters<button className="ib" id="x" aria-label="Close"><svg className="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button></header>
           <div className="sb">
             <div className="sec nm-sort-sec" id="sec-sort">
               <h3>Sort by</h3>
@@ -246,14 +246,14 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
               </div>
             </div>
             <div className="sec"><h3>Monthly budget <span id="bv"></span></h3><input type="range" id="bud" min="0" max="100000" step="1000" defaultValue="100000" aria-label="Maximum monthly budget" /></div>
-            <div className="sec"><h3>Move-in</h3><div className="sg" data-g="move"><button data-v="999" aria-pressed="true">Any time</button><button data-v="7">Within 7 days</button><button data-v="15">Within 15 days</button><button data-v="30">Within 30 days</button></div></div>
-            <div className="sec nm-room-type-filter" id="sec-place"><h3>Place</h3><div className="sg" id="types"><button data-v="Private room" aria-pressed="false">Private room</button><button data-v="Shared room" aria-pressed="false">Shared room</button><button data-v="Full flat" aria-pressed="false">Full flat</button></div></div>
-            <div className="sec"><h3>Roommate gender</h3><div className="sg" data-g="gender"><button data-v="Any" aria-pressed="true">Any</button><button data-v="Female">Female</button><button data-v="Male">Male</button></div></div>
+            <div className="sec"><h3>Move-in</h3><div className="sg" data-g="move"><button type="button" data-v="999" aria-pressed="true">Any time</button><button type="button" data-v="7" aria-pressed="false">Within 7 days</button><button type="button" data-v="15" aria-pressed="false">Within 15 days</button><button type="button" data-v="30" aria-pressed="false">Within 30 days</button></div></div>
+            <div className="sec nm-room-type-filter" id="sec-place"><h3>Place</h3><div className="sg" id="types"><button type="button" data-v="Private room" aria-pressed="false">Private room</button><button type="button" data-v="Shared room" aria-pressed="false">Shared room</button><button type="button" data-v="Full flat" aria-pressed="false">Full flat</button></div></div>
+            <div className="sec"><h3>Roommate gender</h3><div className="sg" data-g="gender"><button type="button" data-v="Any" aria-pressed="true">Any</button><button type="button" data-v="Female" aria-pressed="false">Female</button><button type="button" data-v="Male" aria-pressed="false">Male</button></div></div>
             <div className="sec nm-pg-opts-sec" id="sec-pg-opts"><h3>Stay type &amp; meals</h3><div className="sg" id="pg-opts"><button type="button" data-pg-k="coliving" aria-pressed="false">Coliving only</button><button type="button" data-pg-k="meals" aria-pressed="false">Meals included</button><button type="button" data-pg-k="single" aria-pressed="false">Single sharing</button><button type="button" data-pg-k="shared" aria-pressed="false">Shared room</button></div></div>
             <div className="sec" id="sec-match-score"><h3>Compatibility</h3><div className="sg" id="match-opts"><button type="button" id="hm" data-k="himatch" aria-pressed="false">High match (70%+)</button></div></div>
-            <div className="sec" id="sec-good-to-have"><h3>Good to have</h3><div className="sg" id="opts"><button data-k="furn" id="opt-furn" aria-pressed="false">Fully furnished</button><button data-k="ver" aria-pressed="false">Verified only</button></div></div>
+            <div className="sec" id="sec-good-to-have"><h3>Good to have</h3><div className="sg" id="opts"><button type="button" data-k="furn" id="opt-furn" aria-pressed="false">Fully furnished</button><button type="button" data-k="ver" aria-pressed="false">Verified only</button></div></div>
           </div>
-          <footer><button className="ln" id="rs">Reset all</button><button className="apply" id="ap"></button></footer>
+          <footer><button type="button" className="ln" id="rs">Reset all</button><button type="button" className="apply" id="ap">Show results</button></footer>
         </div>
       </div>
       <div className="ov" id="nm-teamup-ov">
@@ -261,7 +261,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
           <header>
             Your Roommates profile
             <button className="ib" id="nm-teamup-x" aria-label="Close">
-              <svg className="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+              <svg className="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg>
             </button>
           </header>
           <div className="sb nm-teamup-sb">
@@ -293,18 +293,18 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
                 aria-label="Visible to others"
               ></button>
             </div>
-            <div id="nm-teamup-vis-note" style={{ display: 'none', padding: '12px 14px', marginTop: '8px', borderRadius: '14px', background: '#fff8f3', border: '1px solid #ffd8c2', fontSize: '13px', lineHeight: 1.45, color: '#7c2d12' }}>
+            <div id="nm-teamup-vis-note" className="nm-teamup-vis-note" style={{ display: 'none' }}>
               <div id="nm-teamup-vis-note-text"></div>
-              <button type="button" id="nm-teamup-fix-btn" className="msgb" style={{ marginTop: '10px', height: '36px', minHeight: '36px', padding: '0 14px', borderRadius: '999px', fontSize: '12.5px', width: 'auto' }}>Complete profile</button>
+              <button type="button" id="nm-teamup-fix-btn" className="msgb" style={{ marginTop: '10px', height: '38px', minHeight: '38px', padding: '0 14px', borderRadius: '999px', fontSize: '12.5px', width: 'auto' }}>Complete profile</button>
             </div>
           </div>
         </div>
       </div>
-      <div className="ov" id="cfo"><div className="cfm" role="dialog" aria-modal="true"><div id="cfb"></div></div></div>
+      <div className="ov" id="cfo"><div className="cfm" role="dialog" aria-modal="true" aria-label="Dialog"><div id="cfb"></div></div></div>
       <div className="toast" id="tst" role="status" aria-live="polite"></div>
       <div className="gone" id="gone">
         <div>
-          <svg viewBox="0 0 160 120" width="150" height="112" aria-hidden="true"><circle cx="80" cy="62" r="46" fill="var(--bs)"/><path d="M52 90V60l28-22 28 22v30z" fill="#f0541e"/><rect x="72" y="68" width="16" height="22" rx="4" fill="#fff"/></svg>
+          <svg viewBox="0 0 160 120" width="150" height="112" aria-hidden="true"><circle cx="80" cy="62" r="46" fill="var(--bs)" /><path d="M52 90V60l28-22 28 22v30z" fill="#f0541e" /><rect x="72" y="68" width="16" height="22" rx="4" fill="#fff" /></svg>
           <h2>Your account has been deleted</h2>
           <p>Your account and private data have been removed. Shared messages remain available to other participants without your profile identity.</p>
           <button className="post" data-gone="1" style={{ display: 'inline-block' }}>Back to the start</button>
@@ -314,7 +314,7 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
       <div className="gv" id="gv" role="dialog" aria-modal="true" aria-label="Photos"></div>
       <div className="pf" id="pf" role="dialog" aria-modal="true" aria-label="Post a room">
         <div className="pft">
-          <div className="lgm"><svg viewBox="0 0 24 24"><path d="M12 2.500 2.500 11H5v9h5.500v-6h3v6H19v-9h2.500z"/></svg></div>
+          <div className="lgm"><svg viewBox="0 0 24 24"><path d="M12 2.500 2.500 11H5v9h5.500v-6h3v6H19v-9h2.500z" /></svg></div>
           <div className="pseg" id="pseg"></div>
           <div className="pstr" id="pstr"></div>
           <button type="button" className="ghb" data-p="exit" aria-label="Close listing form">Close</button>
@@ -404,11 +404,11 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
             <label className="nm-tour-label">Tour Type</label>
             <div className="nm-tour-type-chips">
               <button type="button" className="chip active" data-tour-type="in_person">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" /></svg>
                 <span>In-Person Visit</span>
               </button>
               <button type="button" className="chip" data-tour-type="video_tour">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><polygon points="22 8 16 12 22 16 22 8"/></svg>
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2" /><polygon points="22 8 16 12 22 16 22 8" /></svg>
                 <span>Live Video Tour</span>
               </button>
             </div>

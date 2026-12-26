@@ -98,10 +98,34 @@ export async function compressImage(
 
   return new Promise((resolve, reject) => {
     const img = new Image();
+    let objectUrl = '';
+    const cleanupUrl = () => {
+      if (objectUrl) {
+        try { URL.revokeObjectURL(objectUrl); } catch { /* ignore */ }
+        objectUrl = '';
+      }
+    };
 
     const handleLoadedImage = () => {
-      let width = img.width || 1200;
-      let height = img.height || 800;
+      const origW = img.width || 1200;
+      const origH = img.height || 800;
+      cleanupUrl();
+
+      // Fast path: skip wasteful canvas re-encoding when the Blob is already
+      // in a compressed web format, fits dimensions, and meets the byte budget.
+      if (
+        source instanceof Blob &&
+        source.size <= targetMaxBytes &&
+        origW <= maxWidth &&
+        origH <= maxHeight &&
+        /^image\/(webp|jpeg|jpg)$/i.test(source.type)
+      ) {
+        resolve(source);
+        return;
+      }
+
+      let width = origW;
+      let height = origH;
 
       if (width > height) {
         if (width > maxWidth) {
@@ -123,6 +147,7 @@ export async function compressImage(
 
     img.onload = handleLoadedImage;
     img.onerror = (err) => {
+      cleanupUrl();
       if (source instanceof Blob) resolve(source);
       else if (typeof source === 'string') resolve(dataURLtoBlob(source));
       else reject(err);
@@ -131,12 +156,17 @@ export async function compressImage(
     if (typeof source === 'string') {
       img.src = source;
     } else if (source instanceof Blob) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        img.src = (event.target?.result as string) || '';
-      };
-      reader.onerror = () => resolve(source);
-      reader.readAsDataURL(source);
+      if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+        objectUrl = URL.createObjectURL(source);
+        img.src = objectUrl;
+      } else {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          img.src = (event.target?.result as string) || '';
+        };
+        reader.onerror = () => resolve(source);
+        reader.readAsDataURL(source);
+      }
     } else {
       resolve(source as unknown as Blob);
     }

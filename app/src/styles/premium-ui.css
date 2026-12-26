@@ -1908,7 +1908,7 @@
 }
 
 .nm-explore-root .b2.me {
-  background: #c84214 !important;
+  background: var(--brand, #fa4f24) !important;
   color: #fff !important;
   border-radius: 16px 16px 4px 16px !important;
   box-shadow: none !important;
@@ -2148,7 +2148,7 @@
   height: 34px !important;
   padding: 0 15px !important;
   border-radius: 9px !important;
-  background: #c84214 !important;
+  background: var(--brand, #fa4f24) !important;
   border: 0 !important;
   color: #fff !important;
   font-size: 13px !important;
@@ -2160,7 +2160,7 @@
 }
 
 .nm-explore-root .nm-complete-prefs-btn:hover {
-  background: #b1380f !important;
+  background: #e64319 !important;
 }
 
 .nm-explore-root .nm-complete-prefs-btn:active {
@@ -3041,5 +3041,333 @@
     background: rgba(26, 25, 24, 0.94);
     color: #f3f1ee;
     border-color: rgba(255, 97, 59, 0.4) !important;
+  }
+}
+
+/* ==========================================================================
+   Product Hunt Mobile Production Polish (Sticky Toolbar, Room Detail rbar,
+   Search Popover, Post Wizard Footer)
+   ========================================================================== */
+.nm-explore-root .pp {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(28, 27, 26, 0.1);
+  max-height: min(60vh, 380px);
+  overflow-y: auto;
+}
+
+@media (max-width: 900px) {
+  /* Translucent crisp sticky toolbar — cards slide cleanly beneath */
+  .nm-explore-root .hd {
+    background: rgba(255, 255, 255, 0.94);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+
+  /* Guarantee Apply button clears fixed mobile bottom bar (.rbar) */
+  .nm-explore-root.detail-view .rd {
+    padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px)) !important;
+    scroll-padding-bottom: 116px;
+  }
+
+  .nm-explore-root.detail-view .rbar {
+    background: rgba(255, 255, 255, 0.96);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid var(--line);
+    box-shadow: none !important;
+  }
+
+  /* Crisp flat mobile post wizard footer */
+  .nm-explore-root .pfbar {
+    background: rgba(255, 255, 255, 0.96);
+    border-top: 1px solid var(--line);
+    box-shadow: none !important;
+  }
+}
+
+/* Match vibrant Product Hunt orange on high-specificity Roommates card CTA & crisp Pending pill */
+.nm-explore-root article.card.rm.nm-rm-v2 .msgb {
+  background: var(--brand);
+  box-shadow: none;
+}
+
+.nm-explore-root article.card.rm.nm-rm-v2 .msgb:hover {
+  background: #e64319;
+}
+
+.nm-explore-root .nm-pending-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--sunk);
+  border: 1px solid var(--line);
+  color: var(--ink2);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Wave 3 Deep UI/UX Audit Fixes:
+   1. Unify remaining burnt-orange !important overrides onto --brand (#fa4f24)
+   2. Fix iOS Safari auto-zoom (all mobile text inputs >= 16px)
+   3. Fix dark-mode contrast failures (gallery pill, menus, tags, sheets)
+   4. Fix sticky .hd safe-area offset, touch targets, disabled states & z-index
+   ========================================================================== */
+
+/* 1. Brand token unification over legacy !important burnt-orange rules */
+.nm-explore-root article.card.rm.nm-rm-compact .nm-rm-bot .ft .msgb,
+.nm-explore-root .acm .pr-actions .msgb,
+.nm-explore-root .acm button[data-kyc="submit"],
+.nm-explore-root .acm button[data-pw="1"],
+.nm-explore-root .rd .match-pref-prompt .msgb,
+.nm-explore-root .rd .room-side-actions .msgb.big,
+.nm-explore-root .sd:not(:disabled) {
+  background: var(--brand) !important;
+  border-color: var(--brand) !important;
+  box-shadow: none !important;
+}
+
+.nm-explore-root article.card.rm.nm-rm-compact .nm-rm-bot .ft .msgb:hover:not(:disabled),
+.nm-explore-root .acm .pr-actions .msgb:hover:not(:disabled),
+.nm-explore-root .acm button[data-kyc="submit"]:hover:not(:disabled),
+.nm-explore-root .acm button[data-pw="1"]:hover:not(:disabled),
+.nm-explore-root .rd .match-pref-prompt .msgb:hover:not(:disabled),
+.nm-explore-root .rd .room-side-actions .msgb.big:hover:not(:disabled) {
+  background: #e64319 !important;
+  border-color: #e64319 !important;
+}
+
+.nm-explore-root .acm .pfc button[aria-pressed="true"] {
+  border-color: var(--brand) !important;
+  color: var(--brandt) !important;
+  background: var(--bs) !important;
+}
+
+.nm-explore-root .acm .tru .lk2,
+.nm-explore-root .acm .ck button,
+.nm-explore-root .acm a[href="/newsletter"],
+.nm-explore-root .sb2 a {
+  color: var(--brandt) !important;
+}
+
+.nm-explore-root .acm .nm-verify-callout svg {
+  fill: var(--brand) !important;
+}
+
+.nm-explore-root .bb .nv[aria-current="true"],
+.nm-explore-root .bb .nv[aria-current="true"] .nv-lbl {
+  color: var(--brand) !important;
+}
+
+.nm-explore-root .bb .nv[aria-current="true"] svg {
+  stroke: var(--brand) !important;
+}
+
+.nm-explore-root .nm-rd-bar-cta {
+  box-shadow: none !important;
+}
+
+/* Consistent disabled states across primary CTAs */
+.nm-explore-root :is(.msgb, .post, .apply, .nm-btn-primary, .nm-waitlist-btn):disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Team-up visibility notice (replaces hardcoded light inline styles) */
+.nm-explore-root .nm-teamup-vis-note {
+  padding: 12px 14px;
+  margin-top: 8px;
+  border-radius: 14px;
+  background: var(--bs);
+  border: 1px solid rgba(250, 79, 36, 0.25);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--brandt);
+}
+
+/* Align #ppq z-index with .pp & keep offline pill dark-mode safe */
+.nm-explore-root #ppq {
+  z-index: 56;
+}
+
+.nm-explore-root .nm-offline-pill {
+  z-index: 210;
+}
+
+/* 2. Dark mode contrast fixes for menus, cards, gallery pill, post wizard & offline pill */
+:root[data-theme="dark"] .nm-explore-root .nm-offline-pill {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #fcd34d;
+}
+
+:root[data-theme="dark"] .nm-explore-root .nm-rm-role-menu .nm-rm-role-opt.sel {
+  background: var(--bs) !important;
+  color: var(--brandt) !important;
+}
+
+:root[data-theme="dark"] .nm-explore-root .nm-rm-role-menu .nm-rm-role-opt:not(.sel):hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+:root[data-theme="dark"] .nm-explore-root .pft .ghb[data-p="exit"]:hover,
+:root[data-theme="dark"] .nm-explore-root .nm-ml-switch-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+:root[data-theme="dark"] .nm-explore-root .pf .drop:hover,
+:root[data-theme="dark"] .nm-explore-root .pff.e .drop {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+:root[data-theme="dark"] .nm-explore-root .pfm .pot button[aria-pressed="true"],
+:root[data-theme="dark"] .nm-explore-root .pfm .pfc button[aria-pressed="true"] {
+  background: var(--bs);
+  color: var(--brandt);
+}
+
+:root[data-theme="dark"] .nm-explore-root .pfm .pot .ic {
+  background: rgba(250, 79, 36, 0.14);
+  color: var(--brandt);
+}
+
+:root[data-theme="dark"] .nm-explore-root article.card.rm.nm-rm-compact .nm-rm-bot .ft .tag {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: var(--ink2) !important;
+}
+
+:root[data-theme="dark"] .nm-explore-root article.card.rm.nm-rm-compact .nm-rm-bot .ft .gh {
+  background: var(--sf) !important;
+  color: var(--ink) !important;
+}
+
+:root[data-theme="dark"] .nm-explore-root .av2 .vb {
+  border-color: var(--sf) !important;
+}
+
+:root[data-theme="dark"] .nm-explore-root .rd .gal > .ga {
+  background: rgba(24, 23, 22, 0.88);
+  color: #f3f1ee;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .nm-explore-root .nm-offline-pill {
+    background: rgba(245, 158, 11, 0.16);
+    border-color: rgba(245, 158, 11, 0.35);
+    color: #fcd34d;
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .nm-rm-role-menu .nm-rm-role-opt.sel {
+    background: var(--bs) !important;
+    color: var(--brandt) !important;
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .nm-rm-role-menu .nm-rm-role-opt:not(.sel):hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .pft .ghb[data-p="exit"]:hover,
+  :root:not([data-theme="light"]) .nm-explore-root .nm-ml-switch-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .pf .drop:hover,
+  :root:not([data-theme="light"]) .nm-explore-root .pff.e .drop {
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .pfm .pot button[aria-pressed="true"],
+  :root:not([data-theme="light"]) .nm-explore-root .pfm .pfc button[aria-pressed="true"] {
+    background: var(--bs);
+    color: var(--brandt);
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .pfm .pot .ic {
+    background: rgba(250, 79, 36, 0.14);
+    color: var(--brandt);
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root article.card.rm.nm-rm-compact .nm-rm-bot .ft .tag {
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: var(--ink2) !important;
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root article.card.rm.nm-rm-compact .nm-rm-bot .ft .gh {
+    background: var(--sf) !important;
+    color: var(--ink) !important;
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .av2 .vb {
+    border-color: var(--sf) !important;
+  }
+
+  :root:not([data-theme="light"]) .nm-explore-root .rd .gal > .ga {
+    background: rgba(24, 23, 22, 0.88);
+    color: #f3f1ee;
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+}
+
+/* 3. Mobile safe-area sticky .hd, iOS 16px auto-zoom fix & comfortable touch targets */
+@media (max-width: 900px) {
+  .nm-explore-root .hd {
+    top: calc(59px + env(safe-area-inset-top, 0px));
+    flex-wrap: wrap;
+  }
+
+  .nm-explore-root .hd .ctl {
+    width: auto;
+    max-width: 100%;
+    flex: 0 1 auto;
+  }
+
+  .nm-explore-root :is(input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea),
+  .nm-explore-root .acm #kyc-type,
+  .nm-explore-root .cp2 textarea#cin {
+    font-size: 16px !important;
+  }
+
+  .nm-explore-root article.card.rm.nm-rm-v2 .msgb,
+  .nm-explore-root article.card.rm.nm-rm-v2 .gh,
+  .nm-explore-root .acm .pfc button {
+    min-height: 38px !important;
+    height: auto;
+  }
+
+  .nm-explore-root .nm-complete-prefs-btn {
+    min-height: 38px !important;
+  }
+
+  .nm-explore-root .toast .nm-toast-close {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@media (max-width: 420px) {
+  .nm-explore-root .acm .phd.pho .btns,
+  .nm-explore-root article.card.rm.nm-rm-v2 .ft {
+    flex-wrap: wrap;
+  }
+}
+
+:root[data-theme="dark"] .nm-explore-root .hd,
+:root[data-theme="dark"] .nm-explore-root.detail-view .rbar,
+:root[data-theme="dark"] .nm-explore-root .pfbar {
+  background: rgba(18, 17, 16, 0.94);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .nm-explore-root .hd,
+  :root:not([data-theme="light"]) .nm-explore-root.detail-view .rbar,
+  :root:not([data-theme="light"]) .nm-explore-root .pfbar {
+    background: rgba(18, 17, 16, 0.94);
   }
 }
