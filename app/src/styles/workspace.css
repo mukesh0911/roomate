@@ -882,3 +882,65 @@
   .subt button[data-s][aria-selected=false], #n) {
   color: color-mix(in srgb, var(--ink) 74%, var(--sf)) !important;
 }
+
+/* Keep the Explore controls compact on laptop screens without scaling the page. */
+@media (min-width: 901px) and (max-width: 1366px) {
+  .nm-explore-root[data-nav=explore] {
+    --explore-rail: 80px;
+    --explore-gutter: 28px;
+  }
+  .nm-explore-root[data-nav=explore] .rail { width: var(--explore-rail); padding-block: 14px }
+  .nm-explore-root[data-nav=explore] .rail .lg { width: 36px; height: 36px; margin-bottom: 12px }
+  .nm-explore-root[data-nav=explore] .rail .nv { gap: 3px; padding-block: 3px }
+  .nm-explore-root[data-nav=explore] .rail .nv .ic { width: 50px; height: 31px }
+  .nm-explore-root[data-nav=explore] .app { margin-left: var(--explore-rail) }
+  .nm-explore-root[data-nav=explore] .top { padding: 10px var(--explore-gutter) }
+  .nm-explore-root[data-nav=explore] .top .search { max-width: 576px; height: 44px }
+  .nm-explore-root[data-nav=explore] .search :is(.city,input) { font-size: 14px }
+  .nm-explore-root[data-nav=explore] .search .go { width: 33px; height: 33px }
+  .nm-explore-root[data-nav=explore] .top .post { height: 35px; padding-inline: 14px; font-size: 13px }
+  .nm-explore-root[data-nav=explore] .app > .pg { padding: 18px var(--explore-gutter) 32px }
+  .nm-explore-root[data-nav=explore] #nm-hero-title { font-size: 30px; margin-bottom: 10px }
+  .nm-explore-root[data-nav=explore] .hero #cats { max-width: 570px }
+  .nm-explore-root[data-nav=explore] .hero #cats .chip { height: 46px; font-size: 13px }
+  .nm-explore-root[data-nav=explore] .hd { margin-bottom: 12px; padding-bottom: 8px }
+  .nm-explore-root[data-nav=explore] .grid:not(.list):has(> article.card:is([data-i], [data-g])) { gap: 16px }
+}
+
+/* Reserve room for two facts and for rent plus the action at each grid width. */
+@media (min-width: 726px) {
+  .nm-explore-root[data-nav=explore] .grid:not(.list) > article.card:is([data-i], [data-g]) {
+    container: room-tile / inline-size;
+    grid-template-columns: clamp(110px, 100% - 218px, 152px) minmax(0, 1fr);
+    padding: 7px;
+    gap: 12px;
+  }
+  .nm-explore-root[data-nav=explore] .grid:not(.list) > article.card:is([data-i], [data-g]) .ph {
+    height: auto;
+    width: 100%;
+    aspect-ratio: 1;
+    align-self: start;
+  }
+  @container room-tile (max-width: 385px) {
+    .nm-explore-root .grid article.card:is([data-i], [data-g]) .bd { padding-right: 2px }
+    .nm-explore-root .grid article.card:is([data-i], [data-g]) .tr { gap: 6px }
+    .nm-explore-root .grid article.card:is([data-i], [data-g]) .t { font-size: 14px }
+    .nm-explore-root .grid article.card:is([data-i], [data-g]) .loc { font-size: 12px }
+    .nm-explore-root .grid article.card:is([data-i], [data-g]) .bd .fx {
+      grid-template-columns: 1fr 1.1fr;
+      gap: 5px 6px;
+      margin-top: 6px;
+    }
+    .nm-explore-root .grid article.card:is([data-i], [data-g]) .fx > div {
+      font-size: 12px;
+      line-height: 1.3;
+      gap: 4px;
+      overflow-wrap: break-word;
+    }
+    .nm-explore-root .grid article.card:is([data-i], [data-g]) .bd .ft { padding-top: 8px; gap: 6px }
+    .nm-explore-root .grid article.card:is([data-i], [data-g]) .pr b { font-size: 18px }
+    .nm-explore-root .grid article.card:is([data-i], [data-g]) .pr span { font-size: 12px }
+    .nm-explore-root .grid article.card:is([data-i], [data-g]) .ft .msgb { font-size: 12.5px; padding-inline: 10px; gap: 6px }
+    .nm-explore-root .grid article.card:not(.rm) .ft .msgb:not(.owner-edit-btn) { padding-inline: 8px; font-size: 12.5px }
+  }
+}
