@@ -17,11 +17,7 @@ jobs:
     uses: ./.github/workflows/rules-tests.yml
 
   deploy:
-    if: >-
-      github.ref == 'refs/heads/main' ||
-      (github.event_name == 'workflow_dispatch' &&
-       github.ref == 'refs/heads/feat/codex-development' &&
-       github.actor == 'mukesh0911' && github.run_attempt == 1)
+    if: github.ref == 'refs/heads/main'
     needs: validation
     runs-on: ubuntu-latest
     environment: production
@@ -69,19 +65,7 @@ jobs:
         run: |
           firebase apps:sdkconfig WEB "$FIREBASE_WEB_APP_ID" --project "$FIREBASE_PROJECT" --json | node ../scripts/configure-firebase-release.cjs
           node node_modules/vite/bin/vite.js build --mode release
-      - name: Deploy contact release
-        if: github.ref == 'refs/heads/feat/codex-development'
-        run: |
-          test "$FIREBASE_PROJECT" = "nestmate-eb562"
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          node -e 'const source = require("node:fs").readFileSync("functions/index.js","utf8"); const ids = [...source.matchAll(/^exports\.(\w+)\s*=/gm)].map(([, name]) => "functions:" + name); if (!ids.length) process.exit(1); for(let i=0;i<ids.length;i+=8) console.log(ids.slice(i,i+8).join(","))' > "$RUNNER_TEMP/targets"
-          while IFS= read -r targets; do
-            firebase deploy --only "$targets" --project "$FIREBASE_PROJECT" --non-interactive
-          done < "$RUNNER_TEMP/targets"
-          firebase deploy --only firestore:rules --project "$FIREBASE_PROJECT" --non-interactive
-          firebase deploy --only hosting --project "$FIREBASE_PROJECT" --non-interactive
       - name: Configure Storage and deploy Firebase resources
-        if: github.ref == 'refs/heads/main'
         run: |
           bucket="$(node -p 'require("./.firebase/release.json").storageBucket')"
           gcloud storage buckets update "gs://$bucket" --cors-file=.firebase/release-cors.json --project="$FIREBASE_PROJECT" --quiet
