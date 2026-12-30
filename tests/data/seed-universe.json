@@ -1,350 +1,280 @@
 {
-  "users": [
+  "seekers": [
     {
       "uid": "test_user_ref",
-      "name": "Aditi Sharma",
-      "email": "seeker.ref@nestmate-test.com",
-      "phone": "+919845012345",
+      "name": "Aditi Sharma (Reference)",
+      "email": "ref@nestmate-test.com",
+      "phone": "+919876543210",
       "role": "seeker",
       "status": "active",
       "city": "Bengaluru",
       "localities": [
         "Koramangala",
-        "Indiranagar"
+        "HSR Layout"
       ],
-      "budget": 16000,
-      "gender": "female",
-      "age": 24,
+      "budget": 15000,
+      "moveInDate": "2026-11-01",
       "profession": "Software Engineer",
-      "company": "Swiggy",
-      "bio": "Backend developer at Swiggy. Vegetarian, neat & tidy. Looking for like-minded flatmates near Koramangala.",
-      "avatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80",
-      "housingIntent": "find_room",
-      "moveInDate": "Immediate",
-      "onboardingComplete": true,
-      "isVerified": true,
-      "phoneVerified": true,
-      "verificationLevel": 3,
-      "isPremium": false,
-      "connectsUsed": 0,
-      "connectsLimit": 5,
+      "company": "Acme Tech",
+      "bio": "Clean and quiet professional looking for a flatmate in Bengaluru.",
+      "age": 26,
+      "gender": "male",
+      "avatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200",
       "quizAnswers": {
-        "sleep_time": "10_to_12",
+        "sleep_time": "before_10",
         "wake_time": "6_to_8",
         "food_pref": "veg",
         "smoking": "never",
-        "drinking": "socially",
-        "guests": "sometimes",
+        "drinking": "never",
+        "guests": "rarely",
         "cleanliness": "very",
         "work_mode": "hybrid",
         "pets": "ok",
         "roommate_gender": "any"
       },
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
+      "onboardingComplete": true,
+      "isPremium": false,
+      "isVerified": true,
+      "phoneVerified": true,
+      "workEmailVerified": false,
+      "verificationLevel": 1,
+      "connectsUsed": 0,
+      "connectsLimit": 5,
+      "savedProfileIds": [],
+      "savedRoomIds": [],
+      "skippedUserIds": [],
+      "blockedUserIds": [],
+      "isTest": true
     },
     {
       "uid": "test_user_perfect_match",
-      "name": "Pooja Iyer",
-      "email": "seeker.perfect@nestmate-test.com",
-      "phone": "+919845054321",
+      "name": "Pooja Iyer (100% Match)",
+      "email": "perfect_match@nestmate-test.com",
+      "phone": "+919876543210",
       "role": "seeker",
       "status": "active",
       "city": "Bengaluru",
       "localities": [
-        "Indiranagar",
-        "Domlur"
+        "Koramangala",
+        "HSR Layout"
       ],
-      "budget": 18000,
-      "gender": "female",
-      "age": 25,
-      "profession": "Product Designer",
-      "company": "CRED",
-      "bio": "UI/UX Designer at CRED. Love indoor plants, clean minimalist spaces, and quiet evenings.",
-      "avatar": "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=400&q=80",
-      "housingIntent": "find_room",
-      "moveInDate": "Immediate",
-      "onboardingComplete": true,
-      "isVerified": true,
-      "phoneVerified": true,
-      "verificationLevel": 3,
-      "isPremium": false,
-      "connectsUsed": 0,
-      "connectsLimit": 5,
+      "budget": 14500,
+      "moveInDate": "2026-11-01",
+      "profession": "Software Engineer",
+      "company": "Acme Tech",
+      "bio": "Clean and quiet professional looking for a flatmate in Bengaluru.",
+      "age": 26,
+      "gender": "male",
+      "avatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200",
       "quizAnswers": {
-        "sleep_time": "10_to_12",
+        "sleep_time": "before_10",
         "wake_time": "6_to_8",
         "food_pref": "veg",
         "smoking": "never",
-        "drinking": "socially",
-        "guests": "sometimes",
+        "drinking": "never",
+        "guests": "rarely",
         "cleanliness": "very",
         "work_mode": "hybrid",
         "pets": "ok",
         "roommate_gender": "any"
       },
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
+      "onboardingComplete": true,
+      "isPremium": false,
+      "isVerified": true,
+      "phoneVerified": true,
+      "workEmailVerified": false,
+      "verificationLevel": 1,
+      "connectsUsed": 0,
+      "connectsLimit": 5,
+      "savedProfileIds": [],
+      "savedRoomIds": [],
+      "skippedUserIds": [],
+      "blockedUserIds": [],
+      "isTest": true
     },
     {
       "uid": "test_user_night_owl",
-      "name": "Karan Mehra",
-      "email": "seeker.night@nestmate-test.com",
-      "phone": "+919845099887",
+      "name": "Karan Mehra (Night Owl)",
+      "email": "night_owl@nestmate-test.com",
+      "phone": "+919876543210",
       "role": "seeker",
       "status": "active",
       "city": "Bengaluru",
       "localities": [
-        "HSR Layout",
-        "Koramangala"
+        "Koramangala",
+        "HSR Layout"
       ],
-      "budget": 15000,
-      "gender": "male",
+      "budget": 16000,
+      "moveInDate": "2026-11-01",
+      "profession": "Software Engineer",
+      "company": "Acme Tech",
+      "bio": "Clean and quiet professional looking for a flatmate in Bengaluru.",
       "age": 26,
-      "profession": "UX Researcher",
-      "company": "Razorpay",
-      "bio": "Work mostly late hours. Weekend board games and movies. Friendly and non-interfering.",
-      "avatar": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80",
-      "housingIntent": "find_room",
-      "moveInDate": "Within 2 weeks",
-      "onboardingComplete": true,
-      "isVerified": true,
-      "phoneVerified": true,
-      "verificationLevel": 2,
-      "isPremium": false,
-      "connectsUsed": 0,
-      "connectsLimit": 5,
+      "gender": "male",
+      "avatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200",
       "quizAnswers": {
         "sleep_time": "after_12",
         "wake_time": "8_to_10",
         "food_pref": "non_veg",
         "smoking": "outside",
-        "drinking": "socially",
+        "drinking": "occasionally",
         "guests": "sometimes",
-        "cleanliness": "moderate",
+        "cleanliness": "somewhat",
         "work_mode": "wfh",
         "pets": "love",
         "roommate_gender": "any"
       },
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
+      "onboardingComplete": true,
+      "isPremium": false,
+      "isVerified": true,
+      "phoneVerified": true,
+      "workEmailVerified": false,
+      "verificationLevel": 1,
+      "connectsUsed": 0,
+      "connectsLimit": 5,
+      "savedProfileIds": [],
+      "savedRoomIds": [],
+      "skippedUserIds": [],
+      "blockedUserIds": [],
+      "isTest": true
     },
     {
-      "uid": "test_user_owner_01",
-      "name": "Ramesh Gupta",
-      "email": "owner.verified@nestmate-test.com",
-      "phone": "+919845011223",
-      "role": "owner",
+      "uid": "test_user_diff_city",
+      "name": "Vikram Patel (Chennai Seeker)",
+      "email": "diff_city@nestmate-test.com",
+      "phone": "+919876543210",
+      "role": "seeker",
       "status": "active",
-      "city": "Bengaluru",
+      "city": "Chennai",
       "localities": [
-        "Koramangala"
+        "Koramangala",
+        "HSR Layout"
       ],
+      "budget": 15000,
+      "moveInDate": "2026-11-01",
+      "profession": "Software Engineer",
+      "company": "Acme Tech",
+      "bio": "Clean and quiet professional looking for a flatmate in Bengaluru.",
+      "age": 26,
       "gender": "male",
-      "age": 38,
-      "profession": "Property Manager",
-      "company": "Gupta Properties",
-      "bio": "Verified host with 5+ years managing premium flats in Koramangala. 24/7 power backup.",
-      "avatar": "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=400&q=80",
-      "onboardingComplete": true,
-      "isVerified": true,
-      "verificationLevel": 3,
-      "isPremium": true,
+      "avatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200",
       "quizAnswers": {
-        "sleep_time": "10_to_12",
+        "sleep_time": "before_10",
         "wake_time": "6_to_8",
         "food_pref": "veg",
         "smoking": "never",
-        "drinking": "socially",
-        "guests": "sometimes",
+        "drinking": "never",
+        "guests": "rarely",
         "cleanliness": "very",
         "work_mode": "hybrid",
         "pets": "ok",
         "roommate_gender": "any"
       },
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "uid": "test_user_owner_02",
-      "name": "Siddharth Rao",
-      "email": "owner.unverified@nestmate-test.com",
-      "phone": "+919845022334",
-      "role": "owner",
-      "status": "active",
-      "city": "Bengaluru",
-      "localities": [
-        "Indiranagar"
-      ],
-      "gender": "male",
-      "age": 32,
-      "profession": "Entrepreneur",
-      "bio": "Owner of flats in Indiranagar. Looking for responsible working professionals.",
-      "avatar": "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=400&q=80",
       "onboardingComplete": true,
-      "isVerified": false,
-      "verificationLevel": 0,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "uid": "test_user_owner_03",
-      "name": "Anjali Deshmukh",
-      "email": "owner.pending@nestmate-test.com",
-      "phone": "+919845033445",
-      "role": "owner",
-      "status": "active",
-      "city": "Bengaluru",
-      "localities": [
-        "HSR Layout"
-      ],
-      "gender": "female",
-      "age": 35,
-      "profession": "Architect",
-      "bio": "Architect designed flat with modern aesthetic and natural light.",
-      "avatar": "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80",
-      "onboardingComplete": true,
-      "isVerified": false,
+      "isPremium": false,
+      "isVerified": true,
+      "phoneVerified": true,
+      "workEmailVerified": false,
       "verificationLevel": 1,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
+      "connectsUsed": 0,
+      "connectsLimit": 5,
+      "savedProfileIds": [],
+      "savedRoomIds": [],
+      "skippedUserIds": [],
+      "blockedUserIds": [],
+      "isTest": true
     },
     {
-      "uid": "test_user_owner_rejected",
-      "name": "Kavita Reddy",
-      "email": "owner.rejected@nestmate-test.com",
-      "phone": "+919845099112",
-      "role": "owner",
-      "status": "active",
-      "city": "Bengaluru",
-      "localities": [
-        "Koramangala"
-      ],
-      "gender": "female",
-      "age": 34,
-      "onboardingComplete": true,
-      "isVerified": false,
-      "verificationLevel": 0,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "uid": "test_user_admin",
-      "name": "NestMate Admin",
-      "email": "admin@nestmate-test.com",
-      "phone": "+919999999999",
+      "uid": "test_user_dealbreaker",
+      "name": "Rahul Sen (Smoker Veto)",
+      "email": "dealbreaker@nestmate-test.com",
+      "phone": "+919876543210",
       "role": "seeker",
       "status": "active",
       "city": "Bengaluru",
+      "localities": [
+        "Koramangala",
+        "HSR Layout"
+      ],
+      "budget": 14000,
+      "moveInDate": "2026-11-01",
+      "profession": "Software Engineer",
+      "company": "Acme Tech",
+      "bio": "Clean and quiet professional looking for a flatmate in Bengaluru.",
+      "age": 26,
+      "gender": "male",
+      "avatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200",
+      "quizAnswers": {
+        "sleep_time": "before_10",
+        "wake_time": "6_to_8",
+        "food_pref": "veg",
+        "smoking": "regularly",
+        "drinking": "never",
+        "guests": "rarely",
+        "cleanliness": "very",
+        "work_mode": "hybrid",
+        "pets": "ok",
+        "roommate_gender": "any"
+      },
       "onboardingComplete": true,
+      "isPremium": false,
       "isVerified": true,
-      "isPremium": true,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
+      "phoneVerified": true,
+      "workEmailVerified": false,
+      "verificationLevel": 1,
+      "connectsUsed": 0,
+      "connectsLimit": 5,
+      "savedProfileIds": [],
+      "savedRoomIds": [],
+      "skippedUserIds": [],
+      "blockedUserIds": [],
+      "isTest": true
+    },
+    {
+      "uid": "test_user_quota_full",
+      "name": "Suresh Raina (Limit Reached)",
+      "email": "quota_full@nestmate-test.com",
+      "phone": "+919876543210",
+      "role": "seeker",
+      "status": "active",
+      "city": "Bengaluru",
+      "localities": [
+        "Koramangala",
+        "HSR Layout"
+      ],
+      "budget": 15000,
+      "moveInDate": "2026-11-01",
+      "profession": "Software Engineer",
+      "company": "Acme Tech",
+      "bio": "Clean and quiet professional looking for a flatmate in Bengaluru.",
+      "age": 26,
+      "gender": "male",
+      "avatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200",
+      "quizAnswers": {
+        "sleep_time": "before_10",
+        "wake_time": "6_to_8",
+        "food_pref": "veg",
+        "smoking": "never",
+        "drinking": "never",
+        "guests": "rarely",
+        "cleanliness": "very",
+        "work_mode": "hybrid",
+        "pets": "ok",
+        "roommate_gender": "any"
       },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
+      "onboardingComplete": true,
+      "isPremium": false,
+      "isVerified": true,
+      "phoneVerified": true,
+      "workEmailVerified": false,
+      "verificationLevel": 1,
+      "connectsUsed": 5,
+      "connectsLimit": 5,
+      "savedProfileIds": [],
+      "savedRoomIds": [],
+      "skippedUserIds": [],
+      "blockedUserIds": [],
+      "isTest": true
     },
     {
       "uid": "test_user_onboarding_pending",
@@ -354,1009 +284,454 @@
       "role": null,
       "status": "active",
       "city": "",
+      "localities": [],
       "budget": 0,
+      "moveInDate": "",
+      "profession": "",
+      "company": "",
+      "age": 0,
+      "gender": "",
+      "avatar": "",
       "quizAnswers": {},
       "onboardingComplete": false,
+      "isPremium": false,
       "isVerified": false,
+      "verificationLevel": 0,
       "connectsUsed": 0,
       "connectsLimit": 5,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
+      "savedProfileIds": [],
+      "savedRoomIds": [],
+      "skippedUserIds": [],
+      "blockedUserIds": [],
+      "isTest": true
     },
     {
       "uid": "test_user_suspended",
       "name": "Suspended Seeker",
       "email": "suspended@nestmate-test.com",
-      "phone": "+919845011999",
+      "phone": "+919876543210",
       "role": "seeker",
       "status": "suspended",
       "city": "Bengaluru",
-      "budget": 10000,
+      "localities": [
+        "Koramangala",
+        "HSR Layout"
+      ],
+      "budget": 15000,
+      "moveInDate": "2026-11-01",
+      "profession": "Software Engineer",
+      "company": "Acme Tech",
+      "bio": "Clean and quiet professional looking for a flatmate in Bengaluru.",
+      "age": 26,
+      "gender": "male",
+      "avatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200",
       "quizAnswers": {
-        "sleep_time": "10_to_12",
+        "sleep_time": "before_10",
         "wake_time": "6_to_8",
         "food_pref": "veg",
         "smoking": "never",
-        "drinking": "socially",
-        "guests": "sometimes",
+        "drinking": "never",
+        "guests": "rarely",
         "cleanliness": "very",
         "work_mode": "hybrid",
         "pets": "ok",
         "roommate_gender": "any"
       },
       "onboardingComplete": true,
-      "isVerified": false,
+      "isPremium": false,
+      "isVerified": true,
+      "phoneVerified": true,
+      "workEmailVerified": false,
+      "verificationLevel": 1,
       "connectsUsed": 0,
       "connectsLimit": 5,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
+      "savedProfileIds": [],
+      "savedRoomIds": [],
+      "skippedUserIds": [],
+      "blockedUserIds": [],
+      "isTest": true
     },
     {
       "uid": "test_user_banned",
-      "name": "Banned Seeker",
+      "name": "Banned User",
       "email": "banned@nestmate-test.com",
-      "phone": "+919845011888",
+      "phone": "+919876543210",
       "role": "seeker",
       "status": "banned",
       "city": "Bengaluru",
-      "budget": 10000,
+      "localities": [
+        "Koramangala",
+        "HSR Layout"
+      ],
+      "budget": 15000,
+      "moveInDate": "2026-11-01",
+      "profession": "Software Engineer",
+      "company": "Acme Tech",
+      "bio": "Clean and quiet professional looking for a flatmate in Bengaluru.",
+      "age": 26,
+      "gender": "male",
+      "avatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200",
       "quizAnswers": {
-        "sleep_time": "10_to_12",
+        "sleep_time": "before_10",
         "wake_time": "6_to_8",
         "food_pref": "veg",
         "smoking": "never",
-        "drinking": "socially",
-        "guests": "sometimes",
+        "drinking": "never",
+        "guests": "rarely",
         "cleanliness": "very",
         "work_mode": "hybrid",
         "pets": "ok",
         "roommate_gender": "any"
       },
       "onboardingComplete": true,
-      "isVerified": false,
+      "isPremium": false,
+      "isVerified": true,
+      "phoneVerified": true,
+      "workEmailVerified": false,
+      "verificationLevel": 1,
       "connectsUsed": 0,
       "connectsLimit": 5,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
+      "savedProfileIds": [],
+      "savedRoomIds": [],
+      "skippedUserIds": [],
+      "blockedUserIds": [],
+      "isTest": true
     },
     {
       "uid": "test_user_pro_user",
-      "name": "Priya Sharma",
+      "name": "Priya Sharma (Pro Seeker)",
       "email": "seeker.pro@nestmate-test.com",
-      "phone": "+919845088776",
-      "role": "seeker",
-      "status": "active",
-      "city": "Bengaluru",
-      "localities": [
-        "Whitefield",
-        "Bellandur"
-      ],
-      "budget": 22000,
-      "gender": "female",
-      "age": 27,
-      "profession": "Data Scientist",
-      "company": "Microsoft",
-      "bio": "Data scientist at Microsoft IDC. Early riser, fitness enthusiast.",
-      "avatar": "https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=400&q=80",
-      "housingIntent": "find_room",
-      "moveInDate": "Immediate",
-      "onboardingComplete": true,
-      "isVerified": true,
-      "phoneVerified": true,
-      "verificationLevel": 3,
-      "isPremium": true,
-      "connectsUsed": 0,
-      "connectsLimit": 999,
-      "quizAnswers": {
-        "sleep_time": "10_to_12",
-        "wake_time": "6_to_8",
-        "food_pref": "veg",
-        "smoking": "never",
-        "drinking": "socially",
-        "guests": "sometimes",
-        "cleanliness": "very",
-        "work_mode": "hybrid",
-        "pets": "ok",
-        "roommate_gender": "any"
-      },
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "uid": "test_user_quota_full",
-      "name": "Suresh Raina",
-      "email": "seeker.quota@nestmate-test.com",
-      "phone": "+919845066554",
-      "role": "seeker",
-      "status": "active",
-      "city": "Bengaluru",
-      "budget": 12000,
-      "quizAnswers": {
-        "sleep_time": "10_to_12",
-        "wake_time": "6_to_8",
-        "food_pref": "veg",
-        "smoking": "never",
-        "drinking": "socially",
-        "guests": "sometimes",
-        "cleanliness": "very",
-        "work_mode": "hybrid",
-        "pets": "ok",
-        "roommate_gender": "any"
-      },
-      "onboardingComplete": true,
-      "isVerified": true,
-      "phoneVerified": true,
-      "connectsUsed": 5,
-      "connectsLimit": 5,
-      "isPremium": false,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "uid": "Nos8X8pwiXb9wAVA3lmOcgH5vOy1",
-      "name": "Rohan Sharma",
-      "email": "rohan.sharma@example.com",
-      "phone": "+919886012345",
-      "role": "owner",
-      "city": "Bengaluru",
-      "localities": [
-        "Indiranagar",
-        "Koramangala"
-      ],
-      "budget": 18000,
-      "gender": "male",
-      "age": 26,
-      "profession": "Senior Software Engineer",
-      "company": "Razorpay",
-      "avatar": "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=400&q=80",
-      "housingIntent": "find_room",
-      "moveInDate": "Immediate",
-      "onboardingComplete": true,
-      "status": "active",
-      "isVerified": true,
-      "phoneVerified": true,
-      "verificationLevel": 3,
-      "isPremium": true,
-      "connectsUsed": 1,
-      "connectsLimit": 999,
-      "quizAnswers": {
-        "sleep_time": "10_to_12",
-        "wake_time": "6_to_8",
-        "food_pref": "veg",
-        "smoking": "never",
-        "drinking": "socially",
-        "guests": "sometimes",
-        "cleanliness": "very",
-        "work_mode": "hybrid",
-        "pets": "ok",
-        "roommate_gender": "any"
-      },
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "uid": "test_user_owner_04",
-      "name": "Sunil Verma",
-      "email": "owner.portfolio@nestmate-test.com",
-      "phone": "+919845044556",
-      "role": "owner",
-      "city": "Bengaluru",
-      "localities": [
-        "Whitefield",
-        "BTM Layout"
-      ],
-      "gender": "male",
-      "age": 42,
-      "profession": "Real Estate Investor",
-      "avatar": "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=400&q=80",
-      "onboardingComplete": true,
-      "status": "active",
-      "isVerified": true,
-      "verificationLevel": 3,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    }
-  ],
-  "seekers": [
-    {
-      "uid": "test_user_ref",
-      "name": "Aditi Sharma",
-      "email": "seeker.ref@nestmate-test.com",
-      "phone": "+919845012345",
+      "phone": "+919876543210",
       "role": "seeker",
       "status": "active",
       "city": "Bengaluru",
       "localities": [
         "Koramangala",
-        "Indiranagar"
-      ],
-      "budget": 16000,
-      "gender": "female",
-      "age": 24,
-      "profession": "Software Engineer",
-      "company": "Swiggy",
-      "bio": "Backend developer at Swiggy. Vegetarian, neat & tidy. Looking for like-minded flatmates near Koramangala.",
-      "avatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80",
-      "housingIntent": "find_room",
-      "moveInDate": "Immediate",
-      "onboardingComplete": true,
-      "isVerified": true,
-      "phoneVerified": true,
-      "verificationLevel": 3,
-      "isPremium": false,
-      "connectsUsed": 0,
-      "connectsLimit": 5,
-      "quizAnswers": {
-        "sleep_time": "10_to_12",
-        "wake_time": "6_to_8",
-        "food_pref": "veg",
-        "smoking": "never",
-        "drinking": "socially",
-        "guests": "sometimes",
-        "cleanliness": "very",
-        "work_mode": "hybrid",
-        "pets": "ok",
-        "roommate_gender": "any"
-      },
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "uid": "test_user_perfect_match",
-      "name": "Pooja Iyer",
-      "email": "seeker.perfect@nestmate-test.com",
-      "phone": "+919845054321",
-      "role": "seeker",
-      "status": "active",
-      "city": "Bengaluru",
-      "localities": [
-        "Indiranagar",
-        "Domlur"
-      ],
-      "budget": 18000,
-      "gender": "female",
-      "age": 25,
-      "profession": "Product Designer",
-      "company": "CRED",
-      "bio": "UI/UX Designer at CRED. Love indoor plants, clean minimalist spaces, and quiet evenings.",
-      "avatar": "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=400&q=80",
-      "housingIntent": "find_room",
-      "moveInDate": "Immediate",
-      "onboardingComplete": true,
-      "isVerified": true,
-      "phoneVerified": true,
-      "verificationLevel": 3,
-      "isPremium": false,
-      "connectsUsed": 0,
-      "connectsLimit": 5,
-      "quizAnswers": {
-        "sleep_time": "10_to_12",
-        "wake_time": "6_to_8",
-        "food_pref": "veg",
-        "smoking": "never",
-        "drinking": "socially",
-        "guests": "sometimes",
-        "cleanliness": "very",
-        "work_mode": "hybrid",
-        "pets": "ok",
-        "roommate_gender": "any"
-      },
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "uid": "test_user_night_owl",
-      "name": "Karan Mehra",
-      "email": "seeker.night@nestmate-test.com",
-      "phone": "+919845099887",
-      "role": "seeker",
-      "status": "active",
-      "city": "Bengaluru",
-      "localities": [
-        "HSR Layout",
-        "Koramangala"
+        "HSR Layout"
       ],
       "budget": 15000,
-      "gender": "male",
+      "moveInDate": "2026-11-01",
+      "profession": "Software Engineer",
+      "company": "Acme Tech",
+      "bio": "Clean and quiet professional looking for a flatmate in Bengaluru.",
       "age": 26,
-      "profession": "UX Researcher",
-      "company": "Razorpay",
-      "bio": "Work mostly late hours. Weekend board games and movies. Friendly and non-interfering.",
-      "avatar": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80",
-      "housingIntent": "find_room",
-      "moveInDate": "Within 2 weeks",
-      "onboardingComplete": true,
-      "isVerified": true,
-      "phoneVerified": true,
-      "verificationLevel": 2,
-      "isPremium": false,
-      "connectsUsed": 0,
-      "connectsLimit": 5,
+      "gender": "male",
+      "avatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200",
       "quizAnswers": {
-        "sleep_time": "after_12",
-        "wake_time": "8_to_10",
-        "food_pref": "non_veg",
-        "smoking": "outside",
-        "drinking": "socially",
-        "guests": "sometimes",
-        "cleanliness": "moderate",
-        "work_mode": "wfh",
-        "pets": "love",
-        "roommate_gender": "any"
-      },
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "uid": "test_user_admin",
-      "name": "NestMate Admin",
-      "email": "admin@nestmate-test.com",
-      "phone": "+919999999999",
-      "role": "seeker",
-      "status": "active",
-      "city": "Bengaluru",
-      "onboardingComplete": true,
-      "isVerified": true,
-      "isPremium": true,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "uid": "test_user_suspended",
-      "name": "Suspended Seeker",
-      "email": "suspended@nestmate-test.com",
-      "phone": "+919845011999",
-      "role": "seeker",
-      "status": "suspended",
-      "city": "Bengaluru",
-      "budget": 10000,
-      "quizAnswers": {
-        "sleep_time": "10_to_12",
+        "sleep_time": "before_10",
         "wake_time": "6_to_8",
         "food_pref": "veg",
         "smoking": "never",
-        "drinking": "socially",
-        "guests": "sometimes",
+        "drinking": "never",
+        "guests": "rarely",
         "cleanliness": "very",
         "work_mode": "hybrid",
         "pets": "ok",
         "roommate_gender": "any"
       },
       "onboardingComplete": true,
-      "isVerified": false,
-      "connectsUsed": 0,
-      "connectsLimit": 5,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "uid": "test_user_banned",
-      "name": "Banned Seeker",
-      "email": "banned@nestmate-test.com",
-      "phone": "+919845011888",
-      "role": "seeker",
-      "status": "banned",
-      "city": "Bengaluru",
-      "budget": 10000,
-      "quizAnswers": {
-        "sleep_time": "10_to_12",
-        "wake_time": "6_to_8",
-        "food_pref": "veg",
-        "smoking": "never",
-        "drinking": "socially",
-        "guests": "sometimes",
-        "cleanliness": "very",
-        "work_mode": "hybrid",
-        "pets": "ok",
-        "roommate_gender": "any"
-      },
-      "onboardingComplete": true,
-      "isVerified": false,
-      "connectsUsed": 0,
-      "connectsLimit": 5,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "uid": "test_user_pro_user",
-      "name": "Priya Sharma",
-      "email": "seeker.pro@nestmate-test.com",
-      "phone": "+919845088776",
-      "role": "seeker",
-      "status": "active",
-      "city": "Bengaluru",
-      "localities": [
-        "Whitefield",
-        "Bellandur"
-      ],
-      "budget": 22000,
-      "gender": "female",
-      "age": 27,
-      "profession": "Data Scientist",
-      "company": "Microsoft",
-      "bio": "Data scientist at Microsoft IDC. Early riser, fitness enthusiast.",
-      "avatar": "https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=400&q=80",
-      "housingIntent": "find_room",
-      "moveInDate": "Immediate",
-      "onboardingComplete": true,
+      "isPremium": true,
       "isVerified": true,
       "phoneVerified": true,
-      "verificationLevel": 3,
-      "isPremium": true,
+      "workEmailVerified": false,
+      "verificationLevel": 1,
       "connectsUsed": 0,
       "connectsLimit": 999,
-      "quizAnswers": {
-        "sleep_time": "10_to_12",
-        "wake_time": "6_to_8",
-        "food_pref": "veg",
-        "smoking": "never",
-        "drinking": "socially",
-        "guests": "sometimes",
-        "cleanliness": "very",
-        "work_mode": "hybrid",
-        "pets": "ok",
-        "roommate_gender": "any"
-      },
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "uid": "test_user_quota_full",
-      "name": "Suresh Raina",
-      "email": "seeker.quota@nestmate-test.com",
-      "phone": "+919845066554",
-      "role": "seeker",
-      "status": "active",
-      "city": "Bengaluru",
-      "budget": 12000,
-      "quizAnswers": {
-        "sleep_time": "10_to_12",
-        "wake_time": "6_to_8",
-        "food_pref": "veg",
-        "smoking": "never",
-        "drinking": "socially",
-        "guests": "sometimes",
-        "cleanliness": "very",
-        "work_mode": "hybrid",
-        "pets": "ok",
-        "roommate_gender": "any"
-      },
-      "onboardingComplete": true,
-      "isVerified": true,
-      "phoneVerified": true,
-      "connectsUsed": 5,
-      "connectsLimit": 5,
-      "isPremium": false,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
+      "savedProfileIds": [],
+      "savedRoomIds": [],
+      "skippedUserIds": [],
+      "blockedUserIds": [],
+      "isTest": true
     }
   ],
   "owners": [
     {
       "uid": "test_user_owner_01",
-      "name": "Ramesh Gupta",
-      "email": "owner.verified@nestmate-test.com",
-      "phone": "+919845011223",
-      "role": "owner",
-      "status": "active",
-      "city": "Bengaluru",
-      "localities": [
-        "Koramangala"
-      ],
-      "gender": "male",
-      "age": 38,
-      "profession": "Property Manager",
-      "company": "Gupta Properties",
-      "bio": "Verified host with 5+ years managing premium flats in Koramangala. 24/7 power backup.",
-      "avatar": "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=400&q=80",
-      "onboardingComplete": true,
-      "isVerified": true,
-      "verificationLevel": 3,
-      "isPremium": true,
-      "quizAnswers": {
-        "sleep_time": "10_to_12",
-        "wake_time": "6_to_8",
-        "food_pref": "veg",
-        "smoking": "never",
-        "drinking": "socially",
-        "guests": "sometimes",
-        "cleanliness": "very",
-        "work_mode": "hybrid",
-        "pets": "ok",
-        "roommate_gender": "any"
-      },
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "uid": "test_user_owner_02",
-      "name": "Siddharth Rao",
-      "email": "owner.unverified@nestmate-test.com",
-      "phone": "+919845022334",
+      "name": "Ramesh Gupta (Verified Owner)",
+      "email": "owner_01@nestmate-test.com",
+      "phone": "+919876543220",
       "role": "owner",
       "status": "active",
       "city": "Bengaluru",
       "localities": [
         "Indiranagar"
       ],
-      "gender": "male",
+      "budget": 0,
+      "moveInDate": "2026-11-01",
+      "profession": "Property Manager",
+      "company": "Self-employed",
+      "bio": "Owner of well-maintained apartment looking for reliable tenants.",
       "age": 32,
-      "profession": "Entrepreneur",
-      "bio": "Owner of flats in Indiranagar. Looking for responsible working professionals.",
-      "avatar": "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=400&q=80",
-      "onboardingComplete": true,
-      "isVerified": false,
-      "verificationLevel": 0,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "uid": "test_user_owner_03",
-      "name": "Anjali Deshmukh",
-      "email": "owner.pending@nestmate-test.com",
-      "phone": "+919845033445",
-      "role": "owner",
-      "status": "active",
-      "city": "Bengaluru",
-      "localities": [
-        "HSR Layout"
-      ],
       "gender": "female",
-      "age": 35,
-      "profession": "Architect",
-      "bio": "Architect designed flat with modern aesthetic and natural light.",
-      "avatar": "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80",
-      "onboardingComplete": true,
-      "isVerified": false,
-      "verificationLevel": 1,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "uid": "test_user_owner_rejected",
-      "name": "Kavita Reddy",
-      "email": "owner.rejected@nestmate-test.com",
-      "phone": "+919845099112",
-      "role": "owner",
-      "status": "active",
-      "city": "Bengaluru",
-      "localities": [
-        "Koramangala"
-      ],
-      "gender": "female",
-      "age": 34,
-      "onboardingComplete": true,
-      "isVerified": false,
-      "verificationLevel": 0,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "uid": "Nos8X8pwiXb9wAVA3lmOcgH5vOy1",
-      "name": "Rohan Sharma",
-      "email": "rohan.sharma@example.com",
-      "phone": "+919886012345",
-      "role": "owner",
-      "city": "Bengaluru",
-      "localities": [
-        "Indiranagar",
-        "Koramangala"
-      ],
-      "budget": 18000,
-      "gender": "male",
-      "age": 26,
-      "profession": "Senior Software Engineer",
-      "company": "Razorpay",
-      "avatar": "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=400&q=80",
-      "housingIntent": "find_room",
-      "moveInDate": "Immediate",
-      "onboardingComplete": true,
-      "status": "active",
-      "isVerified": true,
-      "phoneVerified": true,
-      "verificationLevel": 3,
-      "isPremium": true,
-      "connectsUsed": 1,
-      "connectsLimit": 999,
+      "avatar": "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=200",
       "quizAnswers": {
-        "sleep_time": "10_to_12",
+        "sleep_time": "before_10",
         "wake_time": "6_to_8",
         "food_pref": "veg",
         "smoking": "never",
-        "drinking": "socially",
-        "guests": "sometimes",
+        "drinking": "never",
+        "guests": "rarely",
         "cleanliness": "very",
         "work_mode": "hybrid",
         "pets": "ok",
         "roommate_gender": "any"
       },
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
+      "onboardingComplete": true,
+      "isPremium": false,
+      "isVerified": true,
+      "phoneVerified": true,
+      "workEmailVerified": true,
+      "verificationLevel": 3,
+      "connectsUsed": 0,
+      "connectsLimit": 20,
+      "savedProfileIds": [],
+      "savedRoomIds": [],
+      "skippedUserIds": [],
+      "blockedUserIds": [],
+      "isTest": true
+    },
+    {
+      "uid": "test_user_owner_02",
+      "name": "Siddharth Rao (Unverified Owner)",
+      "email": "owner_02@nestmate-test.com",
+      "phone": "+919876543220",
+      "role": "owner",
+      "status": "active",
+      "city": "Bengaluru",
+      "localities": [
+        "Indiranagar"
+      ],
+      "budget": 0,
+      "moveInDate": "2026-11-01",
+      "profession": "Property Manager",
+      "company": "Self-employed",
+      "bio": "Owner of well-maintained apartment looking for reliable tenants.",
+      "age": 32,
+      "gender": "female",
+      "avatar": "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=200",
+      "quizAnswers": {
+        "sleep_time": "before_10",
+        "wake_time": "6_to_8",
+        "food_pref": "veg",
+        "smoking": "never",
+        "drinking": "never",
+        "guests": "rarely",
+        "cleanliness": "very",
+        "work_mode": "hybrid",
+        "pets": "ok",
+        "roommate_gender": "any"
       },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
+      "onboardingComplete": true,
+      "isPremium": false,
+      "isVerified": false,
+      "phoneVerified": true,
+      "workEmailVerified": true,
+      "verificationLevel": 0,
+      "connectsUsed": 0,
+      "connectsLimit": 20,
+      "savedProfileIds": [],
+      "savedRoomIds": [],
+      "skippedUserIds": [],
+      "blockedUserIds": [],
+      "isTest": true
+    },
+    {
+      "uid": "test_user_owner_03",
+      "name": "Anjali Deshmukh (Review Pending)",
+      "email": "owner_03@nestmate-test.com",
+      "phone": "+919876543220",
+      "role": "owner",
+      "status": "active",
+      "city": "Bengaluru",
+      "localities": [
+        "Indiranagar"
+      ],
+      "budget": 0,
+      "moveInDate": "2026-11-01",
+      "profession": "Property Manager",
+      "company": "Self-employed",
+      "bio": "Owner of well-maintained apartment looking for reliable tenants.",
+      "age": 32,
+      "gender": "female",
+      "avatar": "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=200",
+      "quizAnswers": {
+        "sleep_time": "before_10",
+        "wake_time": "6_to_8",
+        "food_pref": "veg",
+        "smoking": "never",
+        "drinking": "never",
+        "guests": "rarely",
+        "cleanliness": "very",
+        "work_mode": "hybrid",
+        "pets": "ok",
+        "roommate_gender": "any"
       },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
+      "onboardingComplete": true,
+      "isPremium": false,
+      "isVerified": false,
+      "phoneVerified": true,
+      "workEmailVerified": true,
+      "verificationLevel": 1,
+      "connectsUsed": 0,
+      "connectsLimit": 20,
+      "savedProfileIds": [],
+      "savedRoomIds": [],
+      "skippedUserIds": [],
+      "blockedUserIds": [],
+      "isTest": true
     },
     {
       "uid": "test_user_owner_04",
-      "name": "Sunil Verma",
-      "email": "owner.portfolio@nestmate-test.com",
-      "phone": "+919845044556",
+      "name": "Sunil Verma (Portfolio Owner)",
+      "email": "owner_04@nestmate-test.com",
+      "phone": "+919876543220",
       "role": "owner",
+      "status": "active",
       "city": "Bengaluru",
       "localities": [
-        "Whitefield",
-        "BTM Layout"
+        "Indiranagar"
       ],
-      "gender": "male",
-      "age": 42,
-      "profession": "Real Estate Investor",
-      "avatar": "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=400&q=80",
+      "budget": 0,
+      "moveInDate": "2026-11-01",
+      "profession": "Property Manager",
+      "company": "Self-employed",
+      "bio": "Owner of well-maintained apartment looking for reliable tenants.",
+      "age": 32,
+      "gender": "female",
+      "avatar": "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=200",
+      "quizAnswers": {
+        "sleep_time": "before_10",
+        "wake_time": "6_to_8",
+        "food_pref": "veg",
+        "smoking": "never",
+        "drinking": "never",
+        "guests": "rarely",
+        "cleanliness": "very",
+        "work_mode": "hybrid",
+        "pets": "ok",
+        "roommate_gender": "any"
+      },
       "onboardingComplete": true,
-      "status": "active",
+      "isPremium": false,
       "isVerified": true,
+      "phoneVerified": true,
+      "workEmailVerified": true,
       "verificationLevel": 3,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
+      "connectsUsed": 0,
+      "connectsLimit": 20,
+      "savedProfileIds": [],
+      "savedRoomIds": [],
+      "skippedUserIds": [],
+      "blockedUserIds": [],
+      "isTest": true
+    },
+    {
+      "uid": "test_user_owner_rejected",
+      "name": "Kavita Reddy (Rejected Owner)",
+      "email": "owner.rejected@nestmate-test.com",
+      "phone": "+919876543220",
+      "role": "owner",
+      "status": "active",
+      "city": "Bengaluru",
+      "localities": [
+        "Indiranagar"
+      ],
+      "budget": 0,
+      "moveInDate": "2026-11-01",
+      "profession": "Property Manager",
+      "company": "Self-employed",
+      "bio": "Owner of well-maintained apartment looking for reliable tenants.",
+      "age": 32,
+      "gender": "female",
+      "avatar": "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=200",
+      "quizAnswers": {
+        "sleep_time": "before_10",
+        "wake_time": "6_to_8",
+        "food_pref": "veg",
+        "smoking": "never",
+        "drinking": "never",
+        "guests": "rarely",
+        "cleanliness": "very",
+        "work_mode": "hybrid",
+        "pets": "ok",
+        "roommate_gender": "any"
       },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
+      "onboardingComplete": true,
+      "isPremium": false,
+      "isVerified": false,
+      "phoneVerified": true,
+      "workEmailVerified": true,
+      "verificationLevel": 0,
+      "connectsUsed": 0,
+      "connectsLimit": 20,
+      "savedProfileIds": [],
+      "savedRoomIds": [],
+      "skippedUserIds": [],
+      "blockedUserIds": [],
+      "isTest": true
     }
   ],
   "admins": [
     {
       "uid": "test_user_admin",
-      "name": "NestMate Admin",
+      "name": "Test Administrator",
       "email": "admin@nestmate-test.com",
-      "phone": "+919999999999",
+      "phone": "+919876543299",
       "role": "seeker",
       "status": "active",
       "city": "Bengaluru",
+      "localities": [
+        "Koramangala"
+      ],
+      "budget": 20000,
+      "moveInDate": "2026-11-01",
+      "profession": "Platform Operations",
+      "company": "NestMate Core",
+      "bio": "Platform administration and safety audit account.",
+      "age": 30,
+      "gender": "other",
+      "avatar": "",
+      "quizAnswers": {
+        "sleep_time": "before_10",
+        "wake_time": "6_to_8",
+        "food_pref": "veg",
+        "smoking": "never",
+        "drinking": "never",
+        "guests": "rarely",
+        "cleanliness": "very",
+        "work_mode": "hybrid",
+        "pets": "ok",
+        "roommate_gender": "any"
+      },
       "onboardingComplete": true,
-      "isVerified": true,
       "isPremium": true,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    }
-  ],
-  "otherUsers": [
-    {
-      "uid": "test_user_onboarding_pending",
-      "name": "",
-      "email": "incomplete@nestmate-test.com",
-      "phone": "",
-      "role": null,
-      "status": "active",
-      "city": "",
-      "budget": 0,
-      "quizAnswers": {},
-      "onboardingComplete": false,
-      "isVerified": false,
+      "isVerified": true,
+      "phoneVerified": true,
+      "verificationLevel": 3,
       "connectsUsed": 0,
-      "connectsLimit": 5,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastActiveAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
+      "connectsLimit": 999,
+      "savedProfileIds": [],
+      "savedRoomIds": [],
+      "skippedUserIds": [],
+      "blockedUserIds": [],
+      "isTest": true
     }
   ],
   "listings": [
     {
-      "id": "test_listing_kora_01",
+      "id": "test_listing_live_01",
       "ownerId": "test_user_owner_01",
-      "ownerName": "Ramesh Gupta",
-      "ownerAvatar": "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=400&q=80",
-      "title": "Active Prime 2BHK Room in Koramangala 4th Block",
-      "description": "Fully furnished private room in a peaceful gated society in 4th Block Koramangala.",
+      "title": "Active Prime 2BHK in Koramangala",
+      "description": "Fully furnished 2BHK flat with high speed wifi and 24/7 security.",
       "city": "Bengaluru",
       "locality": "Koramangala",
-      "address": "4th Block, Koramangala, Bengaluru 560034",
+      "address": "4th Block, Koramangala, Bengaluru, Karnataka 560034",
+      "totalRent": 26000,
+      "partnerShare": 13000,
+      "deposit": 52000,
+      "availableFrom": "2026-11-01",
       "flatType": "2BHK",
       "furnishing": "Fully Furnished",
-      "totalRent": 28000,
-      "partnerShare": 14000,
-      "deposit": 28000,
-      "partnersNeeded": 1,
-      "availableFrom": "Immediate",
-      "lat": 12.9352,
-      "lng": 77.6245,
-      "status": "active",
-      "ownerVerified": true,
-      "isOwnerVerified": true,
-      "views": 78,
-      "applicants": 4,
-      "genderPreference": "any",
-      "preferredGender": "any",
       "amenities": [
         "WiFi",
         "AC",
@@ -1364,562 +739,215 @@
         "Power Backup"
       ],
       "houseRules": [
+        "No smoking indoors",
         "Cleanliness expected"
       ],
-      "images": [
-        "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1000&q=80"
-      ],
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastConfirmedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "id": "FSXystxUrr3MzY37W7L2",
-      "ownerId": "Nos8X8pwiXb9wAVA3lmOcgH5vOy1",
-      "ownerName": "Rohan Sharma",
-      "ownerAvatar": "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=400&q=80",
-      "title": "Sunny Private Master Room in 3BHK Indiranagar",
-      "description": "Beautiful ventilated private bedroom with attached washroom in 100ft Road Indiranagar.",
-      "city": "Bengaluru",
-      "locality": "Indiranagar",
-      "address": "100ft Road, near CMH Metro Station, Indiranagar, Bengaluru 560038",
-      "flatType": "3BHK",
-      "furnishing": "Fully Furnished",
-      "totalRent": 36000,
-      "partnerShare": 18000,
-      "deposit": 36000,
-      "partnersNeeded": 1,
-      "availableFrom": "Immediate",
-      "lat": 12.9784,
-      "lng": 77.6408,
+      "preferredGender": "any",
       "status": "active",
       "ownerVerified": true,
-      "isOwnerVerified": true,
-      "views": 54,
-      "applicants": 3,
-      "genderPreference": "any",
-      "preferredGender": "any",
-      "amenities": [
-        "WiFi",
-        "AC",
-        "Attached Washroom",
-        "Power Backup"
-      ],
-      "houseRules": [
-        "Keep common areas clean"
-      ],
-      "images": [
-        "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1000&q=80"
-      ],
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastConfirmedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "id": "test_listing_hsr_01",
-      "ownerId": "test_user_owner_03",
-      "ownerName": "Anjali Deshmukh",
-      "ownerAvatar": "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80",
-      "title": "Architect-Designed Room in HSR Layout Sector 3",
-      "description": "Spacious room in a boutique flat overlooking trees.",
-      "city": "Bengaluru",
-      "locality": "HSR Layout",
-      "address": "Sector 3, HSR Layout, Bengaluru 560102",
-      "flatType": "2BHK",
-      "furnishing": "Fully Furnished",
-      "totalRent": 32000,
-      "partnerShare": 16000,
-      "deposit": 32000,
-      "partnersNeeded": 1,
-      "availableFrom": "Immediate",
-      "lat": 12.9116,
-      "lng": 77.6389,
-      "status": "active",
-      "ownerVerified": true,
-      "isOwnerVerified": true,
-      "views": 62,
-      "applicants": 2,
-      "genderPreference": "any",
-      "preferredGender": "any",
-      "amenities": [
-        "WiFi",
-        "Power Backup",
-        "Balcony"
-      ],
-      "houseRules": [],
-      "images": [
-        "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=1000&q=80"
-      ],
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastConfirmedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "id": "test_listing_white_01",
-      "ownerId": "test_user_owner_04",
-      "ownerName": "Sunil Verma",
-      "ownerAvatar": "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=400&q=80",
-      "title": "Luxury 3BHK Room in Prestige Shantiniketan, Whitefield",
-      "description": "Private master bedroom in Prestige Shantiniketan right next to ITPL.",
-      "city": "Bengaluru",
-      "locality": "Whitefield",
-      "address": "Prestige Shantiniketan, Whitefield, Bengaluru 560048",
-      "flatType": "3BHK",
-      "furnishing": "Fully Furnished",
-      "totalRent": 45000,
-      "partnerShare": 15000,
-      "deposit": 30000,
-      "partnersNeeded": 1,
-      "availableFrom": "Immediate",
-      "lat": 12.9892,
-      "lng": 77.7289,
-      "status": "active",
-      "ownerVerified": true,
-      "isOwnerVerified": true,
-      "views": 95,
-      "applicants": 5,
-      "genderPreference": "any",
-      "preferredGender": "any",
-      "amenities": [
-        "WiFi",
-        "AC",
-        "Swimming Pool",
-        "Gym"
-      ],
-      "houseRules": [],
-      "images": [
-        "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=1000&q=80"
-      ],
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastConfirmedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "id": "test_listing_bellandur_01",
-      "ownerId": "test_user_owner_01",
-      "ownerName": "Ramesh Gupta",
-      "ownerAvatar": "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=400&q=80",
-      "title": "Premium Room near RMZ EcoSpace & EcoWorld Bellandur",
-      "description": "Walk to RMZ EcoSpace and EcoWorld in 5 minutes.",
-      "city": "Bengaluru",
-      "locality": "Bellandur",
-      "address": "Outer Ring Road, Bellandur, Bengaluru 560103",
-      "flatType": "3BHK",
-      "furnishing": "Fully Furnished",
-      "totalRent": 48000,
-      "partnerShare": 16000,
-      "deposit": 32000,
-      "partnersNeeded": 1,
-      "availableFrom": "Immediate",
-      "lat": 12.926,
-      "lng": 77.6762,
-      "status": "active",
-      "ownerVerified": true,
-      "isOwnerVerified": true,
-      "views": 71,
-      "applicants": 3,
-      "genderPreference": "any",
-      "preferredGender": "any",
-      "amenities": [
-        "WiFi",
-        "AC"
-      ],
-      "houseRules": [],
-      "images": [
-        "https://images.unsplash.com/photo-1493809842364-78817add7ffb?auto=format&fit=crop&w=1000&q=80"
-      ],
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastConfirmedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "id": "test_listing_btm_01",
-      "ownerId": "test_user_owner_04",
-      "ownerName": "Sunil Verma",
-      "ownerAvatar": "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=400&q=80",
-      "title": "Cozy Private Room in BTM Layout 2nd Stage",
-      "description": "Budget-friendly room near Udupi Garden signal.",
-      "city": "Bengaluru",
-      "locality": "BTM Layout",
-      "address": "2nd Stage, BTM Layout, Bengaluru 560076",
-      "flatType": "2BHK",
-      "furnishing": "Semi-Furnished",
-      "totalRent": 23000,
-      "partnerShare": 11500,
-      "deposit": 23000,
-      "partnersNeeded": 1,
-      "availableFrom": "Immediate",
-      "lat": 12.9166,
-      "lng": 77.6101,
-      "status": "active",
-      "ownerVerified": true,
-      "isOwnerVerified": true,
-      "views": 43,
-      "applicants": 1,
-      "genderPreference": "any",
-      "preferredGender": "any",
-      "amenities": [
-        "WiFi",
-        "Geyser"
-      ],
-      "houseRules": [],
-      "images": [
-        "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=1000&q=80"
-      ],
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastConfirmedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
+      "views": 45,
+      "lastConfirmedAt": "2026-12-30T04:03:45.728Z",
+      "isTest": true,
+      "createdAt": "2026-12-30T04:03:45.729Z",
+      "updatedAt": "2026-12-30T04:03:45.729Z"
     },
     {
       "id": "test_listing_pend_01",
       "ownerId": "test_user_owner_02",
-      "ownerName": "Siddharth Rao",
-      "ownerAvatar": "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=400&q=80",
       "title": "Pending Verification 1BHK in Indiranagar",
-      "description": "Cozy studio awaiting verification approval.",
+      "description": "Fully furnished 2BHK flat with high speed wifi and 24/7 security.",
       "city": "Bengaluru",
       "locality": "Indiranagar",
-      "address": "Double Road, Indiranagar, Bengaluru",
-      "flatType": "1BHK",
-      "furnishing": "Semi-Furnished",
+      "address": "4th Block, Koramangala, Bengaluru, Karnataka 560034",
       "totalRent": 18000,
       "partnerShare": 9000,
-      "deposit": 27000,
-      "partnersNeeded": 1,
+      "deposit": 36000,
       "availableFrom": "2026-11-01",
-      "lat": 12.975,
-      "lng": 77.641,
+      "flatType": "2BHK",
+      "furnishing": "Fully Furnished",
+      "amenities": [
+        "WiFi",
+        "AC",
+        "Washing Machine",
+        "Power Backup"
+      ],
+      "houseRules": [
+        "No smoking indoors",
+        "Cleanliness expected"
+      ],
+      "preferredGender": "any",
       "status": "pending_verification",
       "ownerVerified": false,
-      "isOwnerVerified": false,
-      "views": 0,
-      "applicants": 0,
-      "amenities": [
-        "WiFi"
-      ],
-      "houseRules": [],
-      "images": [
-        "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=1000&q=80"
-      ],
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastConfirmedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
+      "views": 45,
+      "lastConfirmedAt": "2026-12-30T04:03:45.729Z",
+      "isTest": true,
+      "createdAt": "2026-12-30T04:03:45.729Z",
+      "updatedAt": "2026-12-30T04:03:45.729Z"
     },
     {
       "id": "test_listing_draft_01",
       "ownerId": "test_user_owner_02",
-      "ownerName": "Siddharth Rao",
-      "ownerAvatar": "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=400&q=80",
       "title": "Draft Studio in HSR Layout",
-      "description": "Draft listing not yet submitted.",
+      "description": "Fully furnished 2BHK flat with high speed wifi and 24/7 security.",
       "city": "Bengaluru",
       "locality": "HSR Layout",
-      "address": "Sector 2, HSR Layout, Bengaluru",
-      "flatType": "Studio",
-      "furnishing": "Unfurnished",
+      "address": "4th Block, Koramangala, Bengaluru, Karnataka 560034",
       "totalRent": 14000,
       "partnerShare": 7000,
       "deposit": 28000,
-      "partnersNeeded": 1,
-      "availableFrom": "2026-12-01",
-      "lat": 12.91,
-      "lng": 77.63,
+      "availableFrom": "2026-11-01",
+      "flatType": "2BHK",
+      "furnishing": "Fully Furnished",
+      "amenities": [
+        "WiFi",
+        "AC",
+        "Washing Machine",
+        "Power Backup"
+      ],
+      "houseRules": [
+        "No smoking indoors",
+        "Cleanliness expected"
+      ],
+      "preferredGender": "any",
       "status": "draft",
       "ownerVerified": false,
-      "isOwnerVerified": false,
-      "views": 0,
-      "applicants": 0,
-      "amenities": [],
-      "houseRules": [],
-      "images": [
-        "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=1000&q=80"
-      ],
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastConfirmedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
+      "views": 45,
+      "lastConfirmedAt": "2026-12-30T04:03:45.729Z",
+      "isTest": true,
+      "createdAt": "2026-12-30T04:03:45.729Z",
+      "updatedAt": "2026-12-30T04:03:45.729Z"
     },
     {
       "id": "test_listing_pause_01",
       "ownerId": "test_user_owner_01",
-      "ownerName": "Ramesh Gupta",
-      "ownerAvatar": "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=400&q=80",
       "title": "Temporarily Paused 3BHK in Whitefield",
-      "description": "Owner temporarily paused this room listing.",
+      "description": "Fully furnished 2BHK flat with high speed wifi and 24/7 security.",
       "city": "Bengaluru",
       "locality": "Whitefield",
-      "address": "ITPL Road, Whitefield",
-      "flatType": "3BHK",
-      "furnishing": "Fully Furnished",
+      "address": "4th Block, Koramangala, Bengaluru, Karnataka 560034",
       "totalRent": 35000,
       "partnerShare": 17500,
-      "deposit": 35000,
-      "partnersNeeded": 1,
-      "availableFrom": "2026-12-01",
-      "lat": 12.97,
-      "lng": 77.72,
-      "status": "paused",
-      "ownerVerified": true,
-      "isOwnerVerified": true,
-      "views": 12,
-      "applicants": 1,
+      "deposit": 70000,
+      "availableFrom": "2026-11-01",
+      "flatType": "2BHK",
+      "furnishing": "Fully Furnished",
       "amenities": [
         "WiFi",
-        "AC"
+        "AC",
+        "Washing Machine",
+        "Power Backup"
       ],
-      "houseRules": [],
-      "images": [
-        "https://images.unsplash.com/photo-1540518614846-7ede433c4b4f?auto=format&fit=crop&w=1000&q=80"
+      "houseRules": [
+        "No smoking indoors",
+        "Cleanliness expected"
       ],
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastConfirmedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
+      "preferredGender": "any",
+      "status": "paused",
+      "ownerVerified": false,
+      "views": 45,
+      "lastConfirmedAt": "2026-12-30T04:03:45.729Z",
+      "isTest": true,
+      "createdAt": "2026-12-30T04:03:45.729Z",
+      "updatedAt": "2026-12-30T04:03:45.729Z"
     },
     {
       "id": "test_listing_fill_01",
       "ownerId": "test_user_owner_04",
-      "ownerName": "Sunil Verma",
-      "ownerAvatar": "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=400&q=80",
       "title": "Filled Occupancy Room in BTM Layout",
-      "description": "Room has been occupied.",
+      "description": "Fully furnished 2BHK flat with high speed wifi and 24/7 security.",
       "city": "Bengaluru",
       "locality": "BTM Layout",
-      "address": "1st Stage, BTM Layout",
-      "flatType": "2BHK",
-      "furnishing": "Semi-Furnished",
+      "address": "4th Block, Koramangala, Bengaluru, Karnataka 560034",
       "totalRent": 12000,
       "partnerShare": 6000,
       "deposit": 24000,
-      "partnersNeeded": 0,
-      "availableFrom": "Occupied",
-      "lat": 12.915,
-      "lng": 77.612,
-      "status": "filled",
-      "ownerVerified": true,
-      "isOwnerVerified": true,
-      "views": 80,
-      "applicants": 2,
+      "availableFrom": "2026-11-01",
+      "flatType": "2BHK",
+      "furnishing": "Fully Furnished",
       "amenities": [
-        "WiFi"
+        "WiFi",
+        "AC",
+        "Washing Machine",
+        "Power Backup"
       ],
-      "houseRules": [],
-      "images": [
-        "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=1000&q=80"
+      "houseRules": [
+        "No smoking indoors",
+        "Cleanliness expected"
       ],
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastConfirmedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
+      "preferredGender": "any",
+      "status": "filled",
+      "ownerVerified": false,
+      "views": 45,
+      "lastConfirmedAt": "2026-12-30T04:03:45.729Z",
+      "isTest": true,
+      "createdAt": "2026-12-30T04:03:45.729Z",
+      "updatedAt": "2026-12-30T04:03:45.729Z"
     },
     {
       "id": "test_listing_close_01",
       "ownerId": "test_user_owner_04",
-      "ownerName": "Sunil Verma",
-      "ownerAvatar": "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=400&q=80",
       "title": "Closed Listing in Electronic City",
-      "description": "Listing closed by owner.",
+      "description": "Fully furnished 2BHK flat with high speed wifi and 24/7 security.",
       "city": "Bengaluru",
       "locality": "Electronic City",
-      "address": "Phase 1, Electronic City",
-      "flatType": "2BHK",
-      "furnishing": "Fully Furnished",
+      "address": "4th Block, Koramangala, Bengaluru, Karnataka 560034",
       "totalRent": 16000,
       "partnerShare": 8000,
       "deposit": 32000,
-      "partnersNeeded": 0,
-      "availableFrom": "Closed",
-      "lat": 12.845,
-      "lng": 77.665,
-      "status": "closed",
-      "ownerVerified": true,
-      "isOwnerVerified": true,
-      "views": 95,
-      "applicants": 1,
-      "amenities": [],
-      "houseRules": [],
-      "images": [
-        "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=1000&q=80"
+      "availableFrom": "2026-11-01",
+      "flatType": "2BHK",
+      "furnishing": "Fully Furnished",
+      "amenities": [
+        "WiFi",
+        "AC",
+        "Washing Machine",
+        "Power Backup"
       ],
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      },
-      "lastConfirmedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
+      "houseRules": [
+        "No smoking indoors",
+        "Cleanliness expected"
+      ],
+      "preferredGender": "any",
+      "status": "closed",
+      "ownerVerified": false,
+      "views": 45,
+      "lastConfirmedAt": "2026-12-30T04:03:45.729Z",
+      "isTest": true,
+      "createdAt": "2026-12-30T04:03:45.729Z",
+      "updatedAt": "2026-12-30T04:03:45.729Z"
     },
     {
       "id": "test_listing_exp_01",
       "ownerId": "test_user_owner_01",
-      "ownerName": "Ramesh Gupta",
-      "ownerAvatar": "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=400&q=80",
       "title": "Stale 30+ Days Expired Listing",
-      "description": "Availability not confirmed within 30 days.",
+      "description": "Fully furnished 2BHK flat with high speed wifi and 24/7 security.",
       "city": "Bengaluru",
       "locality": "Koramangala",
-      "address": "5th Block, Koramangala",
-      "flatType": "2BHK",
-      "furnishing": "Semi-Furnished",
+      "address": "4th Block, Koramangala, Bengaluru, Karnataka 560034",
       "totalRent": 22000,
       "partnerShare": 11000,
       "deposit": 44000,
-      "partnersNeeded": 1,
-      "availableFrom": "Immediate",
-      "lat": 12.934,
-      "lng": 77.622,
+      "availableFrom": "2026-11-01",
+      "flatType": "2BHK",
+      "furnishing": "Fully Furnished",
+      "amenities": [
+        "WiFi",
+        "AC",
+        "Washing Machine",
+        "Power Backup"
+      ],
+      "houseRules": [
+        "No smoking indoors",
+        "Cleanliness expected"
+      ],
+      "preferredGender": "any",
       "status": "active",
       "ownerVerified": true,
-      "isOwnerVerified": true,
-      "views": 30,
-      "applicants": 0,
-      "amenities": [
-        "WiFi"
-      ],
-      "houseRules": [],
-      "images": [
-        "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1000&q=80"
-      ],
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1788347332,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1788347332,
-        "nanoseconds": 965000000
-      },
-      "lastConfirmedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1788347332,
-        "nanoseconds": 965000000
-      }
+      "views": 45,
+      "lastConfirmedAt": "2026-11-25T04:03:45.729Z",
+      "isTest": true,
+      "createdAt": "2026-11-25T04:03:45.729Z",
+      "updatedAt": "2026-11-25T04:03:45.729Z"
     }
   ],
   "connections": [
@@ -1928,102 +956,56 @@
       "fromUserId": "test_user_ref",
       "toUserId": "test_user_owner_01",
       "status": "pending",
-      "listingId": "test_listing_kora_01",
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791364132,
-        "nanoseconds": 965000000
+      "listingId": "test_listing_act_01",
+      "screeningAnswers": {
+        "moveInUrgency": "immediate",
+        "stayDuration": "12_months"
       },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791364132,
-        "nanoseconds": 965000000
-      }
+      "isTest": true,
+      "createdAt": "2026-12-30T04:03:45.729Z",
+      "updatedAt": "2026-12-30T04:03:45.729Z"
     },
     {
       "id": "test_conn_a01",
       "fromUserId": "test_user_perfect_match",
       "toUserId": "test_user_owner_01",
       "status": "accepted",
-      "listingId": "test_listing_kora_01",
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791364132,
-        "nanoseconds": 965000000
+      "listingId": "test_listing_act_01",
+      "screeningAnswers": {
+        "moveInUrgency": "immediate",
+        "stayDuration": "12_months"
       },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791367732,
-        "nanoseconds": 965000000
-      }
+      "isTest": true,
+      "createdAt": "2026-12-30T04:03:45.729Z",
+      "updatedAt": "2026-12-30T04:03:45.729Z"
     },
     {
       "id": "test_conn_r01",
       "fromUserId": "test_user_night_owl",
       "toUserId": "test_user_owner_01",
       "status": "rejected",
-      "listingId": "test_listing_kora_01",
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
+      "listingId": "test_listing_act_01",
+      "screeningAnswers": {
+        "moveInUrgency": "immediate",
+        "stayDuration": "12_months"
       },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      }
+      "isTest": true,
+      "createdAt": "2026-12-30T04:03:45.729Z",
+      "updatedAt": "2026-12-30T04:03:45.729Z"
     },
     {
       "id": "test_conn_b01",
       "fromUserId": "test_user_suspended",
       "toUserId": "test_user_owner_01",
       "status": "blocked",
-      "listingId": "test_listing_kora_01",
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
+      "listingId": "test_listing_act_01",
+      "screeningAnswers": {
+        "moveInUrgency": "immediate",
+        "stayDuration": "12_months"
       },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "id": "conn_nos_pooja",
-      "fromUserId": "test_user_perfect_match",
-      "toUserId": "Nos8X8pwiXb9wAVA3lmOcgH5vOy1",
-      "status": "accepted",
-      "listingId": "FSXystxUrr3MzY37W7L2",
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791364132,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791367732,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "id": "conn_nos_aditi",
-      "fromUserId": "test_user_ref",
-      "toUserId": "Nos8X8pwiXb9wAVA3lmOcgH5vOy1",
-      "status": "pending",
-      "listingId": "FSXystxUrr3MzY37W7L2",
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791367732,
-        "nanoseconds": 965000000
-      },
-      "updatedAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791367732,
-        "nanoseconds": 965000000
-      }
+      "isTest": true,
+      "createdAt": "2026-12-30T04:03:45.729Z",
+      "updatedAt": "2026-12-30T04:03:45.729Z"
     }
   ],
   "chatRooms": [
@@ -2034,250 +1016,41 @@
         "test_user_owner_01"
       ],
       "connectionId": "test_conn_a01",
-      "lastMessage": "Saturday afternoon works best for the tour.",
+      "lastMessage": "Hello! I am interested in visiting the apartment.",
       "lastMessageSenderId": "test_user_perfect_match",
-      "lastMessageAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791370732,
-        "nanoseconds": 965000000
-      },
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791364132,
-        "nanoseconds": 965000000
-      },
-      "messages": [
-        {
-          "id": "test_msg_m01",
-          "senderId": "test_user_perfect_match",
-          "content": "Hi Ramesh, I saw your 2BHK flat listing in Koramangala!",
-          "read": true,
-          "createdAt": {
-            "type": "firestore/timestamp/1.0",
-            "seconds": 1791364132,
-            "nanoseconds": 965000000
-          }
-        },
-        {
-          "id": "test_msg_m02",
-          "senderId": "test_user_owner_01",
-          "content": "Hello Pooja! Yes, it is fully verified and available. Would you like a tour?",
-          "read": true,
-          "createdAt": {
-            "type": "firestore/timestamp/1.0",
-            "seconds": 1791367732,
-            "nanoseconds": 965000000
-          }
-        },
-        {
-          "id": "test_msg_m03",
-          "senderId": "test_user_perfect_match",
-          "content": "Saturday afternoon works best for the tour.",
-          "read": false,
-          "createdAt": {
-            "type": "firestore/timestamp/1.0",
-            "seconds": 1791370732,
-            "nanoseconds": 965000000
-          }
-        }
-      ]
-    },
-    {
-      "id": "chat_room_nos_pooja",
-      "participants": [
-        "Nos8X8pwiXb9wAVA3lmOcgH5vOy1",
-        "test_user_perfect_match"
-      ],
-      "connectionId": "conn_nos_pooja",
-      "lastMessage": "Sure, Saturday 4 PM works perfectly! Looking forward to meeting.",
-      "lastMessageSenderId": "Nos8X8pwiXb9wAVA3lmOcgH5vOy1",
-      "lastMessageAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791370732,
-        "nanoseconds": 965000000
-      },
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791364132,
-        "nanoseconds": 965000000
-      },
-      "messages": [
-        {
-          "id": "msg_np_01",
-          "senderId": "test_user_perfect_match",
-          "content": "Hi! I saw your sunny 3BHK room listing in Indiranagar. Is it still available?",
-          "read": true,
-          "createdAt": {
-            "type": "firestore/timestamp/1.0",
-            "seconds": 1791364132,
-            "nanoseconds": 965000000
-          }
-        },
-        {
-          "id": "msg_np_02",
-          "senderId": "Nos8X8pwiXb9wAVA3lmOcgH5vOy1",
-          "content": "Hi Pooja! Yes, it is available.",
-          "read": true,
-          "createdAt": {
-            "type": "firestore/timestamp/1.0",
-            "seconds": 1791367732,
-            "nanoseconds": 965000000
-          }
-        },
-        {
-          "id": "msg_np_03",
-          "senderId": "Nos8X8pwiXb9wAVA3lmOcgH5vOy1",
-          "content": "Sure, Saturday 4 PM works perfectly! Looking forward to meeting.",
-          "read": false,
-          "createdAt": {
-            "type": "firestore/timestamp/1.0",
-            "seconds": 1791370732,
-            "nanoseconds": 965000000
-          }
-        }
-      ]
-    },
-    {
-      "id": "chat_room_nos_aditi",
-      "participants": [
-        "Nos8X8pwiXb9wAVA3lmOcgH5vOy1",
-        "test_user_ref"
-      ],
-      "connectionId": "conn_nos_aditi",
-      "lastMessage": "Hi Rohan! Would love to know if pure vegetarian cooking is preferred in the flat.",
-      "lastMessageSenderId": "test_user_ref",
-      "lastMessageAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791369532,
-        "nanoseconds": 965000000
-      },
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791367732,
-        "nanoseconds": 965000000
-      },
-      "messages": [
-        {
-          "id": "msg_na_01",
-          "senderId": "test_user_ref",
-          "content": "Hello! Aditi here. I sent you a connection request for the Indiranagar flat.",
-          "read": true,
-          "createdAt": {
-            "type": "firestore/timestamp/1.0",
-            "seconds": 1791367732,
-            "nanoseconds": 965000000
-          }
-        },
-        {
-          "id": "msg_na_02",
-          "senderId": "test_user_ref",
-          "content": "Hi Rohan! Would love to know if pure vegetarian cooking is preferred in the flat.",
-          "read": false,
-          "createdAt": {
-            "type": "firestore/timestamp/1.0",
-            "seconds": 1791369532,
-            "nanoseconds": 965000000
-          }
-        }
-      ]
+      "lastMessageAt": "2026-12-30T04:03:45.729Z",
+      "isTest": true,
+      "createdAt": "2026-12-30T04:03:45.729Z",
+      "updatedAt": "2026-12-30T04:03:45.729Z"
     }
   ],
   "messages": [
     {
       "id": "test_msg_m01",
+      "roomId": "test_chat_crm_01",
       "senderId": "test_user_perfect_match",
-      "content": "Hi Ramesh, I saw your 2BHK flat listing in Koramangala!",
+      "content": "Hi, I saw your 2BHK room listing!",
       "read": true,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791364132,
-        "nanoseconds": 965000000
-      },
-      "roomId": "test_chat_crm_01"
+      "isTest": true,
+      "createdAt": "2026-12-30T04:03:45.729Z"
     },
     {
       "id": "test_msg_m02",
+      "roomId": "test_chat_crm_01",
       "senderId": "test_user_owner_01",
-      "content": "Hello Pooja! Yes, it is fully verified and available. Would you like a tour?",
+      "content": "Hello Pooja! Yes, it is available. Would you like a tour?",
       "read": true,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791367732,
-        "nanoseconds": 965000000
-      },
-      "roomId": "test_chat_crm_01"
+      "isTest": true,
+      "createdAt": "2026-12-30T04:03:45.729Z"
     },
     {
       "id": "test_msg_m03",
+      "roomId": "test_chat_crm_01",
       "senderId": "test_user_perfect_match",
-      "content": "Saturday afternoon works best for the tour.",
+      "content": "Saturday works best.",
       "read": false,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791370732,
-        "nanoseconds": 965000000
-      },
-      "roomId": "test_chat_crm_01"
-    },
-    {
-      "id": "msg_np_01",
-      "senderId": "test_user_perfect_match",
-      "content": "Hi! I saw your sunny 3BHK room listing in Indiranagar. Is it still available?",
-      "read": true,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791364132,
-        "nanoseconds": 965000000
-      },
-      "roomId": "chat_room_nos_pooja"
-    },
-    {
-      "id": "msg_np_02",
-      "senderId": "Nos8X8pwiXb9wAVA3lmOcgH5vOy1",
-      "content": "Hi Pooja! Yes, it is available.",
-      "read": true,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791367732,
-        "nanoseconds": 965000000
-      },
-      "roomId": "chat_room_nos_pooja"
-    },
-    {
-      "id": "msg_np_03",
-      "senderId": "Nos8X8pwiXb9wAVA3lmOcgH5vOy1",
-      "content": "Sure, Saturday 4 PM works perfectly! Looking forward to meeting.",
-      "read": false,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791370732,
-        "nanoseconds": 965000000
-      },
-      "roomId": "chat_room_nos_pooja"
-    },
-    {
-      "id": "msg_na_01",
-      "senderId": "test_user_ref",
-      "content": "Hello! Aditi here. I sent you a connection request for the Indiranagar flat.",
-      "read": true,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791367732,
-        "nanoseconds": 965000000
-      },
-      "roomId": "chat_room_nos_aditi"
-    },
-    {
-      "id": "msg_na_02",
-      "senderId": "test_user_ref",
-      "content": "Hi Rohan! Would love to know if pure vegetarian cooking is preferred in the flat.",
-      "read": false,
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791369532,
-        "nanoseconds": 965000000
-      },
-      "roomId": "chat_room_nos_aditi"
+      "isTest": true,
+      "createdAt": "2026-12-30T04:03:45.729Z"
     }
   ],
   "notifications": [
@@ -2289,11 +1062,8 @@
       "message": "Aditi Sharma sent you a connection request for Koramangala 2BHK.",
       "read": false,
       "link": "/owner-dashboard?tab=applicants",
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791364132,
-        "nanoseconds": 965000000
-      }
+      "isTest": true,
+      "createdAt": "2026-12-30T04:03:45.729Z"
     },
     {
       "id": "test_notif_02",
@@ -2303,39 +1073,19 @@
       "message": "Ramesh Gupta accepted your connection request!",
       "read": true,
       "link": "/chat",
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791367732,
-        "nanoseconds": 965000000
-      }
+      "isTest": true,
+      "createdAt": "2026-12-30T04:03:45.729Z"
     },
     {
       "id": "test_notif_03",
       "userId": "test_user_owner_01",
       "type": "new_message",
       "title": "New Message",
-      "message": "Pooja Iyer sent you a message: \"Saturday afternoon works best for the tour.\"",
+      "message": "Pooja Iyer sent you a message: \"Saturday works best.\"",
       "read": false,
       "link": "/chat",
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791370732,
-        "nanoseconds": 965000000
-      }
-    },
-    {
-      "id": "notif_nos_01",
-      "userId": "Nos8X8pwiXb9wAVA3lmOcgH5vOy1",
-      "type": "connection_request",
-      "title": "New Connection Request",
-      "message": "Aditi Sharma sent you a connection request for Sunny 3BHK Indiranagar.",
-      "read": false,
-      "link": "/owner-dashboard?tab=applicants",
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791367732,
-        "nanoseconds": 965000000
-      }
+      "isTest": true,
+      "createdAt": "2026-12-30T04:03:45.729Z"
     }
   ],
   "reports": [
@@ -2346,12 +1096,10 @@
       "targetType": "user",
       "reason": "spam_or_scam",
       "status": "open",
-      "details": "Sending spam links in connection request.",
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      }
+      "details": "Sent unsolicited suspicious links.",
+      "isTest": true,
+      "createdAt": "2026-12-30T04:03:45.729Z",
+      "updatedAt": "2026-12-30T04:03:45.729Z"
     },
     {
       "id": "test_report_rep_02",
@@ -2360,81 +1108,70 @@
       "targetType": "user",
       "reason": "harassment",
       "status": "resolved",
-      "details": "Offensive language in messaging.",
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      }
+      "details": "Offensive language in connection note.",
+      "isTest": true,
+      "createdAt": "2026-12-30T04:03:45.729Z",
+      "updatedAt": "2026-12-30T04:03:45.729Z"
     }
   ],
   "verifications": [
     {
       "id": "test_verif_owner_01",
       "userId": "test_user_owner_01",
-      "status": "APPROVED",
+      "declaredName": "Test Owner",
       "documentType": "electricity_bill",
-      "declaredName": "Ramesh Gupta",
-      "documentUrl": "https://example.com/docs/bill_01.pdf",
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      }
+      "documentUrl": "https://storage.googleapis.com/test-bucket/verifications/doc.pdf",
+      "status": "APPROVED",
+      "submittedAt": "2026-12-30T04:03:45.729Z",
+      "resubmissionCount": 0,
+      "isTest": true,
+      "reviewedAt": "2026-12-30T04:03:45.729Z"
     },
     {
       "id": "test_verif_owner_02",
       "userId": "test_user_owner_02",
+      "declaredName": "Test Owner",
+      "documentType": "electricity_bill",
+      "documentUrl": "https://storage.googleapis.com/test-bucket/verifications/doc.pdf",
       "status": "SUBMITTED",
-      "documentType": "aadhaar",
-      "declaredName": "Siddharth Rao",
-      "documentUrl": "https://example.com/docs/aadhaar_02.pdf",
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791371332,
-        "nanoseconds": 965000000
-      }
+      "submittedAt": "2026-12-30T04:03:45.729Z",
+      "resubmissionCount": 0,
+      "isTest": true
     },
     {
       "id": "test_verif_owner_03",
       "userId": "test_user_owner_03",
+      "declaredName": "Test Owner",
+      "documentType": "electricity_bill",
+      "documentUrl": "https://storage.googleapis.com/test-bucket/verifications/doc.pdf",
       "status": "UNDER_REVIEW",
-      "documentType": "property_tax",
-      "declaredName": "Anjali Deshmukh",
-      "documentUrl": "https://example.com/docs/tax_03.pdf",
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      }
+      "submittedAt": "2026-12-30T04:03:45.729Z",
+      "resubmissionCount": 0,
+      "isTest": true
     },
     {
       "id": "test_verif_owner_04",
       "userId": "test_user_owner_04",
+      "declaredName": "Test Owner",
+      "documentType": "electricity_bill",
+      "documentUrl": "https://storage.googleapis.com/test-bucket/verifications/doc.pdf",
       "status": "RESUBMISSION_REQUIRED",
-      "documentType": "sale_deed",
-      "declaredName": "Sunil Verma",
-      "documentUrl": "https://example.com/docs/deed_04.pdf",
-      "reviewNote": "Document blurred. Please re-upload.",
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      }
+      "submittedAt": "2026-12-30T04:03:45.729Z",
+      "reviewNote": "Electricity bill name does not match government ID.",
+      "resubmissionCount": 1,
+      "isTest": true
     },
     {
-      "id": "test_verif_owner_05",
+      "id": "test_verif_owner_rejected",
       "userId": "test_user_owner_rejected",
+      "declaredName": "Test Owner",
+      "documentType": "electricity_bill",
+      "documentUrl": "https://storage.googleapis.com/test-bucket/verifications/doc.pdf",
       "status": "REJECTED",
-      "documentType": "rent_agreement",
-      "declaredName": "Kavita Reddy",
-      "documentUrl": "https://example.com/docs/agreement_05.pdf",
-      "reviewNote": "Name mismatch with electricity bill.",
-      "createdAt": {
-        "type": "firestore/timestamp/1.0",
-        "seconds": 1791284932,
-        "nanoseconds": 965000000
-      }
+      "submittedAt": "2026-12-30T04:03:45.729Z",
+      "reviewNote": "Document blurred and unreadable. Verification rejected.",
+      "resubmissionCount": 0,
+      "isTest": true
     }
   ]
 }

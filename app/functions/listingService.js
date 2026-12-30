@@ -1,8 +1,9 @@
+const { publishedFor, expiredDeadline } = require('./listingEligibility');
 const { assertOperation } = require('./releasePolicy');
 const crypto = require('node:crypto');
 const {isCalendarDay}=require('./sharedPreferenceSchema');
 const { isPgListing, pgOccupants } = require('./pgInventory');
-const MATERIAL_FIELDS = ['title', 'description', 'city', 'locality', 'roomType', 'flatType', 'furnishing', 'monthlyRent', 'partnerShare', 'totalRent', 'deposit', 'availableFrom', 'preferredGender', 'genderPreference', 'houseRules', 'amenities', 'images', 'screeningQuestions', 'isLiveInRoom', 'householdLifestyle', 'priceUnit', 'occupancy', 'partnersNeeded', 'bedCapacity'];
+const MATERIAL_FIELDS = ['title', 'description', 'city', 'locality', 'roomType', 'flatType', 'furnishing', 'monthlyRent', 'partnerShare', 'totalRent', 'deposit', 'availableFrom', 'preferredGender', 'genderPreference', 'houseRules', 'amenities', 'images', 'screeningQuestions', 'isLiveInRoom', 'householdLifestyle', 'priceUnit', 'occupancy', 'partnersNeeded', 'bedCapacity', 'mealsIncluded'];
 const BROKER_SPAM_PATTERN = /\b(brokerage\s*(fee|charge|applicable)|half\s*month\s*brokerage|one\s*month\s*brokerage|commission\s*applicable|agent\s*fee|contact\s*broker)\b/i;
 const MULTI_PHONE_PATTERN = /(?:\+?\d[\d\s-]{8,}\d.*){3,}/;
 
@@ -52,7 +53,8 @@ function createListingService({ getDb, fieldValue, HttpsError }) {
     const pg = value.roomType === 'PG / Coliving';
     if (value.roomType && !['Private room', 'Shared room', 'Entire flat', 'PG / Coliving'].includes(value.roomType) || !pg && isPgListing(value)) fail('invalid-argument', 'Choose a supported listing type.');
     if (pg) {
-      value.flatType = 'PG / Coliving';
+      if (!['PG', 'Coliving', 'Hostel'].includes(value.flatType)) value.flatType = 'PG / Coliving';
+      if (value.mealsIncluded != null && typeof value.mealsIncluded !== 'boolean') fail('invalid-argument', 'Check meal inclusion.');
       value.priceUnit = 'bed';
       delete value.partnersNeeded;
       value.bedCapacity ??= null;
@@ -61,6 +63,7 @@ function createListingService({ getDb, fieldValue, HttpsError }) {
       }
     } else {
       value.bedCapacity = null;
+      if (value.mealsIncluded !== undefined) value.mealsIncluded = null;
       if (value.priceUnit && !['room', 'property'].includes(value.priceUnit)) fail('invalid-argument', 'Choose rent per room or property.');
     }
     if(value.preferredGender&&!['Any','Female','Male'].includes(value.preferredGender))fail('invalid-argument','Check declared eligibility.');
@@ -115,6 +118,7 @@ function createListingService({ getDb, fieldValue, HttpsError }) {
           }
           if ((account.blockedUserIds || []).includes(occupantId) || (applicant.blockedUserIds || []).includes(uid)) fail('permission-denied', 'This applicant is unavailable.');
           if (occupants.length >= p.bedCapacity) fail('failed-precondition', 'All beds are occupied.');
+          if (!publishedFor(p, account)) fail('failed-precondition', 'Check publication and confirm availability before recording a move-in.');
           tx.update(source, { pgOccupants: [...occupants, occupantId], updatedAt: fieldValue.serverTimestamp() });
           return { allocated: true, occupied: occupants.length + 1 };
         }
@@ -147,10 +151,15 @@ function createListingService({ getDb, fieldValue, HttpsError }) {
         }
         return { version, status: data.action === 'submit' ? 'pending' : 'draft' };
       }
+      if (data.action === 'reconfirm' || (data.action === 'status' && data.status === 'active')) {
+        if (expiredDeadline(p)) fail('failed-precondition', 'This listing has expired. Review its expiry before publishing.');
+        if (p.ownerVerified === false || (data.action === 'status' && p.ownerVerified !== true) || (p.publicationVersion === 2 && (!p.contentApprovedVersion || account.isVerified !== true))) {
+          fail('failed-precondition', 'Identity and content approval are required before publication.');
+        }
+      }
       if (data.action === 'status') {
         if (!['paused', 'filled', 'closed', 'active'].includes(data.status)) fail('invalid-argument', 'Unsupported availability.');
-        if (data.status === 'active' && (p.ownerVerified !== true || p.publicationVersion === 2 && (!p.contentApprovedVersion || account.isVerified !== true))) fail('failed-precondition', 'Identity and content approval are required before publication.');
-        tx.update(source, { status: data.status, lastConfirmedAt: data.status === 'active' ? fieldValue.serverTimestamp() : p.lastConfirmedAt || p.updatedAt || p.createdAt || fieldValue.serverTimestamp(), updatedAt: fieldValue.serverTimestamp() });
+        tx.update(source, { status: data.status, ...(data.status === 'active' ? { pausedReason: null, autoPausedAt: null } : {}), lastConfirmedAt: data.status === 'active' ? fieldValue.serverTimestamp() : p.lastConfirmedAt || p.updatedAt || p.createdAt || fieldValue.serverTimestamp(), updatedAt: fieldValue.serverTimestamp() });
         if (data.status === 'active') {
           const h = account.housingPreferences || {};
           const nextIntents = [...new Set([...(h.activeIntents || []), 'have_room'])];

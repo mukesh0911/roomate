@@ -26,3 +26,9 @@ test('an unexpired worker lease rejects delivery events so platform retry cannot
  await assert.rejects(jobs.runBroadcast('busy'),/lease is active/);
  await assert.rejects(jobs.runExport('busy'),/lease is active/);
 });
+test('an export poll from a different account stops before accessing Firestore', async () => {
+  const jobs=createAccountJobs({getDb(){throw Error('Unexpected database access');},HttpsError});
+  for (const action of ['start','status','retry','download']) {
+    await assert.rejects(jobs.exportRequest({auth:recent,data:{action,expectedUid:'other'}}),{code:'failed-precondition'});
+  }
+});

@@ -1,3 +1,5 @@
+import { noticeKind } from './notificationRouting';
+import { managedType, pgHasMeals, pgOccupancy } from './discoveryDisplay';
 import {
   gatewayPage,
   gatewayDocument,
@@ -34,6 +36,7 @@ import {
   limit,
   onSnapshot,
   serverTimestamp,
+  increment,
   Timestamp,
   arrayUnion,
   arrayRemove,
@@ -44,7 +47,7 @@ import {
   FieldPath,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
-import { ref, uploadBytesResumable, getDownloadURL, getBlob } from 'firebase/storage';
+import { ref, uploadBytesResumable, getDownloadURL, getMetadata, getBlob } from 'firebase/storage';
 import { db, auth, storage } from './firebase';
 import {
   calculateRoomCompatibility,
@@ -95,7 +98,7 @@ function normalizeV2RoomType(rawType: unknown): string {
   return value;
 }
 
-function buildManageListingFields(listingData: any, imagesOverride?: string[]): Record<string, unknown> {
+export function buildManageListingFields(listingData: any, imagesOverride?: string[]): Record<string, unknown> {
   const fields: Record<string, unknown> = {};
   if (listingData.title !== undefined) fields.title = String(listingData.title || '').trim();
   if (listingData.desc !== undefined) fields.description = String(listingData.desc || '').trim();
@@ -110,7 +113,10 @@ function buildManageListingFields(listingData: any, imagesOverride?: string[]): 
   }
   if (fields.roomType === 'PG / Coliving') {
     fields.priceUnit = 'bed';
-    fields.flatType = 'PG / Coliving';
+    fields.flatType = managedType({flatType: listingData.pgKind}) || 'PG / Coliving';
+    if (listingData.pgFood === 'Included' || listingData.pgFood === 'Not included') {
+      fields.mealsIncluded = listingData.pgFood === 'Included';
+    }
     fields.bedCapacity = listingData.bedCapacity ? Number(listingData.bedCapacity) : null;
   } else if (listingData.bhk !== undefined) {
     const bhk = String(listingData.bhk || '').trim();
@@ -147,6 +153,8 @@ function buildManageListingFields(listingData: any, imagesOverride?: string[]): 
   }
   if (typeof listingData.occupancy === 'string' && ['single', 'shared'].includes(listingData.occupancy.trim().toLowerCase())) {
     fields.occupancy = listingData.occupancy.trim().toLowerCase();
+  } else if (fields.roomType === 'PG / Coliving') {
+    fields.occupancy = '';
   } else if (fields.roomType) {
     fields.occupancy = fields.roomType === 'Shared room' ? 'shared' : 'single';
   }
@@ -348,7 +356,7 @@ export function mapFirestoreListing(d: any, currentUserProfile?: any): RoomItem 
 export function mapFirestoreUser(d: any, currentUserProfile?: any, userListings?: any, options?: { allowFindRoomSeekers?: boolean }): RoommateItem {
   const data = d.data ? d.data() : d;
   const uid = d.uid || d.id || data.uid || '';
-  const name = data.name || (data.email ? data.email.split('@')[0] : 'Roommate');
+  const name = typeof data.name === 'string' && data.name.trim() ? data.name.trim() : 'Roommate';
   const initials = name
     .split(/\s+/)
     .map((w: string) => w[0])
@@ -377,9 +385,9 @@ export function mapFirestoreUser(d: any, currentUserProfile?: any, userListings?
     || (exp.cleanlinessPolicy === 'high' || cleanRaw === 'very tidy' || cleanRaw === 'very' || cleanRaw === 'high'
       ? 'Very tidy'
       : (cleanRaw === 'relaxed' ? 'Relaxed' : (cleanRaw ? 'Tidy' : '')));
-  const budget = Number(data.budget || 0);
+  const budget = Number(data.housingPreferences?.budgetMax ?? data.budgetMax ?? data.budget ?? 0);
   const hostListingRent = Number(data.listingRent || data.residentListingRent || 0);
-  const effectiveRentOrBudget = budget > 0 ? budget : (hostListingRent > 0 ? hostListingRent : 0);
+  const effectiveRentOrBudget = hostListingRent > 0 ? hostListingRent : (budget > 0 ? budget : 0);
   const budgetStr = effectiveRentOrBudget > 0 ? `\u20b9${effectiveRentOrBudget.toLocaleString('en-IN')}` : 'Not provided';
 
   const matchPct = Number.isFinite(data.compatibilityScore) ? data.compatibilityScore : null;
@@ -408,7 +416,7 @@ export function mapFirestoreUser(d: any, currentUserProfile?: any, userListings?
     locality: Array.isArray(data.localities) && data.localities[0] ? data.localities[0] : (data.locality || data.city || ''),
     city: data.city || '',
     budgetStr,
-    moveInStr: data.moveInDate || data.availableFrom || 'Not provided',
+    moveInStr: data.housingPreferences?.moveInDate || data.moveInDate || data.housingPreferences?.moveInTimeline || data.availableFrom || 'Not provided',
     isVerified: data.isVerified === true ? 1 : 0,
     matchPct,
     tags,
@@ -445,7 +453,7 @@ export function mapFirestorePG(docSnap: any, currentUserProfile?: any): PGItem {
   } catch {
     matchPct = null;
   }
-  const flatType = [data.flatType, data.propertyType].filter(Boolean).join(' ').toLowerCase();
+  const tag = managedType(data) || 'PG';
   return {
     id: docSnap.id || data.id,
     ownerId: data.ownerId || '',
@@ -453,14 +461,14 @@ export function mapFirestorePG(docSnap: any, currentUserProfile?: any): PGItem {
     locality: data.locality || '',
     city: data.city || '',
     rent,
-    sharingType: data.sharingType || 'Single/Shared',
-    foodAmenities: data.foodAmenities || data.food || data.foodType || (data.mealsIncluded ? 'Meals included' : 'Self-cooking'),
-    residentsGender: data.preferredGender || data.genderPreference || 'Co-ed',
+    sharingType: pgOccupancy(data.occupancy) || data.sharingType || data.occupancy || 'Ask about sharing',
+    foodAmenities: data.mealsIncluded === true ? 'Meals included' : data.mealsIncluded === false ? 'Meals not included' : data.foodAmenities || data.food || data.foodType || '',
+    residentsGender: data.preferredGender || data.genderPreference || 'Not specified',
     deposit: Number(data.deposit || 0),
     availableFrom: data.availableFrom || 'Not provided',
     isVerified,
     matchPct,
-    tag: flatType.includes('coliving') ? 'Coliving' : 'PG',
+    tag,
     raw: data,
     images: Array.isArray(data.images) ? data.images.filter((img: any) => typeof img === 'string' && img.trim().length > 0) : [],
     managerName: data.ownerName || data.managerName || '',
@@ -480,7 +488,7 @@ export interface BoundedListingsResult {
 export async function fetchBoundedExploreListings(options: {
   category?: 'all' | 'rooms' | 'pg';
   city?: string;
-  filters?: { q?: string; min?: number; max?: number; move?: number; types?: string[]; propertyType?: string; furn?: number; ver?: number; gender?: string };
+  filters?: { q?: string; min?: number; max?: number; move?: number; types?: string[]; propertyType?: string; pgMeals?: number; pgSharing?: string; furn?: number; ver?: number; gender?: string };
   pageSize?: number;
   cursorDoc?: any | null;
   currentUserProfile?: any;
@@ -499,7 +507,7 @@ export async function fetchBoundedExploreListings(options: {
       activeFilters.ver ||
       activeFilters.furn ||
       activeFilters.types?.length ||
-      activeFilters.propertyType ||
+      activeFilters.propertyType || activeFilters.pgMeals || activeFilters.pgSharing ||
       (activeFilters.gender && activeFilters.gender !== 'Any') ||
       (activeFilters.move != null && activeFilters.move < 999)
     )
@@ -553,7 +561,7 @@ export async function fetchBoundedExploreListings(options: {
             const listingRoomType = normalizeListingFilterType(data.roomType || '');
             if (!wantedTypes.includes(listingRoomType)) continue;
           }
-          if (filters.propertyType && ![data.flatType, data.propertyType].filter(Boolean).join(' ').toLowerCase().includes(filters.propertyType)) continue;
+          if (filters.propertyType && managedType(data).toLowerCase() !== filters.propertyType) continue;
           const gender = String(data.preferredGender || data.genderPreference || 'Any').trim();
           if (filters.gender && filters.gender !== 'Any' && gender.toLowerCase() !== 'any' && gender.toLowerCase() !== filters.gender.toLowerCase()) continue;
           if (filters.move != null && filters.move < 999) {
@@ -565,6 +573,8 @@ export async function fetchBoundedExploreListings(options: {
 
         if (isPg) {
           const pgItem = mapFirestorePG(docSnap, currentUserProfile);
+          if (filters?.pgMeals && !pgHasMeals(data.mealsIncluded, pgItem.foodAmenities)) continue;
+          if (filters?.pgSharing && pgOccupancy(pgItem.sharingType).toLowerCase() !== filters.pgSharing) continue;
           if (category === 'all' || category === 'pg') {
             collectedPgs.push(pgItem);
             collectedAll.push(pgItem);
@@ -797,11 +807,18 @@ export class ChatAttachments {
     if (this.closed) return Promise.resolve(null);
     const cached = this.loads.get(path);
     if (cached) return cached;
-    const request = getBlob(ref(storage, path), CHAT_ATTACHMENT_MAX_BYTES).then(blob => {
-      const type = String(blob.type).toLowerCase();
+    const object = ref(storage, path);
+    const member = auth.currentUser;
+    const request = getBlob(object, CHAT_ATTACHMENT_MAX_BYTES).then(async blob => {
+      if (this.closed || !blob.size || blob.size >= CHAT_ATTACHMENT_MAX_BYTES || auth.currentUser !== member) return null;
+      // Firebase slices bounded downloads, which clears Blob.type in browsers.
+      // Use authenticated object metadata, never a type supplied by the sender.
+      const metadata = blob.type ? undefined : await getMetadata(object);
+      if (metadata && metadata.size !== blob.size) return null;
+      const type = (metadata?.contentType || blob.type).split(';')[0].trim().toLowerCase();
       const isImage = ALLOWED_CHAT_IMAGE_TYPES.has(type);
-      if (this.closed || (!isImage && !ALLOWED_CHAT_FILE_TYPES.has(type))) return null;
-      const url = URL.createObjectURL(blob);
+      if (this.closed || auth.currentUser !== member || (!isImage && !ALLOWED_CHAT_FILE_TYPES.has(type))) return null;
+      const url = URL.createObjectURL(blob.type === type ? blob : blob.slice(0, blob.size, type));
       this.urls.add(url);
       this.loadedPaths.set(path, url);
       return { url, type, isImage };
@@ -866,6 +883,10 @@ async function mapLiveChatMessage(
   let image = md.imageUrl || '';
   let kind = md.kind || 'text';
   let payload = md.payload || null;
+  if (kind === 'file' && payload) {
+    payload = { ...payload };
+    delete payload.fileUrl;
+  }
   if (md.imagePath) {
     const loaded = await attachments.load(md.imagePath);
     if (loaded?.isImage) image = loaded.url;
@@ -963,6 +984,14 @@ export function subscribeLiveUserChats(
       q,
       async (snap) => {
         const snapshotGeneration = ++generation;
+        // Drop history and access decisions for conversations removed from the query.
+        const currentIds = new Set(snap.docs.map(d => d.id));
+        for (const id of roomCache.keys()) {
+          if (!currentIds.has(id)) {
+            roomCache.delete(id);
+            roomMessagesCache.delete(id);
+          }
+        }
         const rooms = await mapConcurrent(snap.docs, 4, async docSnap => {
           if (disposed || snapshotGeneration !== generation) return null;
           const data = docSnap.data();
@@ -984,6 +1013,8 @@ export function subscribeLiveUserChats(
             data.unreadBy?.[userId] || 0,
             data.inboxBucketByUser || null,
             data.listingContexts || null,
+            data.listingSnapshot || null,
+            data.latestApplicationId || null,
           ]);
           const cached = roomCache.get(docSnap.id);
           if (cached && cached.fingerprint === fingerprint) {
@@ -1110,7 +1141,7 @@ export function subscribeLiveUserChats(
             authorized, historyCursor, hasOlder, historyError, historyDeferred,
             id: docSnap.id,
             p: otherUserId,
-            ctx: data.listingId ? ['room', data.listingId] : ['mate'],
+            ctx: contextListingId ? [isManagedAccommodation(data.listingSnapshot || {}) ? 'pg' : 'room', contextListingId] : ['mate'],
             un: data.unreadBy?.[userId] || 0,
             m: msgs,
             otherName,
@@ -1176,13 +1207,9 @@ export function subscribeLiveNotifications(
           const timeAgo = created?.toDateString() === new Date().toDateString()
             ? 'Today'
             : created?.toLocaleDateString('en-IN') || 'Date unavailable';
-          const notificationTypes: Record<string, string> = {
-            application: 'app', message: 'msg', connect: 'req', verification: 'ver',
-            listing: 'listing', match: 'match', safety: 'safe',
-          };
           return {
             id: d.id,
-            ty: notificationTypes[data.type] || 'info',
+            ty: noticeKind(data.type),
             x: `<b>${escapeDisplayText(data.title || 'Notification')}</b>: ${escapeDisplayText(data.description || '')}`,
             t: timeAgo,
             r: data.read ? 1 : 0,
@@ -1190,7 +1217,6 @@ export function subscribeLiveNotifications(
             fromUserId: data.fromUserId || data.actorId || '',
             roomId: data.roomId || '', listingId: data.listingId || '',
             applicationId: data.applicationId || '', inboxBox: data.inboxBox || '',
-            actionable: data.type === 'connect' && Boolean(data.connectionId) && (String(data.title || '').toLowerCase().includes('request') || String(data.description || '').toLowerCase().includes('requested')),
             connectionId: data.connectionId || '',
             actionUrl: data.actionUrl || '',
             raw: data,
@@ -1548,15 +1574,34 @@ export interface StagePhotosOptions {
   onProgress?: (done: number, total: number) => void;
 }
 
+function requireUploadSession(member: typeof auth.currentUser) {
+  if (!member || auth.currentUser !== member) throw new Error('Account changed. Sign in and choose the file again.');
+}
+
+// Check the final bytes and MIME type before handing the file to the Storage SDK.
+// Browser decoding is still required for user-selected photos.
+async function imageUploadType(blob: Blob) {
+  if (!blob.size || blob.size >= 10 * 1024 * 1024) throw new Error('Choose a non-empty photo under 10 MiB.');
+  const bytes = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+  const starts = (...prefix: number[]) => prefix.every((byte, index) => bytes[index] === byte);
+  const mime = blob.type.toLowerCase();
+  if (['image/jpeg', 'image/jpg'].includes(mime) && starts(255, 216, 255)) return 'image/jpeg';
+  if (mime === 'image/png' && starts(137, 80, 78, 71, 13, 10, 26, 10)) return mime;
+  if (mime === 'image/webp' && starts(82, 73, 70, 70) && String.fromCharCode(...bytes.slice(8)) === 'WEBP') return mime;
+  throw new Error('Choose a valid JPG, PNG or WebP photo.');
+}
+
 export async function stageListingPhotosBackend(
   listingId: string,
   photos: unknown[],
   options: StagePhotosOptions = {},
 ): Promise<string[]> {
-  if (!auth.currentUser || photos.length > 10) throw new Error('Sign in and choose up to 10 photos.');
+  const member = auth.currentUser;
+  if (!member || photos.length > 10) throw new Error('Sign in and choose up to 10 photos.');
   if (!options.skipOwnershipCheck) {
     const listing = await getDoc(doc(db, 'listings', listingId));
-    if (!listing.exists() || listing.data().ownerId !== auth.currentUser.uid) throw new Error('You cannot edit these photos.');
+    requireUploadSession(member);
+    if (!listing.exists() || listing.data().ownerId !== member.uid) throw new Error('You cannot edit these photos.');
   }
   return uploadListingPhotos(listingId, photos, options.onProgress);
 }
@@ -1569,10 +1614,13 @@ async function uploadListingPhotos(
   if (photos.length > 10) throw new Error('Choose up to 10 listing photos.');
   const total = photos.length;
   let completed = 0;
-  const ownerId = auth.currentUser?.uid || '';
+  const member = auth.currentUser;
+  if (!member) throw new Error('Sign in to upload photos.');
+  const ownerId = member.uid;
   const indexed = photos.map((photo, index) => ({ photo, index }));
 
   return mapConcurrent(indexed, 4, async ({ photo, index }) => {
+    requireUploadSession(member);
     if (typeof photo === 'string' && /^https?:\/\//i.test(photo.trim())) {
       completed++;
       onProgress?.(completed, total);
@@ -1606,21 +1654,9 @@ async function uploadListingPhotos(
       throw new Error('Each photo must be smaller than 25 MB.');
     }
 
-    // Avoid re-compressing photos already compressed cleanly in the Post wizard
-    const alreadyCompact = image.size <= 220 * 1024 && /^image\/(webp|jpeg|jpg)$/i.test(image.type);
-    let upload: Blob = image;
-    if (!alreadyCompact) {
-      try {
-        upload = await compressImage(rawPhoto instanceof Blob ? rawPhoto : image, 1200, 1200, 0.8);
-      } catch {
-        upload = image;
-      }
-    }
-
-    let contentType = upload.type || image.type || 'image/jpeg';
-    if (!/^image\/(jpeg|jpg|png|webp)$/i.test(contentType)) {
-      contentType = 'image/jpeg';
-    }
+    const upload = await compressImage(image, 1200, 1200, 0.8);
+    const contentType = await imageUploadType(upload);
+    requireUploadSession(member);
     const ext = contentType === 'image/webp' ? 'webp' : contentType === 'image/png' ? 'png' : 'jpg';
 
     const uniqueId = generateSafeId();
@@ -1630,7 +1666,9 @@ async function uploadListingPhotos(
       customMetadata: { ownerId },
     };
     const snapshot = await uploadBytesResumable(storageRef, upload, metadata);
+    requireUploadSession(member);
     const url = await getDownloadURL(snapshot.ref);
+    requireUploadSession(member);
     completed++;
     onProgress?.(completed, total);
     return url;
@@ -1656,11 +1694,14 @@ export async function createNewListingBackend(
     ...listingData,
     isLiveInRoom: listingData.isLiveInRoom === true,
   }, []);
+  const member = auth.currentUser;
   const result = await manageListingV2({ listingId, action: 'create', authority: true, fields: createFields });
   try {
+    requireUploadSession(member);
     const images = photos.length
       ? await stageListingPhotosBackend(listingId, photos, { skipOwnershipCheck: true, onProgress })
       : [];
+    requireUploadSession(member);
     const wantSubmit = listingData.status !== 'draft';
     if (wantSubmit || images.length) {
       const nextFields = buildManageListingFields({
@@ -1703,7 +1744,7 @@ export async function reconcileHostProfileState(uid: string): Promise<void> {
     const listingsQuery = query(
       collection(db, 'listings'),
       where('ownerId', '==', uid),
-      where('status', 'in', ['active', 'pending_verification', 'paused'])
+      where('status', 'in', ['active', 'pending_verification', 'paused']), limit(1)
     );
     const listingsSnap = await getDocs(listingsQuery);
     const activeCount = listingsSnap ? listingsSnap.size : 0;
@@ -1722,6 +1763,8 @@ export async function reconcileHostProfileState(uid: string): Promise<void> {
         schemaVersion: 2,
         expectedRevision: userData.preferencesV2?.revision || 0,
         intents: nextIntents,
+        ...(!nextIntents.includes('team_up') && userData.roommateDiscoveryEnabled === true
+          ? { profilePatch: { roommateDiscoveryEnabled: false } } : {}),
         patch: {},
       });
     }
@@ -1771,7 +1814,9 @@ export async function updateListingBackend(
   updatedData: any,
   onProgress?: (done: number, total: number) => void,
 ): Promise<void> {
+  const member = auth.currentUser;
   const revision = await readListingRevisionBackend(listingId);
+  requireUploadSession(member);
   const expectedVersion = typeof updatedData.revisionVersion === 'string'
     ? updatedData.revisionVersion
     : revision?.version || '';
@@ -1781,6 +1826,7 @@ export async function updateListingBackend(
   const stagedImages = Array.isArray(updatedData.ph)
     ? await stageListingPhotosBackend(listingId, updatedData.ph, { skipOwnershipCheck: true, onProgress })
     : undefined;
+  requireUploadSession(member);
   const fields = buildManageListingFields(updatedData, stagedImages);
   await manageListingV2({
     listingId,
@@ -1985,7 +2031,10 @@ export interface ChatAttachmentUploadResult {
 }
 
 export async function uploadChatAttachmentBackend(roomId: string, file: File): Promise<ChatAttachmentUploadResult> {
-  if (!auth.currentUser) throw new Error('Sign in required to send attachments.');
+  const member = auth.currentUser;
+  if (!member) throw new Error('Sign in required to send attachments.');
+  if (!file?.size) throw new Error('Choose a non-empty file.');
+  if (!roomId || roomId.includes('/')) throw new Error('Select an active conversation.');
   const rawType = String(file?.type || '').toLowerCase();
   const nameLower = String(file?.name || '').toLowerCase();
   const isImageInput = rawType.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/.test(nameLower);
@@ -2008,24 +2057,18 @@ export async function uploadChatAttachmentBackend(roomId: string, file: File): P
   let uploadBlob: Blob = file;
   let uploadType = inferredDocType || rawType;
   if (isImageInput) {
-    try {
-      uploadBlob = await compressImage(file, 1600, 1600, 0.84);
-      uploadType = ALLOWED_CHAT_IMAGE_TYPES.has(String(uploadBlob.type || '').toLowerCase()) ? uploadBlob.type : 'image/jpeg';
-    } catch {
-      uploadBlob = file;
-      uploadType = ALLOWED_CHAT_IMAGE_TYPES.has(rawType) ? rawType : '';
-    }
-    if (!ALLOWED_CHAT_IMAGE_TYPES.has(String(uploadType || '').toLowerCase())) {
-      throw new Error('Choose a JPEG, PNG or WebP image under 10 MiB.');
-    }
+    uploadBlob = await compressImage(file, 1600, 1600, 0.84);
+    uploadType = await imageUploadType(uploadBlob);
   }
 
   if (uploadBlob.size >= CHAT_ATTACHMENT_MAX_BYTES) {
     throw new Error('File must be under 10 MiB.');
   }
 
-  const object = ref(storage, 'chats/' + roomId + '/' + auth.currentUser.uid + '/' + generateSafeId().replace(/[^a-zA-Z0-9-]/g, '-'));
+  requireUploadSession(member);
+  const object = ref(storage, 'chats/' + roomId + '/' + member.uid + '/' + generateSafeId().replace(/[^a-zA-Z0-9-]/g, '-'));
   await uploadBytesResumable(object, uploadBlob, { contentType: uploadType });
+  requireUploadSession(member);
   // Private object path; render with authenticated getBlob, not a bearer token.
   return {
     path: object.fullPath,
@@ -2064,20 +2107,22 @@ export async function sendMessageBackend(
     const [room, previous] = await Promise.all([tx.get(roomRef), tx.get(messageRef)]);
     if (!room.exists() || !room.data().participants.includes(user.uid)) throw new Error('Conversation unavailable.');
     if (previous.exists()) {
-      if (previous.data().senderId !== user.uid || previous.data().content !== content || previous.data().imagePath !== imagePath) throw new Error('Message retry does not match.');
+      if (previous.data().senderId !== user.uid || previous.data().content !== content || previous.data().imagePath !== imagePath || (previous.data().kind || 'text') !== kind) throw new Error('Message retry does not match.');
       return;
     }
     const recipient = room.data().participants.find((uid: string) => uid !== user.uid);
+    if (!recipient || room.data().participants.length !== 2) throw new Error('Conversation unavailable.');
     const msgData: any = { senderId: user.uid, content, imagePath, read: false, createdAt: serverTimestamp(), kind };
     if (payload) msgData.payload = payload;
     tx.set(messageRef, msgData);
-    tx.update(roomRef, {
-      lastMessage: content || (kind === 'tour_proposal' ? 'Visit proposed' : kind === 'file' ? ('📎 ' + (payload?.fileName || 'Attachment')) : 'Photo'),
-      lastMessageId: clientMessageId,
-      lastMessageAt: serverTimestamp(),
-      unreadBy: { ...room.data().unreadBy, [recipient]: (room.data().unreadBy?.[recipient] || 0) + 1 }
-    });
-    const rawDescription = content || 'You received a message.';
+    // Apply the delta to just the recipient at commit time. Concurrent sends
+    // and reads must not overwrite the other participant's counter.
+    tx.update(roomRef,
+      'lastMessage', content || 'Photo',
+      'lastMessageId', clientMessageId,
+      'lastMessageAt', serverTimestamp(),
+      new FieldPath('unreadBy', recipient), increment(1));
+    const rawDescription = content || (kind === 'tour_proposal' ? 'New visit proposal' : kind === 'file' ? 'Sent an attachment' : imagePath ? 'Sent a photo' : 'You received a message.');
     const safeDescription = rawDescription.length > 1000 ? rawDescription.slice(0, 997) + '...' : rawDescription;
     tx.set(doc(db, 'notifications', chatRoomId + '_' + clientMessageId), {
       userId: recipient,
@@ -2125,7 +2170,7 @@ export async function markConversationReadBackend(roomId: string, visibleMessage
     // Never mark that unseen message read merely because its room was open.
     if (visibleMessageId && room.data().lastMessageId && room.data().lastMessageId !== visibleMessageId) return false;
     if (!(room.data().unreadBy?.[user.uid] > 0)) return true;
-    tx.update(ref, { unreadBy: { ...room.data().unreadBy, [user.uid]: 0 } });
+    tx.update(ref, new FieldPath('unreadBy', user.uid), 0);
     return true;
   });
 }
@@ -2150,14 +2195,14 @@ const profileWriteQueues = new Map<string, Promise<void>>();
  * Serializes concurrent writes per user so optimistic background intent saves
  * never race with rapid follow-up Matching Preferences submissions.
  */
-export async function updateUserProfileBackend(profileData: Record<string, any>): Promise<void> {
+export async function updateUserProfileBackend(profileData: Record<string, any>, draftRevision?: number): Promise<void> {
   const user = auth.currentUser;
   if (!user) throw new Error('Sign in required to save changes.');
   const uid = user.uid;
   const previous = profileWriteQueues.get(uid) || Promise.resolve();
   const runPromise: Promise<void> = previous
     .catch(() => { /* keep queue healthy after an earlier error */ })
-    .then(() => executeUserProfileUpdate(user, profileData));
+    .then(() => executeUserProfileUpdate(user, profileData, draftRevision));
   profileWriteQueues.set(uid, runPromise);
   try {
     await runPromise;
@@ -2171,8 +2216,15 @@ export async function updateUserProfileBackend(profileData: Record<string, any>)
 async function executeUserProfileUpdate(
   user: NonNullable<typeof auth.currentUser>,
   profileData: Record<string, any>,
+  draftRevision?: number,
 ): Promise<void> {
 
+  const requireSameUser = () => {
+    if (user.uid !== auth.currentUser?.uid) {
+      throw Object.assign(new Error('Account changed. Reopen your profile.'), { code: 'functions/cancelled' });
+    }
+  };
+  requireSameUser();
   const userRef = doc(db, 'users', user.uid);
   const incomingName = typeof profileData?.name === 'string' ? profileData.name.trim() : '';
   const fallbackName =
@@ -2188,6 +2240,7 @@ async function executeUserProfileUpdate(
   };
   try {
     const snap = await readFreshSnap();
+    requireSameUser();
     docExists = snap.exists();
 
     if (!docExists) {
@@ -2224,7 +2277,7 @@ async function executeUserProfileUpdate(
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-      await executeUserProfileUpdate(user, profileData);
+      await executeUserProfileUpdate(user, profileData, draftRevision);
       return;
     }
 
@@ -2302,23 +2355,29 @@ async function executeUserProfileUpdate(
         : (typeof profileData.housingIntent === 'string' && ['find_room', 'team_up', 'have_room'].includes(profileData.housingIntent)
           ? [profileData.housingIntent]
           : undefined);
+      const associatedId = profileData.housingPreferences?.associatedListingId;
+      const changedListing = associatedId && associatedId !== current.housingPreferences?.associatedListingId;
       const isSingleVisibilityToggle =
         Object.keys(profileData).length === 1 && Object.hasOwn(profileData, 'roommateDiscoveryEnabled');
       try {
         await updatePreferencesV2({
           schemaVersion: 2,
-          expectedRevision: current.preferencesV2?.revision || 0,
+          expectedUid: user.uid,
+          expectedRevision: draftRevision ?? current.preferencesV2?.revision ?? 0,
+          ...(changedListing ? { associatedListingId: associatedId } : {}),
           profilePatch,
           patch,
           ...(fallbackIntents ? { intents: fallbackIntents } : {}),
         });
       } catch (prefErr: any) {
         const errMsg = String(prefErr?.message || '');
-        if (isSingleVisibilityToggle && prefErr?.code === 'functions/failed-precondition' && /another session/i.test(errMsg)) {
+        if (isSingleVisibilityToggle && profilePatch.roommateDiscoveryEnabled === false && prefErr?.code === 'functions/failed-precondition' && /another session/i.test(errMsg)) {
           const latestSnap = await readFreshSnap();
+          requireSameUser();
           const latestRevision = latestSnap.data()?.preferencesV2?.revision || 0;
           await updatePreferencesV2({
             schemaVersion: 2,
+            expectedUid: user.uid,
             expectedRevision: latestRevision,
             profilePatch,
             patch,
@@ -2331,8 +2390,8 @@ async function executeUserProfileUpdate(
       const remaining = Object.fromEntries(
         Object.entries(profileData).filter(([k]) => !governed.includes(k) && !['preferencesComplete', 'onboardingComplete', 'budgetMax'].includes(k))
       );
-      if (moveInTimeline) {
-        remaining.moveInTimeline = moveInTimeline;
+      if (moveInTimeline || (Object.hasOwn(profileData, 'moveInDate') && current.moveInTimeline)) {
+        remaining.moveInTimeline = moveInTimeline || '';
       }
       if (profileData.onboardingComplete === true && current.onboardingComplete !== true) {
         const effCity = String(profilePatch.city ?? current.city ?? profileData.housingPreferences?.preferredCities?.[0] ?? current.housingPreferences?.preferredCities?.[0] ?? '').trim();
@@ -2380,12 +2439,30 @@ export async function uploadProfileAvatarBackend(file: File): Promise<string> {
   if (!user) throw new Error('Sign in required to update avatar');
 
   const compressed = await compressImage(file, 800, 800, 0.85);
-  const storageRef = ref(storage, `profiles/${user.uid}/avatar_${Date.now()}.jpg`);
-  const snap = await uploadBytesResumable(storageRef, compressed);
+  const contentType = await imageUploadType(compressed);
+  const extension = contentType === 'image/jpeg' ? 'jpg' : contentType.slice(6);
+  requireUploadSession(user);
+  const storageRef = ref(storage, `profiles/${user.uid}/avatar_${generateSafeId()}.${extension}`);
+  const snap = await uploadBytesResumable(storageRef, compressed, { contentType });
+  requireUploadSession(user);
   const url = await getDownloadURL(snap.ref);
+  requireUploadSession(user);
 
   // Upload is staged. Only the existing profile form Save publishes the URL.
   return url;
+}
+
+const ID_DOCUMENT_LIMIT = 5 * 1024 * 1024;
+
+async function validateIdentityBytes(file: Blob) {
+  if (!file.size || file.size > ID_DOCUMENT_LIMIT) {
+    throw new Error('Choose a non-empty document up to 5MB.');
+  }
+  if (file.type === 'application/pdf') {
+    if (await file.slice(0, 5).text() !== '%PDF-') throw new Error('Choose a valid PDF document.');
+  } else {
+    await imageUploadType(file);
+  }
 }
 
 /**
@@ -2406,7 +2483,7 @@ export async function submitManualKycBackend(
   if (['aadhaar', 'full_aadhaar', 'unmasked_aadhaar', 'aadhaar_full'].includes(normalizedDocType)) {
     throw new Error('Full 12-digit Aadhaar is not accepted. Upload Masked Aadhaar (last 4 digits visible) or another accepted ID.');
   }
-  if (!['masked_aadhaar', 'passport', 'voter_id', 'driving_license', 'work_email'].includes(normalizedDocType)) {
+  if (!['masked_aadhaar', 'passport', 'voter_id', 'driving_license'].includes(normalizedDocType)) {
     throw new Error('Choose a supported identity document type.');
   }
   if (file.size === 0) throw new Error('The selected document is empty.');
@@ -2416,11 +2493,8 @@ export async function submitManualKycBackend(
     throw new Error('Invalid file type. Only JPEG, PNG, WebP, or PDF documents are permitted.');
   }
 
-  // Validate file size: 5MB maximum limit for MVP
-  const MAX_SIZE = 5 * 1024 * 1024;
-  if (file.size > MAX_SIZE) {
-    throw new Error('File size exceeds the 5MB limit. Please upload a smaller document.');
-  }
+  await validateIdentityBytes(file);
+  requireUploadSession(user);
 
   const verificationRef = doc(db, 'verifications', user.uid);
   const previousSubmission = await getDoc(verificationRef);
@@ -2428,14 +2502,14 @@ export async function submitManualKycBackend(
   if (previous && !['REJECTED', 'RESUBMISSION_REQUIRED'].includes(previous.status)) {
     throw new Error('Your identity submission is already awaiting review or approved.');
   }
-  // Sanitize file extension
-  const ext = file.name.split('.').pop()?.toLowerCase() || (file.type === 'application/pdf' ? 'pdf' : 'jpg');
-  const cleanExt = ['jpg', 'jpeg', 'png', 'webp', 'pdf'].includes(ext) ? ext : 'jpg';
-  const filename = `${Date.now()}_id_document.${cleanExt}`;
+  const cleanExt = file.type === 'application/pdf' ? 'pdf' : file.type === 'image/jpeg' ? 'jpg' : file.type.slice(6);
+  const filename = `${generateSafeId()}_id_document.${cleanExt}`;
+  requireUploadSession(user);
 
   // Upload to private verificationDocs storage path (gated to owner & admin)
   const storageRef = ref(storage, `verificationDocs/${user.uid}/${filename}`);
   await uploadBytesResumable(storageRef, file, { contentType: file.type });
+  requireUploadSession(user);
   const documentPath = storageRef.fullPath;
 
   const submissionData = {
@@ -2446,6 +2520,7 @@ export async function submitManualKycBackend(
     documentType: normalizedDocType, // 'masked_aadhaar' | 'passport' | 'voter_id' | 'driving_license'
     documentPath,
     documentUrl: deleteField(),
+    documentDeleted: deleteField(), documentDeletedAt: deleteField(), reviewId: deleteField(),
     consentGiven: true,
     consentNoticeVersion: '2026-12-v1',
     consentTimestamp: serverTimestamp(),
@@ -2472,6 +2547,7 @@ export async function submitManualKycBackend(
     documentType: normalizedDocType,
     documentPath,
     documentUrl: deleteField(),
+    documentDeleted: deleteField(), documentDeletedAt: deleteField(), reviewId: deleteField(),
     declaredName: declaredName.trim(),
     submittedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -2501,7 +2577,10 @@ export async function getVerificationDocumentBlobBackend(documentPath: string): 
   if (typeof documentPath !== 'string' || !/^verificationDocs\/[^/]+\/[^/]+$/.test(documentPath)) {
     throw new Error('This submission has no supported private document path.');
   }
-  const document = await getBlob(ref(storage, documentPath), 5 * 1024 * 1024);
+  const member = auth.currentUser;
+  // Read one extra byte to distinguish an exact-limit document from a truncated one.
+  const document = await getBlob(ref(storage, documentPath), ID_DOCUMENT_LIMIT + 1);
+  requireUploadSession(member);
   const rawType = (document.type || '').split(';')[0].trim().toLowerCase();
 
   const ext = documentPath.split('.').pop()?.toLowerCase();
@@ -2528,7 +2607,10 @@ export async function getVerificationDocumentBlobBackend(documentPath: string): 
     throw new Error('Unsupported identity document format. Request a JPG, PNG, WebP or PDF resubmission.');
   }
 
-  return resolvedType === document.type ? document : new Blob([document], { type: resolvedType });
+  const preview = resolvedType === document.type ? document : document.slice(0, document.size, resolvedType);
+  await validateIdentityBytes(preview);
+  requireUploadSession(member);
+  return preview;
 }
 
 export function subscribeUserKycStatus(
@@ -2538,7 +2620,10 @@ export function subscribeUserKycStatus(
   try {
     return onSnapshot(
       doc(db, 'verifications', userId),
+      { includeMetadataChanges: true },
       (snap) => {
+        // A local write may still be rejected. Keep the form until the server confirms it.
+        if (snap.metadata.hasPendingWrites) return;
         if (snap.exists()) {
           onUpdate({ id: snap.id, ...snap.data() });
         } else {
@@ -2636,6 +2721,22 @@ export async function markNotificationsDeliveredBackend(ids: string[]): Promise<
     ids.slice(i, i + 400).forEach(id => batch.update(doc(db, 'notifications', id), { deliveredAt: serverTimestamp() }));
     await batch.commit();
   }
+}
+
+export async function markVisibleAlertsReadBackend(ids: string[]): Promise<void> {
+  const batch = writeBatch(db);
+  for (const id of new Set(ids)) {
+    batch.update(doc(db, 'notifications', id), { read: true, readAt: serverTimestamp() });
+  }
+  await batch.commit();
+}
+
+export async function notificationRoomAvailable(roomId: string, uid: string): Promise<boolean> {
+  const member = auth.currentUser;
+  if (!member || member.uid !== uid || !roomId || typeof roomId !== 'string' || roomId.includes('/')) return false;
+  const snapshot = await getDocFromServer(doc(db, 'chatRooms', roomId));
+  const participants = snapshot.data()?.participants;
+  return auth.currentUser === member && snapshot.exists() && Array.isArray(participants) && participants.includes(uid);
 }
 
 export async function markNotificationReadBackend(notificationId: string): Promise<void> {
@@ -3053,11 +3154,18 @@ export async function loadOlderMessagesBackend(
   const user = auth.currentUser;
   if (!user) throw new Error('Sign in required.');
   const page = await getDocs(query(collection(db, 'chatRooms', roomId, 'messages'), orderBy('createdAt', 'desc'), startAfter(cursor), limit(50)));
+  if (auth.currentUser !== user) throw new Error('Account changed. Reopen the conversation.');
   const attachments = attachmentScope ?? new ChatAttachments();
   const prevUrls = new Set(attachments.urls);
-  const messages = await mapConcurrent([...page.docs].reverse(), 3, snap => mapLiveChatMessage(snap, user.uid, attachments));
-  const objectUrls = [...attachments.urls].filter(url => !prevUrls.has(url));
-  return { messages, cursor: page.docs[page.docs.length - 1] || null, hasOlder: page.docs.length === 50, objectUrls };
+  try {
+    const messages = await mapConcurrent([...page.docs].reverse(), 3, snap => mapLiveChatMessage(snap, user.uid, attachments));
+    if (auth.currentUser !== user) throw new Error('Account changed. Reopen the conversation.');
+    const objectUrls = [...attachments.urls].filter(url => !prevUrls.has(url));
+    return { messages, cursor: page.docs.at(-1) || null, hasOlder: page.docs.length === 50, objectUrls };
+  } catch (error) {
+    if (!attachmentScope) attachments.close();
+    throw error;
+  }
 }
 
 /** Record an immutable DPDP Act 2023 itemised consent audit entry. */
@@ -3075,65 +3183,6 @@ export async function recordDpdpConsentBackend(
     granted: options.granted !== false,
     createdAt: serverTimestamp(),
   });
-}
-
-/** Submit a Work or College Email verification request (metadata only, no ID image). */
-export async function submitWorkOrCollegeEmailVerification(
-  workEmail: string,
-  declaredName: string,
-  consentGiven: boolean
-): Promise<{ success: boolean }> {
-  const user = auth.currentUser;
-  if (!user) throw new Error('Sign in required to verify your work or college email.');
-  if (!consentGiven) throw new Error('Explicit consent is required for verification review.');
-  const cleaned = String(workEmail || '').trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
-    throw new Error('Enter a valid work or college email address.');
-  }
-  const freeDomains = new Set(['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'icloud.com', 'rediffmail.com']);
-  const domain = cleaned.split('@')[1] || '';
-  if (freeDomains.has(domain)) {
-    throw new Error('Please use an official work or college email domain (not Gmail/Yahoo/Outlook).');
-  }
-  const verificationRef = doc(db, 'verifications', user.uid);
-  const previousSnap = await getDoc(verificationRef);
-  const previous = previousSnap.exists() ? previousSnap.data() : null;
-  if (previous && !['REJECTED', 'RESUBMISSION_REQUIRED'].includes(previous.status)) {
-    throw new Error('Your verification submission is already awaiting review or approved.');
-  }
-  const batch = writeBatch(db);
-  batch.set(verificationRef, {
-    userId: user.uid,
-    userEmail: user.email || '',
-    userName: user.displayName || declaredName.trim() || 'NestMate Member',
-    declaredName: declaredName.trim(),
-    documentType: 'work_email',
-    method: 'work_email',
-    verifiedEmailDomain: domain,
-    documentPath: '',
-    consentGiven: true,
-    consentNoticeVersion: '2026-12-v1',
-    consentTimestamp: serverTimestamp(),
-    status: 'PENDING',
-    submittedAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-    resubmissionCount: previous ? Number(previous.resubmissionCount || 0) + 1 : 0,
-    reviewedBy: deleteField(),
-    reviewedAt: deleteField(),
-    reviewNote: deleteField(),
-  }, { merge: true });
-  batch.set(doc(db, 'ownerVerifications', user.uid), {
-    userId: user.uid,
-    status: 'SUBMITTED',
-    documentType: 'work_email',
-    method: 'work_email',
-    documentPath: '',
-    declaredName: declaredName.trim(),
-    submittedAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  }, { merge: true });
-  await batch.commit();
-  return { success: true };
 }
 
 /** Add a user to the empty-state locality waitlist ("Notify me when available"). */

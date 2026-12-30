@@ -62,11 +62,11 @@ const TEMPLATE_DEFAULTS = {
 
 function defaultActionPath(notification) {
   const type = String(notification?.type || 'info');
+  if (type === 'message') return notification?.roomId ? `/messages?chat=${encodeURIComponent(notification.roomId)}` : '/messages';
   if (typeof notification?.actionUrl === 'string' && /^\/(?![/\\])/.test(notification.actionUrl)) {
     return notification.actionUrl;
   }
   if (TEMPLATE_DEFAULTS[type]) return TEMPLATE_DEFAULTS[type].path;
-  if (type === 'message') return notification?.roomId ? `/messages?chat=${encodeURIComponent(notification.roomId)}` : '/messages';
   if (type === 'connect') return '/connections?requests=1';
   if (type === 'application' && notification?.roomId) return `/messages?chat=${encodeURIComponent(notification.roomId)}`;
   if (type === 'verification') return '/profile?section=verify';
@@ -79,9 +79,11 @@ function buildNotificationEmail(notification, appUrl, project = process.env.GCLO
   const baseUrl = (appUrl?.trim() || `https://${project}.web.app`).replace(/\/+$/, '');
   const type = String(notification?.type || 'info');
   const template = TEMPLATE_DEFAULTS[type] || null;
-  const title = String(notification?.title || template?.title || 'Activity update on NestMate').trim();
-  const description = String(notification?.description || template?.description || '').trim();
-  const ctaLabel = String(notification?.ctaLabel || template?.cta || 'View in NestMate');
+  // Chat notification fields are written by a peer. Never forward user text or links to an inbox.
+  const title = type === 'message' ? 'New message' :
+    String(notification?.title || template?.title || 'Activity update on NestMate').replace(/[\r\n]+/g, ' ').trim();
+  const description = type === 'message' ? 'Open your inbox to read the message.' : String(notification?.description || template?.description || '').trim();
+  const ctaLabel = type === 'message' ? 'Open messages' : String(notification?.ctaLabel || template?.cta || 'View in NestMate');
   const actionPath = defaultActionPath(notification);
   const actionUrl = `${baseUrl}${actionPath}`;
   const unsubscribeUrl = `${baseUrl}/profile?section=settings&settingsTab=2`;
@@ -136,7 +138,7 @@ function createEmailNotificationService({
       const key = env.RESEND_API_KEY?.trim();
       if (!key) throw new Error('Resend enabled without RESEND_API_KEY binding');
       const res = await fetchImpl('https://api.resend.com/emails', {
-        method: 'POST',
+        method: 'POST', redirect: 'error',
         headers: {
           Authorization: `Bearer ${key}`,
           'Content-Type': 'application/json',
@@ -157,6 +159,10 @@ function createEmailNotificationService({
     }
 
     if (webhookUrl) {
+      const target = new URL(webhookUrl);
+      if (target.protocol !== 'https:' || target.username || target.password) {
+        throw new Error('Email webhook requires HTTPS without embedded credentials');
+      }
       const headers = {
         'Content-Type': 'application/json',
         'Idempotency-Key': deliveryKey,
@@ -167,7 +173,7 @@ function createEmailNotificationService({
         headers.Authorization = `Bearer ${secret}`;
       }
       const res = await fetchImpl(webhookUrl, {
-        method: 'POST',
+        method: 'POST', redirect: 'error',
         headers,
         signal: AbortSignal.timeout(15000),
         body: JSON.stringify({ to, ...payload }),
@@ -227,6 +233,9 @@ function createEmailNotificationService({
     const userDoc = userSnap.data() || {};
     if ((userDoc.status || 'active') !== 'active') {
       return { outcome: 'skipped_inactive_user' };
+    }
+    if (notification.actorId && userDoc.blockedUserIds?.includes(notification.actorId)) {
+      return { outcome: 'skipped_blocked' };
     }
     const categoryKey = type === 'listing_approved' || type === 'listing_rejected' || type === 'freshness_reminder'
       ? 'listing'

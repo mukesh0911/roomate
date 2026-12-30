@@ -11,6 +11,8 @@ import {
   Search,
   ChevronDown,
   ArrowUpRight,
+  ArrowLeft,
+  ArrowRight,
 } from 'lucide-react';
 import { cities } from '@/lib/staticData';
 import { destinations, discovery } from './destinations';
@@ -169,17 +171,46 @@ export default function Welcome({
             ))}
           </div>
         </div>
-        <img
-          className="nm-art"
-          src="/landing/neighbours.webp"
-          srcSet="/landing/neighbours-760.webp 760w, /landing/neighbours.webp 1220w"
-          sizes="(max-width: 606px) 89vw, (max-width: 840px) 540px, (max-width: 1393px) 49vw, 678px"
-          width="1220"
-          height="976"
-          fetchPriority="high"
-          alt="A new flatmate arrives with a box of books and plants, welcomed by her roommate and a ginger cat"
-        />
+        <HomeGallery key={String(people)} people={people} />
       </section>
     </div>
+  );
+}
+
+const spaces = [
+  ['01-hero-bedroom', 'Private rooms', 'Sunlit bedroom overlooking the city'],
+  ['03-shared-room', 'Shared rooms', 'Twin beds beside a balcony garden'],
+  ['05-coliving-space', 'Coliving', 'A shared lounge with sofas and plants'],
+];
+const community = [
+  ['06-roommates-couch', 'Living together', 'Flatmates chatting on the sofa'],
+  ['15-friends-living-room', 'Shared meals', 'Friends eating together at home'],
+  ['17-rooftop-friends', 'After hours', 'Flatmates watching the sunset on a terrace'],
+];
+
+function HomeGallery({ people }: { people: boolean }) {
+  const slides = people ? community : spaces;
+  const [index, setIndex] = useState(0);
+  const [photo, title, description] = slides[index];
+  function step(direction: number) {
+    setIndex(current => (current + direction + slides.length) % slides.length);
+  }
+  return (
+    <figure className="nm-gallery-hero" aria-label="Life at home">
+      <img
+        key={photo}
+        src={`/assets/nestmate/photos/${photo}.webp`}
+        alt={description}
+        fetchPriority="high"
+      />
+      <figcaption>
+        <span aria-live="polite" aria-atomic="true">
+          <small>{String(index + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}</small>
+          {title}
+        </span>
+        <button aria-label="Previous photo" onClick={() => step(-1)}><ArrowLeft size={19} /></button>
+        <button aria-label="Next photo" onClick={() => step(1)}><ArrowRight size={19} /></button>
+      </figcaption>
+    </figure>
   );
 }

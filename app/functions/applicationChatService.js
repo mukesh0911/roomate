@@ -540,7 +540,10 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
 
       const roomRef = db.doc(`chatRooms/${roomId}`);
       const cardRef = db.doc(`chatRooms/${roomId}/messages/app_${applicationId}_card`);
-      const [roomSnap, cardSnap] = await Promise.all([tx.get(roomRef), tx.get(cardRef)]);
+      const previousAlertRef = db.doc('notifications/' + applicationId + '_' + app.status);
+      const [roomSnap, cardSnap, previousAlert] = await Promise.all([
+        tx.get(roomRef), tx.get(cardRef), tx.get(previousAlertRef),
+      ]);
 
       const now = fieldValue.serverTimestamp();
       const hasOtherGrant = hasOtherActiveCommunicationGrant(lpAB, lpBA, apAB, apBA, applicationId);
@@ -690,6 +693,10 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
         { merge: true }
       );
 
+      const alert = previousAlert.data();
+      if (alert?.applicationId === applicationId && alert.userId === uid && alert.read === false) {
+        tx.update(previousAlertRef, { read: true, readAt: now });
+      }
       tx.update(appRef, {
         status: nextStatus,
         roomId,

@@ -20,7 +20,7 @@ vi.mock('firebase/auth', () => ({
   onAuthStateChanged: (_auth: unknown, callback: typeof state.listener) => { state.listener = callback; },
 }));
 vi.mock('firebase/firestore', () => ({
-  doc: vi.fn(), onSnapshot: state.onSnapshot, setDoc: state.setDoc, updateDoc: vi.fn(), serverTimestamp: vi.fn(),
+  collection: vi.fn((_db, path) => path), doc: vi.fn((parent) => ({parent})), onSnapshot: state.onSnapshot, setDoc: state.setDoc, updateDoc: vi.fn(), serverTimestamp: vi.fn(),
   getDoc: state.getDoc,
   runTransaction: async (_db: unknown, callback: (tx: unknown) => Promise<void>) => callback({
     get: async () => ({ exists: () => false }), set: state.setDoc,
@@ -76,6 +76,16 @@ describe('shared auth profile isolation', () => {
     state.getDoc.mockClear();
     expect(await useAuth().refreshProfile('a')).toBeNull();
     expect(state.getDoc).not.toHaveBeenCalled();
+  });
+  it('persists explicit age and terms consent with the new profile', async () => {
+    state.auth.currentUser = { uid: 'consenting' };
+    state.createUser.mockResolvedValue({ user: { uid: 'consenting', email: 'a@example.test' } });
+    await useAuth().signUpWithEmail('a@example.test', 'EmulatorOnly!2026', 'Member', 'notice-v1');
+    for (const consentType of ['age_18_plus','privacy_terms']) {
+      expect(state.setDoc).toHaveBeenCalledWith({ parent: 'consentLogs' }, expect.objectContaining({
+        consentType, userId:'consenting', noticeVersion:'notice-v1', granted:true, ageConfirmed18Plus:true,
+      }));
+    }
   });
   it('an earlier missing-profile read cannot erase a completed signup profile', async () => {
     const pending = deferred<{ exists: () => boolean }>();

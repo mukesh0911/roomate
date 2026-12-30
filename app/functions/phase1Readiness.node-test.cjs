@@ -100,7 +100,7 @@ describe('Phase 1 readiness unit checks', () => {
     const writes = [];
     const docs = new Map([
       ['identityReviewJobs/u1', { reviewId: 'r1', approved: true, documentPath: 'verificationDocs/u1/id.png', documentDeleted: false, status: 'queued', cursor: null }],
-      ['verifications/u1', { reviewId: 'r1', status: 'APPROVED' }],
+      ['verifications/u1', { reviewId: 'r1', status: 'APPROVED', documentPath:'verificationDocs/u1/id.png' }],
     ]);
     const db = {
       doc(p) {
@@ -161,25 +161,37 @@ describe('Phase 1 readiness unit checks', () => {
     assert.equal(docs.get('verifications/u1').documentDeleted, true);
     assert.equal(docs.get('verifications/u1').documentPath, '');
     assert.equal(docs.get('identityReviewJobs/u1').status, 'complete');
+    assert.equal(docs.has('ownerVerifications/u1'), false);
+
+    // A replacement submitted before the previous worker finishes must survive.
+    docs.set('identityReviewJobs/u1', {reviewId:'r2', documentPath:'verificationDocs/u1/older.png',status:'queued'});
+    const replacement = {status:'PENDING',documentPath:'verificationDocs/u1/replacement.png'};
+    docs.set('verifications/u1',replacement);
+    docs.set('ownerVerifications/u1',{...replacement, status:'SUBMITTED'});
+    await svc.process('u1');
+    assert.deepEqual(docs.get('verifications/u1'),replacement);
+    assert.equal(docs.get('ownerVerifications/u1').documentPath,replacement.documentPath);
+    assert.deepEqual(deletedPaths,['verificationDocs/u1/id.png','verificationDocs/u1/older.png']);
   });
 
   it('syncs newsletter subscriptions via Brevo API without bulk sending', async () => {
     const calls = [];
+    const records = new Map();
     const db = {
       doc(p) {
         return {
           path: p,
           async get() {
             if (p === 'users/u1') return { exists: true, data: () => ({ status: 'active' }) };
-            return { exists: false, data: () => ({}) };
+            return { exists: records.has(p), data: () => records.get(p) };
           },
         };
       },
       async runTransaction(fn) {
         return fn({
           async get(ref) { return ref.get(); },
-          set() {},
-          delete() {},
+          set(ref, data) { records.set(ref.path, data); },
+          delete(ref) { records.delete(ref.path); },
         });
       },
     };
@@ -199,6 +211,7 @@ describe('Phase 1 readiness unit checks', () => {
       data: { subscribed: true },
     });
     assert.equal(res.subscribed, true);
+    assert.equal(res.pending, false);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].url, 'https://api.brevo.com/v3/contacts');
     assert.equal(calls[0].body.email, 'riya@example.com');
@@ -212,21 +225,16 @@ describe('Phase 1 readiness unit checks', () => {
     const updated = [];
     const notifs = [];
     const db = {
-      doc(p) { return { path: p }; },
-      batch() {
-        const ops = [];
-        return {
-          delete(ref) { ops.push(['del', ref]); },
-          update(ref, data) { ops.push(['upd', ref, data]); },
-          set(ref, data) { ops.push(['set', ref, data]); },
-          async commit() {
-            for (const [k, ref, data] of ops) {
-              if (k === 'del') deleted.push(ref.path);
-              if (k === 'upd') updated.push({ path: ref.path, data });
-              if (k === 'set') notifs.push({ path: ref.path, data });
-            }
-          },
-        };
+      doc(p) { return { path: p, get: async () => ({data:()=>undefined}) }; },
+      runTransaction(fn) {
+        return fn({
+          get: query => query.get(),
+          getAll: (...refs) => refs.map(ref => ({exists:notifs.some(n=>n.path===ref.path)})),
+          delete: ref => deleted.push(ref.path),
+          update: (ref,data) => updated.push({path:ref.path,data}),
+          create: (ref,data) => notifs.push({path:ref.path,data}),
+          set: () => {},
+        });
       },
       collection(name) {
         return {
@@ -268,10 +276,27 @@ describe('Phase 1 readiness unit checks', () => {
 
     const sweep = await svc.processListingFreshness();
     assert.equal(sweep.reminded, 1);
+    notifs[0].data.read = true;
+    assert.equal((await svc.processListingFreshness()).reminded, 0);
+    assert.equal(notifs.length, 2);
+    assert.equal(notifs[0].data.read, true);
     assert.equal(sweep.paused, 1);
     assert.equal(sweep.expiredRequests, 1);
     assert.equal(updated.some(u => u.path === 'listings/room_stale' && u.data.status === 'paused'), true);
     assert.equal(updated.some(u => u.path === 'connections/p_old' && u.data.status === 'expired'), true);
     assert.equal(notifs.some(n => n.path.includes('freshness_remind_room_remind')), true);
   });
+});
+
+it('rejects self review and approvals without a private document for the applicant', async () => {
+  class ReviewError extends Error {
+    constructor(code, message) { super(message); this.code = code; }
+  }
+  const service = createIdentityService({ HttpsError: ReviewError });
+  const auth = { uid: 'staff', token: { email: 'staff@example.test', email_verified: true } };
+  const decide = (userId, documentPath) => service.review({ auth, data: { userId, documentPath, approve: true, note: '' } });
+  await assert.rejects(decide('staff', 'verificationDocs/staff/id.png'), { code: 'permission-denied' });
+  for (const path of ['', 'verificationDocs/other/id.png', 'verificationDocs/member/sub/id.png']) {
+    await assert.rejects(decide('member', path), { code: 'invalid-argument' });
+  }
 });

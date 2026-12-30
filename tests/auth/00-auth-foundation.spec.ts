@@ -42,9 +42,12 @@ test.describe('Real Firebase Auth emulator foundation', () => {
     const adminContext = await browser.newContext({ storageState: state('admin.json') });
     const owner = await ownerContext.newPage();
     const admin = await adminContext.newPage();
-    await Promise.all([owner.goto('/owner-dashboard'), admin.goto('/admin')]);
-    await expect(owner).toHaveURL(/\/owner-dashboard/);
+    await Promise.all([owner.goto('/listings'), admin.goto('/admin')]);
+    await expect(owner).toHaveURL(/\/listings/);
     await expect(admin).toHaveURL(/\/admin/);
+    await expect(admin.getByText('Dashboard', {exact:true}).first()).toBeVisible();
+    await expect(owner.getByRole('heading', {name:'My listings', level:1})).toBeAttached();
+    await expect(owner.locator('article[data-listing-id]').first()).toBeVisible();
     await expect.poll(() => persistedFirebaseUid(owner)).toBe('qa_owner_a');
     await expect.poll(() => persistedFirebaseUid(admin)).toBe('qa_admin');
     await ownerContext.close();
@@ -56,7 +59,7 @@ test.describe('Real Firebase Auth emulator foundation', () => {
     const ownerContext = await browser.newContext({ storageState: state('ownerA.json') });
     const seeker = await seekerContext.newPage();
     const owner = await ownerContext.newPage();
-    await Promise.all([seeker.goto('/explore'), owner.goto('/owner-dashboard')]);
+    await Promise.all([seeker.goto('/explore'), owner.goto('/listings')]);
     await Promise.all([seeker.reload(), owner.reload()]);
     await expect.poll(() => persistedFirebaseUid(seeker)).toBe('qa_seeker_b');
     await expect.poll(() => persistedFirebaseUid(owner)).toBe('qa_owner_a');
@@ -68,24 +71,27 @@ test.describe('Real Firebase Auth emulator foundation', () => {
     const context = await browser.newContext({ storageState: state('seekerA.json') });
     const page = await context.newPage();
     await page.goto('/settings');
-    await page.getByRole('button', { name: /Log Out of NestMate/i }).click();
+    await page.locator('[data-so]:visible').first().click();
+    await page.locator('[data-cf=ok]').click();
     await expect.poll(() => persistedFirebaseUid(page)).toBeNull();
     await page.goto('/settings');
-    await expect(page).toHaveURL(/\/login/);
+    await expect(page.getByRole('dialog').getByLabel('Email', {exact:true})).toBeVisible();
+    await expect(page.locator('[data-so]')).toHaveCount(0);
     await context.close();
   });
 
-  test('incomplete, suspended, and banned accounts are intercepted', async ({ browser }) => {
-    for (const [file, expected] of [
-      ['onboardingPending.json', /\/role-select/],
-      ['suspendedUser.json', /\/profile/],
-      ['bannedUser.json', /\/profile/],
-    ] as const) {
+  test('incomplete accounts can choose a goal, suspended and banned accounts see restrictions', async ({ browser }) => {
+    for (const file of ['onboardingPending.json', 'suspendedUser.json', 'bannedUser.json']) {
       const context = await browser.newContext({ storageState: state(file) });
       const page = await context.newPage();
       await page.goto('/profile');
-      if (file === 'onboardingPending.json') await expect(page).toHaveURL(expected);
-      else await expect(page.getByText('Account Restricted')).toBeVisible();
+      if (file === 'onboardingPending.json') {
+        await expect(page.locator('[data-switch-goal=find_room]')).toBeVisible();
+        await expect(page.locator('[data-switch-goal=list_room]')).toBeVisible();
+      } else {
+        await expect(page.getByText('Your account is restricted')).toBeVisible();
+        await expect(page.getByRole('button', {name:'Contact support'}).first()).toBeVisible();
+      }
       await context.close();
     }
   });
@@ -94,7 +100,8 @@ test.describe('Real Firebase Auth emulator foundation', () => {
     const context = await browser.newContext({ storageState: state('seekerA.json') });
     const page = await context.newPage();
     await page.goto('/admin');
-    await expect(page).not.toHaveURL(/\/admin(?:\/)?$/);
+    await expect(page.getByText('Access Denied (403)')).toBeVisible();
+    await expect(page.getByText('Dashboard', {exact:true})).toHaveCount(0);
     await context.close();
   });
 });

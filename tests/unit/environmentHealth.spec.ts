@@ -18,12 +18,13 @@ test.describe('Phase 11: Test Environment & Data Health Check (Fail-Fast Gateway
   });
 
   test('GATEWAY-02: Firebase Configuration & Endpoints Validity', async () => {
-    const appEnvPath = path.resolve(__dirname, '../../app/.env');
+    const appEnvPath = path.resolve(__dirname, '../../app/.env.test');
     expect(fs.existsSync(appEnvPath)).toBe(true);
 
     const content = fs.readFileSync(appEnvPath, 'utf8');
     expect(content).toContain('VITE_FIREBASE_API_KEY=');
-    expect(content).toContain('VITE_FIREBASE_PROJECT_ID=');
+    expect(content).toMatch(/^VITE_FIREBASE_PROJECT_ID=demo-nestmate\s*$/m);
+    expect(content).toMatch(/^VITE_USE_FIREBASE_EMULATORS=true\s*$/m);
     expect(content).toContain('VITE_FIREBASE_AUTH_DOMAIN=');
   });
 
@@ -156,14 +157,44 @@ test.describe('Phase 11: Test Environment & Data Health Check (Fail-Fast Gateway
     }
   });
 
-  test('GATEWAY-09: Playwright StorageState Artifacts Present and Valid', async () => {
-    const required = ['seekerA.json', 'seekerB.json', 'ownerA.json', 'ownerB.json', 'admin.json'];
-    for (const file of required) {
-      const filePath = path.join(authDir, file);
-      expect(fs.existsSync(filePath)).toBe(true);
+  test('GATEWAY-09: each persisted browser session belongs to its emulator persona', async ({ browser }) => {
+    const { BY_KEY } = require('../data/emulator-universe.cjs');
+    for (const key of ['SEEKER_A', 'SEEKER_B', 'OWNER_A', 'OWNER_B', 'ADMIN']) {
+      const persona = BY_KEY[key];
+      const filePath = path.join(authDir, path.basename(persona.storageStatePath));
       const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-      expect(data.origins.length).toBeGreaterThan(0);
-      expect(data.origins[0].localStorage.length).toBeGreaterThan(0);
+      const origin = data.origins.find((item: { origin: string }) =>
+        /^http:\/\/(127\.0\.0\.1|localhost):[0-9]+$/.test(item.origin))?.origin;
+      expect(origin).toBeTruthy();
+      // Rehydrate the actual Playwright IndexedDB format without contacting a server.
+      const context = await browser.newContext({ storageState: filePath, serviceWorkers: 'block' });
+      try {
+        await context.route('**/*', route => route.fulfill({ contentType: 'text/html', body: '<title>Local session</title>' }));
+        const page = await context.newPage();
+        await page.goto(origin);
+        const identities = await page.evaluate(async () => {
+          const rows = await new Promise<any[]>((resolve, reject) => {
+            const open = indexedDB.open('firebaseLocalStorageDb');
+            open.onerror = () => reject(open.error);
+            open.onsuccess = () => {
+              const db = open.result;
+              if (!db.objectStoreNames.contains('firebaseLocalStorage')) {
+                db.close();
+                return resolve([]);
+              }
+              const request = db.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').getAll();
+              request.onsuccess = () => resolve(request.result);
+              request.onerror = () => reject(request.error);
+              db.close();
+            };
+          });
+          return rows.map(row => typeof row.value === 'string' ? JSON.parse(row.value) : row.value)
+            .filter(value => value?.uid && value.stsTokenManager?.accessToken).map(value => value.uid);
+        });
+        expect(identities).toEqual([persona.uid]);
+      } finally {
+        await context.close();
+      }
     }
   });
 

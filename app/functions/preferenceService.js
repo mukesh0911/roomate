@@ -1,9 +1,11 @@
+const { publishedFor } = require('./listingEligibility');
 const {validatePreferencePatch,preferenceAnswers,preferenceMirrors,preferenceCompleteness}=require('./sharedPreferenceSchema');
 const PROFILE_FIELDS=['name','city','localities','bio','profession','gender','avatar','roommateDiscoveryEnabled'];
 function createPreferenceService({getDb,fieldValue,HttpsError,now=Date.now}) {
  const fail=(code,message)=>{throw new HttpsError(code,message);};
  async function update(request){
   const uid=request.auth?.uid,data=request.data||{};if(!uid)fail('unauthenticated','Sign in to save preferences.');
+  if(data.expectedUid!==undefined&&data.expectedUid!==uid)fail('failed-precondition','Account changed. Reopen your profile.');
   if(data.schemaVersion!==2||!Number.isInteger(data.expectedRevision)||data.expectedRevision<0)fail('failed-precondition','Refresh NestMate before saving.');
   const db=getDb();return db.runTransaction(async tx=>{
    const ref=db.doc('users/'+uid),snap=await tx.get(ref),p=snap.data();
@@ -38,6 +40,18 @@ function createPreferenceService({getDb,fieldValue,HttpsError,now=Date.now}) {
    }
    if(data.searching!==undefined&&typeof data.searching!=='boolean')fail('invalid-argument','Check your search status.');
    const revision=data.expectedRevision+1;
+   if (data.associatedListingId !== undefined) {
+     const id = data.associatedListingId;
+     if (!intents.includes('have_room') || typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(id)) {
+       fail('invalid-argument', 'Choose a live-in listing.');
+     }
+     const listing = (await tx.get(db.doc('listings/' + id))).data();
+     if (listing?.ownerId !== uid || listing.isLiveInRoom !== true || !publishedFor(listing, p, now()) || p.ownerType === 'landlord') {
+       fail('failed-precondition', 'Choose one of your published, available live-in listings.');
+     }
+     mirrors.housingPreferences.associatedListingId = id;
+   }
+   if (!intents.includes('have_room')) delete mirrors.housingPreferences.associatedListingId;
    const outcome={};if(data.outcome!==undefined){if(!['housing_found','team_up_agreed','moved_in','still_looking'].includes(data.outcome))fail('invalid-argument','Choose a valid housing outcome.');outcome.housingOutcome={kind:data.outcome,source:'self_reported',declaredAt:fieldValue.serverTimestamp()};}
    tx.update(ref,{...(!p.preferencesV2?{legacyPreferenceSnapshot:Object.fromEntries(['housingPreferences','personalLifestyle','desiredRoommatePreferences','budget','budgetMin','moveInDate','preferredRoomTypes','occupancyPreference'].filter(k=>p[k]!==undefined).map(k=>[k,p[k]]))}:{}),...mirrors,...profile,...outcome,housingPreferences:{...mirrors.housingPreferences,activeIntents:intents,...(data.searching!==undefined?{isActivelySearching:data.searching}:{})},housingIntent:intents.length===1?intents[0]:'',preferencesV2:{schemaVersion:2,revision,answers,updatedAt:fieldValue.serverTimestamp()},updatedAt:fieldValue.serverTimestamp()});
    return {revision,answers,profile,completeness:preferenceCompleteness(answers,intents)};

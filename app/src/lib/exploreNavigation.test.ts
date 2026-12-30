@@ -11,6 +11,11 @@ describe('canonical discovery navigation', () => {
     expect(restored.filters).toEqual(expected);
     expect(restored.nav).toBe('explore'); expect(restored.cat).toBe(1);
   });
+  it('keeps PG options on detail reload and rejects invalid sharing modes', () => {
+    const url = new URL(buildExploreLocation({ ...filters, nav:'pg', cat:3, roomId:'hotel', pgSharing:'shared', pgMeals:1 }), 'https://example.test');
+    expect(readExploreLocation(url.pathname, url.searchParams).filters).toMatchObject({pgSharing:'shared',pgMeals:1});
+    expect(readExploreLocation('/explore', new URLSearchParams('tab=pg&pgSharing=other&pgMeals=0')).filters).toMatchObject({pgSharing:'',pgMeals:0});
+  });
   it('uses stable property and person IDs rather than page indices', () => {
     expect(buildExploreLocation({ ...filters, nav: 'room', cat: 1, roomId: 'f-id/?' })).toContain('room=f-id%2F%3F');
     expect(readExploreLocation('/room', new URLSearchParams('room=f-id%2F%3F')).roomId).toBe('f-id/?');

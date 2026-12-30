@@ -212,7 +212,7 @@ export class DataFactory {
     overrides: Partial<TestOwnerVerification> = {}
   ): TestOwnerVerification {
     return {
-      id: `${TEST_VERIF_PREFIX}${userId}`,
+      id: `${TEST_VERIF_PREFIX}${userId.replace(/^test_user_/, '')}`,
       userId,
       declaredName: 'Test Owner',
       documentType: 'electricity_bill',

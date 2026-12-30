@@ -1,3 +1,4 @@
+import { getAvailabilityState, getFreshnessAnchorMs, hasExplicitExpiry, formatRelativeDays } from './listingFreshness';
 import { answerValue, preferenceAnswers } from './preferenceSchema';
 import { resolveUserHousingIntent } from './userIntent';
 
@@ -50,25 +51,22 @@ export function conflictCopy(fit?: RecordData | null) {
   return [...new Set(reasons.map(reason => labels[reason]).filter(Boolean))].join(' · ');
 }
 
-function instant(t: any) {
-  return t?.toMillis?.() || (Number.isFinite(t?.seconds) ? t.seconds * 1000 : 0);
-}
 export function inventoryCopy(p: RecordData, now = Date.now()) {
-  const anchor = instant(p.lastConfirmedAt) || instant(p.updatedAt) || instant(p.createdAt);
-  const age = anchor ? Math.floor((now - anchor) / 86400000) : null;
-  const expiry = instant(p.expiresAt);
-  const full = Number.isInteger(p.bedCapacity) && (p.pgOccupants?.length || 0) >= p.bedCapacity;
-  const expired = Boolean(expiry && expiry <= now);
-  const stale = age !== null && age >= 45;
-  const active = p.status === 'active' && !p.isDeleted && !full && !expired;
+  const anchor = getFreshnessAnchorMs(p);
+  const status = getAvailabilityState(p, now);
+  const expired = hasExplicitExpiry(p, now);
+  const stale = status === 'expired' && !expired;
+  const pending = p.ownerVerified === false || (p.publicationVersion === 2 && !p.contentApprovedVersion);
+  const active = !pending && p.status === 'active' && !p.isDeleted && status !== 'closed' && !expired;
   const review = p.contentApprovedVersion ? 'Approved' : p.status === 'rejected' ? 'Rejected'
     : p.status === 'draft' ? 'Draft' : p.status === 'pending_verification' || p.publicationVersion === 2 ? 'In review' : 'Legacy listing';
-  const freshness = age === null ? 'Confirmation date unknown' : stale ? 'Confirmation overdue' : 'Day ' + Math.max(0, age) + ' of 45';
+  const activity = p.lastConfirmedAt ? 'Confirmed' : 'Updated';
+  const freshness = !anchor ? 'Confirmation date unknown' : stale ? 'Confirmation overdue'
+    : activity + ' ' + formatRelativeDays(anchor, now);
   return {
-    review, freshness, available: active && !stale && p.ownerVerified !== false && (p.publicationVersion !== 2 || !!p.contentApprovedVersion),
-    availability: expired ? 'Expired' : p.status !== 'active' ? '' : full ? 'Full' : stale ? 'Stale' : 'Active',
-    // Offer a reminder in the last week. Only the existing server action changes the clock.
-    confirm: active && (age === null || age >= 38),
+    review, freshness, available: active && !stale,
+    availability: expired ? 'Expired' : p.status !== 'active' ? '' : status === 'closed' ? (p.isDeleted ? 'Removed' : 'Full') : pending ? 'Awaiting approval' : stale ? 'Stale' : 'Active',
+    confirm: active && (status === 'needs_confirmation' || stale),
   };
 }
 

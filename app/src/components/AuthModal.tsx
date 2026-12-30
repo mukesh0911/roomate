@@ -78,6 +78,8 @@ export default function AuthModal({
       setPendingRedirect('');
       setPendingUid('');
       setAgeConsentAccepted(false);
+      setPassword('');
+      setShowPassword(false);
     }
   }, [isOpen]);
   const continueAfterAuth = (authRes: any) => {
@@ -110,20 +112,7 @@ export default function AuthModal({
           setAuthError('Please confirm you are 18+ and agree to the Privacy Notice & Terms to create an account.');
           return;
         }
-        const { recordDpdpConsentBackend } = await import('@/lib/nestmateBackend');
-        authRes = await signUpWithEmail(email.trim(), password, fullName.trim());
-        const consentResults = await Promise.allSettled([
-          recordDpdpConsentBackend('age_18_plus', { noticeVersion: DPDP_NOTICE_VERSION, ageConfirmed18Plus: true }),
-          recordDpdpConsentBackend('privacy_terms', { noticeVersion: DPDP_NOTICE_VERSION, ageConfirmed18Plus: true }),
-        ]);
-        const failedConsents = consentResults.filter(r => r.status === 'rejected');
-        if (failedConsents.length) {
-          console.warn('[AuthModal] DPDP consent write failed, retrying once:', failedConsents);
-          await Promise.allSettled([
-            ...(consentResults[0].status === 'rejected' ? [recordDpdpConsentBackend('age_18_plus', { noticeVersion: DPDP_NOTICE_VERSION, ageConfirmed18Plus: true })] : []),
-            ...(consentResults[1].status === 'rejected' ? [recordDpdpConsentBackend('privacy_terms', { noticeVersion: DPDP_NOTICE_VERSION, ageConfirmed18Plus: true })] : []),
-          ]);
-        }
+        authRes = await signUpWithEmail(email.trim(), password, fullName.trim(), DPDP_NOTICE_VERSION);
       }
       else authRes = await signInWithEmail(email.trim(), password);
       continueAfterAuth(authRes);
@@ -139,7 +128,7 @@ export default function AuthModal({
 
   if (!isOpen) return null;
 
-  const chooseIntent = (intent: PrimaryOnboardingIntent) => {
+  const chooseIntent = async (intent: PrimaryOnboardingIntent) => {
     if (submitting.current) return;
     submitting.current = true;
     setIntentBusy(true);
@@ -158,23 +147,24 @@ export default function AuthModal({
       intentSelectedAt: selectedAt,
     };
 
-    // 0ms optimistic update: persist flag locally, update in-memory profile,
-    // close modal and navigate immediately so there is zero blocking delay.
-    if (uid) markIntentOnboardingDoneLocal(uid);
-    applyOptimisticProfile(intentPatch, uid);
-    submitting.current = false;
-    setIntentBusy(false);
-    onClose();
-    navigate(target);
-
-    // Persist server-side in the background without blocking route transition.
-    void import('@/lib/nestmateBackend')
-      .then(({ updateUserProfileBackend }) => updateUserProfileBackend(intentPatch))
-      .then(() => refreshProfile(uid || undefined))
-      .catch((error: any) => {
-        console.error('Background onboarding intent save failed:', error);
-        toast.error(toUserFriendlyError(error, 'Could not save your starting goal. You can update it in Profile.', 'auth:intent'));
-      });
+    try {
+      const [{ updateUserProfileBackend }, { auth }] = await Promise.all([
+        import('@/lib/nestmateBackend'), import('@/lib/firebase'),
+      ]);
+      if (!uid || auth.currentUser?.uid !== uid) throw new Error('Account changed. Sign in again.');
+      await updateUserProfileBackend(intentPatch);
+      if (auth.currentUser?.uid !== uid) return;
+      markIntentOnboardingDoneLocal(uid);
+      applyOptimisticProfile(intentPatch, uid);
+      onClose();
+      navigate(target);
+      void refreshProfile(uid).catch(() => toast.error('Goal saved. Refresh to reload your profile.'));
+    } catch (error) {
+      setAuthError(toUserFriendlyError(error, 'Could not save your starting goal. Please try again.', 'auth:intent'));
+    } finally {
+      submitting.current = false;
+      setIntentBusy(false);
+    }
   };
 
   const handleDemoLogin = async (role: 'seeker' | 'owner') => {
@@ -207,7 +197,7 @@ export default function AuthModal({
       <div
         ref={dialogRef}
         role="dialog" aria-modal="true" aria-labelledby="auth-modal-title"
-        className="bg-white rounded-t-3xl sm:rounded-[24px] max-w-[404px] w-full shadow-[0_28px_72px_-20px_rgba(20,16,12,0.24),0_2px_8px_rgba(20,16,12,0.06)] border border-[#EBE7E0] relative animate-scale-up max-h-[94dvh] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:overflow-visible overscroll-contain"
+        className="nm-auth bg-white rounded-t-3xl sm:rounded-[24px] max-w-[404px] w-full shadow-[0_28px_72px_-20px_rgba(20,16,12,0.24),0_2px_8px_rgba(20,16,12,0.06)] border border-[#EBE7E0] relative animate-scale-up max-h-[94dvh] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden overscroll-contain"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="relative min-w-0 px-6 pt-5 pb-5 sm:px-7 sm:pt-6 sm:pb-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
@@ -215,18 +205,18 @@ export default function AuthModal({
             disabled={signInBusy || intentBusy}
             onClick={onClose}
             aria-label="Close"
-            className="absolute top-3 right-3 w-8 h-8 rounded-full text-[#78726A] hover:text-[#1C1B1A] hover:bg-[#F5F3EF] transition-colors flex items-center justify-center focus-visible:outline-[#C84214]"
+            className="absolute top-2 right-2 w-10 h-10 rounded-full text-[#78726A] hover:text-[#1C1B1A] hover:bg-[#F5F3EF] transition-colors flex items-center justify-center focus-visible:outline-[#C84214]"
           >
             <X className="w-[17px] h-[17px]" strokeWidth={1.9} />
           </button>
 
           <div className="text-center pb-4">
-            <div className="mx-auto mb-2.5 w-9 h-9 rounded-[11px] bg-gradient-to-br from-[#DA5520] to-[#B5370D] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_4px_12px_-4px_rgba(181,55,13,0.45)] flex items-center justify-center">
+            <div className="mx-auto mb-2.5 w-9 h-9 rounded-[11px] bg-[#EF5022] flex items-center justify-center">
               <svg viewBox="0 0 24 24" className="w-[18px] h-[18px] fill-white" aria-hidden="true">
                 <path d="M12 3 3 10.6V20a1 1 0 0 0 1 1h5.5v-5.5h5V21H20a1 1 0 0 0 1-1v-9.4L12 3Z" />
               </svg>
             </div>
-            <h2 id="auth-modal-title" className="text-[21px] font-medium text-[#181716] tracking-[-0.025em] leading-tight">
+            <h2 id="auth-modal-title" className="text-[26px] font-semibold text-[#181716] tracking-[-0.025em] leading-tight">
               {mode === 'intent' ? 'What brings you here?' : mode === 'reset' ? 'Reset password' : mode === 'signup' ? 'Create your account' : (title === 'Sign in to Connect with Roommates' || title === 'Welcome back' ? 'Continue to NestMate' : title)}
             </h2>
             <p className="text-[13.5px] text-[#6E6A63] mt-1.5 leading-snug">
@@ -263,9 +253,9 @@ export default function AuthModal({
             </div>
           ) : <>
 
-            {DEMO_MODE_ENABLED && <div className="space-y-3 my-4">
-              <div className="text-[11px] font-bold text-ink/70 uppercase tracking-wider text-center">
-                Instant 1-Click Evaluation
+            {DEMO_MODE_ENABLED && mode === 'signin' && <div className="demo-choices space-y-2 my-3">
+              <div className="text-xs font-semibold text-ink/70 text-center">
+                Try a demo account
               </div>
 
               <button
@@ -303,7 +293,7 @@ export default function AuthModal({
               </button>
             </div>}
 
-            {DEMO_MODE_ENABLED && <div className="relative my-3.5">
+            {DEMO_MODE_ENABLED && mode === 'signin' && <div className="relative my-3.5">
               <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div>
               <div className="relative flex justify-center text-[10px] uppercase tracking-widest">
                 <span className="bg-white px-3 text-ink/70 font-bold">or</span>
@@ -329,7 +319,7 @@ export default function AuthModal({
                 <div className="relative my-3.5">
                   <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-[#EEEBE5]" /></div>
                   <div className="relative flex justify-center text-[11px] font-medium">
-                    <span className="bg-white px-3 text-[#8C877E]">or</span>
+                    <span className="bg-white px-3 text-[#625f59]">or</span>
                   </div>
                 </div>
               </>
@@ -403,7 +393,7 @@ export default function AuthModal({
               {authError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 font-medium">{authError}</p>}
               <button disabled={signInBusy} className="w-full h-10 mt-1 rounded-xl bg-[#C84214] text-white text-[13.5px] font-medium tracking-[-0.01em] hover:bg-[#B1380F] active:scale-[0.99] transition-all disabled:opacity-60" type="submit">{authBusy ? 'Please wait…' : mode === 'signup' ? 'Create account' : mode === 'reset' ? 'Send reset link' : 'Sign in with email'}</button>
             </form>
-            <div className="mt-3.5 flex items-center justify-center gap-3 text-[12.5px] text-[#6E6A63]">
+            <div className="auth-links mt-2 flex items-center justify-center gap-3 text-[12.5px] text-[#6E6A63]">
               <button type="button" disabled={signInBusy} className="hover:text-[#181716] font-medium transition-colors" onClick={() => { setMode(mode === 'signup' ? 'signin' : 'signup'); setAuthError(''); }}>{mode === 'signup' ? 'Sign in instead' : 'Create account'}</button>
               <span className="text-[#D4CFC7]" aria-hidden="true">·</span>
               <button type="button" disabled={signInBusy} className="hover:text-[#181716] font-medium transition-colors" onClick={() => { setMode(mode === 'reset' ? 'signin' : 'reset'); setAuthError(''); }}>{mode === 'reset' ? 'Back to sign in' : 'Forgot password?'}</button>

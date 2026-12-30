@@ -1,7 +1,7 @@
 export interface DiscoveryFilters {
   q: string; city: string; min: number; max: number; move: number;
   types: string[]; propertyType: string; furn: number; ver: number; hiMatch: number;
-  gender: string; sort: string; view: string;
+  pgMeals?: number; pgSharing?: string; gender: string; sort: string; view: string;
 }
 export type InboxBoxFilter = 'chats' | 'requests' | 'closed' | '';
 export interface ExploreRouteState extends DiscoveryFilters {
@@ -27,6 +27,8 @@ export function readExploreLocation(pathname: string, params: URLSearchParams) {
       move: days[params.get('move') || ''] ?? number(params.get('move'), 999),
       types: params.getAll('type').filter(t => ['Private room','Shared room','Entire flat','Full flat'].includes(t)),
       propertyType: params.get('propertyType') === 'coliving' ? 'coliving' : '',
+      pgMeals: params.get('pgMeals') === '1' ? 1 : 0,
+      pgSharing: ['single','shared'].includes(params.get('pgSharing') || '') ? params.get('pgSharing')! : '',
       furn: params.get('furn') === '1' ? 1 : 0, ver: params.get('ver') === '1' ? 1 : 0,
       gender: ['Female','Male'].includes(params.get('gender') || '') ? params.get('gender')! : 'Any',
       sort: ['a','d','recent'].includes(params.get('sort') || '') ? params.get('sort')! : 'm',
@@ -53,6 +55,10 @@ export function buildExploreLocation(state: ExploreRouteState): string {
   set('move', state.move, 999); set('propertyType', state.propertyType);
   state.types.forEach(type => params.append('type', type));
   set('furn', state.furn, 0); set('ver', state.ver, 0); set('gender', state.gender, 'Any');
+  if (state.cat === 3) {
+    set('pgMeals', state.pgMeals, 0);
+    set('pgSharing', state.pgSharing);
+  }
   set('hiMatch', state.hiMatch, 0);
   set('sort', state.sort, 'm'); set('view', state.view, 'grid');
   let nav = routes.has(state.nav) ? state.nav : 'explore';

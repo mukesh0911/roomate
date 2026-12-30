@@ -1,4 +1,4 @@
-const { publishedFor } = require('./listingEligibility');
+const { publishedFor, residentListings } = require('./listingEligibility');
 const { assertOperation } = require('./releasePolicy');
 const active = u => !!u && (u.status || 'active') === 'active';
 const { resolveUserHousingIntent } = require('./sharedUserIntent');
@@ -124,12 +124,14 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
         const p = listing?.data();
         if (!publishedFor(p, b, nowMs) || p.ownerId !== target) fail('failed-precondition', 'This listing is no longer available.');
       } else {
-        const inventory = await tx.get(db.collection('listings').where('ownerId', '==', target).where('status', '==', 'active').limit(30));
-        const validInventory = inventory.docs.map(s => ({ ...s.data(), id: s.id })).filter(p => publishedFor(p, b, nowMs));
-        const resolvedRecipient = resolveUserHousingIntent({ ...b, uid: target }, validInventory);
+        // Resolve the same home as discovery within this transaction, including
+        // an explicit selection beyond the first page of the owner's listings.
+        const inventory = await residentListings(db, target, b, tx);
+        const validInventory = inventory.filter(p => publishedFor(p, b, nowMs));
+        const resolvedRecipient = resolveUserHousingIntent({ ...b, uid: target }, validInventory, { allowFindRoomSeekers: false });
         const recCity = b.city?.trim() || (Array.isArray(b.housingPreferences?.preferredCities) ? b.housingPreferences.preferredCities.find(c => typeof c === 'string' && c.trim()) : '') || (validInventory[0]?.city || '').trim();
         const recHasLoc = Boolean((Array.isArray(b.localities) && b.localities.length) || (Array.isArray(b.housingPreferences?.preferredLocalities) && b.housingPreferences.preferredLocalities.length) || (typeof b.locality === 'string' && b.locality.trim().length > 0) || resolvedRecipient.isLiveInHost);
-        if (b.roommateDiscoveryConsentVersion !== 1 || b.roommateDiscoveryEnabled !== true || !b.name?.trim() || !recCity || !recHasLoc || !resolvedRecipient.isDiscoveryEligible || (!resolvedRecipient.isLiveInHost && b.roommateDiscoveryEnabled !== true)) {
+        if (b.role === 'admin' || b.isAdmin === true || b.roommateDiscoveryConsentVersion !== 1 || b.roommateDiscoveryEnabled !== true || !b.name?.trim() || !recCity || !recHasLoc || !resolvedRecipient.isDiscoveryEligible) {
           fail('permission-denied', 'This member is not accepting discovery requests.');
         }
       }
@@ -222,11 +224,13 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
       const created = ms(c.createdAt);
       const senderPeriod = created > 0 ? monthWindow(created).period : monthWindow(now()).period;
       const senderAllowanceRef = quotaRef(db, peer, senderPeriod);
-      const [aSnap, bSnap, index, senderAllowanceSnap] = await Promise.all([
+      const pendingRef = db.doc('notifications/' + connectionId + '_pending');
+      const [aSnap, bSnap, index, senderAllowanceSnap, pending] = await Promise.all([
         tx.get(db.doc(`users/${peer}`)),
         tx.get(db.doc(`users/${uid}`)),
         tx.get(db.doc(`conversationPairs/${peer}___${uid}`)),
         tx.get(senderAllowanceRef),
+        tx.get(pendingRef),
       ]);
       const a = aSnap.data(), b = bSnap.data();
       if (!active(a) || !active(b) || (a.blockedUserIds || []).includes(uid) || (b.blockedUserIds || []).includes(peer)) fail('permission-denied', 'Communication is unavailable.');
@@ -257,6 +261,11 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
         } else if (b.roommateDiscoveryConsentVersion !== 1 || !b.roommateDiscoveryEnabled) fail('failed-precondition', 'Confirm your Roommates visibility first.');
       }
       tx.update(ref, { status, updatedAt: fieldValue.serverTimestamp() });
+      // A decision from any surface resolves the original recipient alert.
+      const alert = pending.data();
+      if (alert?.userId === uid && alert.connectionId === connectionId && alert.read === false) {
+        tx.update(pendingRef, { read: true, readAt: fieldValue.serverTimestamp() });
+      }
       // Answering any introduction settles this recipient's shared monthly slot.
       if (senderAllowanceSnap?.exists && Array.isArray(senderAllowanceSnap.data()?.pendingEntries)) {
         const remainingPending = senderAllowanceSnap.data().pendingEntries.filter(e => e && e.connectionId !== connectionId && e.recipientId !== uid);

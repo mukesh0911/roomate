@@ -1,3 +1,4 @@
+import { getAvailabilityState, type FreshnessListingLike } from './listingFreshness';
 /**
  * Sprint 2D — lightweight, privacy-conscious product measurement.
  *
@@ -149,12 +150,8 @@ export function aggregateByCity<T extends { city?: string }>(
 
 // ─── Supply metrics (from listing snapshots) ────────────────────────────────
 
-export interface SupplyListingLike {
+export interface SupplyListingLike extends FreshnessListingLike {
     id?: string;
-    status?: string;
-    createdAt?: { toMillis?: () => number } | null;
-    lastConfirmedAt?: { toMillis?: () => number } | number | null;
-    updatedAt?: { toMillis?: () => number } | null;
 }
 
 export interface SupplyMetrics {
@@ -178,15 +175,10 @@ export function computeSupplyMetrics(
 ): SupplyMetrics {
     let active = 0, fresh = 0, stale = 0, closed = 0, zeroInterest = 0, interestSum = 0;
     for (const l of listings) {
-        const status = l.status ?? 'active';
-        if (status !== 'active') { closed++; continue; }
-        const anchor = typeof l.lastConfirmedAt === 'number'
-            ? l.lastConfirmedAt
-            : l.lastConfirmedAt?.toMillis?.() ?? l.updatedAt?.toMillis?.() ?? l.createdAt?.toMillis?.() ?? 0;
-        const ageDays = (now - anchor) / (24 * 60 * 60 * 1000);
-        if (ageDays >= 45) { closed++; continue; }          // expired → not live supply
+        const state = getAvailabilityState(l, now);
+        if (state !== 'available' && state !== 'needs_confirmation') { closed++; continue; }
         active++;
-        if (ageDays >= 14) stale++; else fresh++;
+        if (state === 'needs_confirmation') stale++; else fresh++;
         const n = interestCountByListing[l.id ?? ''] ?? 0;
         interestSum += n;
         if (n === 0) zeroInterest++;

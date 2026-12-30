@@ -3,7 +3,7 @@ import { validateHousingPreferences, type HousingIntent, type UserHousingPrefere
 export interface ProfileEditorDraft {
   n: string; job: string; city: string; area: string; bio: string; ph: string;
   activeIntents: HousingIntent[]; discover: boolean; isLandlord?: boolean;
-  diet: string; smoke: string; sleep: string; guests: string; clean: string; pets?: string;
+  diet: string; smoke: string; sleep: string; guests: string; clean: string; pets?: string; petOwner?: string;
 }
 interface ExistingProfile {
   localities?: string[];
@@ -88,7 +88,10 @@ export function buildProfileEditorUpdate(draft: ProfileEditorDraft, existing: Ex
     onboardingComplete: true,
     personalLifestyle: {
       version: 1,
-      answers: buildPersonalLifestylePatch(draft, existing.personalLifestyle?.answers || {}),
+      answers: {
+        ...buildPersonalLifestylePatch(draft, existing.personalLifestyle?.answers || {}),
+        ...(draft.petOwner === 'Yes' ? { petsOwnership: 'has_pets' } : draft.petOwner === 'No' ? { petsOwnership: 'none' } : {}),
+      },
     },
     quizAnswers: buildSeekerLifestyleQuizPatch(
       { diet: draft.diet, smoke: draft.smoke, sleep: draft.sleep, ...(draft.pets !== undefined ? { pets: draft.pets } : {}) },

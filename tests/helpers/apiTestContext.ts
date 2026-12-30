@@ -4,8 +4,8 @@
  * for API/backend testing, sharing the exact same test universe as UI tests.
  */
 import { APIRequestContext, request as playwrightRequest } from '@playwright/test';
-import { AccountFactory } from '../factories/accountFactory';
 import { TEST_UNIVERSE } from '../data/seedDataUniverse';
+import { PERSONA_REGISTRY } from './personaRegistry';
 
 export interface ApiTestHeaders {
   [key: string]: string;
@@ -22,95 +22,30 @@ export interface ApiUserIdentity {
   connectsLimit?: number;
 }
 
+function apiIdentity(key: string): ApiUserIdentity {
+  const { uid, email, role, name, status, isPremium } = PERSONA_REGISTRY[key];
+  const profile = TEST_UNIVERSE.seekers.find(row => row.uid === uid);
+  return {
+    uid, email, role, name, status, isPremium,
+    ...(profile ? { connectsUsed: profile.connectsUsed, connectsLimit: profile.connectsLimit } : {}),
+  };
+}
+
 export class ApiTestContext {
   static readonly BASE_URL = process.env.TEST_BASE_URL || 'http://localhost:3000';
 
   static readonly IDENTITIES: Record<string, ApiUserIdentity> = {
-    SEEKER_A: {
-      uid: 'test_user_ref',
-      email: 'seeker.ref@nestmate-test.com',
-      role: 'seeker',
-      name: 'Aditi Sharma (Reference)',
-      status: 'active',
-      connectsUsed: 0,
-      connectsLimit: 5,
-    },
-    SEEKER_B: {
-      uid: 'test_user_perfect_match',
-      email: 'seeker.perfect@nestmate-test.com',
-      role: 'seeker',
-      name: 'Pooja Iyer (100% Match)',
-      status: 'active',
-      connectsUsed: 0,
-      connectsLimit: 5,
-    },
-    OWNER_A: {
-      uid: 'test_user_owner_01',
-      email: 'owner.verified@nestmate-test.com',
-      role: 'owner',
-      name: 'Ramesh Gupta (Verified Owner)',
-      status: 'active',
-    },
-    OWNER_B: {
-      uid: 'test_user_owner_02',
-      email: 'owner.unverified@nestmate-test.com',
-      role: 'owner',
-      name: 'Siddharth Rao (Unverified Owner)',
-      status: 'active',
-    },
-    ADMIN: {
-      uid: 'test_user_admin',
-      email: 'admin@nestmate-test.com',
-      role: 'seeker',
-      name: 'Administrator',
-      isPremium: true,
-      status: 'active',
-    },
-    ONBOARDING_PENDING: {
-      uid: 'test_user_onboarding_pending',
-      email: 'incomplete@nestmate-test.com',
-      role: null,
-      name: 'Incomplete User',
-      status: 'active',
-    },
-    SUSPENDED_USER: {
-      uid: 'test_user_suspended',
-      email: 'suspended@nestmate-test.com',
-      role: 'seeker',
-      name: 'Suspended Seeker',
-      status: 'suspended',
-    },
-    BANNED_USER: {
-      uid: 'test_user_banned',
-      email: 'banned@nestmate-test.com',
-      role: 'seeker',
-      name: 'Banned Seeker',
-      status: 'banned',
-    },
-    OWNER_PENDING_VERIF: {
-      uid: 'test_user_owner_03',
-      email: 'owner.pending@nestmate-test.com',
-      role: 'owner',
-      name: 'Anjali Deshmukh (Review Pending)',
-      status: 'active',
-    },
-    OWNER_REJECTED: {
-      uid: 'test_user_owner_rejected',
-      email: 'owner.rejected@nestmate-test.com',
-      role: 'owner',
-      name: 'Kavita Reddy (Rejected Owner)',
-      status: 'active',
-    },
-    PREMIUM_USER: {
-      uid: 'test_user_pro_user',
-      email: 'seeker.pro@nestmate-test.com',
-      role: 'seeker',
-      name: 'Priya Sharma (Pro Seeker)',
-      isPremium: true,
-      status: 'active',
-      connectsUsed: 0,
-      connectsLimit: 999,
-    },
+    SEEKER_A: apiIdentity('SEEKER_A'),
+    SEEKER_B: apiIdentity('SEEKER_B'),
+    OWNER_A: apiIdentity('OWNER_A'),
+    OWNER_B: apiIdentity('OWNER_B'),
+    ADMIN: apiIdentity('ADMIN'),
+    ONBOARDING_PENDING: apiIdentity('ONBOARDING_PENDING'),
+    SUSPENDED_USER: apiIdentity('SUSPENDED_USER'),
+    BANNED_USER: apiIdentity('BANNED_USER'),
+    OWNER_PENDING_VERIF: apiIdentity('OWNER_PENDING_VERIFICATION'),
+    OWNER_REJECTED: apiIdentity('OWNER_REJECTED'),
+    PREMIUM_USER: apiIdentity('PREMIUM_USER'),
     UNAUTHENTICATED: {
       uid: '',
       email: '',
@@ -314,7 +249,7 @@ export class ApiTestContext {
       verification2: 'test_verif_owner_02',
       verification3: 'test_verif_owner_03',
       verification4: 'test_verif_owner_04',
-      verification5: 'test_verif_owner_05',
+      verification5: 'test_verif_owner_rejected',
     };
   }
 }

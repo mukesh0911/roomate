@@ -82,7 +82,7 @@ export default function HelpPage({ section }: HelpPageProps) {
   }
 
   const inputClass = 'mt-2 w-full rounded-xl border border-[#D8CFC3] bg-white px-3.5 py-3 text-base sm:text-sm text-[#14171F] placeholder:text-[#7A756D] focus:border-[#F0541E] focus:outline-none focus:ring-2 focus:ring-[#F0541E]/15';
-  const cardClass = 'scroll-mt-20 rounded-[22px] border border-[#E7E2DA] bg-white p-5 sm:p-7 shadow-[0_1px_4px_rgba(20,23,31,0.03)]';
+  const cardClass = 'scroll-mt-32 sm:scroll-mt-20 rounded-[22px] border border-[#E7E2DA] bg-white p-5 sm:p-7 shadow-[0_1px_4px_rgba(20,23,31,0.03)]';
   const navPills = [
     ['#how-it-works', 'How it works'],
     ['#about', 'About'],
@@ -94,7 +94,7 @@ export default function HelpPage({ section }: HelpPageProps) {
   ] as const;
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#14171F]">
+    <div className="nm-support min-h-screen">
       <header className="sticky top-0 z-30 border-b border-[#E7E2DA] bg-white/90 backdrop-blur-md">
         <nav aria-label="Main" className="mx-auto flex flex-wrap sm:flex-nowrap min-h-16 max-w-4xl items-center justify-between gap-x-3 gap-y-2 py-2 sm:py-0 sm:h-16 px-4 sm:px-6">
           <Link to="/" className="flex min-h-[44px] items-center gap-2 shrink-0">
@@ -192,7 +192,7 @@ export default function HelpPage({ section }: HelpPageProps) {
             </span>
             <h2 id="safety-heading" className="text-lg sm:text-xl font-bold tracking-tight text-[#14171F]">Safety &amp; moderation</h2>
           </div>
-          <ul id="trust" className="mt-4 list-disc pl-5 space-y-2.5 text-sm leading-relaxed text-[#525866]">
+          <ul id="trust" className="scroll-mt-32 sm:scroll-mt-20 mt-4 list-disc pl-5 space-y-2.5 text-sm leading-relaxed text-[#525866]">
             <li>Identity verification is manually reviewed when submitted by hosts; look for the Verified badge rather than assuming all accounts are verified.</li>
             <li>Never transfer security deposits or token advances before inspecting a room in person and confirming lease terms.</li>
             <li>Report suspicious listings or profiles for moderation. Block a member to prevent further contact.</li>

@@ -21,7 +21,7 @@ const OWNED_FIELDS = [
   ['identityReviewAudit', 'userId'], ['identityReviewAudit', 'actorId'], ['listingReviewAudit', 'actorId'],
   ['supportAudit', 'actorId'], ['staffAudit', 'actorId'],
 ];
-const PRIVATE_ROOTS = ['accountExports', 'publicProfiles', 'privateUserData', 'userContacts',
+const PRIVATE_ROOTS = ['pushSubscriptions', 'accountExports', 'publicProfiles', 'privateUserData', 'userContacts',
   'verifications', 'ownerVerifications', 'newsletterSubscriptions', 'requestAllowances',
   'identityReviewJobs', 'discoveryPeopleV2'];
 const keyFor = value => createHash('sha256').update(value).digest('hex');

@@ -295,8 +295,9 @@ test('V2 people filter keeps live-in hosts matching rent range and tolerates seq
     monthlyRent: 10000, partnerShare: 10000, isLiveInRoom: true,
     publicationVersion: 2, ownerVerified: true, contentApprovedVersion: 'v1', lastConfirmedAt: { toMillis: () => now },
   };
+  records["listings/moonfall"] = listing;
   const db = {
-    doc: path => ({ get: async () => ({ exists: !!records[path], data: () => records[path] }) }),
+    doc: path => ({ get: async () => ({ id: path.split("/").at(-1), exists: !!records[path], data: () => records[path] }) }),
     collection: name => {
       if (name === 'listings') {
         return { where() { return this; }, limit() { return this; }, get: async () => ({ docs: [{ id: 'moonfall', data: () => listing }], size: 1 }) };
@@ -308,4 +309,93 @@ test('V2 people filter keeps live-in hosts matching rent range and tolerates seq
   const res = await service.read({ auth: { uid: 'viewer' }, data: { action: 'people', filters: { city: 'Chennai', min: 8000, max: 15000 }, limit: 12 } });
   assert.deepEqual(res.records.map(r => r.uid), ['host']);
   assert.equal(res.records[0].residentListingRent, 10000);
+});
+
+test('host card and compatibility use the same explicitly selected active home', async () => {
+  const listing = { ownerId: 'host', city: 'Chennai', status: 'active', isLiveInRoom: true, publicationVersion: 2,
+    ownerVerified: true, contentApprovedVersion: 'v1', lastConfirmedAt: { toMillis: () => Date.now() } };
+  const h = harness({
+    'users/a': { name: 'Viewer', status: 'active', onboardingComplete: true, city: 'Chennai', localities: ['Adyar'], housingPreferences: { activeIntents: ['find_room'] } },
+    'users/host': { name: 'Host', status: 'active', isVerified: true, onboardingComplete: true, city: 'Chennai', localities: ['Adyar'], bio: 'Quiet engineer.',
+      roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1, housingPreferences: { activeIntents: ['have_room'], associatedListingId: 'second' } },
+    'listings/first': { ...listing, title: 'First', locality: 'Adyar', monthlyRent: 12345 },
+    'listings/second': { ...listing, title: 'Second', locality: 'Velachery', monthlyRent: 15000, availableFrom: 'Now' },
+  });
+  const res = await h.read({ auth: { uid: 'a' }, data: { action: 'people', city: 'Chennai', limit: 12 } });
+  const host = res.records.find(r => r.uid === 'host');
+  assert.equal(host.listingId, 'second');
+  assert.equal(host.compatibilityListingId, 'second');
+  assert.equal(host.listingRent, 15000);
+  assert.equal(host.moveInDate, 'Now');
+  assert.deepEqual(host.localities, ['Velachery']);
+});
+
+test('selected home uses a single owned document and never substitutes an unrelated property', async () => {
+  const { residentListings } = require('./listingEligibility');
+  const reads = [];
+  const db = { doc(path) {
+    reads.push(path);
+    return { get: async () => ({ exists: true, id: 'selected', data: () => ({ownerId:'host', isLiveInRoom:true}) }) };
+  } };
+  const profile = { housingPreferences: { associatedListingId:'selected' } };
+  assert.equal((await residentListings(db, 'host', profile))[0].id, 'selected');
+  assert.deepEqual(reads, ['listings/selected']);
+  assert.deepEqual(await residentListings(db, 'another', profile), []);
+  assert.deepEqual(await residentListings(db, 'host', {associatedListingId:'invalid/id'}), []);
+  assert.equal(reads.length, 2);
+});
+
+test('either block direction hides listings in the feed, by ID and from Saved',async()=>{
+  for (const [uid,blocked] of [['a','b'],['b','a']]) {
+    const h=harness();
+    h.records['users/'+uid].blockedUserIds=[blocked];
+    const read=data=>h.read({auth:{uid:'a'},data});
+    assert.deepEqual((await read({action:'places'})).records,[]);
+    await assert.rejects(read({action:'place',id:'room'}),{code:'not-found'});
+    assert.equal((await read({action:'place',id:'room',allowUnavailable:true})).unavailable,true);
+  }
+});
+
+test('canonical team up discovery needs no extra inventory queries for seekers',async()=>{
+  const h=harness();
+  const result=await h.read({auth:{uid:'a'},data:{action:'people'}});
+  assert.equal(result.records.length,1);
+  assert.deepEqual(h.queries,['users']);
+});
+
+test('a personal or unrelated connection never grants access to listing-specific fit',async()=>{
+  const h=harness();
+  const fit=()=>h.read({auth:{uid:'b'},data:{action:'listingCompatibility',listingId:'room',applicantId:'a'}});
+  const people=async()=> (await h.read({auth:{uid:'b'},data:{action:'listingApplicantsCompatibility',listingId:'room'}})).applicants;
+  const conn={fromUserId:'a',toUserId:'b',status:'accepted'};
+  h.records['connections/inquiry']=conn;
+  await assert.rejects(fit(),{code:'permission-denied'});
+  conn.listingId='other';
+  await assert.rejects(fit(),{code:'permission-denied'});
+  conn.listingId='room';
+  assert.equal((await fit()).applicantId,'a');
+  conn.status='expired';
+  await assert.rejects(fit(),{code:'permission-denied'});
+  assert.deepEqual(await people(),{});
+  conn.status='accepted';
+  h.records['users/a'].status='deleting';
+  await assert.rejects(fit(),{code:'permission-denied'});
+  assert.deepEqual(await people(),{});
+});
+
+test('Connect uses transactional selection beyond 30 homes and fails closed on ambiguous inventory', async () => {
+  const { residentListings } = require('./listingEligibility');
+  const docs = Array.from({length:31}, (_, i) => ({
+    id: 'home' + (i + 1), exists:true,
+    data: () => ({ownerId:'host',isLiveInRoom:true,status:'active'}),
+  }));
+  const query = {where: () => query, limit: n => ({docs:docs.slice(0,n)})};
+  const db = {collection: () => query, doc: path => docs.find(d => path === 'listings/' + d.id)};
+  const tx = {get: async ref => ref};
+  const profile = {housingPreferences:{activeIntents:['have_room']}};
+  assert.deepEqual(await residentListings(db, 'host', profile, tx), []);
+  profile.housingPreferences.associatedListingId = 'home31';
+  const selected = await residentListings(db, 'host', profile, tx);
+  assert.deepEqual(selected.map(home => home.id), ['home31']);
+  assert.deepEqual(await residentListings(db, 'other', profile, tx), []);
 });

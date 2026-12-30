@@ -1,21 +1,9 @@
-@font-face {
-  font-family: Jakarta;
-  src: url('/landing/jakarta.woff2') format('woff2');
-  font-weight: 200 800;
-  font-display: swap;
-}
-@font-face {
-  font-family: Bricolage;
-  src: url('/landing/bricolage.woff2') format('woff2');
-  font-weight: 200 800;
-  font-display: swap;
-}
 .nm-home {
-  --accent: #ff5a36;
-  --ink: #263345;
-  --muted: #546174;
+  --accent: var(--nm-orange);
+  --ink: var(--nm-ink);
+  --muted: var(--nm-muted);
   --warm: #fff8f2;
-  --cool: #f3f7ff;
+  --cool: #f5f6f7;
   --line: #e5e9ef;
   --lift: 0 14px 36px #3442600d, 0 3px 8px #3442600a;
   color: var(--ink);
@@ -27,7 +15,7 @@
 }
 .nm-home :is(h1, h2, h3) {
   font:
-    450 clamp(35px, 3.6vw, 54px)/1.09 Bricolage,
+    560 clamp(35px, 3.6vw, 54px)/1.09 Bricolage,
     Jakarta,
     sans-serif;
   color: inherit;
@@ -94,15 +82,15 @@
 .nm-next {
   font-size: 15px;
   font-weight: 550;
-  color: #325ea9;
+  color: var(--nm-action);
 }
 .nm-next svg {
   width: 17px;
 }
 .nm-home .nm-action {
-  background: var(--accent);
-  border-radius: 48px;
-  color: #241811;
+  background: var(--nm-action);
+  border-radius: 14px;
+  color: white;
   padding: 12px 21px;
   font-size: 14px;
   font-weight: 580;
@@ -127,9 +115,8 @@
   width: 33px;
 }
 .nm-welcome {
-  background:
-    radial-gradient(ellipse at 3% 15%, #fff5ec, transparent 46%),
-    linear-gradient(115deg, #fff 55%, #f4f9ff);
+  background: #fffdf9;
+  border-bottom: 1px solid var(--nm-line);
 }
 .nm-welcome header {
   display: flex;
@@ -155,18 +142,14 @@
 }
 .nm-welcome section {
   display: grid;
-  grid-template-columns: 48% 52%;
+  grid-template-columns: 48% 49%;
+  justify-content: space-between;
   align-items: center;
   padding: clamp(38px, 4.1vw, 74px) 0 clamp(54px, 5.3vw, 90px);
 }
-.nm-art {
-  width: 105%;
-  max-width: none;
-  animation: nm-rise 0.75s ease-out;
-}
 .nm-welcome h1 {
-  font-size: clamp(54px, 5.55vw, 79px);
-  font-weight: 430;
+  font-size: clamp(54px, 5.12vw, 73px);
+  font-weight: 570;
   letter-spacing: -0.055em;
   line-height: 1.02;
   margin: 19px 0;
@@ -174,17 +157,6 @@
 .nm-welcome h1 span {
   position: relative;
   white-space: nowrap;
-}
-.nm-welcome h1 span:after {
-  content: '';
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 39%;
-  height: 10%;
-  border-top: 3px solid #ff9b6b;
-  border-radius: 50%;
-  transform: rotate(-3deg);
 }
 .nm-badge {
   color: #375e57;
@@ -202,7 +174,7 @@
   align-items: center;
   margin: 26px 0 17px;
   max-width: 550px;
-  border-radius: 36px;
+  border-radius: 20px;
   position: relative;
   padding: 7px;
   background: white;
@@ -321,10 +293,10 @@
     display: none;
   }
   .nm-welcome section {
-    grid-template-columns: 51% 49%;
+    grid-template-columns: 51% 46%;
   }
   .nm-welcome h1 {
-    font-size: 5.85vw;
+    font-size: 5.45vw;
   }
 }
 @media (max-width: 840px) {
@@ -336,10 +308,10 @@
   }
   .nm-welcome section {
     padding: 28px 0 36px;
-    gap: 12px;
+    gap: 28px;
   }
   .nm-welcome h1 {
-    font-size: clamp(36px, 11.85vw, 65px);
+    font-size: clamp(36px, 10.9vw, 62px);
     margin: 14px 0 17px;
   }
   .nm-welcome header {
@@ -395,9 +367,7 @@
     font-size: clamp(12px, 3.4vw, 14px);
     gap: 10px;
   }
-  .nm-art {
-    width: 100%;
-  }
+
   .nm-welcome p {
     font-size: 15px;
   }
@@ -1738,4 +1708,100 @@ body:has(.nm-viewer[open]) {
   .nm-compare select {
     font-size: 16px;
   }
+}
+
+.nm-welcome header {
+  border-bottom: 1px solid var(--nm-line);
+}
+.nm-welcome nav a {
+  font-weight: 550;
+}
+.nm-welcome .nm-badge {
+  color: #365c50;
+  background: #edf4ef;
+  padding: 6px 12px;
+  border-radius: 24px;
+  font-weight: 600;
+}
+.nm-welcome .nm-quick {
+  color: var(--muted);
+}
+.nm-welcome .nm-quick a { color: var(--ink) }
+.nm-welcome .nm-quick a:hover { text-decoration: underline; text-underline-offset: 4px }
+.nm-welcome form {
+  transition: box-shadow .2s, border-color .2s;
+}
+.nm-welcome form:focus-within {
+  border-color: #db916f;
+  box-shadow: 0 0 0 4px #ee572110, var(--lift);
+}
+.nm-welcome form [aria-pressed] {
+  font-weight: 600;
+  border-radius: 12px;
+}
+.nm-welcome form [aria-pressed=true] {
+  background: #ffede5;
+  color: #ac350d;
+}
+.nm-gallery-hero {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 1.16;
+  overflow: hidden;
+  border-radius: clamp(20px,2.3vw,32px);
+  background: #54483e;
+  box-shadow: var(--nm-raised);
+}
+.nm-gallery-hero img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: nm-photo-in .42s var(--nm-ease);
+}
+@keyframes nm-photo-in {
+  from { opacity: .65; transform: scale(1.025) }
+}
+.nm-gallery-hero figcaption {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 84px 5% 5%;
+  background: linear-gradient(transparent, #100f0cbd);
+  color: white;
+  font: 520 clamp(21px,2vw,30px)/1.1 var(--nm-display);
+  letter-spacing: -.028em;
+}
+.nm-gallery-hero figcaption span { margin-right: auto }
+.nm-gallery-hero figcaption small {
+  margin-bottom: 7px;
+  color: white;
+  font: 600 11px var(--nm-body);
+  letter-spacing: .15em;
+}
+.nm-gallery-hero figcaption button {
+  flex: 0 0 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: white;
+  border: 1px solid #ffffff87;
+  background: #18161448;
+  backdrop-filter: blur(10px);
+}
+.nm-gallery-hero figcaption button:hover {
+  background: white;
+  color: var(--ink);
+}
+.nm-home button:active { transform: scale(.97) }
+.nm-home .nm-rays { display: none }
+.nm-cities { padding-top: clamp(36px,4vw,60px) }
+.nm-cities .nm-grid a { box-shadow: var(--nm-raised) }
+.nm-home .nm-fit { background: #faf8f5 }
+.nm-home .nm-trust li svg { background: white; color: var(--nm-action) }
+@media (max-width: 840px) {
+  .nm-gallery-hero { aspect-ratio: 1.52 }
+  .nm-welcome section { gap: 24px }
 }

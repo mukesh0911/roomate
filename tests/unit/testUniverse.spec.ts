@@ -1,3 +1,6 @@
+import { PERSONA_REGISTRY } from '../helpers/personaRegistry';
+import { BackendTestHarness } from '../helpers/backendTestHarness';
+import { ApiTestContext } from '../helpers/apiTestContext';
 import { test, expect } from '@playwright/test';
 import { AccountFactory } from '../factories/accountFactory';
 import { DataFactory } from '../factories/dataFactory';
@@ -156,4 +159,26 @@ test.describe('NestMate Test Universe Foundation Certification', () => {
     expect(universe.chatRooms.length).toBeGreaterThanOrEqual(1);
     expect(universe.messages.length).toBeGreaterThanOrEqual(3);
   });
+});
+
+test('API identities and relationships stay in sync with the committed test dataset', () => {
+  const saved = BackendTestHarness.loadUniverse();
+  const seed = buildDeterministicTestUniverse();
+  const ids = Object.values(ApiTestContext.getUniverseIds());
+  const actual = Object.values(saved).flat().map(row => row.uid || row.id);
+  expect(new Set(actual).size).toBe(actual.length);
+  expect(ids.sort()).toEqual([...actual].sort());
+  // Ignore only the wall-clock values produced by the factories, never case
+  // labels, sender/recipient IDs, read flags or ownership relationships.
+  const stable = (value: unknown) => JSON.parse(JSON.stringify(value, (_key, field) =>
+    typeof field === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(field) ? '<timestamp>' : field));
+  expect(stable(saved)).toEqual(stable(seed));
+  const personas = Object.values(PERSONA_REGISTRY);
+  expect(new Set(personas.map(p => p.emulatorUid)).size).toBe(personas.length);
+  for (const persona of personas) {
+    const user = [...saved.seekers, ...saved.owners, ...saved.admins].find(row => row.uid === persona.uid);
+    expect(user).toMatchObject({email:persona.email, role:persona.role, status:persona.status});
+    expect(persona.seededRelatedRecords.listings).toEqual(saved.listings.filter(row=>row.ownerId===user.uid).map(row=>row.id));
+    expect(persona.seededRelatedRecords.verifications).toEqual(saved.verifications.filter(row=>row.userId===user.uid).map(row=>row.id));
+  }
 });

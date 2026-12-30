@@ -1,3 +1,5 @@
+import { chatPushOn, clearPushOnLogout, enableChatPush } from '@/lib/chatPush';
+import { DEMO_MODE_ENABLED } from '@/lib/runtimeConfig';
 import type { PreferenceAnswer } from '@/lib/preferenceSchema';
 import { getSafeReturnDestination } from '@/lib/roleNavigation';
 import { useState, useEffect, useCallback, useSyncExternalStore } from 'react';
@@ -12,7 +14,7 @@ import {
   sendPasswordResetEmail,
   type User as FirebaseUser,
 } from 'firebase/auth';
-import { doc, runTransaction, getDoc, onSnapshot, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, runTransaction, getDoc, onSnapshot, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { useStore } from '@/store/useStore';
 import { hydrateOwnProfile, savePrivateUserData } from '@/lib/privateUserData';
@@ -46,7 +48,8 @@ export function extractGooglePhoto(
 async function persistPublicUser(
   uid: string,
   data: Record<string, unknown>,
-  privateFields?: { phone?: string; email?: string; workEmail?: string }
+  privateFields?: { phone?: string; email?: string; workEmail?: string },
+  acceptedNotice?: string
 ) {
   if (privateFields && (privateFields.phone || privateFields.email || privateFields.workEmail)) {
     await savePrivateUserData(uid, privateFields);
@@ -55,7 +58,18 @@ async function persistPublicUser(
   // Concurrent signup/session recovery must never overwrite an existing profile.
   await runTransaction(db, async transaction => {
     const ref = doc(db, 'users', uid);
-    if ((await transaction.get(ref)).exists()) return;
+    const existing = await transaction.get(ref);
+    // Only the explicit email signup checkbox supplies a notice version.
+    // Commit both evidence records with the new profile, even if session recovery won the race.
+    if (acceptedNotice) {
+      for (const consentType of ['age_18_plus', 'privacy_terms']) {
+        transaction.set(doc(collection(db, 'consentLogs')), {
+          userId: uid, consentType, noticeVersion: acceptedNotice,
+          ageConfirmed18Plus: true, granted: true, createdAt: serverTimestamp(),
+        });
+      }
+    }
+    if (existing.exists()) return;
     transaction.set(ref, {
       ...rest,
       phone: '',
@@ -173,6 +187,11 @@ function subscribeAuth(cb: () => void) {
 }
 
 function setAuthSingleton(partial: Partial<AuthSingletonState>) {
+  // Auth can change in another tab without calling this tab's logout handler.
+  if ('user' in partial && authSingleton.user && partial.user?.uid !== authSingleton.user.uid) {
+    useStore.getState().resetAll();
+    partial = { profile: null, ...partial };
+  }
   if ('profile' in partial) profileRevision++;
   authSingleton = { ...authSingleton, ...partial };
   authListeners.forEach(cb => cb());
@@ -217,6 +236,7 @@ function initSharedAuthListener() {
 
       try {
         if (firebaseUser) {
+          if (chatPushOn(firebaseUser.uid)) void enableChatPush(firebaseUser, true).catch(() => {});
           const sameSignedInUser =
             authSingleton.user?.uid === firebaseUser.uid &&
             authSingleton.profile?.uid === firebaseUser.uid;
@@ -560,7 +580,7 @@ export function useAuth() {
    * Creates a minimal Firestore profile; caller lands on /explore and can calibrate via Matching Preferences.
    */
   const signUpWithEmail = useCallback(
-    async (email: string, password: string, fullName?: string): Promise<{ isNew: boolean; role: string | null; onboardingComplete: boolean; intentOnboardingComplete: boolean; email: string | null; user: FirebaseUser }> => {
+    async (email: string, password: string, fullName?: string, acceptedNotice?: string): Promise<{ isNew: boolean; role: string | null; onboardingComplete: boolean; intentOnboardingComplete: boolean; email: string | null; user: FirebaseUser }> => {
       setError(null);
       try {
         const result = await createUserWithEmailAndPassword(auth, email, password);
@@ -600,7 +620,8 @@ export function useAuth() {
           await persistPublicUser(
             firebaseUser.uid,
             newProfile as Record<string, unknown>,
-            { email: userEmail, phone: '' }
+            { email: userEmail, phone: '' },
+            acceptedNotice
           );
           setProfile(await hydrateOwnProfile({ ...newProfile, uid: firebaseUser.uid, email: userEmail } as UserProfile));
           setUser(firebaseUser);
@@ -754,9 +775,10 @@ export function useAuth() {
 
   const createDemoAccount = useCallback(async (role: 'seeker' | 'owner'): Promise<void> => {
     setError(null);
+    if (!DEMO_MODE_ENABLED) throw new Error('Demo sign-in is unavailable.');
     const stamp = Date.now();
     const demoEmail = `demo.${role}.${stamp}@nestmate.app`;
-    const demoPassword = `Demo!${stamp}`;
+    const demoPassword = `Demo!${crypto.randomUUID()}`;
     const userCred = await createUserWithEmailAndPassword(auth, demoEmail, demoPassword);
     const uid = userCred.user.uid;
     activeSignupUid = uid;
@@ -780,7 +802,7 @@ export function useAuth() {
             budgetMin: 8000,
             housingIntent: 'find_room',
             housingPreferences: {
-              activeIntents: ['find_room', 'team_up'],
+              activeIntents: ['find_room'],
               preferredCities: ['Chennai'],
               preferredLocalities: ['Velachery', 'Adyar'],
               budgetMin: 8000,
@@ -844,7 +866,11 @@ export function useAuth() {
   }, [setError, setProfile, setUser]);
 
   const logout = useCallback(async () => {
+    const member = auth.currentUser;
+    if (member) await clearPushOnLogout(member).catch(() => {});
+    if (auth.currentUser !== member) return;
     await signOut(auth);
+    if (auth.currentUser) return;
     setUser(null);
     setProfile(null);
     useStore.getState().resetAll();

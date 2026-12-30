@@ -185,3 +185,25 @@ describe('emailNotificationService', () => {
     assert.equal(authLookups, 1);
   });
 });
+
+it('keeps untrusted chat text and links out of all email fields', () => {
+  const message = buildNotificationEmail({
+    type: 'message', title: 'private-text', description: 'private-text', ctaLabel: 'private-text',
+    actionUrl: '/private-text', roomId: 'room&other=1',
+  }, 'https://app.example.test');
+  assert.doesNotMatch(JSON.stringify(message), /private-text/);
+  assert.equal(message.actionUrl, 'https://app.example.test/messages?chat=room%26other%3D1');
+});
+
+it('blocks plaintext webhooks and skips alerts from blocked users', async () => {
+  const db = makeDb({user:{blockedUserIds:['blocked']}});
+  const svc = createEmailNotificationService({
+    env:{GCLOUD_PROJECT:'demo-nestmate',NESTMATE_EMAIL_WEBHOOK_URL:'http://relay.example.test'},
+    getDb:()=>db, getAuth:()=>({getUser:async()=>({emailVerified:true,email:'qa@example.test'})}),
+    fetchImpl:()=>assert.fail('unsafe delivery'),
+  });
+  const event = { userId:'member',type:'message',actorId:'blocked' };
+  assert.equal((await svc.deliver('id',event)).outcome,'skipped_blocked');
+  await assert.rejects(svc.deliver('id',{...event,actorId:'peer'}),/HTTPS/);
+  assert.equal(db.writtenLogs.length,0);
+});

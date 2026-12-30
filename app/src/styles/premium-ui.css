@@ -105,7 +105,7 @@
 }
 
 .nm-explore-root .nm-waitlist-btn:hover {
-  background: #e64319;
+  background: #ab330e;
 }
 
 .nm-explore-root .nm-waitlist-btn:active {
@@ -423,8 +423,8 @@
 }
 
 .nm-explore-root .nm-btn-primary:hover {
-  background: #e64319;
-  border-color: #e64319;
+  background: #ab330e;
+  border-color: #ab330e;
   filter: none;
   transform: none;
   box-shadow: none;
@@ -482,96 +482,97 @@
 }
 
 /* 2. Hero Banner — Original identity elevated with Apple/Google lighting & glass craft */
+/* The engine toggles this row between flex and none. Each category owns
+   one quarter of the track so the indicator can follow the active button. */
 .nm-explore-root .hero {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 6px 0 0;
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--line);
+}
+.nm-explore-root .hero::before { content: none }
+.nm-explore-root #nm-hero-title {
+  color: var(--ink);
+  font: 610 34px/1.2 var(--nm-display);
+  letter-spacing: -.04em;
+  margin: 0 0 12px;
+}
+.nm-explore-root .hero #cats {
   position: relative;
-  overflow: hidden;
-  border-radius: 20px;
-  background: linear-gradient(135deg, #ff6338 0%, #f24b22 100%);
-  box-shadow: 0 1px 2px rgba(28, 27, 26, 0.06);
+  max-width: 632px;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  mask-image: none;
+  overflow: visible;
 }
-
-.nm-explore-root .hero::before {
-  opacity: 0.36;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.28) 1px, transparent 1.25px);
-  background-size: 18px 18px;
-  -webkit-mask-image: linear-gradient(90deg, transparent 28%, rgba(0, 0, 0, 0.85) 100%);
-  mask-image: linear-gradient(90deg, transparent 28%, rgba(0, 0, 0, 0.85) 100%);
+.nm-explore-root #cats::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 25%;
+  height: 3px;
+  background: var(--nm-orange);
+  border-radius: 4px 4px 0 0;
+  transition: transform .25s var(--nm-ease);
 }
-
-.nm-explore-root .hero .art {
-  opacity: 0.38;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 32%, #000 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 32%, #000 100%);
-  pointer-events: none;
-}
-
-.nm-explore-root .hero h2 {
-  font-weight: 600;
-  letter-spacing: -0.032em;
-  line-height: 1.14;
-  text-shadow: none;
-}
-
-.nm-explore-root .hero .cats {
-  margin-top: 18px;
+.nm-explore-root #cats:has([data-c="1"][aria-pressed=true])::after { transform: translateX(100%) }
+.nm-explore-root #cats:has([data-c="2"][aria-pressed=true])::after { transform: translateX(200%) }
+.nm-explore-root #cats:has([data-c="3"][aria-pressed=true])::after { transform: translateX(300%) }
+.nm-explore-root .hero #cats .chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 0;
+  min-width: 0;
   gap: 8px;
+  border-radius: 10px 10px 0 0;
+  height: 52px;
+  padding: 0;
+  font: 570 14px var(--nm-body);
+  color: var(--ink2);
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  transition: color .18s, background-color .18s, transform .15s;
 }
-
-.nm-explore-root .hero .chip {
-  height: 36px;
-  padding: 0 16px;
-  font-size: 13.25px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  color: rgba(255, 255, 255, 0.96);
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  transition: background-color 0.18s cubic-bezier(0.2, 0.7, 0.2, 1),
-              border-color 0.18s cubic-bezier(0.2, 0.7, 0.2, 1),
-              box-shadow 0.18s cubic-bezier(0.2, 0.7, 0.2, 1),
-              transform 0.14s ease;
+.nm-explore-root .hero .chip > * { pointer-events: none }
+.nm-explore-root .hero .chip svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.75;
+  transition: transform .2s var(--nm-ease);
 }
-
-.nm-explore-root .hero .chip:hover {
-  background: rgba(255, 255, 255, 0.2);
-  border-color: rgba(255, 255, 255, 0.42);
-  transform: translateY(-0.5px);
+.nm-explore-root .hero #cats .chip:focus-visible { outline-offset: -3px }
+.nm-explore-root .hero #cats .chip[aria-pressed=true] { color: var(--ink); font-weight: 700 }
+.nm-explore-root .hero .chip[aria-pressed=true] svg { color: var(--brandt) }
+.nm-explore-root .hero .category-short { display: none }
+@media (hover:hover) {
+  .nm-explore-root .hero #cats .chip:hover { color: var(--ink); background: var(--sunk) }
+  .nm-explore-root .hero .chip:hover svg { transform: translateY(-2px) }
 }
-
-.nm-explore-root .hero .chip:active {
-  transform: scale(0.98);
-}
-
-.nm-explore-root .hero .chip[aria-pressed="true"] {
-  background: #fff;
-  color: #d63d17;
-  border-color: #fff;
-  font-weight: 600;
-  box-shadow: 0 1px 3px rgba(28, 27, 26, 0.1);
-}
-
-.nm-explore-root .hero .chip[aria-pressed="true"]:hover {
-  background: #fff;
-  transform: none;
-}
-
-@media (min-width: 701px) {
-  .nm-explore-root .hero {
-    padding: 25px 30px 23px;
+@media (max-width: 700px) {
+  .nm-explore-root #nm-hero-title {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
   }
-
-  .nm-explore-root .hero h2 {
-    max-width: 660px;
-    font-size: 30px;
-    text-wrap: balance;
+  .nm-explore-root .hero #cats { max-width: none }
+  .nm-explore-root .hero #cats .chip {
+    flex-direction: column;
+    font-size: clamp(11px,3vw,13px);
+    height: 62px;
+    gap: 6px;
   }
-
-  .nm-explore-root .hero p {
-    max-width: 580px;
-  }
+}
+@media (max-width: 440px) {
+  .nm-explore-root .hero .category-full { display: none }
+  .nm-explore-root .hero .category-short { display: inline }
 }
 
 @media (max-width: 700px) {
@@ -1483,8 +1484,8 @@
   height: 40px;
   padding: 0 22px;
   border-radius: 10px;
-  background: #c84214;
-  color: #ffffff;
+  background: var(--control-ink);
+  color: var(--control-text);
   font-size: 13.5px;
   font-weight: 500;
   letter-spacing: -0.005em;
@@ -1493,7 +1494,7 @@
 }
 
 .nm-explore-root .pfbar .go2:hover:not(:disabled) {
-  background: #b1380f;
+  background: var(--control-hover);
   box-shadow: none;
 }
 
@@ -1908,8 +1909,8 @@
 }
 
 .nm-explore-root .b2.me {
-  background: var(--brand, #fa4f24) !important;
-  color: #fff !important;
+  background: var(--nm-sent) !important;
+  color: var(--ink) !important;
   border-radius: 16px 16px 4px 16px !important;
   box-shadow: none !important;
 }
@@ -1932,7 +1933,7 @@
 
 .nm-explore-root .b2 small {
   font-size: 10.5px !important;
-  opacity: 0.72 !important;
+  opacity: 1;
   margin-top: 3px !important;
   justify-content: flex-end !important;
   text-align: right;
@@ -2148,9 +2149,9 @@
   height: 34px !important;
   padding: 0 15px !important;
   border-radius: 9px !important;
-  background: var(--brand, #fa4f24) !important;
+  background: var(--control-ink) !important;
   border: 0 !important;
-  color: #fff !important;
+  color: var(--control-text) !important;
   font-size: 13px !important;
   font-weight: 550 !important;
   letter-spacing: -0.01em;
@@ -2160,7 +2161,7 @@
 }
 
 .nm-explore-root .nm-complete-prefs-btn:hover {
-  background: #e64319 !important;
+  background: var(--control-hover) !important;
 }
 
 .nm-explore-root .nm-complete-prefs-btn:active {
@@ -2789,10 +2790,10 @@
    Non-Overlapping Top Notification Bar, Slim Mobile Preferences Actions)
    ========================================================================== */
 .nm-explore-root {
-  --brand: #fa4f24;
-  --brandt: #c83c17;
+  --brand: var(--nm-action);
+  --brandt: var(--nm-accent-text);
   --bs: #fff3ee;
-  --g: linear-gradient(180deg, #ff5d33 0%, #f54a1f 100%);
+  --g: var(--nm-action);
   --line: #e7e5e4;
 }
 
@@ -2836,8 +2837,8 @@
 .nm-explore-root .apply:hover,
 .nm-explore-root .nm-waitlist-btn:hover,
 .nm-explore-root .pr-popup .ob-banner-btn:hover {
-  background: #e64319;
-  border-color: #e64319;
+  background: #ab330e;
+  border-color: #ab330e;
   filter: none;
 }
 
@@ -2874,7 +2875,7 @@
 }
 
 .nm-explore-root .nm-bar-fill {
-  background: var(--brand);
+  background: var(--nm-orange);
 }
 
 /* Partial-fit pill matching modal estimate */
@@ -3087,16 +3088,6 @@
   }
 }
 
-/* Match vibrant Product Hunt orange on high-specificity Roommates card CTA & crisp Pending pill */
-.nm-explore-root article.card.rm.nm-rm-v2 .msgb {
-  background: var(--brand);
-  box-shadow: none;
-}
-
-.nm-explore-root article.card.rm.nm-rm-v2 .msgb:hover {
-  background: #e64319;
-}
-
 .nm-explore-root .nm-pending-tag {
   display: inline-flex;
   align-items: center;
@@ -3127,8 +3118,9 @@
 .nm-explore-root .rd .match-pref-prompt .msgb,
 .nm-explore-root .rd .room-side-actions .msgb.big,
 .nm-explore-root .sd:not(:disabled) {
-  background: var(--brand) !important;
-  border-color: var(--brand) !important;
+  background: var(--control-ink) !important;
+  color: var(--control-text) !important;
+  border-color: var(--control-ink) !important;
   box-shadow: none !important;
 }
 
@@ -3138,12 +3130,12 @@
 .nm-explore-root .acm button[data-pw="1"]:hover:not(:disabled),
 .nm-explore-root .rd .match-pref-prompt .msgb:hover:not(:disabled),
 .nm-explore-root .rd .room-side-actions .msgb.big:hover:not(:disabled) {
-  background: #e64319 !important;
-  border-color: #e64319 !important;
+  background: var(--control-hover) !important;
+  border-color: var(--control-hover) !important;
 }
 
 .nm-explore-root .acm .pfc button[aria-pressed="true"] {
-  border-color: var(--brand) !important;
+  border-color: var(--control-ink) !important;
   color: var(--brandt) !important;
   background: var(--bs) !important;
 }

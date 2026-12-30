@@ -10,7 +10,7 @@ process.env.NESTMATE_ACCOUNT_DELETION_ENABLED='true';
 const express=requireFunctions('express'),handlers=require('../app/functions/index.js');
 const app=express();app.use(express.json({limit:'1mb'}));
 for(const name of ['readDiscovery','readDiscoveryV2','readDashboardV2','getInteractionContext','submitRoomApplication','decideRoomApplication','sendConnectionRequestV2','decideConnectionRequestV2','getRequestAllowance','manageListingV2','reviewListingV2','updateSupportTicket','updatePreferencesV2','reviewPublisherIdentityV2','submitSupportTicketV2','requestAccountExport','queueBroadcast','requestAccountDeletion','manageNewsletterSubscription'])if(typeof handlers[name]==='function')app.all('/'+project+'/us-central1/'+name,handlers[name]);
-const server=app.listen(19501,'127.0.0.1');
+const server=app.listen(Number(process.env.WORKFLOW_CALLABLE_PORT || 19501),'127.0.0.1');
 process.on('SIGTERM',()=>server.close(()=>process.exit(0)));
 
 // Local event dispatch uses the actual worker factory. This does not verify deployed triggers.

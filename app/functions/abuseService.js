@@ -2,6 +2,7 @@ const crypto=require('node:crypto');
 function createAbuseService({getDb,HttpsError,fieldValue,now=Date.now}) {
  const fail=(code,message)=>{throw new HttpsError(code,message);};
  const inflight=new Map();
+ const waiting=new Map();
  const runLocked=(key,task)=>{
   const prev=inflight.get(key)||Promise.resolve();
   const next=prev.catch(()=>{}).then(task);
@@ -13,20 +14,53 @@ function createAbuseService({getDb,HttpsError,fieldValue,now=Date.now}) {
  async function consume(request,operation,limit=60){
   // IP is never persisted or logged. Anonymous buckets use a daily rotating
   // digest; authenticated budgets are separate from the monthly pair quota.
-  const stamp=now(),window=Math.floor(stamp/60000),subject=request.auth?.uid||crypto.createHash('sha256').update(String(Math.floor(stamp/86400000))+':'+String(request.rawRequest?.ip||'unknown')).digest('hex');
+  const stamp=now(),subject=request.auth?.uid||crypto.createHash('sha256').update(String(Math.floor(stamp/86400000))+':'+String(request.rawRequest?.ip||'unknown')).digest('hex');
   const ref=getDb().doc('operationLimits/'+crypto.createHash('sha256').update(operation+':'+subject).digest('hex'));
-  return runLocked(ref.path,async()=>{
-   for(let attempt=0;;attempt++){
-    try{
-     await getDb().runTransaction(async tx=>{const s=await tx.get(ref),d=s.data(),count=d?.window===window?d.count:0;if(count>=limit)fail('resource-exhausted','Too many attempts. Please wait a minute and retry.');tx.set(ref,{window,count:count+1,expiresAt:new Date(stamp+2*86400000)});});
-     return;
-    }catch(err){
-     const isContention=err&&err.code!=='resource-exhausted'&&(err.code===10||err.code==='aborted'||/ABORTED|contention|lock timeout/i.test(String(err.message||'')));
-     if(!isContention||attempt>=4)throw err;
-     await new Promise(r=>setTimeout(r,20*(attempt+1)+Math.floor(Math.random()*25)));
+  // Coalesce arrivals for one subject while the worker waits for the counter.
+  // Each call keeps its own position and must fit in the committed allowance.
+  const key=ref.path+':'+limit;
+  let group=waiting.get(key);
+  if(!group){
+   group={size:0};
+   waiting.set(key,group);
+   group.commit=runLocked(ref.path,async()=>{
+    try {
+     return await reserve(ref,limit,group,key);
+    } finally {
+     if(waiting.get(key)===group)waiting.delete(key);
+    }
+   });
+  }
+  const position=++group.size;
+  const allowed=await group.commit;
+  if(position>allowed)fail('resource-exhausted','Too many attempts. Please wait a minute and retry.');
+ }
+ async function reserve(ref,limit,group,key){
+   // A version precondition keeps the quota atomic across instances without
+   // holding a Firestore read lock while concurrent requests try to write.
+   for (let attempt = 0; attempt < 6; attempt++) {
+    const snapshot = await ref.get();
+    if(waiting.get(key)===group)waiting.delete(key);
+    const data = snapshot.data();
+    const time = now();
+    const window = Math.floor(time / 60000);
+    const count = data?.window === window ? data.count : 0;
+    if (!Number.isSafeInteger(count) || count < 0 || count >= limit || data?.window > window) {
+     fail('resource-exhausted','Too many attempts. Please wait a minute and retry.');
+    }
+    const allowed=Math.min(group.size,limit-count);
+    const next = {window, count:count + allowed, expiresAt:new Date(time + 2 * 86400000)};
+    try {
+     if (snapshot.exists) await ref.update(next, {lastUpdateTime:snapshot.updateTime});
+     else await ref.create(next);
+     return allowed;
+    } catch (err) {
+     // Concurrent creation, deletion, update or transaction contention.
+     if (![5, 6, 9, 10].includes(err?.code)) throw err;
+     if (attempt === 5) fail('unavailable','Please retry in a moment.');
+     await new Promise(resolve => setTimeout(resolve, 5 + Math.random() * (10 << attempt)));
     }
    }
-  });
  }
  async function support(request){
   const uid=request.auth?.uid,d=request.data||{};if(!uid)fail('unauthenticated','Sign in to send a support request.');

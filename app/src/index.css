@@ -321,3 +321,108 @@ body.nm-landing-menu-open {
 .nm-landing section[id] {
   scroll-margin-top: 5rem;
 }
+
+@font-face {
+  font-family: Jakarta;
+  src: url('/landing/jakarta.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: Bricolage;
+  src: url('/landing/bricolage.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  --nm-ink: #1c222a;
+  --nm-muted: #59626e;
+  --nm-orange: #ef5022;
+  --nm-action: #c53e13;
+  --nm-line: #e6e6e4;
+  --nm-body: Jakarta, system-ui, sans-serif;
+  --nm-display: Bricolage, Jakarta, system-ui, sans-serif;
+  --nm-ease: cubic-bezier(.2,.75,.25,1);
+  --nm-raised: 0 2px 5px #1c222a06, 0 12px 32px -12px #1c222a21;
+  --nm-overlay: 0 6px 16px #151b2310, 0 28px 80px -18px #151b2338;
+}
+
+body, #root :is(.nm-admin-root, .nm-explore-root, .nm-auth) {
+  font-family: var(--nm-body);
+}
+#root :is(.nm-support, .nm-auth, .nm-admin-root) :is(h1,h2) {
+  font-family: var(--nm-display);
+  font-weight: 600;
+  letter-spacing: -.035em;
+}
+.nm-support {
+  color: var(--nm-ink);
+  background: #f8f9fa;
+}
+.nm-support main > :is(section,article,.bg-white) {
+  border-color: var(--nm-line);
+  box-shadow: var(--nm-raised);
+}
+.nm-auth {
+  box-shadow: var(--nm-overlay);
+  border-color: var(--nm-line);
+}
+.nm-auth form input:not([type=checkbox]) {
+  min-height: 44px;
+  border-radius: 12px;
+}
+.nm-auth form button:not([type=button]), .nm-support button[type=submit] {
+  min-height: 46px;
+  background: var(--nm-ink);
+  font-weight: 650;
+  border-radius: 12px;
+  box-shadow: none;
+}
+.nm-auth form button:not([type=button]):hover, .nm-support button[type=submit]:hover {
+  background: #333f4d;
+}
+#root :where(a,button,summary,select,input,textarea):focus-visible {
+  outline: 2px solid var(--nm-action);
+  outline-offset: 3px;
+}
+@media (max-width: 700px) {
+  :is(.nm-auth,.nm-support) :is(input,textarea,select) { font-size: 16px }
+}
+@media (prefers-reduced-motion: reduce) {
+  #root *, #root *::before, #root *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Authentication and help share the account control states. */
+.nm-auth .demo-choices button {
+  text-align: left;
+  background: #f8f9fa;
+  border: 1px solid var(--nm-line);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+.nm-auth .demo-choices button:hover { border-color: #a9b0b9; background: white }
+.nm-auth .demo-choices button > div > div:first-child { background: white; color: var(--nm-ink) }
+.nm-auth .auth-links button {
+  min-height: 40px;
+  font-weight: 600;
+  color: var(--nm-muted);
+}
+.nm-auth .auth-links button:hover { text-decoration: underline; text-underline-offset: 4px }
+.nm-support :is(nav a:not(:first-child),[aria-label="Guide sections"] a) { border-radius: 12px }
+.nm-support [aria-label="Guide sections"] a {
+  min-height: 42px;
+  transition: color .18s, background-color .18s, border-color .18s;
+}
+.nm-support [aria-label="Guide sections"] a:hover { background: var(--nm-ink); color: white }
+.nm-support main section:target { border-color: #c5cad1 }
+.nm-support :is(input,textarea,select):focus-visible { border-color: var(--nm-ink); box-shadow: 0 0 0 3px #20293610 }
+:is(.nm-support,.nm-auth,.nm-admin-root) button {
+  transition: background-color .16s, border-color .16s, color .16s, box-shadow .16s, scale .16s var(--nm-ease);
+}
+:is(.nm-support,.nm-auth,.nm-admin-root) button:active:not(:disabled) { scale: .98 }
