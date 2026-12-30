@@ -192,6 +192,38 @@ async function main() {
     await b.call('blockUserBackend',a.uid);
     await assert.rejects(send(a,'blocked','Are you there?'), /permission|unavailable|blocked/i);
     pass('blocking prevents further sends');
+    for (const member of [a,b]) {
+      const edit = await member.ui('/profile?section=edit');
+      const profile = db.doc('users/'+member.uid);
+      const draft = 'Architect ' + edit.viewportSize().width;
+      await edit.fill('#ed-job', draft);
+      const save = edit.locator('[data-sv]');
+      await edit.context().setOffline(true);
+      try {
+        await save.click();
+        await edit.waitForFunction(() => !document.querySelector('[data-sv]')?.disabled);
+        assert.equal(await edit.inputValue('#ed-job'), draft);
+        assert.notEqual((await profile.get()).data().profession, draft);
+      } finally {
+        await edit.context().setOffline(false);
+      }
+      await edit.waitForFunction(() => navigator.onLine);
+      await save.click();
+      const deadline = Date.now()+12000;
+      while (Date.now()<deadline && (await profile.get()).data().profession!==draft) {
+        await new Promise(resolve => setTimeout(resolve,200));
+      }
+      assert.equal((await profile.get()).data().profession,draft);
+      pass('offline profile draft survives and saves after reconnect '+edit.viewportSize().width);
+      await edit.close();
+    }
+    await db.doc('users/'+d.uid).update({
+      onboardingComplete:false, intentOnboardingComplete:FieldValue.delete(),
+      housingPreferences:FieldValue.delete(),
+    });
+    const legacy = await d.ui('/profile');
+    for (const goal of ['find_room','list_room']) await legacy.locator('[data-switch-goal='+goal+']').waitFor();
+    pass('returning legacy account can choose either goal');
   } finally {
     await browser.close();
     await deleteApp(app);

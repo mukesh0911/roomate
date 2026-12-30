@@ -94,3 +94,40 @@ test('concurrent requests share a quota write without sharing an allowance', asy
  await assert.rejects(call('a'),{code:'resource-exhausted'});
  await call('b');
 });
+
+test('contested discovery reserves exactly one budget across workers, batches and minute changes', async () => {
+ const h=harness();
+ let time=1700000000000;
+ const worker=()=>createAbuseService({...h,now:()=>time});
+ const request={auth:{uid:'contested'}};
+ const send=svc=>svc.consume(request,'discovery',120);
+ // Race two independent instances to force a version conflict on creation.
+ await Promise.all([send(worker()),send(worker())]);
+ const [parent]=h.store.keys();
+ assert.equal(h.store.get(parent).pool.remaining,118);
+ const burst=worker();
+ const results=await Promise.allSettled(Array.from({length:122},()=>send(burst)));
+ assert.equal(results.filter(x=>x.status==='fulfilled').length,118);
+ assert.deepEqual(results.slice(118).map(x=>x.reason.code),Array(4).fill('resource-exhausted'));
+ assert.equal(h.store.size,9);
+ assert.equal(h.store.get(parent).pool,null);
+ await assert.rejects(send(worker()),{code:'resource-exhausted'});
+ time+=60000;
+ await send(worker());
+ assert.equal(h.store.get(parent).count,1);
+ await Promise.all([send(worker()),send(worker())]);
+ assert.equal(h.store.get(parent).pool.remaining,117);
+ const next=worker();
+ await Promise.all(Array.from({length:117},()=>send(next)));
+ await assert.rejects(send(worker()),{code:'resource-exhausted'});
+ assert.equal(h.store.size,17);
+ for(const value of h.store.values())assert.ok(value.expiresAt instanceof Date);
+});
+
+test('non-discovery operations keep one counter even after a write conflict', async () => {
+ const h=harness();
+ const send=()=>createAbuseService(h).consume({auth:{uid:'a'}},'listing_manage',30);
+ await Promise.all([send(),send()]);
+ assert.equal(h.store.size,1);
+ assert.equal([...h.store.values()][0].count,2);
+});

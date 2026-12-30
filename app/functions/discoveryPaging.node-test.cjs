@@ -71,3 +71,15 @@ test('blocked members and incomplete profile restrictions apply to direct v2 rea
   f.records['users/member'].blockedUserIds=['owner'];
   await assert.rejects(direct(),{code:'not-found'});
 });
+
+test('malformed or oversized continuation tokens never read a results page', async () => {
+  const f = fixture();
+  const {cursor} = await f.read({limit:1});
+  const token = JSON.parse(Buffer.from(cursor, 'base64url').toString());
+  const extra = Buffer.from(JSON.stringify([...token, 'extra'])).toString('base64url');
+  const before = f.counts();
+  for (const bad of [false, 0, {}, [cursor], cursor+'!', extra, 'x'.repeat(1025)]) {
+    await assert.rejects(f.read({cursor:bad}), {code:'failed-precondition'});
+  }
+  assert.deepEqual(f.counts(),before);
+});

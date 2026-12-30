@@ -266,3 +266,23 @@ test('V2 application admission checks current publisher identity before any side
   const { service } = makeFakeDb(fixture);
   assert.equal((await service.submitRoomApplication({ auth: { uid: 'seeker' }, data: { listingId: 'room1', answers: { 'Do you smoke?': 'No', 'When do you move in?': 'Next month' } } })).status, 'pending');
 });
+
+test('delayed selection after withdrawal cannot reopen chat or notify the applicant', async () => {
+  const { store, service } = makeFakeDb(baseFixture());
+  const { applicationId, roomId } = await service.submitRoomApplication({
+    auth: { uid: 'seeker' },
+    data: { listingId: 'room1', answers: { 'Do you smoke?': 'No', 'When do you move in?': 'Now' } },
+  });
+  const decide = (uid, nextStatus) => service.decideRoomApplication({
+    auth: { uid }, data: { applicationId, nextStatus },
+  });
+  await decide('host', 'selected');
+  await decide('seeker', 'withdrawn');
+  const after = JSON.stringify([...store]);
+  await assert.rejects(decide('host', 'selected'), { code: 'failed-precondition' });
+  assert.equal((await decide('seeker', 'withdrawn')).alreadyInState, true);
+  assert.equal(JSON.stringify([...store]), after);
+  assert.equal(store.has('listingPairs/seeker_host'), false);
+  assert.equal(store.has('listingPairs/host_seeker'), false);
+  assert.equal(store.get(`chatRooms/${roomId}/messages/app_${applicationId}_card`).payload.status, 'withdrawn');
+});

@@ -136,9 +136,12 @@ function createDiscoveryV2({ getDb, HttpsError, now = Date.now }) {
     if (f.cityId) query = query.where('cityId', '==', f.cityId);
     query = query.orderBy(order, direction).orderBy('__name__', direction);
     let cursor = null;
-    if (data.cursor) {
+    if (data.cursor != null && data.cursor !== '') {
+      if (typeof data.cursor !== 'string' || data.cursor.length > 1024 || !/^[A-Za-z0-9_-]+$/.test(data.cursor)) {
+        fail('failed-precondition', 'Refresh results to continue.');
+      }
       try { cursor = JSON.parse(Buffer.from(data.cursor, 'base64url').toString()); } catch { fail('failed-precondition', 'Refresh results to continue.'); }
-      if (!Array.isArray(cursor) || cursor[0] !== fingerprint || !Number.isFinite(cursor[1]) || !validId(cursor[2])) fail('failed-precondition', 'Your search changed. Refresh results to continue.');
+      if (!Array.isArray(cursor) || cursor.length !== 3 || cursor[0] !== fingerprint || !Number.isFinite(cursor[1]) || !validId(cursor[2])) fail('failed-precondition', 'Your search changed. Refresh results to continue.');
       query = query.startAfter(cursor[1], cursor[2]);
     }
     function matches(index) {
