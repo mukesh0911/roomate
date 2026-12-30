@@ -1,3 +1,4 @@
+const {sources} = require('./listingGrants');
 const { resolveUserHousingIntent } = require('./sharedUserIntent');
 const { canonicalSeekerFingerprint } = require('./sharedMatching');
 const { roomFit: calculateCanonicalRoomCompatibility, teamUpFit } = require('./sharedCompatibilityV3');
@@ -94,7 +95,7 @@ function projectPerson(uid, data, resolved, viewer, contextListing = null, viewe
     .find(value => Number.isFinite(value) && value >= 0) : 0;
   const hostListingRent = Number.isFinite(candidateRent) && candidateRent > 0 ? candidateRent : 0;
   return {
-    uid, name: text(data.name, 80), avatar: image(data.avatar || candidateListing?.ownerAvatar), city,
+    uid, ...(data.acceptRoomOffers === true ? {acceptRoomOffers:true} : {}), name: text(data.name, 80), avatar: image(data.avatar || candidateListing?.ownerAvatar), city,
     localities, ageRange: text(data.ageRange, 32), budgetRange: text(data.budgetRange, 32),
     bio: text(data.bio, 280),
     ...(lifestyleSummary ? { lifestyleSummary } : {}),
@@ -258,10 +259,16 @@ function createDiscoveryGateway({ getDb, HttpsError }) {
       for (const grant of grants) {
         if (!grant.exists) continue;
         const g = grant.data();
-        if (inScope(g) && await grantAccepted(db, grant.ref.parent.id, g, uid, targetUid, own, peer)) {
-          accepted = true;
-          break;
+        const candidates = grant.ref.parent.id === 'listingPairs'
+          ? sources(g).slice().reverse().map(source => ({...source, user1:g.user1, user2:g.user2}))
+          : [g];
+        for (const candidate of candidates) {
+          if (inScope(candidate) && await grantAccepted(db, grant.ref.parent.id, candidate, uid, targetUid, own, peer)) {
+            accepted = true;
+            break;
+          }
         }
+        if (accepted) break;
       }
     }
     if (subject && active(peer) && !isBlocked && !accepted) {

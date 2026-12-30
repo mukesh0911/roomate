@@ -3,7 +3,7 @@ export const applicationLabels: Record<ApplicationStatus, string> = {
   pending: 'New', shortlisted: 'Shortlisted', selected: 'Selected', rejected: 'Declined',
   withdrawn: 'Withdrawn', declined_by_applicant: 'Declined by Applicant',
 };
-/** An applicant stage never grants chat access or mutates property capacity. */
+/** Only selection grants application chat access. Capacity is managed separately. */
 export function assertApplicationTransition(current: ApplicationStatus, next: ApplicationStatus, owner: boolean) {
   if (current === next) return;
   const allowed = owner

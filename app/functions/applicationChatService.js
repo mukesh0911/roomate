@@ -1,3 +1,4 @@
+const {sources, changeGrant} = require('./listingGrants');
 const { assertOperation } = require('./releasePolicy');
 const { roomFit, FIT_VERSION: COMPATIBILITY_ENGINE_VERSION } = require('./sharedCompatibilityV3');
 
@@ -127,8 +128,7 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
     const lpValid = (snap) => {
       if (!snap?.exists) return false;
       const d = snap.data() || {};
-      if (d.connectionId) return true;
-      return Boolean(d.applicationId && d.applicationId !== excludedAppId);
+      return sources(d).some(g => g.connectionId || (g.applicationId && g.applicationId !== excludedAppId));
     };
     const apValid = (snap) => snap?.exists && Boolean(snap.data()?.connectionId);
     return lpValid(lpA) || lpValid(lpB) || apValid(apA) || apValid(apB);
@@ -551,25 +551,17 @@ function createApplicationChatService({ getDb, fieldValue, HttpsError }) {
       const unlocked = hasOtherGrant || nextStatus === 'selected';
       const bucket = unlocked ? 'chats' : isTerminal ? 'closed' : 'requests';
 
-      if (nextStatus === 'selected') {
-        const pairData = { user1: app.applicantId, user2: app.ownerId, listingId: app.listingId, applicationId, updatedAt: now };
-        const revPairData = { user1: app.ownerId, user2: app.applicantId, listingId: app.listingId, applicationId, updatedAt: now };
-        tx.set(lpABRef, pairData, { merge: true });
-        tx.set(lpBARef, revPairData, { merge: true });
-      } else if (isTerminal) {
-        if (lpAB.exists && lpAB.data()?.applicationId === applicationId) {
-          if (lpAB.data()?.connectionId) {
-            tx.update(lpABRef, { applicationId: fieldValue.delete(), updatedAt: now });
-          } else {
-            tx.delete(lpABRef);
-          }
-        }
-        if (lpBA.exists && lpBA.data()?.applicationId === applicationId) {
-          if (lpBA.data()?.connectionId) {
-            tx.update(lpBARef, { applicationId: fieldValue.delete(), updatedAt: now });
-          } else {
-            tx.delete(lpBARef);
-          }
+      if (nextStatus === 'selected' || isTerminal) {
+        const source = {listingId:app.listingId, applicationId};
+        for (const [ref, snap, user1, user2] of [
+          [lpABRef, lpAB, app.applicantId, app.ownerId],
+          [lpBARef, lpBA, app.ownerId, app.applicantId],
+        ]) {
+          const previous = snap.exists ? snap.data() : null;
+          if (isTerminal && !sources(previous).some(g => g.applicationId === applicationId)) continue;
+          const grant = changeGrant(previous, source, isTerminal);
+          if (grant) tx.set(ref, {user1, user2, ...grant, updatedAt:now});
+          else tx.delete(ref);
         }
       }
 

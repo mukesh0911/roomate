@@ -1,3 +1,4 @@
+const {changeGrant} = require('./listingGrants');
 const { publishedFor, residentListings } = require('./listingEligibility');
 const { assertOperation } = require('./releasePolicy');
 const active = u => !!u && (u.status || 'active') === 'active';
@@ -81,11 +82,23 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
     };
   }
 
+  function checkOffer(place, host, recipient, ownerId, at) {
+    if (!place || place.ownerId !== ownerId || place.isLiveInRoom !== true ||
+        host.ownerType === 'landlord' || !publishedFor(place, host, at) ||
+        recipient.acceptRoomOffers !== true || recipient.roommateDiscoveryEnabled !== true ||
+        recipient.roommateDiscoveryConsentVersion !== 1 || !recipient.onboardingComplete ||
+        !recipient.housingPreferences?.activeIntents?.some(goal => ['find_room','team_up'].includes(goal))) {
+      fail('failed-precondition', 'This room offer is no longer available.');
+    }
+  }
   async function sendConnectionRequest(request) {
     const uid = request.auth?.uid, data = request.data || {}, target = data.toUserId;
     if (!uid) fail('unauthenticated', 'Sign in to connect.');
     if (!validId(target) || target === uid) fail('invalid-argument', 'Choose another member.');
     if (data.listingId && !validId(data.listingId)) fail('invalid-argument', 'Invalid listing.');
+    const purpose = data.purpose ?? (data.listingId ? 'listing_question' : 'introduction');
+    if (!(data.listingId ? ['listing_question', 'room_offer'] : ['introduction','look_together']).includes(purpose))
+      fail('invalid-argument', 'Choose a valid request type.');
     const note = typeof data.note === 'string' ? data.note.trim() : '';
     if (note.length < 2 || note.length > 2000) fail('invalid-argument', 'Add an introduction between 2 and 2,000 characters.');
     const db = getDb(), connection = db.collection('connections').doc();
@@ -120,7 +133,9 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
       const senderHasLocality = senderLocs.length > 0 || senderPrefLocs.length > 0 || (typeof a.locality === 'string' && a.locality.trim().length > 0);
       if (!a.name?.trim() || !senderCity || !senderHasLocality) fail('failed-precondition', 'Add your name, city and locality before sending an introduction.');
       if (history.some(s => s.data().fromUserId === uid && s.data().status === 'rejected' && (s.data().listingId || '') === (data.listingId || ''))) fail('failed-precondition', 'This member declined your request. They can start a new request if they wish.');
-      if (data.listingId) {
+      if (purpose === 'room_offer') {
+        checkOffer(listing?.data(), a, b, uid, nowMs);
+      } else if (data.listingId) {
         const p = listing?.data();
         if (!publishedFor(p, b, nowMs) || p.ownerId !== target) fail('failed-precondition', 'This listing is no longer available.');
       } else {
@@ -129,6 +144,8 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
         const inventory = await residentListings(db, target, b, tx);
         const validInventory = inventory.filter(p => publishedFor(p, b, nowMs));
         const resolvedRecipient = resolveUserHousingIntent({ ...b, uid: target }, validInventory, { allowFindRoomSeekers: false });
+        if (purpose === 'look_together' && !resolvedRecipient.isTeamUpSeeker)
+          fail('failed-precondition', 'This member is no longer looking together.');
         const recCity = b.city?.trim() || (Array.isArray(b.housingPreferences?.preferredCities) ? b.housingPreferences.preferredCities.find(c => typeof c === 'string' && c.trim()) : '') || (validInventory[0]?.city || '').trim();
         const recHasLoc = Boolean((Array.isArray(b.localities) && b.localities.length) || (Array.isArray(b.housingPreferences?.preferredLocalities) && b.housingPreferences.preferredLocalities.length) || (typeof b.locality === 'string' && b.locality.trim().length > 0) || resolvedRecipient.isLiveInHost);
         if (b.role === 'admin' || b.isAdmin === true || b.roommateDiscoveryConsentVersion !== 1 || b.roommateDiscoveryEnabled !== true || !b.name?.trim() || !recCity || !recHasLoc || !resolvedRecipient.isDiscoveryEligible) {
@@ -166,6 +183,7 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
         fromUserId: uid,
         toUserId: target,
         status: 'pending',
+        purpose,
         note,
         ...(cleanMoveIn ? { moveIn: cleanMoveIn } : {}),
         ...(Object.keys(cleanScreeningAnswers).length ? { screeningAnswers: cleanScreeningAnswers } : {}),
@@ -201,7 +219,8 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
         actorId: uid,
         connectionId: connection.id,
         type: 'connect',
-        title: 'New Connection Request',
+        purpose,
+        title: purpose === 'room_offer' ? 'New room offer' : purpose === 'listing_question' ? 'New listing enquiry' : purpose === 'look_together' ? 'Request to look together' : 'New Connection Request',
         description: note.slice(0, 120),
         ...(data.listingId ? { listingId: data.listingId } : {}),
         read: false,
@@ -257,9 +276,17 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
       if (status === 'accepted') {
         if (c.listingId) {
           const p = (await tx.get(db.doc('listings/' + c.listingId))).data();
-          if (!publishedFor(p, b, now()) || p.ownerId !== uid) fail('failed-precondition', 'This listing is no longer available.');
-        } else if (b.roommateDiscoveryConsentVersion !== 1 || !b.roommateDiscoveryEnabled) fail('failed-precondition', 'Confirm your Roommates visibility first.');
+          if (c.purpose === 'room_offer') checkOffer(p, a, b, peer, now());
+          else if (!publishedFor(p, b, now()) || p.ownerId !== uid) fail('failed-precondition', 'This listing is no longer available.');
+        } else {
+          if (b.roommateDiscoveryConsentVersion !== 1 || !b.roommateDiscoveryEnabled)
+            fail('failed-precondition', 'Confirm your Roommates visibility first.');
+          if (c.purpose === 'look_together' && !resolveUserHousingIntent({...b, uid}, []).isTeamUpSeeker)
+            fail('failed-precondition', 'Review your Team Up preferences first.');
+        }
       }
+      const previous = status === 'accepted' && c.listingId
+        ? await tx.get(db.doc('listingPairs/' + peer + '_' + uid)) : null;
       tx.update(ref, { status, updatedAt: fieldValue.serverTimestamp() });
       // A decision from any surface resolves the original recipient alert.
       const alert = pending.data();
@@ -274,7 +301,7 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
       if (status === 'accepted') {
         const registry = c.listingId ? 'listingPairs' : 'acceptedPairs';
         for (const [user1, user2] of [[peer, uid], [uid, peer]]) tx.set(db.doc(`${registry}/${user1}_${user2}`), {
-          user1, user2, connectionId, ...(c.listingId ? { listingId: c.listingId } : {}), createdAt: fieldValue.serverTimestamp(),
+          user1, user2, ...(c.listingId ? changeGrant(previous.data(), {listingId:c.listingId, connectionId}) : {connectionId}), createdAt: fieldValue.serverTimestamp(),
         });
         const introNote = typeof c.note === 'string' ? c.note.trim() : '';
         tx.set(db.doc(`chatRooms/${roomId}`), {

@@ -185,7 +185,7 @@ describe('Phase 3 Production UX Suite', () => {
   });
 
   it('19. verifies simplified Roommates role sub-filters, honest data-conn CTA, and Step 4 live-in residence chooser', () => {
-    expect(engine).toContain('rmRoleLabels = { all: "All", team_up: "Seekers", hosts: "Hosts" }');
+    expect(engine).toContain('rmRoleLabels = { all: "All", team_up: "Team Up", hosts: "Has a room" }');
     expect(engine).not.toContain('class="subt nm-rm-role-tabs"');
     expect(engine).toContain('data-conn="\' + i + \'"');
     expect(engine).toContain('data-set-livein="1"');

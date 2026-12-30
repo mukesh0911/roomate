@@ -1,6 +1,6 @@
 const { publishedFor } = require('./listingEligibility');
 const {validatePreferencePatch,preferenceAnswers,preferenceMirrors,preferenceCompleteness}=require('./sharedPreferenceSchema');
-const PROFILE_FIELDS=['name','city','localities','bio','profession','gender','avatar','roommateDiscoveryEnabled'];
+const PROFILE_FIELDS=['name','city','localities','bio','profession','gender','avatar','acceptRoomOffers','roommateDiscoveryEnabled'];
 function createPreferenceService({getDb,fieldValue,HttpsError,now=Date.now}) {
  const fail=(code,message)=>{throw new HttpsError(code,message);};
  async function update(request){
@@ -21,11 +21,13 @@ function createPreferenceService({getDb,fieldValue,HttpsError,now=Date.now}) {
    const profile={};for(const [key,value]of Object.entries(data.profilePatch||{})){
     if(!PROFILE_FIELDS.includes(key))fail('invalid-argument','Unsupported profile field.');
     if(key==='localities'){if(!Array.isArray(value)||value.length>3||value.some(v=>typeof v!=='string'||!v.trim()||v.length>128))fail('invalid-argument','Check your localities.');profile[key]=value.map(v=>v.trim());}
+    else if(key==='acceptRoomOffers'){if(typeof value!=='boolean')fail('invalid-argument','Check offer settings.');profile[key]=value;}
     else if(key==='roommateDiscoveryEnabled'){if(typeof value!=='boolean')fail('invalid-argument','Check profile visibility.');profile[key]=value;profile.roommateDiscoveryConsentVersion=1;}
     else {const max={name:80,city:64,bio:280,profession:64,gender:30,avatar:4096}[key];if(typeof value!=='string'||value.length>max)fail('invalid-argument','Check your '+key+'.');profile[key]=value.trim();}
    }
    const next={...p,...profile};
    const hadGoal=Array.isArray(p.housingPreferences?.activeIntents)&&p.housingPreferences.activeIntents.some(i=>['team_up','have_room'].includes(i));
+   if(profile.roommateDiscoveryEnabled===false)profile.acceptRoomOffers=false;
    const isEnabling=profile.roommateDiscoveryEnabled===true;
    const isClearing=(profile.name!==undefined&&!profile.name.trim())||(profile.city!==undefined&&!profile.city.trim())||(profile.localities!==undefined&&!profile.localities.length)||(profile.bio!==undefined&&!profile.bio.trim());
    const isDroppingGoal=hadGoal&&data.intents!==undefined&&!intents.some(i=>['team_up','have_room'].includes(i));

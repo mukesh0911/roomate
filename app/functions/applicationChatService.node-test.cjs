@@ -286,3 +286,28 @@ test('delayed selection after withdrawal cannot reopen chat or notify the applic
   assert.equal(store.has('listingPairs/host_seeker'), false);
   assert.equal(store.get(`chatRooms/${roomId}/messages/app_${applicationId}_card`).payload.status, 'withdrawn');
 });
+
+test('withdrawing one selected room restores a separate enquiry for the same people', async () => {
+  const fixture = baseFixture();
+  for (const [user1,user2] of [['host','seeker'],['seeker','host']]) {
+    fixture['listingPairs/'+user1+'_'+user2] = {user1,user2,listingId:'other',connectionId:'prior'};
+  }
+  const {store,service} = makeFakeDb(fixture);
+  const {applicationId,roomId} = await service.submitRoomApplication({
+    auth:{uid:'seeker'}, data:{listingId:'room1', answers:{'Do you smoke?':'No','When do you move in?':'Now'}},
+  });
+  const decide = (uid,nextStatus) => service.decideRoomApplication({auth:{uid},data:{applicationId,nextStatus}});
+  await decide('host','selected');
+  const selected = store.get('listingPairs/host_seeker');
+  assert.equal(selected.sources.length,2);
+  assert.equal(selected.listingId,'room1');
+  assert.equal(selected.connectionId,undefined);
+  assert.equal((await decide('seeker','withdrawn')).unlocked,true);
+  for (const key of ['host_seeker','seeker_host']) {
+    const remaining = store.get('listingPairs/'+key);
+    assert.equal(remaining.listingId,'other');
+    assert.equal(remaining.connectionId,'prior');
+    assert.equal(remaining.applicationId,undefined);
+  }
+  assert.equal(store.get('chatRooms/'+roomId).unlocked,true);
+});

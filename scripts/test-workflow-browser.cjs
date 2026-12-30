@@ -133,8 +133,10 @@ module.exports=async function browserChecks(env,sdk){
   await step('Rooms Message requests listing consent; poster accepts in existing Connections UI',async()=>{
    await a.goto('http://127.0.0.1:4186/explore?tab=rooms',{waitUntil:'domcontentloaded'});
    const card=a.locator('article.card').filter({hasText:'Browser Fixture Room'});
-   await card.waitFor();await card.getByRole('button',{name:'Message host'}).waitFor();await card.locator('[data-msg]').click();
-   await a.getByText(/request sent/i).waitFor();
+   await card.waitFor();await card.getByRole('button',{name:'Contact host'}).waitFor();await card.locator('[data-msg]').click();
+   await a.locator('#contact-note').fill('Is the room available?');
+   await a.locator('#contact-send').click();
+   await a.getByText(/request sent/i).first().waitFor();
    await card.getByRole('button',{name:'Withdraw',exact:true}).waitFor();
    await a.goto('http://127.0.0.1:4186/explore?tab=all',{waitUntil:'domcontentloaded'});
    await a.locator('article.card').filter({hasText:'Browser Fixture Room'}).getByRole('button',{name:'Withdraw',exact:true}).waitFor();

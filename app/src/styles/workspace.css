@@ -944,3 +944,11 @@
     .nm-explore-root .grid article.card:not(.rm) .ft .msgb:not(.owner-edit-btn) { padding-inline: 8px; font-size: 12.5px }
   }
 }
+
+.contact-review { display: grid; gap: 16px; text-align: left }
+.contact-review :is(h3,p) { margin: 0 }
+.contact-review label { display: grid; gap: 6px; font-weight: 600 }
+.contact-review :is(textarea,select) { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--surface-edge); background: var(--sf); color: var(--ink); font: inherit; font-weight: 400 }
+.contact-review [role=alert]:empty { display: none }
+.contact-review .r { display: flex; gap: 10px }
+.nm-explore-root .grid article.card .ph .mp.room-score { white-space: normal; line-height: 1.2; text-align: center }

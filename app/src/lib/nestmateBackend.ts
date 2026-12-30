@@ -1416,7 +1416,7 @@ export function subscribeLiveConnections(
     const enrichWithScores = (list: any[]) =>
       list.map((c) => {
         if (!c?.listingId) return c;
-        const applicantId = c.fromUserId || userId;
+        const applicantId = c.purpose === 'room_offer' ? c.toUserId : c.fromUserId || userId;
         const cached = scoreCache.get(JSON.stringify([generation, c.listingId, applicantId, c.compatibilityUpdatedAt]));
         return { ...c, matchScore: cached ?? null };
       });
@@ -1433,7 +1433,7 @@ export function subscribeLiveConnections(
     const resolvePendingListingScores = (conns: any[]) => {
       for (const c of conns) {
         if (!c?.listingId || !['pending', 'accepted'].includes(c.status)) continue;
-        const applicantId = c.fromUserId || userId;
+        const applicantId = c.purpose === 'room_offer' ? c.toUserId : c.fromUserId || userId;
         const revision = generation;
         const key = JSON.stringify([revision, c.listingId, applicantId, c.compatibilityUpdatedAt]);
         if (scoreCache.has(key) || inflightScores.has(key)) continue;
@@ -1887,6 +1887,10 @@ export async function sendConnectionRequestBackend(
   listingId?: string,
   options?: SendConnectionRequestOptions | Record<string, unknown>
 ): Promise<string> {
+  return (await sendContactRequest(toUserId, listingId, options)).connectionId;
+}
+
+export async function sendContactRequest(toUserId: string, listingId?: string, options?: SendConnectionRequestOptions | Record<string, unknown>) {
   const user = auth.currentUser;
   if (!user || !toUserId || user.uid === toUserId) throw new Error('Choose another member to connect with.');
   const key = JSON.stringify([user.uid, toUserId, listingId || '']);
@@ -1920,13 +1924,14 @@ export async function sendConnectionRequestBackend(
     const res = await sendConnectionRequestCallable({
       toUserId,
       note: resolvedNote,
+      ...('purpose' in rawOptions ? { purpose: rawOptions.purpose } : {}),
       ...(listingId ? { listingId } : {}),
       ...(cleanMoveIn ? { moveIn: cleanMoveIn } : {}),
       ...(Object.keys(cleanAnswers).length > 0 ? { screeningAnswers: cleanAnswers } : {}),
       ...(cleanScore !== undefined ? { matchScore: cleanScore } : {}),
       ...(cleanReasons && cleanReasons.length > 0 ? { matchReasons: cleanReasons } : {}),
     });
-    return res.connectionId;
+    return res;
   } finally {
     inFlightConnectionRequests.delete(key);
   }
@@ -2281,7 +2286,7 @@ async function executeUserProfileUpdate(
       return;
     }
 
-    const governed = ['name', 'city', 'localities', 'bio', 'profession', 'gender', 'avatar', 'roommateDiscoveryEnabled', 'housingPreferences', 'housingIntent', 'budget', 'budgetMin', 'budgetMax', 'moveInDate', 'preferredRoomTypes', 'occupancyPreference', 'roommateGenderPreference', 'personalLifestyle', 'desiredRoommatePreferences'];
+    const governed = ['name', 'city', 'localities', 'bio', 'profession', 'gender', 'avatar', 'acceptRoomOffers', 'roommateDiscoveryEnabled', 'housingPreferences', 'housingIntent', 'budget', 'budgetMin', 'budgetMax', 'moveInDate', 'preferredRoomTypes', 'occupancyPreference', 'roommateGenderPreference', 'personalLifestyle', 'desiredRoommatePreferences'];
     if (governed.some(k => Object.hasOwn(profileData, k))) {
       const current = snap.data() || {};
       const normalizedRoomTypes = Array.isArray(profileData.preferredRoomTypes)
@@ -2345,7 +2350,7 @@ async function executeUserProfileUpdate(
         }
       }
       const profilePatch = Object.fromEntries(
-        ['name', 'city', 'localities', 'bio', 'profession', 'gender', 'avatar', 'roommateDiscoveryEnabled']
+        ['name', 'city', 'localities', 'bio', 'profession', 'gender', 'avatar', 'acceptRoomOffers', 'roommateDiscoveryEnabled']
           .filter(k => Object.hasOwn(profileData, k))
           .filter(k => !(k === 'avatar' && typeof profileData[k] === 'string' && profileData[k].length > 4096))
           .map(k => [k, profileData[k]])

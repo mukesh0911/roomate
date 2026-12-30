@@ -124,8 +124,8 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
             <h1 id="h1">All listings</h1>
             <div className="nm-rm-desktop-roles" id="nm-rm-desktop-roles" role="group" aria-label="Roommate type">
               <button type="button" data-rm-role="all" aria-pressed="true">All</button>
-              <button type="button" data-rm-role="team_up" aria-pressed="false">Seekers</button>
-              <button type="button" data-rm-role="hosts" aria-pressed="false">Hosts</button>
+              <button type="button" data-rm-role="team_up" aria-pressed="false">Team Up</button>
+              <button type="button" data-rm-role="hosts" aria-pressed="false">Has a room</button>
             </div>
             <p id="n"></p>
             <div className="ctl" id="ctl">
@@ -147,11 +147,11 @@ export default function ExplorePage({ initialNav = 'explore' }: ExplorePageProps
                     <span className="nm-rm-chk" aria-hidden="true">&#10003;</span>
                   </button>
                   <button type="button" className="nm-rm-role-opt" role="menuitemradio" aria-checked="false" data-rm-role="team_up">
-                    <span>Seekers</span>
+                    <span>Team Up</span>
                     <span className="nm-rm-chk" aria-hidden="true">&#10003;</span>
                   </button>
                   <button type="button" className="nm-rm-role-opt" role="menuitemradio" aria-checked="false" data-rm-role="hosts">
-                    <span>Hosts</span>
+                    <span>Has a room</span>
                     <span className="nm-rm-chk" aria-hidden="true">&#10003;</span>
                   </button>
                 </div>
