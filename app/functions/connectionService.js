@@ -107,17 +107,33 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
       await assertOperation(tx, db, 'requests', HttpsError);
       const nowMs = now();
       const window = monthWindow(nowMs), allowance = quotaRef(db, uid, window.period);
-      const [aSnap, bSnap, forward, reverse, ledger, listing, ownLockSnap, reverseLockSnap] = await Promise.all([
+      // Pair locks protect against new requests in either direction. Discover IDs
+      // outside the transaction to avoid locking unrelated collection scans, then
+      // read each decision and quota input transactionally, including on retries.
+      const [aSnap, bSnap, ledger, listing] = await Promise.all([
         tx.get(db.doc(`users/${uid}`)), tx.get(db.doc(`users/${target}`)),
-        tx.get(db.collection('connections').where('fromUserId', '==', uid).where('toUserId', '==', target)),
-        tx.get(db.collection('connections').where('fromUserId', '==', target).where('toUserId', '==', uid)),
-        tx.get(allowance), data.listingId ? tx.get(db.doc(`listings/${data.listingId}`)) : Promise.resolve(null),
+        tx.get(allowance), data.listingId ? tx.get(db.doc(`listings/${data.listingId}`)) : null,
         tx.get(ownLock), tx.get(reverseLock),
       ]);
-      const _pairLocked = Boolean(ownLockSnap?.exists || reverseLockSnap?.exists);
-      void _pairLocked;
       const a = aSnap.data(), b = bSnap.data();
       if (!active(a) || !active(b) || (a.blockedUserIds || []).includes(target) || (b.blockedUserIds || []).includes(uid)) fail('permission-denied', 'Communication is unavailable.');
+      const ledgerData = ledger.exists ? ledger.data() : {};
+      const reconciled = reconcileLedger(ledgerData, window, nowMs);
+      const stillCountedRecipients = reconciled.rawRecipients.filter(id => !reconciled.releasedRecipients.has(id));
+      // Only quota reconciliation needs contacts across other listings.
+      const needQuotaHistory = reconciled.effectiveUsed > 0 && !stillCountedRecipients.includes(target);
+      const historyFor = async (from, to) => {
+        const allListings = from === uid && needQuotaHistory;
+        let query = db.collection('connections').where('fromUserId', '==', from).where('toUserId', '==', to);
+        if (!allListings && data.listingId) query = query.where('listingId', '==', data.listingId);
+        // Legacy person requests may omit listingId entirely.
+        const refs = (await query.select('listingId').get()).docs
+          .filter(doc => allListings || (doc.get('listingId') || '') === (data.listingId || ''))
+          .map(doc => doc.ref);
+        const docs = refs.length ? await tx.getAll(...refs) : [];
+        return { docs: docs.filter(doc => doc.exists && doc.data().fromUserId === from && doc.data().toUserId === to) };
+      };
+      const [forward, reverse] = await Promise.all([historyFor(uid, target), historyFor(target, uid)]);
       const fresh = d => {
         const sender = d.fromUserId === uid ? a : b, recipient = d.toUserId === target ? b : a;
         const created = ms(d.createdAt);
@@ -152,10 +168,10 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
           fail('permission-denied', 'This member is not accepting discovery requests.');
         }
       }
-      if (current) return { connectionId: current.id, status: 'pending', reused: true, schemaVersion: 2 };
-      const ledgerData = ledger.exists ? ledger.data() : {};
-      const reconciled = reconcileLedger(ledgerData, window, nowMs);
-      const stillCountedRecipients = reconciled.rawRecipients.filter(id => !reconciled.releasedRecipients.has(id));
+      if (current) return {
+        connectionId: current.id, status: 'pending', reused: true, schemaVersion: 2,
+        incoming: current.data().toUserId === uid, purpose: current.data().purpose || null,
+      };
       const counted = stillCountedRecipients.includes(target) || (reconciled.effectiveUsed > 0 && forward.docs.some(s => {
         const c = s.data();
         const createdMs = ms(c.createdAt);
@@ -264,8 +280,13 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
           if (typeof key === 'string' && key && !key.includes('/') && key !== '.' && key !== '..') room = await tx.get(db.doc('chatRooms/' + key));
           if (!room || !pair(room)) fail('failed-precondition', 'Conversation index needs repair. Contact support.');
         } else {
-          const rooms = await tx.get(db.collection('chatRooms').where('participants', 'in', [[peer, uid], [uid, peer]]));
-          room = rooms.docs.filter(pair).sort((a, b) => a.id.localeCompare(b.id))[0];
+          // The pair index above serializes creation. Only legacy chats need discovery.
+          const rooms = await db.collection('chatRooms').where('participants', 'in', [[peer, uid], [uid, peer]]).select().get();
+          const candidate = rooms.docs.sort((a, b) => a.id.localeCompare(b.id))[0];
+          if (candidate) {
+            room = await tx.get(candidate.ref);
+            if (!pair(room)) fail('failed-precondition', 'Conversation index needs repair. Contact support.');
+          }
         }
       }
       const roomId = room?.id || [peer, uid].sort().join('___');

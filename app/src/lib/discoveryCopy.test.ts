@@ -33,11 +33,11 @@ describe('discovery explanations', () => {
     expect(update.gender).toBe('Female');
     expect(update.occupancyPreference).toBe('shared');
   });
-  it('uses firm conflicts even when the score is high', () => {
+  it('keeps over-budget rooms below the high match threshold', () => {
     const habits = { diet:'veg', smoking:'never', sleep:'early', cleanliness:'high', guests:'rarely' };
     const fit = roomFit({ ...profile, budget:11999, preferredRoomTypes:draft.types, occupancyPreference:'single', personalLifestyle:{version:1,answers:habits} },
       { ...listing, monthlyRent:12000, roomType:'Private room', preferredGender:'any', occupancy:'single', householdLifestyle:{answers:habits} });
-    expect(fit.score).toBe(95);
+    expect(fit.score).toBe(69);
     expect(fit.meetsRequirements).toBe(false);
     expect(conflictCopy(fit)).toBe('Over budget');
     expect(conflictCopy({ caveats: ['Smoking conflicts with house rules', 'Pets conflict with house rules'] })).toBe('Smoke-free rule · No pets rule');

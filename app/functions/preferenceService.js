@@ -15,6 +15,13 @@ function createPreferenceService({getDb,fieldValue,HttpsError,now=Date.now}) {
    if(data.intents!==undefined){if(!Array.isArray(data.intents)||data.intents.length>3||data.intents.some(i=>!['find_room','team_up','have_room'].includes(i)))fail('invalid-argument','Check your housing goals.');intents=[...new Set(data.intents)];}
    let patch;try{patch=validatePreferencePatch(data.patch||{},intents,now());}catch(e){fail('invalid-argument',e.message);}
    const answers={...preferenceAnswers(p),...patch};
+   // Allow individual edits and privacy clears, but never mark a partial search complete.
+   if (data.completeRoomSearch === true && intents.includes('find_room')) {
+     const required = ['search.cities','search.budgetMax','search.roomTypes','search.occupancy'];
+     if (required.some(key => answers[key]?.state !== 'answered')) {
+       fail('failed-precondition','Choose a city, budget, place type and occupancy to complete your room search.');
+     }
+   }
    if(intents.some(i=>['find_room','team_up'].includes(i)))for(const [key,answer]of Object.entries(answers))if(key.startsWith('search.')&&answer.state==='not_applicable')answers[key]={state:'unanswered'};
    const mirrors=preferenceMirrors(answers,p),lo=answers['search.budgetMin'],hi=answers['search.budgetMax'];
    if(lo?.state==='answered'&&hi?.state==='answered'&&lo.value>hi.value)fail('invalid-argument','Minimum budget exceeds maximum budget.');

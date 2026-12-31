@@ -248,6 +248,14 @@ function createEmailNotificationService({
       return { outcome: 'skipped_opted_out' };
     }
 
+    if (type === 'message') {
+      const current = (await db.doc('notifications/' + notifId).get()).data();
+      if (current?.userId !== recipientId || current.type !== type || current.read !== false ||
+          current.actorId !== notification.actorId || current.roomId !== notification.roomId) {
+        return { outcome: 'skipped_stale' };
+      }
+    }
+
     const recipientEmail = await resolveRecipientEmail(recipientId);
     if (!recipientEmail) {
       return { outcome: 'skipped_no_email' };

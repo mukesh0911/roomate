@@ -73,7 +73,11 @@ function createListingService({ getDb, fieldValue, HttpsError }) {
     if(value.images.some(url=>!/^https?:\/\//i.test(url)))fail('invalid-argument','Upload real listing photos.');
     const household=value.householdLifestyle?.answers||{},answers={};
     for(const [key,allowed]of Object.entries({diet:['veg','non_veg','egg','flexible'],smoking:['never','outside','regular'],sleep:['early','late','flexible'],cleanliness:['high','regular','relaxed'],guests:['often','sometimes','rarely'],pets:['none','has_pets','no_pets','pet_friendly']}))if(household[key]){if(!allowed.includes(household[key]))fail('invalid-argument','Check household routines.');answers[key]=household[key];}
-    value.householdLifestyle={answers};
+    if (submit && !value.occupancy) fail('failed-precondition','Choose single or shared occupancy before submitting.');
+    if (submit && value.isLiveInRoom && ['diet','smoking','sleep','guests','cleanliness'].some(key => !answers[key])) {
+      fail('failed-precondition','Complete the five household habits before submitting a live-in listing.');
+    }
+    value.householdLifestyle={answers: value.isLiveInRoom === false ? {} : answers};
     if(submit && (value.title.length<3||!value.description||!value.city||!value.locality||!value.roomType||!value.furnishing||!value.monthlyRent||value.deposit===null||!value.availableFrom||!value.preferredGender||typeof value.isLiveInRoom!=='boolean'||!value.priceUnit||!value.images.length))fail('failed-precondition','Add the actual listing facts, explicit deposit, residence declaration, eligibility, availability and at least one photo before submitting.');
     return value;
   }

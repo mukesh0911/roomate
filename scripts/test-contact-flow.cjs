@@ -577,8 +577,8 @@ async function main() {
         console.log("Room scores", scores);
         assert.deepEqual(scores, [
           "100% match",
-          "69% match",
-          "Limited match data",
+          "50% match",
+          "≈ 100% match",
         ]);
         await capture(
           tab,
@@ -592,7 +592,7 @@ async function main() {
           await tab.waitForSelector("#nm-modal-score");
           assert.equal(
             await tab.innerText("#nm-modal-score"),
-            t === "higher" ? "69%" : "100%",
+            t === "higher" ? "50%" : "100%",
           );
           assert.equal(
             await tab.locator("#nm-score-rules-text").isVisible(),

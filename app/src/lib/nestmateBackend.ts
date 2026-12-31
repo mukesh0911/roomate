@@ -153,10 +153,8 @@ export function buildManageListingFields(listingData: any, imagesOverride?: stri
   }
   if (typeof listingData.occupancy === 'string' && ['single', 'shared'].includes(listingData.occupancy.trim().toLowerCase())) {
     fields.occupancy = listingData.occupancy.trim().toLowerCase();
-  } else if (fields.roomType === 'PG / Coliving') {
+  } else if (listingData.occupancy !== undefined || fields.roomType === 'PG / Coliving') {
     fields.occupancy = '';
-  } else if (fields.roomType) {
-    fields.occupancy = fields.roomType === 'Shared room' ? 'shared' : 'single';
   }
   if (listingData.isLiveInRoom === true) {
     // Only forward server-allowlisted household lifestyle values for live-in listings.
@@ -1692,7 +1690,6 @@ export async function createNewListingBackend(
   const listingId = listingData.draftId || doc(collection(db, 'listings')).id;
   const createFields = buildManageListingFields({
     ...listingData,
-    isLiveInRoom: listingData.isLiveInRoom === true,
   }, []);
   const member = auth.currentUser;
   const result = await manageListingV2({ listingId, action: 'create', authority: true, fields: createFields });
@@ -1706,7 +1703,6 @@ export async function createNewListingBackend(
     if (wantSubmit || images.length) {
       const nextFields = buildManageListingFields({
         ...listingData,
-        isLiveInRoom: listingData.isLiveInRoom === true,
         submitForReview: wantSubmit,
       }, images);
       const next = await manageListingV2({
@@ -1904,7 +1900,7 @@ export async function sendContactRequest(toUserId: string, listingId?: string, o
     const cleanAnswers: Record<string, string> = {};
     if (typeof rawAnswers === 'object' && rawAnswers !== null) {
       for (const [k, v] of Object.entries(rawAnswers)) {
-        if (['note', 'moveIn', 'matchScore', 'matchReasons', 'answers', 'screeningAnswers'].includes(k)) continue;
+        if (['purpose', 'note', 'moveIn', 'matchScore', 'matchReasons', 'answers', 'screeningAnswers'].includes(k)) continue;
         const valStr = typeof v === 'string' ? v.trim().slice(0, 2000) : '';
         if (valStr) cleanAnswers[k.slice(0, 300)] = valStr;
       }
@@ -2355,6 +2351,9 @@ async function executeUserProfileUpdate(
           .filter(k => !(k === 'avatar' && typeof profileData[k] === 'string' && profileData[k].length > 4096))
           .map(k => [k, profileData[k]])
       );
+      if (profileData.preferredRoomTypes?.length === 1 && profileData.preferredRoomTypes[0] === 'Any') {
+        patch['search.roomTypes'] = { state: 'answered', value: 'any' };
+      }
       const fallbackIntents = Array.isArray(profileData.housingPreferences?.activeIntents)
         ? profileData.housingPreferences.activeIntents
         : (typeof profileData.housingIntent === 'string' && ['find_room', 'team_up', 'have_room'].includes(profileData.housingIntent)
@@ -2369,6 +2368,7 @@ async function executeUserProfileUpdate(
           schemaVersion: 2,
           expectedUid: user.uid,
           expectedRevision: draftRevision ?? current.preferencesV2?.revision ?? 0,
+          ...(profileData.preferencesComplete === true ? { completeRoomSearch: true } : {}),
           ...(changedListing ? { associatedListingId: associatedId } : {}),
           profilePatch,
           patch,
@@ -2751,13 +2751,15 @@ export async function markNotificationReadBackend(notificationId: string): Promi
 
 export async function markAllNotificationsReadBackend(userId: string): Promise<void> {
   const q = query(collection(db, 'notifications'), where('userId', '==', userId), where('read', '==', false));
-  const snap = await getDocs(q);
-  for (let offset = 0; offset < snap.docs.length; offset += 400) {
+  let page = await getDocs(query(q, limit(400)));
+  while (!page.empty) {
     const batch = writeBatch(db);
-    for (const notification of snap.docs.slice(offset, offset + 400)) {
+    for (const notification of page.docs) {
       batch.update(notification.ref, { read: true, readAt: serverTimestamp() });
     }
     await batch.commit();
+    if (page.size < 400) break;
+    page = await getDocs(query(q, startAfter(page.docs[page.size - 1]), limit(400)));
   }
 }
 

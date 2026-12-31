@@ -160,30 +160,6 @@
 .nm-explore-root .grid article.card:not(.rm) .ft .msgb:not(.owner-edit-btn):hover:not(:disabled) {
   background: color-mix(in srgb, var(--nm-orange) 15%, var(--sf));
 }
-/* Give the preference action a dedicated strip below the cover. */
-.nm-explore-root .grid .card:not(.rm) .ph:has(> [data-go-prefs]) {
-  padding-bottom: 36px;
-  background: var(--surface-soft);
-}
-.nm-explore-root .grid .card:not(.rm) .ph .mp[data-go-prefs] {
-  inset: auto 0 0;
-  height: 36px;
-  width: 100%;
-  max-width: none;
-  justify-content: center;
-  background: var(--surface-soft);
-  box-shadow: none;
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 630;
-  border-radius: 0;
-  transition: color .16s, background-color .16s;
-}
-.nm-explore-root .grid .card .ph .mp[data-go-prefs]:hover {
-  background: var(--bs);
-  color: var(--brandt);
-}
-.nm-explore-root .grid .card .ph .mp[data-go-prefs]:focus-visible { outline-offset: -3px }
 .nm-explore-root .grid .card:not(.rm) .fx > div {
   white-space: normal;
   overflow-wrap: anywhere;
@@ -284,6 +260,11 @@
 }
 @media (max-width: 370px) {
   .nm-explore-root .grid .card:not(.rm) .fx { grid-template-columns: minmax(0,1fr) }
+  .nm-explore-root .grid article.card[data-i] .bd .loc {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    height: auto;
+  }
   .nm-explore-root .grid .card:not(.rm) .ft .msgb { flex: 1 }
 }
 @media (prefers-reduced-motion:no-preference) {
@@ -446,7 +427,7 @@
   border-radius: 20px;
   background: var(--sf);
 }
-.nm-explore-root .ml-empty-state h3 {
+.nm-explore-root .ml-empty-state h2 {
   font: 590 clamp(22px,2vw,30px)/1.2 var(--nm-display);
   letter-spacing: -.035em;
   margin: 12px 0;
@@ -761,6 +742,8 @@
 .nm-explore-root .acm .member-header .member-name h1 { font: 600 23px/1.25 var(--nm-display); margin: 0 0 5px }
 .nm-explore-root .acm .cd :is(.rw b,.ck,.pff > label,.rg2 label,.lf b) { font-weight: 540 }
 .nm-explore-root .acm .cd .rg2 { margin-top: 16px }
+.nm-explore-root .acm .cd .rg2 > div { min-width: 0 }
+.nm-explore-root .acm .cd .rg2 input[type=number] { background-image: none; padding-right: 14px; width: 100%; min-height: 44px; margin-top: 6px; font-size: 16px; font-variant-numeric: tabular-nums }
 .nm-explore-root .acm .cd .rg2 b { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums }
 .nm-explore-root .acm .budget-error { margin-top: 8px; color: var(--danger,#b42318); font-size: 14px }
 .nm-explore-root .acm .pff:not(.e) .er:empty { display: none }
@@ -858,7 +841,7 @@
   .nm-explore-root .discovery-choice button { width: 100% }
   .nm-explore-root .discovery-choice button + button { margin: 8px 0 0 }
 }
-.nm-explore-root .grid article.card .ph .mp.room-score {
+.nm-explore-root .grid article.card .ph .mp:is(.room-score, [data-go-prefs]) {
   position: absolute;
   inset: auto auto 7px 7px;
   max-width: calc(100% - 14px);
@@ -871,10 +854,12 @@
   border: 1px solid var(--surface-edge);
   border-radius: 9px;
   box-shadow: 0 1px 5px #0002;
-  white-space: nowrap;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.2;
   z-index: 2;
 }
-.nm-explore-root .grid article.card .ph .mp.room-score:hover { text-decoration: underline }
+.nm-explore-root .grid article.card .ph .mp:is(.room-score, [data-go-prefs]):hover { text-decoration: underline }
 
 /* Secondary labels still need readable contrast on the warm card surface. */
 .nm-explore-root :is(.sub3, .acm small, .kf small, .kf span, .rp > span, .rc2 .sm, .rpt-link,
@@ -921,6 +906,18 @@
     aspect-ratio: 1;
     align-self: start;
   }
+  /* Keep the room facts and rent row aligned as the grid adds columns. */
+  .nm-explore-root[data-nav=explore] .grid:not(.list) > article.card[data-i] {
+    grid-template-columns: clamp(110px, 100% - 236px, 152px) minmax(0, 1fr);
+  }
+  .nm-explore-root[data-nav=explore] .grid:not(.list) > article.card[data-i] .ph {
+    aspect-ratio: auto;
+    align-self: stretch;
+  }
+  .nm-explore-root[data-nav=explore] .grid:not(.list) > article.card[data-i] .ph > img {
+    position: absolute;
+    inset: 0;
+  }
   @container room-tile (max-width: 385px) {
     .nm-explore-root .grid article.card:is([data-i], [data-g]) .bd { padding-right: 2px }
     .nm-explore-root .grid article.card:is([data-i], [data-g]) .tr { gap: 6px }
@@ -943,6 +940,19 @@
     .nm-explore-root .grid article.card:is([data-i], [data-g]) .ft .msgb { font-size: 12.5px; padding-inline: 10px; gap: 6px }
     .nm-explore-root .grid article.card:not(.rm) .ft .msgb:not(.owner-edit-btn) { padding-inline: 8px; font-size: 12.5px }
   }
+  @container room-tile (max-width: 410px) {
+    .nm-explore-root .grid article.card[data-i] .bd .fx {
+      grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
+      column-gap: 4px;
+    }
+    .nm-explore-root .grid article.card[data-i] .fx > div {
+      font-size: 12px;
+      gap: 4px;
+    }
+  }
+  @container room-tile (max-width: 345px) {
+    .nm-explore-root .grid article.card[data-i] .fx svg { display: none }
+  }
 }
 
 .contact-review { display: grid; gap: 16px; text-align: left }
@@ -951,4 +961,100 @@
 .contact-review :is(textarea,select) { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--surface-edge); background: var(--sf); color: var(--ink); font: inherit; font-weight: 400 }
 .contact-review [role=alert]:empty { display: none }
 .contact-review .r { display: flex; gap: 10px }
-.nm-explore-root .grid article.card .ph .mp.room-score { white-space: normal; line-height: 1.2; text-align: center }
+
+.nm-explore-root .hd2-info button.hd2-name { min-height: 28px }
+.nm-explore-root .rb button[data-sup],
+.nm-explore-root button#rs,
+.nm-explore-root input#bud { min-height: 36px }
+
+/* Room photos and matching controls occupy separate regions of the card. */
+.nm-explore-root .grid article.card[data-i] .ph {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.nm-explore-root .grid article.card[data-i] .ph > img,
+.nm-explore-root .grid article.card[data-i] .room-cover-fallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.nm-explore-root .grid article.card[data-i] .ph > img { object-fit: cover }
+.nm-explore-root .room-cover-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ink2);
+  background: var(--sunk);
+}
+.nm-explore-root .room-cover-fallback[hidden] { display: none }
+.nm-explore-root .room-cover-fallback svg { width: 22px; height: 22px }
+.nm-explore-root .grid article.card[data-i] .room-card-match {
+  display: flex;
+  margin-top: 8px;
+}
+.nm-explore-root .grid article.card[data-i] .room-card-match .mp {
+  position: static;
+  inset: auto;
+  min-height: 28px;
+  max-width: 100%;
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 1.3;
+  font-weight: 600;
+  white-space: normal;
+  text-align: start;
+  border-radius: 7px;
+  box-shadow: none;
+  color: var(--nm-accent-text);
+  background: var(--nm-tint);
+}
+.nm-explore-root .grid article.card[data-i] .room-card-match button:hover { text-decoration: underline }
+.nm-explore-root .grid article.card[data-i] .fx > div > span {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.nm-explore-root .grid article.card[data-i] .fx > div:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.nm-explore-root[data-nav=explore] .grid .guest-prompt {
+  justify-self: start;
+  width: min(100%, 570px);
+  gap: 8px 12px;
+  border-radius: 14px;
+  background: var(--sunk);
+  box-shadow: none;
+}
+.nm-explore-root[data-nav=explore] .grid .guest-prompt .guest-match-signin {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--sf);
+  color: var(--nm-accent-text);
+  border: 1px solid var(--surface-edge);
+}
+.nm-explore-root[data-nav=explore] .grid .guest-prompt .guest-match-signin:hover {
+  background: var(--nm-tint);
+}
+@media (min-width: 726px) {
+  .nm-explore-root[data-nav=explore]:not([data-cat="2"]) .hd {
+    padding-block: 12px;
+    margin-bottom: 16px;
+    gap: 10px 16px;
+  }
+  .nm-explore-root[data-nav=explore]:not([data-cat="2"]) .hd .ctl { gap: 10px }
+  .nm-explore-root[data-nav=explore] .grid:not(.list) > article.card[data-i] .ph { min-height: 148px }
+  .nm-explore-root[data-nav=explore] .grid article.card[data-i] .bd .ft {
+    align-items: center;
+    justify-content: space-between;
+  }
+}

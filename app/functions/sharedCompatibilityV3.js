@@ -1,4 +1,4 @@
-// Generated from src/lib/compatibilityV3.ts (63f88b167a412dda9010af317ae01cfeb81a97930bc4d8df812bf1062dbe2c0d).
+// Generated from src/lib/compatibilityV3.ts (1548741fea32c97d7e99e46df18b76ac2f7d1d14b40e2840a8bc0a3aa33518f7).
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -21,10 +21,12 @@ __export(stdin_exports, {
   FIT_VERSION: () => FIT_VERSION,
   confirmedHabits: () => confirmedHabits,
   roomFit: () => roomFit,
+  roomScoreLimit: () => roomScoreLimit,
   teamUpFit: () => teamUpFit
 });
 module.exports = __toCommonJS(stdin_exports);
-const FIT_VERSION = "canonical-v3.3-requirements";
+var import_preferenceSchema = require("./sharedPreferenceSchema");
+const FIT_VERSION = "canonical-v3.5-affordability";
 const norm = (v) => typeof v === "string" ? v.trim().toLowerCase() : "";
 const positive = (v) => Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0;
 const v2 = (p) => p.preferencesV2?.schemaVersion === 2;
@@ -78,7 +80,20 @@ function revision(p) {
     typeof v?.seconds === "number" ? [v.seconds, v.nanoseconds ?? 0] : v?.toMillis?.() ?? v ?? null
   ]);
 }
-function finish(kind, factors, conflicts, inputs, nonResidentWeightPool = 0) {
+function roomScoreLimit(conflicts) {
+  if (conflicts.some((c) => [
+    "Diet conflicts with kitchen rules",
+    "Smoking conflicts with house rules",
+    "Pets conflict with house rules",
+    "Listing gender requirement differs"
+  ].includes(c))) return 40;
+  if (conflicts.includes("Different cities")) return 60;
+  return conflicts.length ? 69 : 100;
+}
+function withSearchAnswers(profile) {
+  return v2(profile) ? { ...profile, preferencesV2: { ...profile.preferencesV2, answers: (0, import_preferenceSchema.preferenceAnswers)(profile) } } : profile;
+}
+function finish(kind, factors, conflicts, inputs, nonResidentWeightPool = 0, affordability = 1) {
   const missingFactors = factors.flatMap((f) => f.missingEvidence || (!f.known ? [f.label] : []));
   const known = factors.filter((f) => f.known);
   const knownPoints = known.reduce((n, f) => n + f.points, 0);
@@ -86,13 +101,14 @@ function finish(kind, factors, conflicts, inputs, nonResidentWeightPool = 0) {
   let score = nonResidentWeightPool > 0 && known.length >= 3 ? Math.round(knownPoints / nonResidentWeightPool * 100) : Math.round(knownPoints);
   if (conflicts.includes("Different cities")) score = Math.min(60, Math.round(score * 0.6));
   if (conflicts.includes("Listing gender requirement differs")) score = Math.min(40, score);
-  const finalScore = !missingFactors.length ? Math.max(0, Math.min(100, score)) : null;
+  const limit = kind === "room" ? Math.min(roomScoreLimit(conflicts), affordability < 1 ? Math.round(69 * affordability) : 100) : 100;
+  const finalScore = !missingFactors.length ? Math.max(0, Math.min(limit, score)) : null;
   let partialScore = null;
   if (finalScore === null && knownWeight >= 50) {
     let est = Math.round(knownPoints / knownWeight * 100);
     if (conflicts.includes("Different cities")) est = Math.min(60, Math.round(est * 0.6));
     if (conflicts.includes("Listing gender requirement differs")) est = Math.min(40, est);
-    partialScore = Math.max(0, Math.min(100, est));
+    partialScore = Math.max(0, Math.min(limit, est));
   }
   return {
     kind,
@@ -112,6 +128,7 @@ function finish(kind, factors, conflicts, inputs, nonResidentWeightPool = 0) {
   };
 }
 function roomFit(seeker = {}, listing = {}) {
+  seeker = withSearchAnswers(seeker);
   const rent = positive(listing.rentAmount || listing.partnerShare || listing.monthlyRent || listing.totalRent);
   const b = budget(seeker), cities = searchCities(seeker), bCity = normalizeCity(listing.city);
   const locationKnown = cities.length > 0 && !!bCity, sameCity = cities.includes(bCity);
@@ -170,12 +187,18 @@ function roomFit(seeker = {}, listing = {}) {
     { key: "location", label: "Location", weight: 20, known: locationKnown, points: sameCity ? areas(seeker).includes(norm(listing.locality)) ? 20 : 14 : 0, explanation: !locationKnown ? "Location not fully specified" : sameCity ? "Same target city" : "Different target cities" },
     { key: "eligibility", label: "Gender match", weight: 20, known: eligibilityKnown, points: eligibilityKnown && (["any", "co-ed", "coed"].includes(gender) || required && mine === required) ? 20 : 0, explanation: !eligibilityKnown ? "Gender preference not added yet" : required && mine && mine !== required ? "Different gender preference" : "Gender preference matches" },
     { key: "household", label: "Household lifestyle", weight: 20, known: comparisons.length >= 5, missingEvidence: comparisons.length >= 5 ? void 0 : [`${5 - comparisons.length} more living habit${5 - comparisons.length === 1 ? "" : "s"} needed`], points: comparisons.length >= 5 ? 20 * comparisons.filter(Boolean).length / comparisons.length : 0, explanation: "Confirmed habits compared with this household" },
-    { key: "preferences", label: "Room and occupancy", weight: 15, known: typeKnown || occupancyKnown, evidenceWeight: (typeKnown ? 8 : 0) + (occupancyKnown ? 7 : 0), missingEvidence: [...!typeKnown ? ["Room preferences"] : [], ...!occupancyKnown ? ["Occupancy preferences"] : []], points: (typeKnown && (anyType || preferred.includes(roomType)) ? 8 : 0) + (occupancyKnown && (anyOccupancy || occupancy(seeker) === occupancy(listing)) ? 7 : 0), explanation: "Room and occupancy preferences compared" }
+    { key: "preferences", label: "Room and occupancy", weight: 15, known: typeKnown || occupancyKnown, evidenceWeight: (typeKnown ? 8 : 0) + (occupancyKnown ? 7 : 0), missingEvidence: [...!typeKnown ? ["Room preferences"] : [], ...!occupancy(listing) ? ["Listing occupancy"] : [], ...!occupancy(seeker) && !anyOccupancy ? ["Your occupancy preference"] : []], points: (typeKnown && (anyType || preferred.includes(roomType)) ? 8 : 0) + (occupancyKnown && (anyOccupancy || occupancy(seeker) === occupancy(listing)) ? 7 : 0), explanation: "Room and occupancy preferences compared" }
   ];
+  if (typeof listing.isLiveInRoom !== "boolean") {
+    const household2 = factors.find((f) => f.key === "household");
+    household2.missingEvidence = ["Host residence not confirmed", ...household2.missingEvidence || []];
+  }
   if (missingRules.length) factors[2].missingEvidence = [...!eligibilityKnown ? ["Declared eligibility"] : [], ...missingRules];
-  return finish("room", nonResident ? factors.filter((f) => f.key !== "household") : factors, conflicts, [seeker, listing], nonResident ? 80 : 0);
+  return finish("room", nonResident ? factors.filter((f) => f.key !== "household") : factors, conflicts, [seeker, listing], nonResident ? 80 : 0, budgetKnown && rent > b ? b / rent : 1);
 }
 function teamUpFit(a = {}, b = {}) {
+  a = withSearchAnswers(a);
+  b = withSearchAnswers(b);
   const ac = searchCities(a), bc = searchCities(b), ab = budget(a), bb = budget(b);
   const locationKnown = ac.length > 0 && bc.length > 0, sameCity = ac.some((value) => bc.includes(value));
   const aq = confirmedHabits(a), bq = confirmedHabits(b);

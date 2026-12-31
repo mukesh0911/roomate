@@ -1,4 +1,4 @@
-// Generated from src/lib/matching.ts (bd72702b3f27715bf60674ce96a7afd91dc73c4b3fb4ce86fc1f4092598c738c).
+// Generated from src/lib/matching.ts (6c1131618d34f154e0b8104954cdb488b92093e4c4e99cc22a081001ad173931).
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -37,6 +37,7 @@ __export(stdin_exports, {
   synthesizeQuizFromProfile: () => synthesizeQuizFromProfile
 });
 module.exports = __toCommonJS(stdin_exports);
+var import_compatibilityV3 = require("./sharedCompatibilityV3");
 const MATCHING_CITY_ALIASES = /* @__PURE__ */ new Map([
   ["bengaluru", "bangalore"],
   ["bangalore", "bengaluru"],
@@ -416,8 +417,8 @@ function resolveCanonicalRoomCompatibility(seeker = {}, listing = {}, owner = {}
       }
       const missingFactors = Array.isArray(precomputed.missingFactors) ? precomputed.missingFactors.filter((m) => typeof m === "string" && m.trim()) : [];
       return {
-        score: hasScore ? Math.max(0, Math.min(100, Math.round(precomputed.score))) : 0,
-        partialScore,
+        score: hasScore ? Math.max(0, Math.min((0, import_compatibilityV3.roomScoreLimit)(conflicts), Math.round(precomputed.score))) : 0,
+        partialScore: partialScore === null ? null : Math.min((0, import_compatibilityV3.roomScoreLimit)(conflicts), partialScore),
         knownPoints,
         knownWeight,
         coverage: knownWeight,

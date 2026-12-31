@@ -200,7 +200,7 @@ exports.deliverNotificationEmail = onDocumentCreated(
 
 const chatPush = require('./chatPush').createChatPush({
   getDb: getFirestore, HttpsError,
-  enabled: process.env.NESTMATE_CHAT_PUSH_ENABLED === 'true',
+  enabled: deployment.chatPush,
   getMessaging: () => require('firebase-admin/messaging').getMessaging(),
 });
 exports.configureChatPush = onCall(CALLABLE_SECURITY, withRateLimit('chat_push', 12, chatPush.configure));

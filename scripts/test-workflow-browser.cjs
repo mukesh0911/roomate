@@ -1,3 +1,11 @@
+async function keyboardPicker(page, trigger, inputId) {
+ const [chooser] = await Promise.all([
+  page.waitForEvent('filechooser', { timeout: 8000 }),
+  page.locator(trigger).press('Enter'),
+ ]);
+ if (await chooser.element().getAttribute('id') !== inputId) throw Error('Wrong picker for ' + trigger);
+ return chooser;
+}
 const {spawn}=require('node:child_process');
 const {createRequire}=require('node:module'),path=require('node:path'),fs=require('node:fs');
 const rootRequire=createRequire(path.resolve('package.json'));
@@ -41,7 +49,7 @@ module.exports=async function browserChecks(env,sdk){
  for(const id of ['e','f'])await getAuth(admin).createUser({uid:id,email:id+'@workflow.test',password,emailVerified:true});
  await env.withSecurityRulesDisabled(async ctx=>{
   const db=ctx.firestore();
-  for(const id of ['e','f'])await sdk.setDoc(sdk.doc(db,'users',id),{name:id==='e'?'Browser Applicant':'Browser Host',bio:'Looking for compatible flatmates in Baner.',city:'Pune',localities:['Baner'],status:'active',intentOnboardingComplete:true,onboardingComplete:true,budget:20000,connectsUsed:0,blockedUserIds:[],housingPreferences:{activeIntents:['team_up']},roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: true});
+  for(const id of ['e','f'])await sdk.setDoc(sdk.doc(db,'users',id),{name:id==='e'?'Browser Applicant':'Browser Host',bio:'Looking for compatible flatmates in Baner.',city:'Pune',localities:['Baner'],status:'active',intentOnboardingComplete:true,onboardingComplete:true,budget:20000,connectsUsed:0,blockedUserIds:[],housingPreferences:{activeIntents:['team_up'],preferredCities:['Pune'],preferredLocalities:['Baner']},roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: true});
   await sdk.setDoc(sdk.doc(db,'listings','f-browser-place'),{ownerId:'f',ownerName:'Browser Host',title:'Browser Fixture Room',city:'Pune',locality:'Baner',roomType:'Private room',flatType:'2BHK',monthlyRent:12000,partnerShare:12000,totalRent:12000,deposit:0,status:'active',screeningQuestions:['Move date?'],images:['http://127.0.0.1:4186/assets/nestmate/photos/01-hero-woman.webp'],preferredGender:'Any',createdAt:sdk.Timestamp.now()});
  });
  const processEnv={...process.env,VITE_FIREBASE_API_KEY:'demo-key',VITE_FIREBASE_AUTH_DOMAIN:project+'.firebaseapp.com',VITE_FIREBASE_PROJECT_ID:project,VITE_FIREBASE_STORAGE_BUCKET:project+'.appspot.com',VITE_FIREBASE_MESSAGING_SENDER_ID:'123456',VITE_FIREBASE_APP_ID:'demo-app',VITE_USE_FIREBASE_EMULATORS:'true',VITE_ACCOUNT_EXPORT_ENABLED:'true',VITE_BROADCASTS_ENABLED:'true',VITE_FIREBASE_AUTH_EMULATOR_PORT:authPort,VITE_FIRESTORE_EMULATOR_PORT:firestorePort,VITE_FIREBASE_STORAGE_EMULATOR_PORT:storagePort,VITE_FIREBASE_FUNCTIONS_EMULATOR_PORT:String(callablePort)};
@@ -208,7 +216,7 @@ module.exports=async function browserChecks(env,sdk){
       : route.fallback();
     await a.route(storageUpload, denyUpload);
     try {
-      await a.locator('#cfile').setInputFiles(f);
+      await (await keyboardPicker(a, '#choose-chat-file', 'cfile')).setFiles(f);
       await a.getByText('You do not have permission to access this file.',{exact:false}).first().waitFor();
       await a.locator('.ms .is-pending').waitFor({state:'detached'});
     } finally {
@@ -399,7 +407,7 @@ module.exports=async function browserChecks(env,sdk){
    };
    a.on('request', track);
    try {
-    await a.locator('#efile').setInputFiles({
+    await (await keyboardPicker(a, '#choose-profile-photo', 'efile')).setFiles({
      name: 'draft-photo.png', mimeType: 'image/png',
      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+kv1sAAAAASUVORK5CYII=', 'base64'),
     });

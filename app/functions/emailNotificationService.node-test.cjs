@@ -2,7 +2,7 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { createEmailNotificationService, buildNotificationEmail } = require('./emailNotificationService');
 
-function makeDb({ user = {}, priv = {}, dispatchLogged = false } = {}) {
+function makeDb({ notice = {userId:"u1",type:"message",read:false}, user = {}, priv = {}, dispatchLogged = false } = {}) {
   const addedMail = [];
   const writtenLogs = [];
   return {
@@ -14,6 +14,7 @@ function makeDb({ user = {}, priv = {}, dispatchLogged = false } = {}) {
           if (path.startsWith('emailDispatchLog/')) {
             return { exists: dispatchLogged, data: () => ({}) };
           }
+          if (path.startsWith('notifications/')) return {data:()=>notice};
           if (path.startsWith('users/')) {
             return { exists: user !== null, data: () => user };
           }
@@ -118,7 +119,7 @@ describe('emailNotificationService', () => {
   });
 
   it('dispatches via webhook when user has email alerts enabled and logs idempotency record', async () => {
-    const db = makeDb({ user: { status: 'active', notificationPreferences: { emailAlerts: true } }, priv: { email: 'riya@example.com' } });
+    const db = makeDb({ notice:{userId:'u1',type:'message',read:false,roomId:'r1'}, user: { status: 'active', notificationPreferences: { emailAlerts: true } }, priv: { email: 'riya@example.com' } });
     const requests = [];
     const svc = createEmailNotificationService({
       getDb: () => db,
@@ -196,14 +197,32 @@ it('keeps untrusted chat text and links out of all email fields', () => {
 });
 
 it('blocks plaintext webhooks and skips alerts from blocked users', async () => {
-  const db = makeDb({user:{blockedUserIds:['blocked']}});
+  const db = makeDb({notice:{userId:'member',type:'message',read:false,actorId:'peer'},user:{blockedUserIds:['blocked']}});
   const svc = createEmailNotificationService({
-    env:{GCLOUD_PROJECT:'demo-nestmate',NESTMATE_EMAIL_WEBHOOK_URL:'http://relay.example.test'},
+    env:{GCLOUD_PROJECT:'demo-nestmate',NESTMATE_EMAIL_WEBHOOK_URL:'https://relay.example.test'},
     getDb:()=>db, getAuth:()=>({getUser:async()=>({emailVerified:true,email:'qa@example.test'})}),
     fetchImpl:()=>assert.fail('unsafe delivery'),
   });
   const event = { userId:'member',type:'message',actorId:'blocked' };
   assert.equal((await svc.deliver('id',event)).outcome,'skipped_blocked');
-  await assert.rejects(svc.deliver('id',{...event,actorId:'peer'}),/HTTPS/);
+  assert.throws(()=>createEmailNotificationService({env:{NESTMATE_EMAIL_WEBHOOK_URL:'http://relay.example.test'}}),/HTTPS/);
   assert.equal(db.writtenLogs.length,0);
+});
+
+it('suppresses deleted, read and reassigned message emails',async()=>{
+  const event={type:'message',userId:'u1',read:false,actorId:'peer'};
+  for(const notice of [null,{...event,read:true},{...event,userId:'other'}]){
+    const db=makeDb({notice});
+    const svc=createEmailNotificationService({getDb:()=>db,env:{NESTMATE_EMAIL_WEBHOOK_URL:'https://example.test'},
+      fetchImpl:()=>assert.fail('unexpected email')});
+    assert.equal((await svc.deliver('n',event)).outcome,'skipped_stale');
+  }
+});
+
+it('rejects ambiguous email providers, insecure URLs and misspelled push settings',()=>{
+  const {deploymentOptions}=require('./notificationConfig');
+  assert.throws(()=>deploymentOptions({NESTMATE_MAIL_COLLECTION_ENABLED:'true',NESTMATE_EMAIL_WEBHOOK_URL:'https://example.test'}),/only one/);
+  assert.throws(()=>deploymentOptions({NESTMATE_EMAIL_WEBHOOK_URL:'http://example.test'}),/HTTPS/);
+  assert.throws(()=>deploymentOptions({NESTMATE_CHAT_PUSH_ENABLED:'yes'}),/true or false/);
+  assert.equal(deploymentOptions({NESTMATE_CHAT_PUSH_ENABLED:'true'}).chatPush,true);
 });

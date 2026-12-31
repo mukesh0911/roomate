@@ -195,7 +195,7 @@ describe('Phase 3 Production UX Suite', () => {
 
   it('20. verifies My Listings exposes direct Edit button, opens overflow dropdown downward, and shows Residence in Review', () => {
     expect(engine).toContain('class="ml-btn-compact-edit" data-la="edit"');
-    expect(engine).toContain('["Residence", esc(p.isLiveInRoom === true ? "Yes, I live here" : "No, I rent it out"), 3]');
+    expect(engine).toContain('["Residence", esc(p.isLiveInRoom === true ? "Yes, I live here" : p.isLiveInRoom === false ? "No, I rent it out" : "Choose residence"), 3]');
     expect(css).toContain('.nm-explore-root .ml-btn-compact-edit');
     expect(css).toContain('top: calc(100% + 8px);');
   });

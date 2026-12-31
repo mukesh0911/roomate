@@ -12,7 +12,7 @@ const { PERSONAS } = require('./data/emulator-universe.cjs') as {
 export default async function globalSetup(config: FullConfig) {
   const baseURL = String(config.projects[0]?.use?.baseURL || 'http://127.0.0.1:4173');
   mkdirSync(path.resolve('tests/.auth'), { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   try {
     for (const persona of PERSONAS) {
       const context = await browser.newContext();

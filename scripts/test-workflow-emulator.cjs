@@ -87,7 +87,7 @@ async function main(){
    await expect.rejects(gateway.interaction({auth:{uid:'a'},data:{targetUid:'other/path'}}),{code:'invalid-argument'});
   });
   await check('New listing follows review, then appears in All and Rooms with canonical owner and score',async()=>{
-   as('h');const listing=await backend.createNewListingBackend({title:'Created audit room',desc:'Spacious sunny private room in Baner with balcony and workspace.',city:'Pune',loc:'Baner',rent:12000,dep:0,bhk:'2BHK',type:'Private room',furn:'Semi-furnished',av:'Now',isLiveInRoom:false,gd:'Any',ph:[{url:'https://example.test/room.jpg'}]},globalThis.__workflow.actor);
+   as('h');const listing=await backend.createNewListingBackend({title:'Created audit room',desc:'Spacious sunny private room in Baner with balcony and workspace.',city:'Pune',loc:'Baner',rent:12000,dep:0,bhk:'2BHK',type:'Private room',furn:'Semi-furnished',av:'Now',occupancy:'single',isLiveInRoom:false,gd:'Any',ph:[{url:'https://example.test/room.jpg'}]},globalThis.__workflow.actor);
    expect.equal(listing.status,'pending_verification');
    await expect.rejects(gateway.read({auth:{uid:'g'},data:{action:'place',id:listing.id}}));
    as('administrator');await backend.adminApproveVerificationBackend('h','administrator@example.test','Approved','verificationDocs/h/current.jpg');
@@ -105,7 +105,7 @@ async function main(){
    const listing = await backend.createNewListingBackend({
     title: 'Managed PG test listing', desc: 'A managed bed with a desk and shared kitchen.', city: 'Pune', loc: 'Baner',
     rent: 9000, dep: 0, type: 'PG / Coliving', bedCapacity: 1, furn: 'Fully furnished',
-    av: 'Now', isLiveInRoom: false, gd: 'Any', ph: [{ url: 'https://example.test/pg.jpg' }],
+    av: 'Now', occupancy:'shared', isLiveInRoom: false, gd: 'Any', ph: [{ url: 'https://example.test/pg.jpg' }],
    }, globalThis.__workflow.actor);
    const listingId = listing.id;
    const manage = (action, applicationId, uid = 'h') => listingSvc.manage({ auth: { uid }, data: { action, applicationId, listingId } });

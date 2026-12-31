@@ -293,7 +293,8 @@ describe('Room Seeker Matching Preferences & Personalization Workflow', () => {
         },
       );
 
-      expect(updated.localities).toEqual(['Indiranagar', 'Koramangala']);
+      expect(updated.housingPreferences?.preferredLocalities).toEqual(['Indiranagar', 'Koramangala']);
+      expect(updated).not.toHaveProperty('localities');
       expect(updated.quizAnswers).toMatchObject({
         diet: 'Vegetarian',
         smoke: 'Non-smoker',

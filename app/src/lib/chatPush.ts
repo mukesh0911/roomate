@@ -22,7 +22,7 @@ export function chatPushOn(uid: string) {
   return chatPushAvailable() && Notification.permission === 'granted' && device()?.uid === uid;
 }
 
-async function register(data: { subscribe: boolean; token?: string; id?: string }) {
+async function register(data: { subscribe: boolean; token?: string; previousId?: string; id?: string }) {
   const call = httpsCallable<typeof data, { id: string }>(functions, 'configureChatPush', { timeout: 8000 });
   return (await call(data)).data;
 }
@@ -63,7 +63,7 @@ export async function enableChatPush(member: User, refresh = false) {
   if (previous && previous.uid !== member.uid) await deleteToken(messaging);
   const token = await getToken(messaging, { vapidKey, serviceWorkerRegistration });
   if (auth.currentUser !== member || (refresh && !chatPushOn(member.uid))) return;
-  const { id } = await register({ subscribe: true, token });
+  const { id } = await register({ subscribe: true, token, ...(previous?.uid === member.uid ? { previousId: previous.id } : {}) });
   if (auth.currentUser !== member || (refresh && !chatPushOn(member.uid))) {
     await deleteToken(messaging);
     return;

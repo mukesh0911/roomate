@@ -1,6 +1,7 @@
+import { roomScoreLimit } from './compatibilityV3';
+
 /**
  * Pure matching helpers — safe to unit test without Firebase.
- * Kept free of relative imports so scripts/build-functions-shared.cjs can compile cleanly.
  */
 const MATCHING_CITY_ALIASES = new Map<string, string>([
   ['bengaluru', 'bangalore'],
@@ -689,8 +690,8 @@ export function resolveCanonicalRoomCompatibility(
         ? precomputed.missingFactors.filter((m: any) => typeof m === 'string' && m.trim())
         : [];
       return {
-        score: hasScore ? Math.max(0, Math.min(100, Math.round(precomputed.score))) : 0,
-        partialScore,
+        score: hasScore ? Math.max(0, Math.min(roomScoreLimit(conflicts), Math.round(precomputed.score))) : 0,
+        partialScore: partialScore === null ? null : Math.min(roomScoreLimit(conflicts), partialScore),
         knownPoints,
         knownWeight,
         coverage: knownWeight,

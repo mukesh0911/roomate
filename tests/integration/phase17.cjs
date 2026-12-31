@@ -11,7 +11,7 @@ module.exports = async ({a,b,env,sdk})=>{
   const recovery=process.argv.includes('--recovery');
   const edges=process.argv.includes('--edges');
   const samples=[],timings=[],errors=[];
-  function write(){fs.writeFileSync(path.join(dir,edges?'edges.json':recovery?'recovery.json':extra?'follow-up.json':'browser.json'),JSON.stringify({timings,errors,samples},null,2)+'\n')}
+  function write(){if(errors.length) process.exitCode=1;fs.writeFileSync(path.join(dir,edges?'edges.json':recovery?'recovery.json':extra?'follow-up.json':'browser.json'),JSON.stringify({timings,errors,samples},null,2)+'\n')}
   const nav=async (p,r)=>{
     await p.goto(origin+r,{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>document.body.innerText.trim().length>50,undefined,{timeout:10000}).catch(()=>{});
@@ -37,7 +37,7 @@ module.exports = async ({a,b,env,sdk})=>{
     },name));write();
   };
   async function trial(id,p,fn){
-    try{await fn()}catch(e){errors.push({id,reason:e.message.split('\n')[0].slice(0,180)});write();await snap(p,id+'-blocked')}
+    try{await fn()}catch(e){errors.push({id,reason:e.message.slice(0,400)});write();await snap(p,id+'-blocked')}
   }
   const requests=new Map();
   for(const p of [a,b]){
@@ -95,6 +95,169 @@ module.exports = async ({a,b,env,sdk})=>{
   }
   const text=(p,re)=>p.getByText(re).first().waitFor();
   await a.setViewportSize({width:390,height:844});
+  const publish = () => trial('publish',b,async()=>{
+      const next=()=>b.locator('[data-p=nx]:visible').click();
+      const option=(key,val)=>b.locator('[data-pk="'+key+'"][data-pv="'+val+'"]:visible').first().click();
+      const send=async (edit)=>{
+        const title=edit?'Updated Garden Suite':'Garden Suite';
+        const submit=b.locator('[data-p=pub]:visible');
+        await snap(b,edit?'edit-review':'create-review');
+        await time(b,edit?'Edit listing':'Create listing',submit,
+          ()=>b.locator('[data-p=pub]:disabled').waitFor({state:'attached'}),
+          ()=>persisted('listingRevisions',d=>d.ownerId==='f'&&d.status==='pending'&&d.fields.title===title&&d.fields.occupancy==='single'&&d.fields.isLiveInRoom===true&&d.fields.householdLifestyle.answers.smoking==='never'&&d.fields.deposit===0&&d.fields.images.length===1));
+        await text(b,/submitted for review/i);
+        await snap(b,edit?'edited':'created');
+        await nav(a,'/explore?tab=rooms');
+        await a.locator('article.card').filter({hasText:'Browser Fixture Room'}).first().waitFor();
+        if(await a.locator('article.card').filter({hasText:title}).count())throw Error('Unapproved listing reached another member');
+      };
+      await nav(b,'/explore?post=1');
+      await b.locator('#pfile').setInputFiles(path.resolve('app/public/assets/nestmate/photos/01-hero-woman.webp'));
+      await b.locator('[data-p=rm]').first().waitFor();
+      await next();
+      await option('type','Private room');await option('bhk','2 BHK');await option('occupancy','Single');
+      await b.locator('#pcity').selectOption({label:'Pune'});
+      await b.locator('#ploc').fill('Baner');
+      await b.locator('#ptitle').fill('Garden Suite');
+      await b.locator('#pdesc').fill('Quiet room next to a garden.');
+      await next();
+      await b.locator('#prent').fill('12000');await b.locator('#pdep').fill('0');
+      await option('av','Now');await option('furn','Fully furnished');await next();
+      await next();
+      await text(b,/choose whether you live here/i);
+      await b.locator('[data-set-livein="1"]').click();
+      await next();
+      await text(b,/complete all five living habits/i);
+      for (const [key,value] of Object.entries({diet:'veg',smoking:'never',sleep:'early',guests:'rarely',cleanliness:'high'})) {
+        await b.locator('[data-pf-hl="'+key+'"][data-pf-hlv="'+value+'"]').click();
+      }
+      await next();
+      await send(false);
+      await nav(b,'/listings');
+      const created = b.locator('article[data-listing-id]').filter({hasText:'Garden Suite'});
+      await created.locator('button[data-la=edit]:visible').click();
+      await b.locator('[data-p=go][data-q="1"]:visible').first().click();
+      if (await b.locator('#ptitle').inputValue() !== 'Garden Suite') throw Error('Wrong listing opened for edit');
+      await b.locator('#ptitle').fill('Updated Garden Suite');
+      await next();await next();await next();await send(true);
+    });
+  if(process.argv.includes('--explore-room-layout')){
+    const context = await a.context().browser().newContext();
+    const guest = await context.newPage();
+    guest.setDefaultTimeout(10000);
+    await env.withSecurityRulesDisabled(async ctx => {
+      await sdk.updateDoc(sdk.doc(ctx.firestore(),'listings','f-browser-place'),{
+        deposit:5000, partnersNeeded:2, occupancy:'single', availableFrom:'2027-02-01',
+        images:[origin+'/assets/nestmate/photos/02-private-room.webp'],
+      });
+    });
+    await context.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1'
+      ? route.continue() : route.abort());
+    try {
+      const card = guest.locator('article.card[data-i]').filter({hasText:'Browser Fixture Room'});
+      for (const width of [1920,1440,1024,768,390,320]) {
+        await guest.setViewportSize({width,height:950});
+        await nav(guest,'/explore?tab=rooms');
+        await card.locator('img').evaluate(img => img.decode());
+        await card.locator('.room-card-match button').waitFor();
+        const issues = await card.evaluate(node => {
+          const bounds = selector => node.querySelector(selector).getBoundingClientRect();
+          const photo = bounds('.ph');
+          const image = bounds('img');
+          const badge = bounds('.room-card-match');
+          const footer = bounds('.ft');
+          return {
+            tinyPhoto:photo.height < 100 || photo.width < 64,
+            incompletePhoto:Math.abs(photo.height-image.height) > 2 || Math.abs(photo.width-image.width) > 2,
+            overlappingBadge:badge.left < photo.right && badge.top < photo.bottom && badge.right > photo.left && badge.bottom > photo.top,
+            footerOverflow:footer.right > node.getBoundingClientRect().right || node.scrollWidth > node.clientWidth + 1,
+            pageOverflow:document.documentElement.scrollWidth > innerWidth + 1,
+          };
+        });
+        if (Object.values(issues).some(Boolean)) throw new Error(width + ' layout ' + JSON.stringify(issues));
+        if ([1440,390].includes(width)) await snap(guest,'guest-rooms');
+      }
+      await guest.setViewportSize({width:1440,height:950});
+      await guest.route('**/02-private-room.webp', route=>route.abort());
+      await nav(guest,'/explore?tab=all');
+      await card.locator('.room-cover-fallback:visible').waitFor();
+      await snap(guest,'missing-room-photo');
+      await guest.locator('[data-dismiss-guest-prefs]').click();
+      await guest.locator('.guest-prompt').waitFor({state:'hidden'});
+      await card.getByRole('button',{name:'Get match %'}).click();
+      const dialog = guest.getByRole('dialog',{name:'Sign in to see your match'});
+      await dialog.waitFor();
+      await dialog.getByRole('button',{name:'Create account',exact:true}).click();
+      await guest.getByRole('dialog',{name:'Create your account'}).waitFor();
+      await snap(guest,'sign-up');
+      await nav(a,'/explore?tab=rooms');
+      const score = a.locator('article.card[data-i] .room-card-match button').filter({hasText:/\d+% match/}).first();
+      await score.waitFor({timeout:10000});
+      await snap(a,'signed-in-rooms');
+      await a.setViewportSize({width:1440,height:950});
+      await snap(a,'signed-in-rooms');
+      await a.getByRole('button',{name:'List view',exact:true}).click();
+      await a.locator('#g.list article.card[data-i] img').first().evaluate(img=>img.decode());
+      await score.click();
+      await a.locator('#nm-breakdown-ov #nm-modal-score:visible').waitFor({timeout:10000});
+      write();
+    } finally {
+      await context.close();
+    }
+    return;
+  }
+  if(process.argv.includes('--room-match')){
+    await trial('search-preferences',a,async()=>{
+      await env.withSecurityRulesDisabled(async ctx=>sdk.updateDoc(sdk.doc(ctx.firestore(),'users','e'),{
+        city:'Chennai',localities:['Adyar'],budget:0,housingPreferences:{activeIntents:['find_room']},
+      }));
+      await nav(a,'/profile?section=prefs');
+      const save=a.locator('[data-sv]:visible').first();
+      const any=key=>a.locator('[data-k2="'+key+'"][data-v2="Any"]:visible');
+      await save.click();
+      await text(a,/choose a place type or any/i);
+      await text(a,/choose single, shared or any/i);
+      await a.locator('#pr-city').selectOption({label:'Pune'});
+      await a.locator('[data-k2=areas][data-v2=Baner]').click();
+      await a.locator('#pb1').fill('20000');
+      await any('types').click();
+      await any('occupancy').click();
+      await save.click();
+      await persisted('users',(d,id)=>id==='e' && d.city==='Chennai' && d.localities?.[0]==='Adyar' && d.housingPreferences?.preferredCities?.[0]==='Pune' && d.housingPreferences?.budgetMax===20000 && ['search.roomTypes','search.occupancy'].every(key=>d.preferencesV2?.answers?.[key]?.value==='any'));
+      await nav(a,'/profile?section=prefs');
+      for(const key of ['types','occupancy']){
+        if(await any(key).getAttribute('aria-pressed')!=='true')throw Error('Lost '+key+' preference on reload');
+      }
+      await snap(a,'search-ready');
+    });
+    await publish();
+    await trial('paged-notifications',a,async()=>{
+      await env.withSecurityRulesDisabled(async ctx=>{
+        const db=ctx.firestore(),batch=sdk.writeBatch(db);
+        for(let i=0;i<402;i++){
+          batch.set(sdk.doc(db,'notifications','bulk-'+i),{
+            userId:i===401?'f':'e',type:'system',read:false,createdAt:sdk.serverTimestamp(),
+            title:'Listing update',description:'Review your listing',
+          });
+        }
+        await batch.commit();
+      });
+      await nav(a,'/notifications');
+      await a.locator('[data-mar]:visible').click();
+      await env.withSecurityRulesDisabled(async ctx=>{
+        const db=ctx.firestore(), deadline=Date.now()+12000;
+        do {
+          const unread=await sdk.getDocs(sdk.query(sdk.collection(db,'notifications'),sdk.where('read','==',false)));
+          const ids=unread.docs.map(d=>d.id).filter(id=>id.startsWith('bulk-'));
+          if(ids.length===1 && ids[0]==='bulk-401')return;
+          await a.waitForTimeout(250);
+        }while(Date.now()<deadline);
+        throw Error('Mark all must clear both pages and preserve the other account');
+      });
+      await snap(a,'all-read');
+    });
+    write();return;
+  }
   if(edges){
     const audit=[];
     const stats=async(p,stage)=>{
@@ -119,29 +282,24 @@ module.exports = async ({a,b,env,sdk})=>{
     await trial('reply',a,async()=>{
       await nav(a,'/explore?tab=rooms');
       const card=a.locator('article.card').first();
-      await begin(card.locator('[data-msg]').first());
+      await card.locator('[data-msg]').first().click(); await begin(a.locator('#contact-send'));
       await card.getByText('Withdraw',{exact:true}).waitFor();await stats(a,'connect');
       await nav(b,'/connections');
       await begin(b.locator('[data-conn-chat="accepted"]').first());
-      await b.locator('#cin').waitFor();await stats(b,'accept');
+      await b.getByText(/Connection.*accepted/i).waitFor();await stats(b,'accept');await nav(b,'/messages?chat=e___f');
       await nav(a,'/explore?tab=rooms');
       await begin(a.getByRole('button',{name:'Message the poster'}).first());await a.locator('#cin').waitFor();await stats(a,'message');
       await a.locator('#cin').fill('Can we visit this week?');await begin(a.locator('#csd'));
       await b.locator('.ms').getByText('Can we visit this week?',{exact:false}).first().waitFor();await stats(a,'send');
       await snap(b,'discussion');
     });
-    for(const [id,selector] of [['visit','[data-open-tour-scheduler]'],['agreement','[data-open-agreement]']]){
-      await trial(id,b,async()=>{
-        await nav(b,'/messages?chat=e___f');
-        await b.locator(selector+':visible').first().click();await snap(b,id);
-        if(id==='agreement') {
-          if(await b.locator('#nm-ag-movein').inputValue())throw Error('Unexpected move-in default');
-          if(await b.locator('#nm-ag-host-name').inputValue()==='Browser Applicant')throw Error('Parties reversed');
-          await b.locator('[data-ag-to-preview]').click();
-          if(await b.locator('#nm-ag-preview-panel').isVisible())throw Error('Unconfirmed preview allowed');
-        }
-      });
-    }
+    await trial('visit',b,async()=>{
+      await nav(b,'/messages?chat=e___f');
+      // Digital agreements are not shipped. Do not advertise an unavailable action.
+      if(await b.locator('[data-open-agreement]:visible').count()) throw Error('Unsupported agreement action');
+      await b.locator('[data-open-tour-scheduler]:visible').first().click();
+      await snap(b,'visit');
+    });
     await trial('editor',a,async()=>{
       await nav(a,'/profile?section=edit');
       await a.locator('#ed-bio').fill('I prefer a calm household in Baner.');
@@ -184,7 +342,7 @@ module.exports = async ({a,b,env,sdk})=>{
       await persisted('users',(d,id)=>id==='e'&&d.isVerified===true);
       await nav(a,'/profile?section=verify');await snap(a,'identity-approved');
     });
-    await trial('moderation',b,async()=>{
+    await trial('moderation',b,async()=>{await nav(b,'/admin');
       await b.locator('.nv[data-n=users]').click();
       const user=b.locator('[data-i="u:e"]').first();
       await user.press('Enter');await snap(b,'inspect');
@@ -237,7 +395,7 @@ module.exports = async ({a,b,env,sdk})=>{
       await nav(a,'/explore?tab=rooms');
       const card=a.locator('article.card').filter({hasText:'Browser Fixture Room'}).first();
       await card.waitFor();await snap(a,'before-request');
-      await card.locator('[data-msg]').first().click();
+      await card.locator('[data-msg]').first().click();await a.locator('#contact-send').click();
       await card.getByRole('button',{name:'Withdraw',exact:true}).waitFor();
       await nav(b,'/connections');await b.locator('[data-conn-chat="accepted"]').first().click();
       await card.getByRole('button',{name:'Message the poster'}).waitFor({timeout:12000});
@@ -267,6 +425,7 @@ module.exports = async ({a,b,env,sdk})=>{
       await g.getByLabel('Full Name').fill('Audit Member');
       await g.getByLabel('Email',{exact:true}).fill('phase17@workflow.test');
       await g.getByLabel('Password',{exact:true}).fill('Fixture!One1748');
+      await g.locator('form input[type=checkbox]').check();
       await g.getByRole('button',{name:'Create account',exact:true}).click();
       await g.waitForTimeout(2000);await snap(g,'signup-result');
     });
@@ -323,43 +482,7 @@ module.exports = async ({a,b,env,sdk})=>{
       await b.locator('[data-la=menu]:visible').first().click();
       await b.locator('[data-la=edit]:visible').first().click();await snap(b,'edit-listing');
     });
-    await trial('publish',b,async()=>{
-      const next=()=>b.locator('[data-p=nx]:visible').click();
-      const option=(key,val)=>b.locator('[data-pk="'+key+'"][data-pv="'+val+'"]:visible').first().click();
-      const send=async (edit)=>{
-        const title=edit?'Updated Garden Suite':'Garden Suite';
-        const submit=b.locator('[data-p=pub]:visible');
-        await snap(b,edit?'edit-review':'create-review');
-        await time(b,edit?'Edit listing':'Create listing',submit,
-          ()=>b.locator('[data-p=pub]:disabled').waitFor({state:'attached'}),
-          ()=>persisted('listingRevisions',d=>d.ownerId==='f'&&d.status==='pending'&&d.fields.title===title&&d.fields.deposit===0&&d.fields.images.length===1));
-        await text(b,/submitted for review/i);
-        await snap(b,edit?'edited':'created');
-        await nav(a,'/explore?tab=rooms');
-        await a.locator('article.card').filter({hasText:'Browser Fixture Room'}).first().waitFor();
-        if(await a.locator('article.card').filter({hasText:title}).count())throw Error('Unapproved listing reached another member');
-      };
-      await nav(b,'/explore?post=1');
-      await b.locator('#pfile').setInputFiles(path.resolve('app/public/assets/nestmate/photos/01-hero-woman.webp'));
-      await b.locator('[data-p=rm]').first().waitFor();
-      await next();
-      await option('type','Private room');await option('bhk','2 BHK');
-      await b.locator('#pcity').selectOption({label:'Pune'});
-      await b.locator('#ploc').fill('Baner');
-      await b.locator('#ptitle').fill('Garden Suite');
-      await b.locator('#pdesc').fill('Quiet room next to a garden.');
-      await next();
-      await b.locator('#prent').fill('12000');await b.locator('#pdep').fill('0');
-      await option('av','Now');await option('furn','Fully furnished');await next();
-      await b.locator('[data-set-livein="0"]').click();await next();
-      await send(false);
-      await nav(b,'/listings');
-      await b.getByRole('button',{name:/More options for .*Garden Suite/i}).first().click();
-      await b.locator('[data-la=edit]:visible').first().click();
-      await b.locator('[data-p=go][data-q="1"]:visible').first().click();
-      await b.locator('#ptitle').fill('Updated Garden Suite');
-      await next();await next();await next();await send(true);
-    });
+    await publish();
     await trial('staff',b,async()=>{
       for(const role of ['moderator','admin']){
         await env.withSecurityRulesDisabled(async ctx=>sdk.setDoc(sdk.doc(ctx.firestore(),'admins','f@workflow.test'),{role,active:true}));

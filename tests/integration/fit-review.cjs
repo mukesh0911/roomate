@@ -14,6 +14,7 @@ function review(kind,name,expectation,changes={},property={}){
   const fit=kind==='room'?roomFit(a,b):teamUpFit(a,b);
   if(kind==='team')assert.equal(fit.score,teamUpFit(b,a).score,name);
   const projected=kind==='room'?resolveCanonicalRoomCompatibility(a,{...b,viewerCompatibility:{...fit,seekerFingerprint:canonicalSeekerFingerprint(a)}}):null;
+  if (kind === 'room' && expectation === 'avoid') assert.ok((fit.score ?? fit.partialScore ?? 0) < 70,name);
   if (expectation === 'incomplete') assert.equal(fit.score,null,name);
   if (['avoid','incomplete'].includes(expectation) || name === 'Conflicting preferences') assert.equal(fit.meetsRequirements,false,name);
   if (expectation === 'include') assert.equal(fit.meetsRequirements,true,name);

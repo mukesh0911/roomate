@@ -22,6 +22,7 @@ const jobs=require('../app/functions/accountJobs').createAccountJobs({getDb:getF
 const deletion=require('../app/functions/accountDeletionService').createAccountDeletionService({available:true,getDb:getFirestore,getAuth,getBucket:()=>getStorage().bucket(),HttpsError,fieldValue:FieldValue,FieldPath});
 let polling=false;
 const workers = [
+ ['identityReviewJobs',require('../app/functions/identityService').createIdentityService({getDb:getFirestore,getBucket:()=>getStorage().bucket(),fieldValue:FieldValue,HttpsError}).process,['queued']],
   ['accountDeletionJobs', deletion.processJob, ['queued', 'failed']],
   ['accountExports', jobs.runExport, ['queued']],
   ['broadcasts', jobs.runBroadcast, ['queued']],
