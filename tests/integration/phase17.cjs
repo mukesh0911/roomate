@@ -164,12 +164,21 @@ module.exports = async ({a,b,env,sdk})=>{
           const bounds = selector => node.querySelector(selector).getBoundingClientRect();
           const photo = bounds('.ph');
           const image = bounds('img');
-          const badge = bounds('.room-card-match');
+          const badge = bounds('.room-card-match .mp');
           const footer = bounds('.ft');
+          const heightWithBadge = node.getBoundingClientRect().height;
+          const overlay = node.querySelector('.room-card-match');
+          overlay.hidden = true;
+          overlay.style.display = 'none';
+          const heightWithoutBadge = node.getBoundingClientRect().height;
+          overlay.style.removeProperty('display');
+          overlay.hidden = false;
           return {
             tinyPhoto:photo.height < 100 || photo.width < 64,
             incompletePhoto:Math.abs(photo.height-image.height) > 2 || Math.abs(photo.width-image.width) > 2,
-            overlappingBadge:badge.left < photo.right && badge.top < photo.bottom && badge.right > photo.left && badge.bottom > photo.top,
+            badgeOutsidePhoto:badge.left < photo.left || badge.right > photo.right ||
+              badge.top < photo.top || badge.bottom > photo.bottom || photo.bottom - badge.bottom > 10,
+            badgeAddsHeight:Math.abs(heightWithBadge - heightWithoutBadge) > 1,
             footerOverflow:footer.right > node.getBoundingClientRect().right || node.scrollWidth > node.clientWidth + 1,
             pageOverflow:document.documentElement.scrollWidth > innerWidth + 1,
           };
@@ -199,6 +208,26 @@ module.exports = async ({a,b,env,sdk})=>{
       await a.getByRole('button',{name:'List view',exact:true}).click();
       await a.locator('#g.list article.card[data-i] img').first().evaluate(img=>img.decode());
       await score.click();
+      await a.locator('#nm-breakdown-ov #nm-modal-score:visible').waitFor({timeout:10000});
+
+      let legacyResponses = 0;
+      await a.route('**/readDiscovery', async route => {
+        if (route.request().method() !== 'POST') return route.continue();
+        const response = await route.fetch();
+        const body = await response.json();
+        const records = body.result?.records ?? body.data?.records;
+        if (!Array.isArray(records)) return route.fulfill({response});
+        for (const record of records) delete record.viewerCompatibility;
+        legacyResponses++;
+        await route.fulfill({response,json:body});
+      });
+      await nav(a,'/explore?tab=all');
+      const estimate = a.locator('article.card[data-i] .ph .room-card-match button')
+        .filter({hasText:/≈\s*\d+% match/}).first();
+      await estimate.waitFor({timeout:10000});
+      if (!legacyResponses) throw Error('Legacy response fixture did not run');
+      await snap(a,'legacy-room-match');
+      await estimate.click();
       await a.locator('#nm-breakdown-ov #nm-modal-score:visible').waitFor({timeout:10000});
       write();
     } finally {

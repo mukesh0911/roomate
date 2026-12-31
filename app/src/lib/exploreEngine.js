@@ -3,7 +3,7 @@ import { sendContactRequest } from './nestmateBackend';
 import { applicationForNotice } from './notificationRouting';
 import { notificationRoomAvailable } from './nestmateBackend';
 import { chatPushAvailable, chatPushOn, enableChatPush, removeChatPush } from './chatPush';
-import { roomScore, roomFactorRows } from './roomScore';
+import { roomScore, roomFactorRows, resolveRoomDisplayCompatibility } from './roomScore';
 import { residentHomes, consentChange } from './residentProfile';
 import { candidateListingId, managedType, pgOccupancy, pgHasMeals, searchBudget, stayDetails, visibleAlerts } from './discoveryDisplay';
 import { preferenceControls, missingMatchCopy, verificationCopy, conflictCopy, inventoryCopy, visibilityCopy, genderChoice } from './discoveryCopy';
@@ -330,7 +330,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (!currentProfile || !r || !r[21])
                 return { total: null, budgetPct: null, locationPct: null, lifestylePct: null, hasProfilePreferences: false, breakdown: null, caveats: [] };
             const listing = { ...r[21], monthlyRent: r[3], partnerShare: r[3] };
-            const fit = resolveCanonicalRoomCompatibility(currentProfile, listing);
+            const fit = resolveRoomDisplayCompatibility(currentProfile, listing);
             const totalScore = fit.calibrated ? fit.score : null;
             return {
                 total: totalScore,
@@ -2848,13 +2848,13 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     const badge = isOwnListing ? '<span class="mp room-score">Your listing</span>' : roomBadge(x, i);
                     h += '<article class="card" tabindex="0" data-i="' + i + '">' +
                         '<div class="ph">' + coverImg + '<span class="tag">' + esc(x[0]) + '</span>' +
-                        (x[9] ? '<span class="vb" title="Verified">' + IC.chk + '</span>' : '') + '</div>' +
+                        (x[9] ? '<span class="vb" title="Verified">' + IC.chk + '</span>' : '') +
+                        (badge ? '<div class="room-card-match">' + badge + '</div>' : '') + '</div>' +
                         '<div class="bd"><div class="tr"><div class="t">' + esc(x[1]) + '</div>' + bookmarkButton(x[12], false) + '</div>' +
                         '<div class="loc">' + IC.pin + esc(x[2]) + (x[8] ? ' · Furnished' : '') + '</div>' +
                         '<div class="fx"><div title="Room type">' + IC.bed + '<span>' + esc(x[7]) + '</span></div>' + roommateCount +
                         '<div title="Deposit">' + IC.wal + '<span>' + (x[21]?.deposit != null ? fmt(x[4]) + ' deposit' : 'Ask about deposit') + '</span></div>' +
                         '<div title="Available">' + IC.cal + '<span>' + (x[6] === "Not provided" ? "Move-in on request" : esc(formatHumanMoveIn(x[6]))) + '</span></div></div>' +
-                        (badge ? '<div class="room-card-match">' + badge + '</div>' : '') +
                         '<div class="ft"><div class="pr"><b>' + fmt(x[3]) + '</b><span>/mo</span></div>' + cardActionBtn + '</div></div></article>';
                 });
                 if (N === "explore" && PAGINATION_STATE.placesHasMore) {
@@ -4213,10 +4213,10 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const room = D[cleanIdx];
                 if (room && room[21] && currentProfile) {
                     const listing = { ...room[21], monthlyRent: room[3], partnerShare: room[3] };
-                    breakdown = resolveCanonicalRoomCompatibility(currentProfile, listing);
+                    breakdown = resolveRoomDisplayCompatibility(currentProfile, listing);
                     score = breakdown.calibrated ? breakdown.score : null;
                     const factors = listing.viewerCompatibility?.factors;
-                    if (Array.isArray(factors) && breakdown.factorKnown) roomFactors = factors;
+                    if (!breakdown.isLocalEstimate && Array.isArray(factors) && breakdown.factorKnown) roomFactors = factors;
                     title = room[1] || "Room Compatibility";
                     locality = room[2] || "";
                 }

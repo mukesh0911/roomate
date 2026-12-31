@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { roomScore, roomFactorRows } from './roomScore';
+import { roomScore, roomFactorRows, resolveRoomDisplayCompatibility } from './roomScore';
 import { roomFit } from './compatibilityV3';
 import { resolveCanonicalRoomCompatibility } from './matching';
 
@@ -67,4 +67,18 @@ it('preserves untouched legacy searches while respecting privacy and explicit sk
   }
   expect(roomFit(seeker,{...flat,occupancy:''}).missingFactors).toEqual(['Listing occupancy']);
   expect(roomFit(seeker,{...flat,isLiveInRoom:null}).missingFactors).toContain('Host residence not confirmed');
+});
+
+
+it('shows a labelled room estimate when an older or stale server response lacks current compatibility', () => {
+  const priorFit = { ...roomFit(seeker, flat), score: 99, seekerFingerprint: 'stale' };
+  for (const viewerCompatibility of [undefined, priorFit]) {
+    const fit = resolveRoomDisplayCompatibility({...seeker,budget:6000},{...flat,viewerCompatibility});
+    expect(fit.calibrated).toBe(false);
+    expect(roomScore(fit)).toMatchObject({partial:true,value:35});
+  }
+  expect(roomScore(resolveRoomDisplayCompatibility(seeker,{monthlyRent:12000}))).toBeNull();
+  const currentFit = roomFit(seeker, flat);
+  expect(roomScore(resolveRoomDisplayCompatibility(seeker,{...flat,viewerCompatibility:currentFit})))
+    .toMatchObject({partial:false,value:currentFit.score});
 });

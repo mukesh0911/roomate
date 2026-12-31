@@ -967,7 +967,7 @@
 .nm-explore-root button#rs,
 .nm-explore-root input#bud { min-height: 36px }
 
-/* Room photos and matching controls occupy separate regions of the card. */
+/* Keep the room image in place even when the cover cannot load. */
 .nm-explore-root .grid article.card[data-i] .ph {
   position: relative;
   overflow: hidden;
@@ -996,8 +996,11 @@
 .nm-explore-root .room-cover-fallback[hidden] { display: none }
 .nm-explore-root .room-cover-fallback svg { width: 22px; height: 22px }
 .nm-explore-root .grid article.card[data-i] .room-card-match {
+  position: absolute;
+  inset: auto 7px 7px;
   display: flex;
-  margin-top: 8px;
+  pointer-events: none;
+  z-index: 2;
 }
 .nm-explore-root .grid article.card[data-i] .room-card-match .mp {
   position: static;
@@ -1010,11 +1013,12 @@
   font-weight: 600;
   white-space: normal;
   text-align: start;
-  border-radius: 7px;
-  box-shadow: none;
+  border-radius: 8px;
+  box-shadow: 0 1px 6px #0003;
   color: var(--nm-accent-text);
-  background: var(--nm-tint);
+  background: var(--sf);
 }
+.nm-explore-root .grid article.card[data-i] .room-card-match button { pointer-events: auto }
 .nm-explore-root .grid article.card[data-i] .room-card-match button:hover { text-decoration: underline }
 .nm-explore-root .grid article.card[data-i] .fx > div > span {
   min-width: 0;

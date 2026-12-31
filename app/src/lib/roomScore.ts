@@ -1,4 +1,26 @@
-import type { RoomMatchBreakdown } from './matching';
+import { resolveCanonicalRoomCompatibility, type RoomMatchBreakdown } from './matching';
+import { roomFit } from './compatibilityV3';
+
+export function resolveRoomDisplayCompatibility(
+  seeker: Parameters<typeof resolveCanonicalRoomCompatibility>[0],
+  listing: Parameters<typeof resolveCanonicalRoomCompatibility>[1],
+): RoomMatchBreakdown & { isLocalEstimate?: boolean } {
+  const remote = resolveCanonicalRoomCompatibility(seeker, listing);
+  if (remote.calibrated || remote.factorKnown) return remote;
+
+  // Older discovery responses can omit compatibility, or carry a previous
+  // preferences revision. Compare only the listing fields visible to the viewer.
+  const visibleFit = roomFit(seeker, listing);
+  const estimate = resolveCanonicalRoomCompatibility(seeker, {
+    viewerCompatibility: {
+      ...visibleFit,
+      score: null,
+      partialScore: visibleFit.partialScore ?? visibleFit.score,
+      caveats: [...visibleFit.caveats, 'Estimate based on available room details'],
+    },
+  });
+  return { ...estimate, isLocalEstimate: true };
+}
 
 // A partial comparison must never become a final score in an application or filter.
 export function roomScore(fit?: Pick<RoomMatchBreakdown, 'calibrated' | 'score' | 'knownWeight' | 'partialScore'> | null) {
