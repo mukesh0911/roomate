@@ -32,6 +32,9 @@ jobs:
           npm --prefix app ci
           npm --prefix app/functions ci --include=optional
 
+      - name: Verify functions dependencies
+        run: ls -la app/functions/node_modules/@google-cloud/firestore
+
       - name: Install Firebase CLI
         run: npm install -g firebase-tools@15.15.0
 
