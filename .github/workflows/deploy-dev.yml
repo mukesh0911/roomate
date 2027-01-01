@@ -51,6 +51,7 @@ jobs:
         working-directory: app
         run: |
           firebase apps:sdkconfig WEB "$FIREBASE_WEB_APP_ID" --project "$FIREBASE_PROJECT" --json | node ../scripts/configure-firebase-release.cjs
+          cp .env.release.local .env.development.local
 
       - name: Build frontend (Dev mode)
         working-directory: app
