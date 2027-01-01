@@ -15925,15 +15925,19 @@ html.lock {
   padding: 2px 6px;
 }
 
-/* 7. Ultra-Compact Mobile-First Applicant Card (target height ~110-130px) */
+/* 7. Applicant summary and actions */
 .nm-explore-root .card.rm.apc {
   display: flex !important;
-  flex-direction: column !important;
-  padding: 12px !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0 !important;
+  padding: 10px !important;
   border-radius: 16px !important;
   border: 1px solid var(--line) !important;
   background: var(--sf) !important;
-  margin-bottom: 10px !important;
+  margin-bottom: 0 !important;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02) !important;
   transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease !important;
   box-sizing: border-box !important;
@@ -15947,9 +15951,9 @@ html.lock {
 
 .nm-explore-root .card.rm.apc.active-focus,
 .nm-explore-root .card.rm.apc:focus-visible {
-  border-color: #f0541e !important;
+  border-color: color-mix(in srgb, var(--nm-orange) 40%, var(--sf)) !important;
   outline: none;
-  box-shadow: 0 0 0 2px rgba(240, 84, 30, 0.2) !important;
+  box-shadow: none !important;
 }
 
 .nm-explore-root .apc-card-body {
@@ -15960,7 +15964,7 @@ html.lock {
   outline: none;
 }
 
-/* Row 1: 48px round avatar + Name + New Dot + Match % Pill */
+/* Row 1: 40px round avatar + Name + New Dot + Match % Pill */
 .nm-explore-root .apc-row-1 {
   display: flex;
   align-items: center;
@@ -15973,10 +15977,10 @@ html.lock {
 }
 
 .nm-explore-root .apc-av-wrap .av2 {
-  width: 48px !important;
-  height: 48px !important;
-  min-width: 48px !important;
-  min-height: 48px !important;
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  min-height: 40px !important;
   border-radius: 50% !important;
   overflow: hidden !important;
   border: 1.5px solid var(--line) !important;
@@ -16178,16 +16182,13 @@ html.lock {
   opacity: 0.5;
 }
 
-/* Row 4: Actions Bar (ONE row, clean icons with 44px min touch target) */
 .nm-explore-root .apc-actions-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
+  flex: none;
+  gap: 4px;
 }
+.nm-explore-root .ap-dt-actions .apc-actions-bar { margin-top: 8px }
 
 .nm-explore-root .apc-btn-msg {
   height: 36px;
@@ -16357,145 +16358,62 @@ html.lock {
     width: 148px;
   }
 
-  .nm-explore-root .card.rm.apc {
-    padding: 10px 12px !important;
-    border-radius: 14px !important;
-  }
-
-  .nm-explore-root .apc-row-1 {
-    gap: 10px !important;
-  }
-
-  .nm-explore-root .apc-av-wrap .av2 {
-    width: 42px !important;
-    height: 42px !important;
-    min-width: 42px !important;
-    min-height: 42px !important;
-  }
-
-  .nm-explore-root .apc-name {
-    font-size: 14px !important;
-  }
-
-  .nm-explore-root .apc-headline {
-    font-size: 12px !important;
-  }
-
-  .nm-explore-root .apc-match-wrap {
-    flex-shrink: 0 !important;
-  }
-
-  .nm-explore-root .apc-match-wrap .mc {
-    height: 24px !important;
-    padding: 0 7px !important;
-    font-size: 11.5px !important;
-  }
-
-  .nm-explore-root .apc-row-3 {
-    flex-direction: column !important;
-    align-items: flex-start !important;
-    gap: 5px !important;
-    margin-top: 4px !important;
-  }
-
-  .nm-explore-root .apc-meta-plain {
-    font-size: 11.5px !important;
-  }
-
-  .nm-explore-root .apc-chips-strip {
-    gap: 4px !important;
-  }
-
-  .nm-explore-root .apc-chip {
-    font-size: 11.5px !important;
-    height: 19px !important;
-    padding: 0 6px !important;
-  }
-
-  .nm-explore-root .apc-actions-bar {
-    margin-top: 6px !important;
-    padding-top: 6px !important;
-    gap: 6px !important;
-  }
-
-  .nm-explore-root .apc-btn-msg {
-    height: 34px !important;
-    font-size: 12.5px !important;
-    padding: 0 12px !important;
-  }
-
-  .nm-explore-root .apc-icon-btn {
-    width: 34px !important;
-    height: 34px !important;
-    min-width: 34px !important;
-    min-height: 34px !important;
-  }
-
-  .nm-explore-root .ap-hint-card {
-    padding: 10px 12px !important;
-    gap: 10px !important;
-  }
-
-  .nm-explore-root .ap-hint-share-btn {
-    height: 30px !important;
-    padding: 0 10px !important;
-    font-size: 11.5px !important;
-  }
 }
 
-/* 8. 1-Applicant Hint Card */
-.nm-explore-root .ap-hint-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  background: var(--warnbg);
-  border: 1px solid rgba(240, 178, 74, 0.35);
-  border-radius: 14px;
-  margin-top: 10px;
+/* The desktop list is a narrow pane too, so size actions to the list. */
+.nm-explore-root .ap-cards-list {
+  container: applicants / inline-size;
+  grid-template-columns: minmax(0,1fr);
+  gap: 10px;
 }
-
-.nm-explore-root .ap-hint-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: rgba(240, 84, 30, 0.12);
-  color: var(--brand, #f0541e);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.nm-explore-root .ap-hint-body {
+.nm-explore-root .ap-cards-list .apc-card-body,
+.nm-explore-root .ap-cards-list .apc-row-1 {
   flex: 1;
   min-width: 0;
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
 }
-
-.nm-explore-root .ap-hint-body b {
-  font-size: 13px;
-  color: #7950f2;
-  display: block;
+.nm-explore-root .apc-row-1 { cursor: pointer; border-radius: 10px }
+.nm-explore-root .apc-row-1:focus-visible { outline: 2px solid var(--brand) }
+.nm-explore-root .apc-row-1 .apc-name { font-weight: 600; font-size: 14px }
+.nm-explore-root .apc-row-1 .apc-budget-val { font-weight: 520 }
+.nm-explore-root .apc-row-1 .apc-headline { font-size: 12px; margin-top: 4px }
+.nm-explore-root .ap-compare-link { color: var(--brandt); font-size: 13px; min-height: 36px }
+.nm-explore-root .apc-card-body .apc-row-3 { display: none }
+.nm-explore-root .apc-card-body .mc button { min-height: 32px }
+.nm-explore-root .apc-actions-bar .apc-btn-msg {
+  background: var(--nm-orange);
+  color: #21140c;
+  box-shadow: none;
+  padding: 0;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
 }
-
-.nm-explore-root .ap-hint-body p {
-  margin: 2px 0 0;
-  font-size: 12px;
-  color: #495057;
-  line-height: 1.35;
+.nm-explore-root .apc-btn-msg em { display: none }
+.nm-explore-root .apc-actions-bar .apc-icon-btns { gap: 3px }
+.nm-explore-root .apc-actions-bar .apc-icon-btn { width: 40px; height: 40px }
+.nm-explore-root .apc-actions-bar button svg { width: 17px; height: 17px }
+.nm-explore-root .apc-inline-score { display: none }
+@container applicants (max-width: 410px) {
+  .nm-explore-root .apc-inline-score { display: inline; color: var(--brandt) }
+  .nm-explore-root .apc-headline:has(.apc-inline-score) .apc-locality { display: none }
+  .nm-explore-root .apc-actions-bar .apc-icon-btn,
+  .nm-explore-root .apc-actions-bar .apc-btn-msg { width: 36px; height: 36px }
+  .nm-explore-root .apc-card-body .apc-match-wrap { display: none }
 }
-
-.nm-explore-root .ap-hint-share-btn {
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 8px;
-  border: 1px solid #fab005;
-  background: #fff;
-  color: #e8590c;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
+@container applicants (max-width: 335px) {
+  .nm-explore-root .apc-locality { display: none }
+  .nm-explore-root .apc-row-1 .apc-av-wrap { display: none }
+}
+@container applicants (min-width: 580px) {
+  .nm-explore-root .apc-btn-msg em { display: inline }
+  .nm-explore-root .apc-actions-bar .apc-btn-msg { width: auto; padding-inline: 14px }
+}
+@container applicants (min-width: 800px) {
+  .nm-explore-root .apc-card-body .apc-row-3 { display: flex; margin: 0 }
 }
 
 /* 9. Pagination / Load more */
@@ -16825,8 +16743,8 @@ html.lock {
 .nm-explore-root .ap-dt-btn-msg {
   height: 42px;
   border-radius: 12px;
-  background: #f0541e;
-  color: #fff;
+  background: var(--nm-orange);
+  color: #21140c;
   border: none;
   font-weight: 600;
   font-size: 14px;
@@ -16835,13 +16753,18 @@ html.lock {
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(240, 84, 30, 0.25);
+  box-shadow: none;
 }
 
 .nm-explore-root .ap-dt-act-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+
+.nm-explore-root .ap-dt-actions { container: applicant-actions / inline-size }
+@container applicant-actions (min-width: 480px) {
+  .nm-explore-root .ap-dt-act-row { grid-template-columns: repeat(4, minmax(0, 1fr)) }
 }
 
 .nm-explore-root .ap-dt-btn-act {

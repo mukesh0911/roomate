@@ -4765,7 +4765,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const endY = e.changedTouches[0].clientY;
             const dx = endX - apTouchStartX;
             const dy = endY - apTouchStartY;
-            const idx = +(apTouchCardEl.dataset.r);
+            const idx = +(apTouchCardEl.dataset.apCard);
             apTouchCardEl = null;
 
             if (Math.abs(dx) > 75 && Math.abs(dx) > Math.abs(dy) * 1.5 && Number.isFinite(idx)) {
@@ -8502,7 +8502,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const matchTier = hasMatchScore ? (matchVal >= 75 ? 'match-high' : matchVal >= 50 ? 'match-mid' : 'match-low') : 'match-neutral';
             const matchBtnMarkup = hasMatchScore
                 ? '<button type="button" data-why-match="ap_' + k + '_' + i + '" title="View compatibility breakdown" style="border:none;background:none;cursor:pointer;padding:0;font:inherit;color:inherit;display:inline-flex;align-items:center"><i style="--m:' + esc(matchVal) + '"></i>' + esc(matchVal) + '% match</button>'
-                : '<button type="button" data-why-match="ap_' + k + '_' + i + '">Compare preferences</button>';
+                : '';
 
             // Row 2: One muted line: Role · Locality (NEVER duplicate occupation in chips!)
             const occ = (x[2] || '').trim();
@@ -8537,37 +8537,20 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 pushChip('<span class="apc-chip chip-neutral">' + esc(RX[i][1]) + '</span>', RX[i][1]);
             }
 
-            // Exactly satisfies tests: return '<article class="card rm apc' + (sel ? " sel" : "") + '" data-r="' + i + '">'
-            return '<article class="card rm apc' + (sel ? " sel" : "") + (isFocused ? " active-focus" : "") + '" data-r="' + i + '" data-ap-card="' + i + '" tabindex="0" role="article" aria-label="Applicant ' + esc(x[1]) + '">' +
-                '<div class="apc-card-body" data-ap-open-profile="' + i + '" role="button" tabindex="0" aria-label="View ' + esc(x[1]) + ' details">' +
-                    // Row 1: Small round avatar (48px) + name + new dot + match % pill
-                    '<div class="apc-row-1">' +
-                        '<div class="apc-av-wrap">' +
-                            '<div class="av2">' + avContent + (x[6] ? '<span class="vb" title="Verified ID">' + IC.chk + '</span>' : '') + '</div>' +
-                        '</div>' +
+            return '<article class="card rm apc' + (sel ? " sel" : "") + (isFocused ? " active-focus" : "") + '" data-ap-card="' + i + '" aria-label="Applicant ' + esc(x[1]) + '">' +
+                '<div class="apc-card-body">' +
+                    '<div class="apc-row-1" data-ap-open-profile="' + i + '" role="button" tabindex="0" aria-label="View ' + esc(x[1]) + ' details">' +
+                        '<div class="apc-av-wrap"><div class="av2">' + avContent + (x[6] ? '<span class="vb" title="Verified ID">' + IC.chk + '</span>' : '') + '</div></div>' +
                         '<div class="apc-info-col">' +
-                            '<div class="apc-name-line">' +
-                                '<b class="apc-name">' + esc(x[1]) + '</b>' +
+                            '<div class="apc-name-line"><b class="apc-name">' + esc(x[1]) + '</b>' +
                                 (s === "New" ? '<span class="ap-new-dot" title="New applicant" aria-label="New"></span>' : '') +
                             '</div>' +
-                            // Row 2: Headline role & locality
-                            '<div class="apc-headline">' + esc(headline) + '</div>' +
-                        '</div>' +
-                        '<div class="apc-match-wrap ' + matchTier + '">' +
-                            '<span class="mc" title="Profile match score">' + matchBtnMarkup + '</span>' +
+                            '<div class="apc-headline"><span class="apc-budget-val">' + budgetVal + '</span><span class="apc-locality"> · ' + (loc || occ ? esc(loc || occ) : moveInVal) + '</span>' + (hasMatchScore ? '<span class="apc-inline-score"> · ' + esc(matchVal) + '%</span>' : '') + '</div>' +
                         '</div>' +
                     '</div>' +
-                    // Row 3: Plain budget & move-in text + up to 2 chips (strictly deduplicated)
-                    '<div class="apc-row-3">' +
-                        '<div class="apc-meta-plain">' +
-                            '<span class="apc-budget-val">' + budgetVal + '</span>' +
-                            '<span class="apc-sep">·</span>' +
-                            '<span class="apc-move-val">' + moveInVal + '</span>' +
-                        '</div>' +
-                        '<div class="apc-chips-strip">' + chips.join("") + '</div>' +
-                    '</div>' +
+                    '<div class="apc-row-3"><div class="apc-chips-strip">' + chips.join("") + '</div></div>' +
+                    (hasMatchScore ? '<div class="apc-match-wrap"><span class="mc ' + matchTier + '" title="Profile match score">' + matchBtnMarkup + '</span></div>' : '') +
                 '</div>' +
-                // Row 4: ONE row actions
                 '<div class="apc-actions-bar">' +
                 '<button type="button" class="apc-btn-msg" data-msg="m:' + i + '" aria-label="Message ' + esc(x[1]) + '">' +
                 IC.chat + '<em>Message</em>' +
@@ -8587,7 +8570,6 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '</button>' +
                 '</div>' +
                 '</div>' +
-                pgBedAction(k, l, i) +
                 '</article>';
         }
 
@@ -8631,6 +8613,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '<span class="mc ' + matchTier + '">' + (hasMatchVal ? '<i style="--m:' + esc(matchVal) + '"></i>' + esc(matchVal) + '% match' : 'Match pending') + '</span>' +
                 '<span class="ap-dt-score-hint">' + (hasMatchVal ? 'Based on this listing' : 'More details needed to calculate compatibility') + '</span>' +
                 '</div>' +
+                '<button type="button" class="ap-compare-link" data-why-match="ap_' + k + '_' + i + '">Compare preferences</button>' +
                 '</div>' +
                 '</div>';
 
@@ -9008,18 +8991,6 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 h += '<div class="apg ap-cards-list">' +
                     shown.map(function (i) { return apc(k, l, i, allowCompare); }).join("") +
                     '</div>';
-
-                // Dynamic 1-applicant hint card
-                if (ids.length === 1 && f.st !== "Declined") {
-                    h += '<div class="ap-hint-card">' +
-                        '<div class="ap-hint-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></div>' +
-                        '<div class="ap-hint-body">' +
-                        '<b>Share your listing to get more applicants</b>' +
-                        '<p>Share your room listing link on WhatsApp or flatmate groups to find compatible seekers faster.</p>' +
-                        '</div>' +
-                        '<button type="button" class="ap-hint-share-btn" data-la="shr" data-q="' + k + '">Share link</button>' +
-                        '</div>';
-                }
 
                 // 9+ applicants pagination
                 if (L.length > shown.length) {
