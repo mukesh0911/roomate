@@ -109,9 +109,11 @@ describe('Phase 3 Production UX Suite', () => {
     expect(engine).toContain('title="\' + label');
   });
 
-  it('9. verifies Post a Room disabled button explains why when required fields are missing', () => {
-    expect(engine).toContain('disabled title="Please complete:');
-    expect(engine).toContain('aria-label="Publish listing disabled until remaining fields are filled"');
+  it('9. directs an incomplete listing to the missing step before submit', () => {
+    expect(engine).toContain("const fixLabel = is.length ? 'Fix '");
+    expect(engine).toContain('PF.s = issues[0][0]');
+    expect(engine).toContain('pval(PF.s)');
+    expect(engine).toContain('id="pf-submit-error" role="alert"');
   });
 
   it('10. verifies immediate decline backend write without deferred loss, and instant undo revert', () => {
