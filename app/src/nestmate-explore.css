@@ -16379,7 +16379,6 @@ html.lock {
 .nm-explore-root .apc-row-1 .apc-name { font-weight: 600; font-size: 14px }
 .nm-explore-root .apc-row-1 .apc-budget-val { font-weight: 520 }
 .nm-explore-root .apc-row-1 .apc-headline { font-size: 12px; margin-top: 4px }
-.nm-explore-root .ap-compare-link { color: var(--brandt); font-size: 13px; min-height: 36px }
 .nm-explore-root .apc-card-body .apc-row-3 { display: none }
 .nm-explore-root .apc-card-body .mc button { min-height: 32px }
 .nm-explore-root .apc-actions-bar .apc-btn-msg {
@@ -16505,7 +16504,7 @@ html.lock {
   background: var(--sunk);
 }
 
-/* 11. Desktop Detail Card (>=1024px) */
+/* Shared desktop panel and mobile applicant sheet */
 .nm-explore-root .ap-detail-card {
   background: var(--sf);
   border: 1px solid var(--line);
@@ -16555,21 +16554,32 @@ html.lock {
   max-width: 320px;
 }
 
+.nm-explore-root .ap-profile-sheet-content .ap-detail-card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.nm-explore-root .ap-detail-card {
+  container: applicant-detail / inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  gap: 16px;
+}
 .nm-explore-root .ap-dt-header {
   display: flex;
-  gap: 16px;
+  gap: 12px;
   align-items: center;
 }
-
 .nm-explore-root .ap-dt-av {
-  width: 64px;
-  height: 64px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
-  overflow: hidden;
-  border: 2px solid var(--line);
+  border: 1px solid var(--line);
   position: relative;
   flex-shrink: 0;
 }
+.nm-explore-root .ap-dt-av :is(img,.ap-dt-fallback) { border-radius: inherit }
 
 .nm-explore-root .ap-dt-av img {
   width: 100%;
@@ -16612,186 +16622,170 @@ html.lock {
 .nm-explore-root .ap-dt-title-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 5px 10px;
 }
-
+.nm-explore-root .ap-dt-title-row .ap-st-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  white-space: nowrap;
+  padding: 0;
+  background: transparent;
+  color: var(--ink2);
+  font-size: 12px;
+  font-weight: 500;
+}
+.nm-explore-root .ap-dt-title-row .ap-st-pill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.nm-explore-root .ap-dt-title-row .st-sl::before { background: #128460 }
 .nm-explore-root .ap-dt-name {
   margin: 0;
-  font-size: 18px;
-  font-weight: 700;
+  font: 600 18px/1.25 var(--nm-display);
   color: var(--ink);
 }
-
 .nm-explore-root .ap-dt-sub {
   font-size: 13.5px;
   color: var(--ink2);
-  margin-top: 2px;
+  margin-top: 4px;
 }
-
-.nm-explore-root .ap-dt-match-row {
+.nm-explore-root .ap-detail-card button.ap-compare-link {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 6px;
-}
-
-.nm-explore-root .ap-dt-score-hint {
-  font-size: 12px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  border: 0;
+  font-size: 13px;
+  font-weight: 550;
   color: var(--ink2);
+  text-align: left;
 }
-
+.nm-explore-root .ap-detail-card button.ap-compare-link:is(:hover,:focus-visible) { background: var(--nm-tint) }
+.nm-explore-root .ap-compare-link svg { margin-left: auto; flex: none; width: 16px; height: 16px }
+.nm-explore-root .ap-dt-score { color: var(--ink); font-weight: 600; white-space: nowrap; margin-right: auto }
+.nm-explore-root .ap-dt-score ~ svg { margin-left: 0 }
+@container applicant-detail (max-width: 330px) {
+  .nm-explore-root .ap-dt-av { width: 42px; height: 42px }
+  .nm-explore-root .ap-dt-name { font-size: 16px }
+  .nm-explore-root .ap-detail-card button.ap-compare-link { font-size: 12px; padding-inline: 9px; gap: 5px }
+}
+.nm-explore-root .ap-dt-section + .ap-dt-section {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
 .nm-explore-root .ap-dt-sec-title {
   margin: 0 0 10px;
-  font-size: 13px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--ink2);
+  font: 600 15px/1.4 var(--nm-display);
+  color: var(--ink);
 }
-
 .nm-explore-root .ap-dt-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-  background: var(--sunk);
-  padding: 14px;
-  border-radius: 12px;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 14px 20px;
 }
-
+@container applicant-detail (min-width: 630px) {
+  .nm-explore-root .ap-dt-grid { grid-template-columns: 1.3fr 1fr 1fr 1fr }
+}
 .nm-explore-root .ap-dt-fact {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: grid;
+  align-content: start;
+  gap: 3px;
 }
-
-.nm-explore-root .ap-dt-fact-lbl {
-  font-size: 11.5px;
+.nm-explore-root :is(.ap-dt-fact-lbl,.ap-dt-q) {
+  font-size: 13px;
   color: var(--ink2);
 }
-
 .nm-explore-root .ap-dt-fact-val {
-  font-size: 13.5px;
   color: var(--ink);
+  font-size: 14px;
+  font-weight: 550;
 }
-
-.nm-explore-root .ap-dt-fact-val.text-ok {
-  color: #087f5b;
+.nm-explore-root .ap-dt-fact-val small {
+  white-space: nowrap;
+  font: 400 12px/1.4 var(--nm-display);
+  color: var(--ink2);
 }
-
-.nm-explore-root .ap-dt-note-sec {
-  background: rgba(240, 84, 30, 0.05);
-  border-left: 3px solid #f0541e;
-  padding: 12px 14px;
-  border-radius: 0 12px 12px 0;
-}
-
-.nm-explore-root .ap-dt-note-text {
+.nm-explore-root :is(.ap-dt-note-text,.ap-dt-a,.ap-dt-tag) {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--ink);
-  font-style: italic;
-  line-height: 1.45;
+  line-height: 1.5;
+  white-space: pre-wrap;
 }
-
-.nm-explore-root .ap-dt-qa-list {
-  display: flex;
-  flex-direction: column;
+.nm-explore-root :is(.ap-dt-qa-list,.ap-dt-tags) {
+  display: grid;
   gap: 10px;
 }
-
 .nm-explore-root .ap-dt-qa-item {
-  background: var(--sunk);
-  padding: 12px;
-  border-radius: 10px;
-}
-
-.nm-explore-root .ap-dt-q {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink2);
-  margin-bottom: 4px;
-}
-
-.nm-explore-root .ap-dt-a {
-  font-size: 13.5px;
-  color: var(--ink);
-  font-weight: 500;
-}
-
-.nm-explore-root .ap-dt-tags {
   display: flex;
-  gap: 8px;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 16px;
   flex-wrap: wrap;
 }
-
-.nm-explore-root .ap-dt-tag {
-  font-size: 12px;
-  font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 8px;
-  background: var(--sunk);
-  color: var(--ink);
-}
-
 .nm-explore-root .ap-dt-actions {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: 10px;
-  margin-top: 8px;
+  margin-top: 4px;
 }
-
 .nm-explore-root .ap-dt-btn-msg {
-  height: 42px;
-  border-radius: 12px;
-  background: var(--nm-orange);
-  color: #21140c;
+  min-height: 46px;
+  border-radius: 14px;
+  background: var(--bs);
+  color: var(--brandt);
   border: none;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 15px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  box-shadow: none;
 }
-
 .nm-explore-root .ap-dt-act-row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(4, minmax(0,1fr));
 }
-
-.nm-explore-root .ap-dt-actions { container: applicant-actions / inline-size }
-@container applicant-actions (min-width: 480px) {
-  .nm-explore-root .ap-dt-act-row { grid-template-columns: repeat(4, minmax(0, 1fr)) }
-}
-
 .nm-explore-root .ap-dt-btn-act {
-  height: 38px;
+  min-height: 50px;
   border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--sf);
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
+  border: none;
+  background: transparent;
+  color: var(--ink2);
+  font-size: 12px;
+  font-weight: 500;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
+  padding: 4px 0;
   cursor: pointer;
 }
-
-.nm-explore-root .ap-dt-btn-act.active {
-  background: var(--bs);
-  border-color: var(--brand);
-  color: var(--brandt);
+.nm-explore-root .ap-dt-btn-act svg { width: 18px; height: 18px }
+.nm-explore-root .ap-dt-btn-act.active { color: var(--ink); font-weight: 650 }
+.nm-explore-root .ap-dt-btn-act.active svg { color: var(--brandt) }
+@container applicant-detail (min-width: 500px) {
+  .nm-explore-root .ap-dt-actions { grid-template-columns: 1fr 3fr }
+  .nm-explore-root .ap-dt-btn-act { flex-direction: row; min-height: 46px; font-size: 13px }
+  .nm-explore-root .ap-dt-actions > :nth-child(n+3) { grid-column: 1/-1 }
 }
-
-.nm-explore-root .ap-dt-btn-act.dc:hover {
-  background: var(--errbg);
-  border-color: var(--err);
-  color: var(--err);
+@container applicant-detail (max-width: 279px) {
+  .nm-explore-root .ap-dt-act-row { grid-template-columns: repeat(2, minmax(0,1fr)) }
+}
+@media (hover: hover) {
+  .nm-explore-root .ap-dt-btn-msg:hover { background: var(--nm-tint) }
+  .nm-explore-root .ap-dt-btn-act:hover { background: var(--sunk); color: var(--ink) }
+  .nm-explore-root .ap-dt-btn-act.dc:hover { background: var(--errbg); color: var(--err) }
 }
 
 /* 12. Bottom Sheets & Modals */
@@ -17781,7 +17775,7 @@ button.nm-teamup-row:active {
 }
 
 @media (max-width: 700px) {
-  .nm-explore-root :is(button[data-why-match^="ap_"], button.lk2, #pb0, #pb1) {
+  .nm-explore-root :is(button[data-why-match^="ap_"], button.lk2, #pb0, #pb1):not(.ap-compare-link) {
     min-height: 36px;
   }
 }

@@ -1032,6 +1032,12 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (fit && typeof fit.score === 'number' && Number.isFinite(fit.score)) return Math.round(fit.score);
             return null;
         }
+        // Display estimates never affect ranking or applicant decisions.
+        function applicantMatchSummary(k, i) {
+            const score = getApplicantListingMatchScore(k, i);
+            if (score !== null) return { value: score, label: score + '% match', partial: false };
+            return roomScore(v3FitToBreakdown(getApplicantListingFit(k, i)));
+        }
         function resolvePersonContextMatchScore(uid, fallbackScore, listingIdHint) {
             const fallback = (typeof fallbackScore === "number" && Number.isFinite(fallbackScore)) ? Math.round(fallbackScore) : null;
             if (!uid) return fallback;
@@ -4189,14 +4195,9 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     title = applicant[1] || 'Applicant Compatibility';
                     locality = applicant[3] || '';
                     const apFit = getApplicantListingFit(k, i);
-                    if (apFit && Array.isArray(apFit.factors)) {
-                        breakdown = v3FitToBreakdown(apFit);
-                        score = breakdown && breakdown.calibrated ? breakdown.score : null;
-                    } else {
-                        const fallbackFit = roomFit(applicant[17] || {}, toCanonicalListingSignal(listing));
-                        breakdown = v3FitToBreakdown(fallbackFit);
-                        score = breakdown && breakdown.calibrated ? breakdown.score : null;
-                    }
+                    breakdown = v3FitToBreakdown(apFit);
+                    roomFactors = Array.isArray(apFit?.factors) ? apFit.factors : null;
+                    score = getApplicantListingMatchScore(k, i);
                 }
             } else if (typeof roomIndex === 'string' && roomIndex.startsWith('pg_')) {
                 const idx = Number(roomIndex.replace('pg_', ''));
@@ -4231,7 +4232,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (!ov) return;
 
 
-            const estimate = typeof roomIndex === 'string' && roomIndex.startsWith('room_') && roomScore(breakdown)?.partial
+            const estimate = typeof roomIndex === 'string' && (roomIndex.startsWith('room_') || roomIndex.startsWith('ap_')) && roomScore(breakdown)?.partial
                 ? roomScore(breakdown) : null;
             const modalScore = $("nm-modal-score");
             const modalBadge = modalScore ? modalScore.parentNode : null;
@@ -8497,11 +8498,12 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 ? '<img src="' + esc(x[10]) + '" alt="" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'" class="apc-av-img"><span class="apc-av-fallback" style="display:none">' + esc(init) + '</span>'
                 : '<span class="apc-av-fallback">' + esc(init) + '</span>';
 
-            const matchVal = getApplicantListingMatchScore(k, i);
-            const hasMatchScore = typeof matchVal === 'number' && Number.isFinite(matchVal);
+            const summary = applicantMatchSummary(k, i);
+            const matchVal = summary?.value;
+            const hasMatchScore = Boolean(summary);
             const matchTier = hasMatchScore ? (matchVal >= 75 ? 'match-high' : matchVal >= 50 ? 'match-mid' : 'match-low') : 'match-neutral';
             const matchBtnMarkup = hasMatchScore
-                ? '<button type="button" data-why-match="ap_' + k + '_' + i + '" title="View compatibility breakdown" style="border:none;background:none;cursor:pointer;padding:0;font:inherit;color:inherit;display:inline-flex;align-items:center"><i style="--m:' + esc(matchVal) + '"></i>' + esc(matchVal) + '% match</button>'
+                ? '<button type="button" data-why-match="ap_' + k + '_' + i + '" title="View compatibility breakdown" style="border:none;background:none;cursor:pointer;padding:0;font:inherit;color:inherit;display:inline-flex;align-items:center"><i style="--m:' + esc(matchVal) + '"></i>' + esc(summary.label) + '</button>'
                 : '';
 
             // Row 2: One muted line: Role · Locality (NEVER duplicate occupation in chips!)
@@ -8545,7 +8547,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                             '<div class="apc-name-line"><b class="apc-name">' + esc(x[1]) + '</b>' +
                                 (s === "New" ? '<span class="ap-new-dot" title="New applicant" aria-label="New"></span>' : '') +
                             '</div>' +
-                            '<div class="apc-headline"><span class="apc-budget-val">' + budgetVal + '</span><span class="apc-locality"> · ' + (loc || occ ? esc(loc || occ) : moveInVal) + '</span>' + (hasMatchScore ? '<span class="apc-inline-score"> · ' + esc(matchVal) + '%</span>' : '') + '</div>' +
+                            '<div class="apc-headline"><span class="apc-budget-val">' + budgetVal + '</span><span class="apc-locality"> · ' + (loc || occ ? esc(loc || occ) : moveInVal) + '</span>' + (hasMatchScore ? '<span class="apc-inline-score"> · ' + (summary.partial ? '≈' : '') + esc(matchVal) + '%</span>' : '') + '</div>' +
                         '</div>' +
                     '</div>' +
                     '<div class="apc-row-3"><div class="apc-chips-strip">' + chips.join("") + '</div></div>' +
@@ -8583,9 +8585,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     '</div>';
             }
             const s = stg(k, i);
-            const matchVal = getApplicantListingMatchScore(k, i);
-            const hasMatchVal = typeof matchVal === 'number' && Number.isFinite(matchVal);
-            const matchTier = hasMatchVal ? (matchVal >= 75 ? 'match-high' : matchVal >= 50 ? 'match-mid' : 'match-low') : 'match-neutral';
+            const summary = applicantMatchSummary(k, i);
             const f = fit(i, l);
             const budgetVal = bn(x[4] || "")[1] > 0 ? esc(x[4]) : "Flexible";
             const headline = [(x[2] || '').trim(), (x[3] || '').trim()].filter(Boolean).join(' · ') || 'NestMate seeker';
@@ -8609,13 +8609,11 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '<span class="ap-st-pill st-' + (s === 'Shortlisted' ? 'sh' : s === 'Selected' ? 'sl' : s === 'Declined' ? 'dc' : 'nw') + '">' + esc(s) + '</span>' +
                 '</div>' +
                 '<div class="ap-dt-sub">' + esc(headline) + '</div>' +
-                '<div class="ap-dt-match-row">' +
-                '<span class="mc ' + matchTier + '">' + (hasMatchVal ? '<i style="--m:' + esc(matchVal) + '"></i>' + esc(matchVal) + '% match' : 'Match pending') + '</span>' +
-                '<span class="ap-dt-score-hint">' + (hasMatchVal ? 'Based on this listing' : 'More details needed to calculate compatibility') + '</span>' +
-                '</div>' +
-                '<button type="button" class="ap-compare-link" data-why-match="ap_' + k + '_' + i + '">Compare preferences</button>' +
-                '</div>' +
-                '</div>';
+                '</div></div>' +
+                '<button type="button" class="ap-compare-link" data-why-match="ap_' + k + '_' + i + '">' +
+                    (summary ? '<strong class="ap-dt-score"' + (summary.partial ? ' aria-label="Estimated match ' + summary.value + '%"' : '') + '>' + esc(summary.label) + '</strong>' : '') +
+                    '<span>' + (summary ? 'View breakdown' : 'Compare preferences') + '</span>' + IC.chev +
+                '</button>';
 
             // Match breakdown facts
             h += '<div class="ap-dt-section">' +
@@ -8623,15 +8621,15 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 '<div class="ap-dt-grid">' +
                 '<div class="ap-dt-fact">' +
                 '<span class="ap-dt-fact-lbl">Budget</span>' +
-                '<b class="ap-dt-fact-val' + (f ? ' text-ok' : '') + '">' + budgetVal + (f ? ' (Fits rent)' : '') + '</b>' +
+                '<b class="ap-dt-fact-val">' + budgetVal + (f ? ' <small>Fits rent</small>' : '') + '</b>' +
                 '</div>' +
                 '<div class="ap-dt-fact">' +
                 '<span class="ap-dt-fact-lbl">Move-in</span>' +
-                '<b class="ap-dt-fact-val">' + (x[5] === 'Now' ? 'Immediate' : (x[5] || 'Flexible')) + '</b>' +
+                '<b class="ap-dt-fact-val">' + (x[5] === 'Now' ? 'Immediate' : esc(x[5] || 'Flexible')) + '</b>' +
                 '</div>' +
                 '<div class="ap-dt-fact">' +
-                '<span class="ap-dt-fact-lbl">ID Verification</span>' +
-                '<b class="ap-dt-fact-val">' + (x[6] ? 'Verified ID ✓' : 'Not verified') + '</b>' +
+                '<span class="ap-dt-fact-lbl">ID verification</span>' +
+                '<b class="ap-dt-fact-val">' + (x[6] ? 'Verified' : 'Not verified') + '</b>' +
                 '</div>' +
                 '<div class="ap-dt-fact">' +
                 '<span class="ap-dt-fact-lbl">Diet</span>' +
@@ -8644,7 +8642,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (noteText) {
                 h += '<div class="ap-dt-section ap-dt-note-sec">' +
                     '<h3 class="ap-dt-sec-title">Note to host</h3>' +
-                    '<p class="ap-dt-note-text">“' + esc(noteText) + '”</p>' +
+                    '<p class="ap-dt-note-text">' + esc(noteText) + '</p>' +
                     '</div>';
             }
 
@@ -8679,11 +8677,11 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
 
             // Actions bar
             h += '<div class="ap-dt-actions">' +
-                '<button type="button" class="ap-dt-btn-msg" data-msg="m:' + i + '">' + IC.chat + '<em>Message ' + esc(x[1].split(' ')[0]) + '</em></button>' +
+                '<button type="button" class="ap-dt-btn-msg" data-msg="m:' + i + '">' + IC.chat + '<span>Message</span></button>' +
                 '<div class="ap-dt-act-row">' +
-                '<button type="button" class="ap-dt-btn-act' + (s === 'Shortlisted' ? ' active' : '') + '" data-apst="' + i + '">' + STAR + '<span>' + (s == "Shortlisted" ? "Shortlisted" : "Shortlist") + '</span></button>' +
-                '<button type="button" class="ap-dt-btn-act' + (s === 'Selected' ? ' active' : '') + '" data-app-select="' + i + '">' + IC.chk + '<span>' + (s == "Selected" ? "Selected" : "Select") + '</span></button>' +
-                '<button type="button" class="ap-dt-btn-act' + (AS.indexOf(i) > -1 ? ' active' : '') + '" data-apsel="' + i + '" aria-pressed="' + (AS.indexOf(i) > -1) + '"><span>' + (AS.indexOf(i) > -1 ? 'Comparing' : 'Compare') + '</span></button>' +
+                '<button type="button" class="ap-dt-btn-act' + (s === 'Shortlisted' ? ' active' : '') + '" aria-pressed="' + (s === 'Shortlisted') + '" data-apst="' + i + '">' + STAR + '<span>' + (s == "Shortlisted" ? "Shortlisted" : "Shortlist") + '</span></button>' +
+                '<button type="button" class="ap-dt-btn-act' + (s === 'Selected' ? ' active' : '') + '" aria-pressed="' + (s === 'Selected') + '" data-app-select="' + i + '">' + IC.chk + '<span>' + (s == "Selected" ? "Selected" : "Select") + '</span></button>' +
+                '<button type="button" class="ap-dt-btn-act' + (AS.indexOf(i) > -1 ? ' active' : '') + '" data-apsel="' + i + '" aria-pressed="' + (AS.indexOf(i) > -1) + '"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="7" height="14" rx="2"/><rect x="14" y="5" width="7" height="14" rx="2"/></svg><span>' + (AS.indexOf(i) > -1 ? 'Comparing' : 'Compare') + '</span></button>' +
                 '<button type="button" class="ap-dt-btn-act dc" data-apdc-ask="' + i + '">' + XI + '<span>Decline</span></button>' +
                 '</div>' +
                 pgBedAction(k, l, i) +
