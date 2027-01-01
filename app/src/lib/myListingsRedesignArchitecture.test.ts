@@ -54,7 +54,7 @@ describe('My Listings & Applicants Architectural Simplification Suite', () => {
       expect(engine).toContain('class="ml-status-dot \' + statusDotClass');
       expect(engine).toContain('class="ml-compact-actions"');
       expect(engine).toContain('class="ml-btn-compact-pri"');
-      expect(engine).toContain('renderListingOverflow(k, x)');
+      expect(engine).toContain('renderListingOverflow(k, x, mobileDetails)');
       expect(engine).toContain('class="ml-menu-dropdown"');
       expect(engine).toContain('Delete listing');
       expect(engine).toContain('cfm("Delete this listing?"');

@@ -9260,7 +9260,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 return h + '</div>';
             }
 
-            function renderListingOverflow(k, x) {
+            function renderListingOverflow(k, x, mobileDetails) {
                 const isAct = x.st === "Active";
                 const isPaused = x.st === "Paused";
                 const isFilled = x.st === "Filled";
@@ -9292,7 +9292,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>' +
                     '</button>' +
                     '<div class="ml-menu-dropdown" data-menu-box="' + k + '" role="menu">' +
-                    editItem + pzItem + fillItem + shareItem + dupItem + delItem +
+                    mobileDetails + editItem + pzItem + fillItem + shareItem + dupItem + delItem +
                     '</div>' +
                     '</div>';
             }
@@ -9333,7 +9333,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         pri = '';
                     }
                 } else {
-                    pri = '<button type="button" class="ml-btn-compact-pri" data-la="apl" data-q="' + k + '">Applicants (' + n + ')</button>';
+                    pri = '<button type="button" class="ml-btn-compact-pri" data-la="apl" data-q="' + k + '" aria-label="Applicants (' + n + ')"><span class="ml-applicant-label">Applicants (' + n + ')</span><span class="ml-applicant-count" aria-hidden="true">' + IC.usr + n + '</span></button>';
                 }
 
                 const listingAction = x.st === "Draft" ? "edit" : "apl";
@@ -9341,12 +9341,21 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 const rentFormatted = x.rent ? fmt(x.rent) + '/mo' : 'Rent not set';
                 const statusDotClass = (x.st === "Active") ? "dot-active" : (x.st === "Paused") ? "dot-paused" : "dot-muted";
 
+                const hostLabel = x.f?.isLiveInRoom === true ? 'Live-in Host (in Roommates)'
+                    : x.f?.roomType === 'Private room' && currentProfile && currentProfile.ownerType !== 'landlord'
+                        ? 'Rooms & flats only' : '';
+                const statusLabel = x.st || 'Status unavailable';
+                const publication = publicationStatus(x, k);
+                const mobileDetails = '<div class="ml-menu-listing-details"><strong>' + esc(statusLabel) + '</strong>' +
+                    (hostLabel ? '<span>' + esc(hostLabel) + '</span>' : '') +
+                    (nw ? '<span>' + nw + ' new applicants</span>' : '') + publication + '</div>';
+
                 return '<article class="ml-hero-card ml-compact-card" data-listing-id="' + esc(x.id || k) + '">' +
                     '<div class="ml-compact-thumb" data-la="' + listingAction + '" data-q="' + k + '" role="button" tabindex="0" aria-label="' + listingLabel + '">' +
                     photoHtml +
                     '<span class="ml-status-dot ' + statusDotClass + '" title="' + esc(x.st) + '"></span>' +
                     '</div>' +
-                    '<div class="ml-compact-info" data-la="' + listingAction + '" data-q="' + k + '" role="button" tabindex="0" title="' + listingLabel + '">' +
+                    '<div class="ml-compact-details"><div class="ml-compact-info" data-la="' + listingAction + '" data-q="' + k + '" role="button" tabindex="0" title="' + listingLabel + '">' +
                     '<div class="ml-compact-title-row">' +
                     '<h3 aria-level="2" class="ml-compact-title" title="' + esc(x.t) + '">' + esc(x.t) + '</h3>' +
                     '</div>' +
@@ -9357,17 +9366,18 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     '</div>' +
                     '<div class="ml-compact-meta">' +
                     '<span class="ml-status-indicator ' + statusDotClass + '"></span>' +
-                    '<span class="ml-compact-status-name">' + esc(x.st || 'Status unavailable') + '</span>' +
+                    '<span class="ml-compact-status-name">' + esc(statusLabel) + '</span>' +
                     (nw ? '<span class="ml-compact-new-dot" title="' + nw + ' new applicants">' + nw + ' new</span>' : '') +
-                    ((x.f && x.f.isLiveInRoom === true) ? '<span class="ml-compact-sep">·</span><span style="color:#0ca678;font-weight:600">Live-in Host (in Roommates)</span>' : (x.f && x.f.roomType === 'Private room' && currentProfile && currentProfile.ownerType !== 'landlord') ? '<span class="ml-compact-sep">·</span><span style="color:var(--ink2)">Rooms &amp; flats only</span>' : '') +
+                    (hostLabel ? '<span class="ml-compact-sep">·</span><span class="ml-host-label' +
+                        (x.f?.isLiveInRoom ? ' is-live-in' : '') + '">' + esc(hostLabel) + '</span>' : '') +
                     '</div>' +
                     '</div>' +
+                    publication + '</div>' +
                     '<div class="ml-compact-actions">' +
                     pri +
                     editBtn +
-                    renderListingOverflow(k, x) +
+                    renderListingOverflow(k, x, mobileDetails) +
                     '</div>' +
-                    publicationStatus(x, k) +
                     '</article>';
             }
 

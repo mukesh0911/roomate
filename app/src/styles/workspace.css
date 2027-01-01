@@ -694,26 +694,105 @@
   .nm-explore-root .grid article.card:not(.rm) .ft .msgb svg { display: none }
 }
 
-/* Listing management keeps actions below the property, including on wide grids. */
-.nm-explore-root .ml-shell .ml-cards-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,365px),1fr)); gap: 18px }
-.nm-explore-root .ml-shell .ml-compact-actions, .nm-explore-root .ml-shell .nm-publication { grid-column: 1/-1 }
-.nm-explore-root .ml-shell .ml-compact-actions { gap: 8px; flex-wrap: wrap }
-.nm-explore-root .ml-compact-card .ml-overflow-wrap { margin-left: auto }
+/* My Listings uses a single horizontal row per property. */
+.nm-explore-root .ml-shell { container: listing-panel / inline-size }
+.nm-explore-root .ml-shell .ml-cards-grid { grid-template-columns: minmax(0, 1fr); gap: 12px }
+.nm-explore-root .ml-shell .ml-hero-card.ml-compact-card {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: 14px;
+  gap: 12px;
+}
+.nm-explore-root .ml-shell .ml-compact-card .ml-compact-actions {
+  grid-column: 3;
+  grid-row: 1;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
 .nm-explore-root .ml-compact-actions :is(.ml-btn-compact-edit,.ml-btn-icon) {
   min-width: 42px; min-height: 42px; border-radius: 11px; color: var(--ink);
   font-size: 13px; font-weight: 550; border: 1px solid var(--surface-edge);
 }
 .nm-explore-root .ml-compact-card .ml-compact-title {
-  white-space: normal; overflow-wrap: anywhere; line-height: 1.35;
-  font: 600 16px/1.35 var(--nm-display); letter-spacing: -.015em;
+  font: 600 16px/1.35 var(--nm-display);
+  letter-spacing: -.015em;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
-.nm-explore-root .ml-compact-card .ml-compact-info { min-width: 0 }
+.nm-explore-root .ml-compact-details { min-width: 0 }
 .nm-explore-root .ml-shell .ml-compact-thumb { width: 76px; height: 76px; border-radius: 13px }
-.nm-explore-root .ml-shell .ml-compact-meta { font-size: 13px; flex-wrap: wrap }
-.nm-explore-root .ml-shell .ml-compact-sub { font-size: 13px; flex-wrap: wrap }
-.nm-explore-root .ml-shell .ml-compact-rent { font-weight: 570 }
+.nm-explore-root .ml-shell .ml-compact-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  white-space: normal;
+  font-size: 13px;
+}
+.nm-explore-root .ml-shell .ml-compact-meta { font-size: 13px; flex-wrap: wrap; white-space: normal }
+.nm-explore-root .ml-shell .ml-compact-rent { font-weight: 570; white-space: nowrap }
+.nm-explore-root .ml-shell .ml-compact-details .nm-publication {
+  border-top: 0;
+  padding-top: 0;
+  margin-top: 4px;
+}
 .nm-explore-root .ml-shell .nm-publication span {
-  padding: 0; background: none; font-size: 12.5px; font-weight: 450; color: var(--ink2); line-height: 1.6;
+  padding: 0; background: none; font-size: 12px; font-weight: 450; color: var(--ink2); line-height: 1.45;
+}
+.nm-explore-root .ml-host-label { color: var(--ink2) }
+.nm-explore-root .ml-host-label.is-live-in { color: #087658; font-weight: 600 }
+.nm-explore-root .ml-compact-actions .ml-btn-compact-pri[data-la="apl"] {
+  background: var(--nm-orange);
+  color: #21140c;
+  font-weight: 650;
+}
+.nm-explore-root .ml-compact-actions .ml-btn-compact-pri[data-la="apl"]:hover {
+  background: color-mix(in srgb, var(--nm-orange) 92%, #21140c);
+}
+.nm-explore-root .ml-compact-actions .ml-applicant-count,
+.nm-explore-root .ml-menu-listing-details { display: none }
+@container listing-panel (max-width: 510px) {
+  .nm-explore-root .ml-compact-actions .ml-btn-compact-edit,
+  .nm-explore-root .ml-compact-actions .ml-applicant-label,
+  .nm-explore-root .ml-compact-info .ml-compact-meta,
+  .nm-explore-root .ml-compact-details .nm-publication { display: none }
+  .nm-explore-root .ml-shell .ml-hero-card.ml-compact-card { padding: 8px 10px; gap: 8px }
+  .nm-explore-root .ml-shell .ml-compact-thumb {
+    width: 48px; height: 48px; min-width: 48px; min-height: 48px; border-radius: 10px;
+  }
+  .nm-explore-root .ml-compact-card .ml-compact-title { font-size: 14px; white-space: nowrap }
+  .nm-explore-root .ml-shell .ml-compact-sub {
+    flex-wrap: nowrap;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .nm-explore-root .ml-compact-sub .ml-compact-loc {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .nm-explore-root .ml-compact-actions .ml-btn-compact-pri {
+    max-width: 78px;
+    min-width: 40px;
+    font-size: 12px;
+    padding: 5px 8px;
+    line-height: 1.25;
+  }
+  .nm-explore-root .ml-compact-actions .ml-applicant-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .nm-explore-root .ml-applicant-count svg { width: 15px; height: 15px }
+  .nm-explore-root .ml-menu-listing-details {
+    display: grid;
+    gap: 3px;
+    padding: 8px;
+    border-bottom: 1px solid var(--surface-edge);
+    color: var(--ink2);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .nm-explore-root .ml-menu-listing-details .nm-publication { padding-top: 0; border-top: 0 }
 }
 .nm-explore-root .ml-shell .ml-summary-sep { display: none }
 .nm-explore-root .ml-shell .ml-summary-strip { gap: 8px; flex-wrap: wrap; margin: 12px 0 }

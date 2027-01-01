@@ -141,6 +141,59 @@ module.exports = async ({a,b,env,sdk})=>{
       await b.locator('#ptitle').fill('Updated Garden Suite');
       await next();await next();await next();await send(true);
     });
+  if(process.argv.includes('--owner-listing-row')){
+    await env.withSecurityRulesDisabled(async ctx => {
+      const db = ctx.firestore();
+      await sdk.updateDoc(sdk.doc(db,'listings','f-browser-place'),{
+        isLiveInRoom:true,
+        images:[origin+'/assets/nestmate/photos/02-private-room.webp'],
+      });
+    });
+    const card = b.locator('.ml-compact-card').first();
+    for (const width of [320,390,454,768,1440]) {
+      await b.setViewportSize({width,height:900});
+      await nav(b,'/listings');
+      await card.locator('.ml-compact-actions [data-la="apl"]').waitFor({timeout:10000});
+      const layout = await card.evaluate(node => {
+        const bounds = selector => node.querySelector(selector).getBoundingClientRect();
+        const thumb = bounds('.ml-compact-thumb');
+        const info = bounds('.ml-compact-details');
+        const actions = bounds('.ml-compact-actions');
+        const box = node.getBoundingClientRect();
+        return {
+          detailsAlongsidePhoto:info.left >= thumb.right,
+          actionsAlongsideDetails:actions.left >= info.right && actions.top < info.bottom && actions.bottom > info.top,
+          withinCard:actions.right <= box.right + 1,
+          compactAtNarrowWidth:innerWidth > 454 || box.height <= 76,
+          pageFits:document.documentElement.scrollWidth <= innerWidth + 1,
+        };
+      });
+      if (Object.values(layout).includes(false)) throw Error(width + ' listing layout ' + JSON.stringify(layout));
+      if ([390,454,1440].includes(width)) await snap(b,'owner-listing-row');
+      if (width === 320 || width === 454) {
+        await card.getByRole('button',{name:/More options for/}).click();
+        await card.getByRole('button',{name:'Edit listing',exact:true}).waitFor();
+        await card.locator('.ml-menu-listing-details').getByText('Live-in Host (in Roommates)',{exact:true}).waitFor();
+        if (width === 454) await snap(b,'owner-listing-more');
+      }
+    }
+    await b.setViewportSize({width:1440,height:900});
+    await env.withSecurityRulesDisabled(async ctx => {
+      const db = ctx.firestore();
+      const original = (await sdk.getDoc(sdk.doc(db,'listings','f-browser-place'))).data();
+      await sdk.setDoc(sdk.doc(db,'listings','f-row-second'),{...original,title:'Second fixture listing'});
+    });
+    await nav(b,'/listings');
+    const rows = b.locator('.ml-cards-grid .ml-compact-card');
+    await rows.nth(1).waitFor({timeout:10000});
+    const [first, second] = await Promise.all([rows.nth(0).boundingBox(),rows.nth(1).boundingBox()]);
+    if (Math.abs(first.x - second.x) > 1 || second.y < first.y + first.height) {
+      throw Error('Multiple listings must stack one per row');
+    }
+    await snap(b,'owner-multiple-listings');
+    write();
+    return;
+  }
   if(process.argv.includes('--explore-room-layout')){
     const context = await a.context().browser().newContext();
     const guest = await context.newPage();

@@ -144,7 +144,7 @@ describe('Phase 3 Production UX Suite', () => {
     expect(engine).toContain('Shortlisted');
     expect(engine).toContain('ml-compact-card');
     expect(engine).toContain('class="ml-cards-grid"');
-    expect(engine).toContain('renderListingOverflow(k, x)');
+    expect(engine).toContain('renderListingOverflow(k, x, mobileDetails)');
     expect(engine).toContain('class="ml-menu-dropdown"');
   });
 
