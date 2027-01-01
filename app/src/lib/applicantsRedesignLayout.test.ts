@@ -23,7 +23,7 @@ describe('Applicants Page Redesign — Dynamic Layouts (0, 1, 3, 12, 30 applican
     expect(css).toContain('.nm-explore-root .ap-stage-cnt');
   });
 
-  it('verifies compact applicant card styling (~110-130px height target) and actions bar', () => {
+  it('verifies compact applicant card styling (single row) and actions bar', () => {
     expect(css).toContain('.nm-explore-root .card.rm.apc');
     expect(css).toContain('.nm-explore-root .apc-row-1');
     expect(css).toContain('.nm-explore-root .apc-av-wrap');
@@ -64,10 +64,10 @@ describe('Applicants Page Redesign — Dynamic Layouts (0, 1, 3, 12, 30 applican
     expect(engine).toContain('emptyMsg = "No declined applicants";');
   });
 
-  it('verifies dynamic layout for 1 applicant (single card + hint card to share listing)', () => {
-    expect(engine).toContain('if (ids.length === 1 && f.st !== "Declined")');
-    expect(engine).toContain('Share your listing to get more applicants');
-    expect(engine).toContain('data-la="shr"');
+  it('keeps single applicants in the same list without a share banner', () => {
+    expect(engine).toContain('class="apg ap-cards-list"');
+    expect(engine).not.toContain('ap-hint-card');
+    expect(css).toContain('container: applicants / inline-size');
   });
 
   it('verifies dynamic layout for 2-8 applicants (simple list, search toggle hidden)', () => {

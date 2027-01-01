@@ -15925,15 +15925,19 @@ html.lock {
   padding: 2px 6px;
 }
 
-/* 7. Ultra-Compact Mobile-First Applicant Card (target height ~110-130px) */
+/* 7. Applicant summary and actions */
 .nm-explore-root .card.rm.apc {
   display: flex !important;
-  flex-direction: column !important;
-  padding: 12px !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0 !important;
+  padding: 10px !important;
   border-radius: 16px !important;
   border: 1px solid var(--line) !important;
   background: var(--sf) !important;
-  margin-bottom: 10px !important;
+  margin-bottom: 0 !important;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02) !important;
   transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease !important;
   box-sizing: border-box !important;
@@ -15947,9 +15951,9 @@ html.lock {
 
 .nm-explore-root .card.rm.apc.active-focus,
 .nm-explore-root .card.rm.apc:focus-visible {
-  border-color: #f0541e !important;
+  border-color: color-mix(in srgb, var(--nm-orange) 40%, var(--sf)) !important;
   outline: none;
-  box-shadow: 0 0 0 2px rgba(240, 84, 30, 0.2) !important;
+  box-shadow: none !important;
 }
 
 .nm-explore-root .apc-card-body {
@@ -15960,7 +15964,7 @@ html.lock {
   outline: none;
 }
 
-/* Row 1: 48px round avatar + Name + New Dot + Match % Pill */
+/* Row 1: 40px round avatar + Name + New Dot + Match % Pill */
 .nm-explore-root .apc-row-1 {
   display: flex;
   align-items: center;
@@ -15973,10 +15977,10 @@ html.lock {
 }
 
 .nm-explore-root .apc-av-wrap .av2 {
-  width: 48px !important;
-  height: 48px !important;
-  min-width: 48px !important;
-  min-height: 48px !important;
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  min-height: 40px !important;
   border-radius: 50% !important;
   overflow: hidden !important;
   border: 1.5px solid var(--line) !important;
@@ -16178,16 +16182,13 @@ html.lock {
   opacity: 0.5;
 }
 
-/* Row 4: Actions Bar (ONE row, clean icons with 44px min touch target) */
 .nm-explore-root .apc-actions-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
+  flex: none;
+  gap: 4px;
 }
+.nm-explore-root .ap-dt-actions .apc-actions-bar { margin-top: 8px }
 
 .nm-explore-root .apc-btn-msg {
   height: 36px;
@@ -16357,145 +16358,61 @@ html.lock {
     width: 148px;
   }
 
-  .nm-explore-root .card.rm.apc {
-    padding: 10px 12px !important;
-    border-radius: 14px !important;
-  }
-
-  .nm-explore-root .apc-row-1 {
-    gap: 10px !important;
-  }
-
-  .nm-explore-root .apc-av-wrap .av2 {
-    width: 42px !important;
-    height: 42px !important;
-    min-width: 42px !important;
-    min-height: 42px !important;
-  }
-
-  .nm-explore-root .apc-name {
-    font-size: 14px !important;
-  }
-
-  .nm-explore-root .apc-headline {
-    font-size: 12px !important;
-  }
-
-  .nm-explore-root .apc-match-wrap {
-    flex-shrink: 0 !important;
-  }
-
-  .nm-explore-root .apc-match-wrap .mc {
-    height: 24px !important;
-    padding: 0 7px !important;
-    font-size: 11.5px !important;
-  }
-
-  .nm-explore-root .apc-row-3 {
-    flex-direction: column !important;
-    align-items: flex-start !important;
-    gap: 5px !important;
-    margin-top: 4px !important;
-  }
-
-  .nm-explore-root .apc-meta-plain {
-    font-size: 11.5px !important;
-  }
-
-  .nm-explore-root .apc-chips-strip {
-    gap: 4px !important;
-  }
-
-  .nm-explore-root .apc-chip {
-    font-size: 11.5px !important;
-    height: 19px !important;
-    padding: 0 6px !important;
-  }
-
-  .nm-explore-root .apc-actions-bar {
-    margin-top: 6px !important;
-    padding-top: 6px !important;
-    gap: 6px !important;
-  }
-
-  .nm-explore-root .apc-btn-msg {
-    height: 34px !important;
-    font-size: 12.5px !important;
-    padding: 0 12px !important;
-  }
-
-  .nm-explore-root .apc-icon-btn {
-    width: 34px !important;
-    height: 34px !important;
-    min-width: 34px !important;
-    min-height: 34px !important;
-  }
-
-  .nm-explore-root .ap-hint-card {
-    padding: 10px 12px !important;
-    gap: 10px !important;
-  }
-
-  .nm-explore-root .ap-hint-share-btn {
-    height: 30px !important;
-    padding: 0 10px !important;
-    font-size: 11.5px !important;
-  }
 }
 
-/* 8. 1-Applicant Hint Card */
-.nm-explore-root .ap-hint-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  background: var(--warnbg);
-  border: 1px solid rgba(240, 178, 74, 0.35);
-  border-radius: 14px;
-  margin-top: 10px;
+/* The desktop list is a narrow pane too, so size actions to the list. */
+.nm-explore-root .ap-cards-list {
+  container: applicants / inline-size;
+  grid-template-columns: minmax(0,1fr);
+  gap: 10px;
 }
-
-.nm-explore-root .ap-hint-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: rgba(240, 84, 30, 0.12);
-  color: var(--brand, #f0541e);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.nm-explore-root .ap-hint-body {
+.nm-explore-root .ap-cards-list .apc-card-body,
+.nm-explore-root .ap-cards-list .apc-row-1 {
   flex: 1;
   min-width: 0;
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
 }
-
-.nm-explore-root .ap-hint-body b {
-  font-size: 13px;
-  color: #7950f2;
-  display: block;
+.nm-explore-root .apc-row-1 { cursor: pointer; border-radius: 10px }
+.nm-explore-root .apc-row-1:focus-visible { outline: 2px solid var(--brand) }
+.nm-explore-root .apc-row-1 .apc-name { font-weight: 600; font-size: 14px }
+.nm-explore-root .apc-row-1 .apc-budget-val { font-weight: 520 }
+.nm-explore-root .apc-row-1 .apc-headline { font-size: 12px; margin-top: 4px }
+.nm-explore-root .apc-card-body .apc-row-3 { display: none }
+.nm-explore-root .apc-card-body .mc button { min-height: 32px }
+.nm-explore-root .apc-actions-bar .apc-btn-msg {
+  background: var(--nm-orange);
+  color: #21140c;
+  box-shadow: none;
+  padding: 0;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
 }
-
-.nm-explore-root .ap-hint-body p {
-  margin: 2px 0 0;
-  font-size: 12px;
-  color: #495057;
-  line-height: 1.35;
+.nm-explore-root .apc-btn-msg em { display: none }
+.nm-explore-root .apc-actions-bar .apc-icon-btns { gap: 3px }
+.nm-explore-root .apc-actions-bar .apc-icon-btn { width: 40px; height: 40px }
+.nm-explore-root .apc-actions-bar button svg { width: 17px; height: 17px }
+.nm-explore-root .apc-inline-score { display: none }
+@container applicants (max-width: 410px) {
+  .nm-explore-root .apc-inline-score { display: inline; color: var(--brandt) }
+  .nm-explore-root .apc-headline:has(.apc-inline-score) .apc-locality { display: none }
+  .nm-explore-root .apc-actions-bar .apc-icon-btn,
+  .nm-explore-root .apc-actions-bar .apc-btn-msg { width: 36px; height: 36px }
+  .nm-explore-root .apc-card-body .apc-match-wrap { display: none }
 }
-
-.nm-explore-root .ap-hint-share-btn {
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 8px;
-  border: 1px solid #fab005;
-  background: #fff;
-  color: #e8590c;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
+@container applicants (max-width: 335px) {
+  .nm-explore-root .apc-locality { display: none }
+  .nm-explore-root .apc-row-1 .apc-av-wrap { display: none }
+}
+@container applicants (min-width: 580px) {
+  .nm-explore-root .apc-btn-msg em { display: inline }
+  .nm-explore-root .apc-actions-bar .apc-btn-msg { width: auto; padding-inline: 14px }
+}
+@container applicants (min-width: 800px) {
+  .nm-explore-root .apc-card-body .apc-row-3 { display: flex; margin: 0 }
 }
 
 /* 9. Pagination / Load more */
@@ -16587,7 +16504,7 @@ html.lock {
   background: var(--sunk);
 }
 
-/* 11. Desktop Detail Card (>=1024px) */
+/* Shared desktop panel and mobile applicant sheet */
 .nm-explore-root .ap-detail-card {
   background: var(--sf);
   border: 1px solid var(--line);
@@ -16637,21 +16554,32 @@ html.lock {
   max-width: 320px;
 }
 
+.nm-explore-root .ap-profile-sheet-content .ap-detail-card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.nm-explore-root .ap-detail-card {
+  container: applicant-detail / inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  gap: 16px;
+}
 .nm-explore-root .ap-dt-header {
   display: flex;
-  gap: 16px;
+  gap: 12px;
   align-items: center;
 }
-
 .nm-explore-root .ap-dt-av {
-  width: 64px;
-  height: 64px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
-  overflow: hidden;
-  border: 2px solid var(--line);
+  border: 1px solid var(--line);
   position: relative;
   flex-shrink: 0;
 }
+.nm-explore-root .ap-dt-av :is(img,.ap-dt-fallback) { border-radius: inherit }
 
 .nm-explore-root .ap-dt-av img {
   width: 100%;
@@ -16694,181 +16622,170 @@ html.lock {
 .nm-explore-root .ap-dt-title-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 5px 10px;
 }
-
+.nm-explore-root .ap-dt-title-row .ap-st-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  white-space: nowrap;
+  padding: 0;
+  background: transparent;
+  color: var(--ink2);
+  font-size: 12px;
+  font-weight: 500;
+}
+.nm-explore-root .ap-dt-title-row .ap-st-pill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.nm-explore-root .ap-dt-title-row .st-sl::before { background: #128460 }
 .nm-explore-root .ap-dt-name {
   margin: 0;
-  font-size: 18px;
-  font-weight: 700;
+  font: 600 18px/1.25 var(--nm-display);
   color: var(--ink);
 }
-
 .nm-explore-root .ap-dt-sub {
   font-size: 13.5px;
   color: var(--ink2);
-  margin-top: 2px;
+  margin-top: 4px;
 }
-
-.nm-explore-root .ap-dt-match-row {
+.nm-explore-root .ap-detail-card button.ap-compare-link {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 6px;
-}
-
-.nm-explore-root .ap-dt-score-hint {
-  font-size: 12px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  border: 0;
+  font-size: 13px;
+  font-weight: 550;
   color: var(--ink2);
+  text-align: left;
 }
-
+.nm-explore-root .ap-detail-card button.ap-compare-link:is(:hover,:focus-visible) { background: var(--nm-tint) }
+.nm-explore-root .ap-compare-link svg { margin-left: auto; flex: none; width: 16px; height: 16px }
+.nm-explore-root .ap-dt-score { color: var(--ink); font-weight: 600; white-space: nowrap; margin-right: auto }
+.nm-explore-root .ap-dt-score ~ svg { margin-left: 0 }
+@container applicant-detail (max-width: 330px) {
+  .nm-explore-root .ap-dt-av { width: 42px; height: 42px }
+  .nm-explore-root .ap-dt-name { font-size: 16px }
+  .nm-explore-root .ap-detail-card button.ap-compare-link { font-size: 12px; padding-inline: 9px; gap: 5px }
+}
+.nm-explore-root .ap-dt-section + .ap-dt-section {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
 .nm-explore-root .ap-dt-sec-title {
   margin: 0 0 10px;
-  font-size: 13px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--ink2);
+  font: 600 15px/1.4 var(--nm-display);
+  color: var(--ink);
 }
-
 .nm-explore-root .ap-dt-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-  background: var(--sunk);
-  padding: 14px;
-  border-radius: 12px;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 14px 20px;
 }
-
+@container applicant-detail (min-width: 630px) {
+  .nm-explore-root .ap-dt-grid { grid-template-columns: 1.3fr 1fr 1fr 1fr }
+}
 .nm-explore-root .ap-dt-fact {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: grid;
+  align-content: start;
+  gap: 3px;
 }
-
-.nm-explore-root .ap-dt-fact-lbl {
-  font-size: 11.5px;
+.nm-explore-root :is(.ap-dt-fact-lbl,.ap-dt-q) {
+  font-size: 13px;
   color: var(--ink2);
 }
-
 .nm-explore-root .ap-dt-fact-val {
-  font-size: 13.5px;
   color: var(--ink);
+  font-size: 14px;
+  font-weight: 550;
 }
-
-.nm-explore-root .ap-dt-fact-val.text-ok {
-  color: #087f5b;
+.nm-explore-root .ap-dt-fact-val small {
+  white-space: nowrap;
+  font: 400 12px/1.4 var(--nm-display);
+  color: var(--ink2);
 }
-
-.nm-explore-root .ap-dt-note-sec {
-  background: rgba(240, 84, 30, 0.05);
-  border-left: 3px solid #f0541e;
-  padding: 12px 14px;
-  border-radius: 0 12px 12px 0;
-}
-
-.nm-explore-root .ap-dt-note-text {
+.nm-explore-root :is(.ap-dt-note-text,.ap-dt-a,.ap-dt-tag) {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--ink);
-  font-style: italic;
-  line-height: 1.45;
+  line-height: 1.5;
+  white-space: pre-wrap;
 }
-
-.nm-explore-root .ap-dt-qa-list {
-  display: flex;
-  flex-direction: column;
+.nm-explore-root :is(.ap-dt-qa-list,.ap-dt-tags) {
+  display: grid;
   gap: 10px;
 }
-
 .nm-explore-root .ap-dt-qa-item {
-  background: var(--sunk);
-  padding: 12px;
-  border-radius: 10px;
-}
-
-.nm-explore-root .ap-dt-q {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink2);
-  margin-bottom: 4px;
-}
-
-.nm-explore-root .ap-dt-a {
-  font-size: 13.5px;
-  color: var(--ink);
-  font-weight: 500;
-}
-
-.nm-explore-root .ap-dt-tags {
   display: flex;
-  gap: 8px;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 16px;
   flex-wrap: wrap;
 }
-
-.nm-explore-root .ap-dt-tag {
-  font-size: 12px;
-  font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 8px;
-  background: var(--sunk);
-  color: var(--ink);
-}
-
 .nm-explore-root .ap-dt-actions {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: 10px;
-  margin-top: 8px;
+  margin-top: 4px;
 }
-
 .nm-explore-root .ap-dt-btn-msg {
-  height: 42px;
-  border-radius: 12px;
-  background: #f0541e;
-  color: #fff;
+  min-height: 46px;
+  border-radius: 14px;
+  background: var(--bs);
+  color: var(--brandt);
   border: none;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 15px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(240, 84, 30, 0.25);
 }
-
 .nm-explore-root .ap-dt-act-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(4, minmax(0,1fr));
 }
-
 .nm-explore-root .ap-dt-btn-act {
-  height: 38px;
+  min-height: 50px;
   border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--sf);
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
+  border: none;
+  background: transparent;
+  color: var(--ink2);
+  font-size: 12px;
+  font-weight: 500;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
+  padding: 4px 0;
   cursor: pointer;
 }
-
-.nm-explore-root .ap-dt-btn-act.active {
-  background: var(--bs);
-  border-color: var(--brand);
-  color: var(--brandt);
+.nm-explore-root .ap-dt-btn-act svg { width: 18px; height: 18px }
+.nm-explore-root .ap-dt-btn-act.active { color: var(--ink); font-weight: 650 }
+.nm-explore-root .ap-dt-btn-act.active svg { color: var(--brandt) }
+@container applicant-detail (min-width: 500px) {
+  .nm-explore-root .ap-dt-actions { grid-template-columns: 1fr 3fr }
+  .nm-explore-root .ap-dt-btn-act { flex-direction: row; min-height: 46px; font-size: 13px }
+  .nm-explore-root .ap-dt-actions > :nth-child(n+3) { grid-column: 1/-1 }
 }
-
-.nm-explore-root .ap-dt-btn-act.dc:hover {
-  background: var(--errbg);
-  border-color: var(--err);
-  color: var(--err);
+@container applicant-detail (max-width: 279px) {
+  .nm-explore-root .ap-dt-act-row { grid-template-columns: repeat(2, minmax(0,1fr)) }
+}
+@media (hover: hover) {
+  .nm-explore-root .ap-dt-btn-msg:hover { background: var(--nm-tint) }
+  .nm-explore-root .ap-dt-btn-act:hover { background: var(--sunk); color: var(--ink) }
+  .nm-explore-root .ap-dt-btn-act.dc:hover { background: var(--errbg); color: var(--err) }
 }
 
 /* 12. Bottom Sheets & Modals */
@@ -17858,7 +17775,7 @@ button.nm-teamup-row:active {
 }
 
 @media (max-width: 700px) {
-  .nm-explore-root :is(button[data-why-match^="ap_"], button.lk2, #pb0, #pb1) {
+  .nm-explore-root :is(button[data-why-match^="ap_"], button.lk2, #pb0, #pb1):not(.ap-compare-link) {
     min-height: 36px;
   }
 }
