@@ -60,5 +60,5 @@ jobs:
         working-directory: app
         run: |
           firebase deploy --only firestore:indexes --project "$FIREBASE_PROJECT"
-          firebase deploy --only functions --project "$FIREBASE_PROJECT"
+          firebase deploy --only functions --force --project "$FIREBASE_PROJECT"
           firebase deploy --only firestore:rules,storage,hosting --project "$FIREBASE_PROJECT"
