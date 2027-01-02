@@ -569,7 +569,11 @@
   border-color: var(--ink2);
   box-shadow: 0 0 0 3px var(--surface-edge);
 }
-.nm-explore-root .pf .pfi2 .pin input:focus { outline: none; box-shadow: none }
+#nm-explore-root .pin input:not([type=file]):is(:focus, :focus-visible),
+.nm-explore-root .pf .pfi2 .pin input:is(:focus, :focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
 .nm-explore-root .pf .pfi2 .pot button { border-radius: 14px; transition: background-color .18s,border-color .18s }
 .nm-explore-root .pf .pfi2 .pot button[aria-pressed=true] { background: var(--surface-soft); border-color: var(--ink) }
 .nm-explore-root .pf .pfi2 .pfc button { min-height: 40px; font-weight: 550 }
