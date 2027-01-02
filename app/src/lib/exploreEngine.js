@@ -1,5 +1,6 @@
 import { preferenceAnswers, answerValue } from './preferenceSchema';
 import { sendContactRequest, buildManageListingFields, mapFirestoreListing, mapFirestorePG } from './nestmateBackend';
+import { savePostDraft, loadPostDraft, loadPostDraftPhotos, clearPostDraft, isPostDraftDirty } from './postDraftStore';
 import { applicationForNotice } from './notificationRouting';
 import { notificationRoomAvailable } from './nestmateBackend';
 import { chatPushAvailable, chatPushOn, enableChatPush, removeChatPush } from './chatPush';
@@ -3712,6 +3713,53 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         }
         function pf0() { return { s: 0, ph: [], city: S.city || currentProfile?.city || "", type: "", bhk: "", loc: "", title: "", desc: "", rent: "", dep: "", av: "", furn: "", inc: [], lk: "1 roommate", gd: "Any", lf: [], qs: [], er: {}, pub: 0, edit: null, isLiveInRoom: null, showHostCard: false, showHostHabits: false, hostBio: (currentProfile && typeof currentProfile.bio === "string") ? currentProfile.bio : "", savedStatus: "", householdLifestyle: { answers: {} } }; }
         let PF = pf0();
+        let postDraftTimer = null;
+        let postDraftRestoreToken = 0;
+        let postDraftPhotosPending = false;
+        function isPersistableNewDraft(p) {
+            return Boolean(authUser && authUser.uid && p && !p.pub && p.edit == null && !p.editListingId);
+        }
+        function persistPostDraftNow(includePhotos = true) {
+            if (postDraftTimer) {
+                clearTimeout(postDraftTimer);
+                postDraftTimer = null;
+            }
+            if (!isPersistableNewDraft(PF)) return;
+            savePostDraft(authUser.uid, PF, { includePhotos: includePhotos && !postDraftPhotosPending && !PF.compressing });
+        }
+        function schedulePersistPostDraft(includePhotos = false) {
+            if (!isPersistableNewDraft(PF)) return;
+            if (postDraftTimer) clearTimeout(postDraftTimer);
+            postDraftTimer = setTimeout(function () {
+                postDraftTimer = null;
+                if (!disposed && isPersistableNewDraft(PF)) {
+                    savePostDraft(authUser.uid, PF, { includePhotos });
+                }
+            }, 250);
+        }
+        function discardSavedPostDraft() {
+            if (postDraftTimer) {
+                clearTimeout(postDraftTimer);
+                postDraftTimer = null;
+            }
+            postDraftRestoreToken++;
+            postDraftPhotosPending = false;
+            if (authUser && authUser.uid) clearPostDraft(authUser.uid);
+        }
+        cleanupFns.push(function () {
+            if (postDraftTimer) {
+                clearTimeout(postDraftTimer);
+                postDraftTimer = null;
+            }
+            if (isPersistableNewDraft(PF) && isPostDraftDirty(PF)) {
+                savePostDraft(authUser.uid, PF, { includePhotos: true });
+            }
+        });
+        addWinListener("pagehide", function () { persistPostDraftNow(true); });
+        addWinListener("beforeunload", function () { persistPostDraftNow(true); });
+        addDocListener("visibilitychange", function () {
+            if (document.hidden) persistPostDraftNow(true);
+        });
         function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
         function pk(k, v, m) { return 'data-pk="' + k + '" data-pv="' + esc(v) + '"' + (m ? ' data-m="1"' : '') + ' aria-pressed="' + (m ? PF[k].indexOf(v) > -1 : PF[k] === v) + '"'; }
         function chs(k, a, m) { return '<div class="pfc">' + a.map(function (v) { return '<button type="button" ' + pk(k, v, m) + '>' + esc(v) + '</button>'; }).join("") + '</div>'; }
@@ -3815,7 +3863,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             fields.roomType ||= "Room type";
             return roomCard(mapRoomToTuple(mapFirestoreListing(fields)), "preview", true);
         }
-        function pnext() { const p = PF; p.ph = p.ph || []; return !p.ph.length && p.edit == null ? "Add a cover photo" : !p.type || !p.loc ? "Choose the place type and locality" : (p.title || "").trim().length < 10 ? "Write a clear title" : (p.desc || "").trim().length < 30 ? "Add a short description" : !+p.rent ? "Set the monthly rent" : p.dep === "" ? "Set the deposit" : !p.av ? "Say when it is available" : !p.furn ? "Choose furnishing" : p.ph.length < 4 ? "Add a few more photos" : "Looking good. Review and publish"; }
+        function pnext() { const p = PF; p.ph = p.ph || []; return !p.ph.length && p.edit == null ? "Add a cover photo" : !p.type || !p.loc ? "Choose the place type and locality" : (p.title || "").trim().length < 5 ? "Write a clear title" : (p.desc || "").trim().length < 10 ? "Add a short description" : !+p.rent ? "Set the monthly rent" : p.dep === "" ? "Set the deposit" : !p.av ? "Say when it is available" : !p.furn ? "Choose furnishing" : p.ph.length < 4 ? "Add a few more photos" : "Looking good. Review and publish"; }
         function pfu() {
             if (disposed)
                 return;
@@ -4028,6 +4076,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     '</div>';
             $("pfm").innerHTML = sanitizeRenderedHtml('<div class="pfi2">' + (p.pub ? "" : '<div class="eb">Step ' + (s + 1) + ' of ' + PS.length + ' · ' + PS[s] + '</div>') + h + '</div>');
             pfu();
+            if (isPersistableNewDraft(p) && isPostDraftDirty(p)) persistPostDraftNow(true);
             const f = $("pfile");
             const dropEl = $("drop");
             if (f) {
@@ -4088,6 +4137,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (event.target.id === "pf-host-bio") {
                 PF.hostBio = event.target.value;
                 if (PF.er && PF.er.hostBio) delete PF.er.hostBio;
+                schedulePersistPostDraft(false);
             }
         });
         addDocListener("change", function (event) {
@@ -4099,8 +4149,10 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 pf();
                 return;
             }
-            if (event.target.id == "resident-confirm")
+            if (event.target.id == "resident-confirm") {
                 PF.isLiveInRoom = event.target.checked;
+                schedulePersistPostDraft(false);
+            }
             else if (event.target.id == "pcity") {
                 PF.city = event.target.value;
                 const curLocs = (localitiesByCity && (localitiesByCity[PF.city] || localitiesByCity[Object.keys(localitiesByCity).find(function (k) { return k.toLowerCase() === PF.city.toLowerCase(); })])) || LOC || [];
@@ -4534,7 +4586,42 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             } catch (_) { }
             if (PF.pub || PF.edit != null)
                 PF = pf0();
+            let restoredDraft = false;
+            if (!isPostDraftDirty(PF) && isPersistableNewDraft(PF)) {
+                const savedDraft = loadPostDraft(authUser.uid);
+                if (savedDraft) {
+                    const draftUid = authUser.uid;
+                    const token = ++postDraftRestoreToken;
+                    PF = Object.assign(pf0(), savedDraft, {
+                        ph: Array.isArray(savedDraft.ph) ? savedDraft.ph.slice() : [],
+                        er: {},
+                        pub: 0,
+                        edit: null,
+                        saving: false,
+                        compressing: false,
+                    });
+                    const draftRef = PF;
+                    const initialPhotoCount = draftRef.ph.length;
+                    restoredDraft = true;
+                    postDraftPhotosPending = true;
+                    void loadPostDraftPhotos(draftUid).then(function (photos) {
+                        if (token === postDraftRestoreToken) postDraftPhotosPending = false;
+                        if (disposed || token !== postDraftRestoreToken || PF !== draftRef || !authUser || authUser.uid !== draftUid) return;
+                        if (photos.length && draftRef.ph.length === initialPhotoCount && !draftRef.compressing) {
+                            draftRef.ph = photos;
+                            if ($("pf") && $("pf").classList.contains("o")) pf();
+                        }
+                    });
+                }
+            }
             pf();
+            if (restoredDraft) {
+                toast("Draft restored.", function () {
+                    discardSavedPostDraft();
+                    PF = pf0();
+                    pf();
+                }, "Start fresh", 5000);
+            }
             if (PF.s === 0) {
                 scheduleTimer(function () {
                     const dEl = $("drop");
@@ -4631,20 +4718,24 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             if (!a)
                 return;
             if (a == "exit") {
-                const isDirty = !PF.pub && (
-                    (PF.title && PF.title.trim().length > 0) ||
-                    (PF.rent && String(PF.rent).trim().length > 0) ||
-                    (PF.desc && PF.desc.trim().length > 0) ||
-                    (Array.isArray(PF.ph) && PF.ph.length > 0) ||
-                    (PF.loc && PF.loc.trim().length > 0)
-                );
-                if (isDirty) {
-                    cfm("Discard listing draft?", "Your entered details and uploaded photos will be lost.", "Discard draft", true, function () {
+                const isEditingExisting = PF.edit != null || Boolean(PF.editListingId);
+                const isDirty = !PF.pub && isPostDraftDirty(PF);
+                if (isEditingExisting && isDirty) {
+                    cfm("Discard changes?", "Your unsaved edits to this listing will be lost.", "Discard edits", true, function () {
                         clearPostUrlParams();
                         setPfOpenState(false);
                         PF = pf0();
                     });
+                } else if (!isEditingExisting && isDirty) {
+                    persistPostDraftNow(true);
+                    clearPostUrlParams();
+                    setPfOpenState(false);
+                    toast("Draft saved. Continue anytime from Post a room.", function () {
+                        discardSavedPostDraft();
+                        PF = pf0();
+                    }, "Discard", 5000);
                 } else {
+                    if (!isEditingExisting && !PF.pub) discardSavedPostDraft();
                     clearPostUrlParams();
                     setPfOpenState(false);
                     PF = pf0();
@@ -4746,6 +4837,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 render();
             }
             else if (a == "again") {
+                discardSavedPostDraft();
                 PF = pf0();
                 pf();
             }
@@ -4855,6 +4947,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     if (f)
                         f.classList.remove("e");
                 } pfu();
+            schedulePersistPostDraft(false);
         });
         addDocListener("dragover", function (e) {
             if (e.target.closest && e.target.closest("#drop"))
@@ -4973,9 +5066,11 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 else {
                     // Retry a lost create response against the same draft.
                     p.draftId ||= globalThis.crypto?.randomUUID?.();
+                    persistPostDraftNow(true);
                     await createNewListingBackend(p, authUser, onUploadProgress);
                 }
                 if (disposed || PF !== p) return;
+                if (!p.editListingId && p.edit == null) discardSavedPostDraft();
                 const isRevisionOnActive = Boolean(p.editListingId && p.wasAlreadyActive);
                 toast(isRevisionOnActive ? "Changes submitted — current listing stays live" : p.editListingId ? "Listing changes submitted for review" : "Listing submitted for review");
                 p.savedStatus = isRevisionOnActive ? "revision_pending" : "pending_verification";
@@ -5027,21 +5122,34 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     p.revisionVersion = error.revisionVersion;
                 }
                 if (disposed || PF !== p) return;
+                persistPostDraftNow(true);
                 const reason = toUserFriendlyError(error?.cause || error, "Could not submit the listing. Check your connection and retry.", "listing:submit");
                 const message = (error?.draftListingId ? "Draft saved. " : "") + reason;
+                const previewPanel = $("pfp");
+                if (previewPanel && previewPanel.classList.contains("show")) {
+                    previewPanel.classList.remove("show");
+                    pfu();
+                }
                 const alert = $("pf-submit-error");
+                let alertVisible = false;
                 if (alert && $("pf").classList.contains("o")) {
+                    try { alertVisible = getComputedStyle(alert).visibility !== "hidden"; } catch { alertVisible = true; }
+                }
+                if (alert && alertVisible) {
                     alert.textContent = message;
-                    alert.focus({ preventScroll: true });
+                    try { alert.focus({ preventScroll: true }); } catch { alert.focus(); }
                     alert.scrollIntoView({ block: "center" });
-                } else toast(message);
+                } else {
+                    toast(message, undefined, undefined, 5000);
+                }
             }
             finally {
                 p.saving = false;
-                if (button) {
-                    button.disabled = false;
-                    button.removeAttribute("aria-busy");
-                    button.textContent = initialLabel;
+                const liveButton = document.querySelector('[data-p="pub"]') || button;
+                if (liveButton) {
+                    liveButton.disabled = false;
+                    liveButton.removeAttribute("aria-busy");
+                    if (initialLabel) liveButton.textContent = initialLabel;
                 }
             }
         }
