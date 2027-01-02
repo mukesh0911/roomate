@@ -109,9 +109,11 @@ describe('Phase 3 Production UX Suite', () => {
     expect(engine).toContain('title="\' + label');
   });
 
-  it('9. verifies Post a Room disabled button explains why when required fields are missing', () => {
-    expect(engine).toContain('disabled title="Please complete:');
-    expect(engine).toContain('aria-label="Publish listing disabled until remaining fields are filled"');
+  it('9. directs an incomplete listing to the missing step before submit', () => {
+    expect(engine).toContain("const fixLabel = is.length ? 'Fix '");
+    expect(engine).toContain('PF.s = issues[0][0]');
+    expect(engine).toContain('pval(PF.s)');
+    expect(engine).toContain('id="pf-submit-error" role="alert"');
   });
 
   it('10. verifies immediate decline backend write without deferred loss, and instant undo revert', () => {
@@ -144,7 +146,7 @@ describe('Phase 3 Production UX Suite', () => {
     expect(engine).toContain('Shortlisted');
     expect(engine).toContain('ml-compact-card');
     expect(engine).toContain('class="ml-cards-grid"');
-    expect(engine).toContain('renderListingOverflow(k, x)');
+    expect(engine).toContain('renderListingOverflow(k, x, mobileDetails)');
     expect(engine).toContain('class="ml-menu-dropdown"');
   });
 
@@ -185,7 +187,7 @@ describe('Phase 3 Production UX Suite', () => {
   });
 
   it('19. verifies simplified Roommates role sub-filters, honest data-conn CTA, and Step 4 live-in residence chooser', () => {
-    expect(engine).toContain('rmRoleLabels = { all: "All", team_up: "Seekers", hosts: "Hosts" }');
+    expect(engine).toContain('rmRoleLabels = { all: "All", team_up: "Team Up", hosts: "Has a room" }');
     expect(engine).not.toContain('class="subt nm-rm-role-tabs"');
     expect(engine).toContain('data-conn="\' + i + \'"');
     expect(engine).toContain('data-set-livein="1"');
@@ -195,7 +197,7 @@ describe('Phase 3 Production UX Suite', () => {
 
   it('20. verifies My Listings exposes direct Edit button, opens overflow dropdown downward, and shows Residence in Review', () => {
     expect(engine).toContain('class="ml-btn-compact-edit" data-la="edit"');
-    expect(engine).toContain('["Residence", esc(p.isLiveInRoom === true ? "Yes, I live here" : "No, I rent it out"), 3]');
+    expect(engine).toContain('["Residence", esc(p.isLiveInRoom === true ? "Yes, I live here" : p.isLiveInRoom === false ? "No, I rent it out" : "Choose residence"), 3]');
     expect(css).toContain('.nm-explore-root .ml-btn-compact-edit');
     expect(css).toContain('top: calc(100% + 8px);');
   });

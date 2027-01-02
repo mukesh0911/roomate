@@ -207,8 +207,9 @@ describe('ExplorePage Unified Portal & Layout Architecture', () => {
       expect(css).toContain('.nm-explore-root .ap-qa{');
       expect(css).toContain('.nm-explore-root .ap-acts{');
       expect(engine).toContain("const cleanQ = qKey.replace(/:+\\s*$/, '');");
-      expect(engine).toContain('return \'<article class="card rm apc\' + (sel ? " sel" : "") + \'" data-r="\' + i + \'">\'');
-      expect(engine).toContain('<span class="mc" title="Profile match score">');
+      expect(engine).toContain('data-ap-card="');
+      expect(engine).not.toContain('apTouchCardEl.dataset.r');
+      expect(engine).toContain('title="Profile match score"');
       expect(engine).toContain('const allowCompare = ids.length >= 2;');
       expect(engine).toContain("L.length >= 2 ? '<button data-aptop=\"1\">Select top 3</button>' : ''");
       expect(engine).toContain('<span>\' + (s == "Shortlisted" ? "Shortlisted" : "Shortlist") + \'</span>');

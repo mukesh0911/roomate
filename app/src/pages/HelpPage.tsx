@@ -7,6 +7,16 @@ import { submitSupportTicket, supportTopics } from '@/lib/support';
 import { toUserFriendlyError } from '@/lib/errorMessage';
 import { GRIEVANCE_EMAIL, GRIEVANCE_OFFICER_NAME, SUPPORT_EMAIL } from '@/lib/runtimeConfig';
 
+const navPills = [
+    ['#how-it-works', 'How it works'],
+    ['#about', 'About'],
+    ['#safety', 'Safety'],
+    ['#privacy', 'Privacy'],
+    ['#terms', 'Terms'],
+    ['#grievance', 'Grievance'],
+    ['#support', 'Contact support'],
+  ] as const;
+
 interface HelpPageProps {
   section?: 'about' | 'safety' | 'trust' | 'how-it-works' | 'privacy' | 'terms';
 }
@@ -31,10 +41,13 @@ export default function HelpPage({ section }: HelpPageProps) {
   const [receipt, setReceipt] = useState('');
 
   useEffect(() => {
-    const target = section || (hash === '#support' ? 'support' : '');
+    const anchor = navPills.find(([href]) => href === hash);
+    const target = anchor ? anchor[0].slice(1) : hash === '#trust' ? 'trust' : section;
     if (!target) { window.scrollTo(0, 0); return; }
     const el = document.getElementById(target);
     if (el) {
+      el.tabIndex = -1;
+      el.focus({ preventScroll: true });
       el.scrollIntoView({ block: 'start' });
     }
   }, [section, hash]);
@@ -82,19 +95,11 @@ export default function HelpPage({ section }: HelpPageProps) {
   }
 
   const inputClass = 'mt-2 w-full rounded-xl border border-[#D8CFC3] bg-white px-3.5 py-3 text-base sm:text-sm text-[#14171F] placeholder:text-[#7A756D] focus:border-[#F0541E] focus:outline-none focus:ring-2 focus:ring-[#F0541E]/15';
-  const cardClass = 'scroll-mt-20 rounded-[22px] border border-[#E7E2DA] bg-white p-5 sm:p-7 shadow-[0_1px_4px_rgba(20,23,31,0.03)]';
-  const navPills = [
-    ['#how-it-works', 'How it works'],
-    ['#about', 'About'],
-    ['#safety', 'Safety'],
-    ['#privacy', 'Privacy'],
-    ['#terms', 'Terms'],
-    ['#grievance', 'Grievance'],
-    ['#support', 'Contact support'],
-  ] as const;
+  const cardClass = 'scroll-mt-32 sm:scroll-mt-20 rounded-[22px] border border-[#E7E2DA] bg-white p-5 sm:p-7 shadow-[0_1px_4px_rgba(20,23,31,0.03)]';
+
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#14171F]">
+    <div className="nm-support min-h-screen">
       <header className="sticky top-0 z-30 border-b border-[#E7E2DA] bg-white/90 backdrop-blur-md">
         <nav aria-label="Main" className="mx-auto flex flex-wrap sm:flex-nowrap min-h-16 max-w-4xl items-center justify-between gap-x-3 gap-y-2 py-2 sm:py-0 sm:h-16 px-4 sm:px-6">
           <Link to="/" className="flex min-h-[44px] items-center gap-2 shrink-0">
@@ -130,7 +135,7 @@ export default function HelpPage({ section }: HelpPageProps) {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar" aria-label="Guide sections">
+          <nav className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar" aria-label="Guide sections">
             {navPills.map(([href, label]) => (
               <a
                 key={href}
@@ -140,7 +145,7 @@ export default function HelpPage({ section }: HelpPageProps) {
                 {label}
               </a>
             ))}
-          </div>
+          </nav>
         </div>
 
         <section id="how-it-works" aria-labelledby="workflow-help" className={cardClass}>
@@ -192,7 +197,7 @@ export default function HelpPage({ section }: HelpPageProps) {
             </span>
             <h2 id="safety-heading" className="text-lg sm:text-xl font-bold tracking-tight text-[#14171F]">Safety &amp; moderation</h2>
           </div>
-          <ul id="trust" className="mt-4 list-disc pl-5 space-y-2.5 text-sm leading-relaxed text-[#525866]">
+          <ul id="trust" className="scroll-mt-32 sm:scroll-mt-20 mt-4 list-disc pl-5 space-y-2.5 text-sm leading-relaxed text-[#525866]">
             <li>Identity verification is manually reviewed when submitted by hosts; look for the Verified badge rather than assuming all accounts are verified.</li>
             <li>Never transfer security deposits or token advances before inspecting a room in person and confirming lease terms.</li>
             <li>Report suspicious listings or profiles for moderation. Block a member to prevent further contact.</li>

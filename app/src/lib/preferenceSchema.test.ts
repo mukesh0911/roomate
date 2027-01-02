@@ -33,7 +33,7 @@ describe('explicit preference evidence and invitation policy',()=>{
  });
  it('reports only known room/occupancy coverage without changing factor weights',()=>{
   const fit=roomFit({preferredRoomTypes:['Private room']},{roomType:'Private room'});
-  expect(fit.score).toBeNull();expect(fit.coverage).toBe(8);expect(fit.missingFactors).toContain('Occupancy preferences');expect(fit.factors.find(f=>f.key==='preferences')?.weight).toBe(15);
+  expect(fit.score).toBeNull();expect(fit.coverage).toBe(8);expect(fit.missingFactors).toContain('Listing occupancy');expect(fit.factors.find(f=>f.key==='preferences')?.weight).toBe(15);
  });
  it('requires explicit ownership before declaring a no-pets conflict',()=>{
   const room={houseRules:['No pets']};

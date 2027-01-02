@@ -1,3 +1,4 @@
+import { auth } from '@/lib/firebase';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, AlertTriangle, CheckCircle2, Mail, ShieldAlert, Loader2 } from 'lucide-react';
@@ -12,6 +13,7 @@ export default function AccountActionPage({ action }: { action: 'deletion' | 'ne
   const navigate = useNavigate();
   const [status, setStatus] = useState<boolean>();
   const [confirmation, setConfirmation] = useState('');
+  const [pending, setPending] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -28,17 +30,27 @@ export default function AccountActionPage({ action }: { action: 'deletion' | 'ne
     setStatus(undefined);
     setError('');
     setConfirmation('');
+    setPending(false);
+    // Keep deletion acknowledgement visible across the automatic logout.
+    if (uid || action !== 'deletion') setNotice('');
     if (!uid) return;
     let active = true;
-    const load = action === 'deletion' ? accountDeletionAvailable : setNewsletterSubscription;
-    load().then(value => { if (active) setStatus(value); }).catch(() => {
+    const load = action === 'deletion'
+      ? accountDeletionAvailable().then(value => ({ subscribed: value, pending: false }))
+      : setNewsletterSubscription(uid);
+    load.then(value => {
+      if (active) {
+        setStatus(value.subscribed);
+        setPending(value.pending);
+      }
+    }).catch(() => {
       if (active) setError('Could not load account preferences. Try again.');
     });
     return () => { active = false; };
   }, [uid, action, attempt]);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function submit(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
     if (busy || !uid || status === undefined) return;
     setBusy(true);
     setError('');
@@ -46,15 +58,20 @@ export default function AccountActionPage({ action }: { action: 'deletion' | 'ne
     try {
       if (removing) {
         await requestAccountDeletion(confirmation, uid);
+        if (auth.currentUser && auth.currentUser.uid !== uid) return;
         setNotice('Your deletion request was submitted. Your account will be removed in the background.');
         setStatus(false);
-        await logout();
+        if (auth.currentUser?.uid === uid) await logout();
       } else {
-        const subscribed = await setNewsletterSubscription(!status);
+        const { subscribed, pending: outstanding } = await setNewsletterSubscription(uid, event ? !status : 'retry');
+        if (auth.currentUser?.uid !== uid) return;
         setStatus(subscribed);
+        setPending(outstanding);
+        if (outstanding) return;
         setNotice(subscribed ? 'You are subscribed.' : 'You are unsubscribed.');
       }
     } catch (cause) {
+      if (auth.currentUser?.uid !== uid) return;
       setError(toUserFriendlyError(cause, 'Could not complete your request. Try again.', 'accountAction'));
     } finally {
       setBusy(false);
@@ -62,7 +79,7 @@ export default function AccountActionPage({ action }: { action: 'deletion' | 'ne
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#14171F] flex flex-col">
+    <div className="nm-support min-h-screen flex flex-col">
       <header className="border-b border-[#E7E2DA] bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
           <Link to="/" className="flex min-h-[44px] items-center gap-2.5">
@@ -129,6 +146,13 @@ export default function AccountActionPage({ action }: { action: 'deletion' | 'ne
             </div>
           )}
 
+          {pending && uid && !removing && (
+            <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+              Your preference is saved. The mailing list update is still pending.
+              <button type="button" disabled={busy} onClick={() => void submit()} className="block min-h-[44px] font-semibold underline">Retry update</button>
+            </div>
+          )}
+
           {notice && (
             <div role="status" className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
@@ -139,7 +163,7 @@ export default function AccountActionPage({ action }: { action: 'deletion' | 'ne
           {!isLoading && !user && !notice && (
             <button
               type="button"
-              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center rounded-xl bg-[#F0541E] px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-[#D9480F] transition-colors"
+              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center rounded-xl bg-[#1C222A] px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-[#333F4D] transition-colors"
               onClick={() => openAuthModal({ title: 'Sign in to NestMate', redirect: path })}
             >
               Sign in to continue
@@ -175,7 +199,7 @@ export default function AccountActionPage({ action }: { action: 'deletion' | 'ne
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="submit"
-                  className={`inline-flex min-h-[44px] items-center justify-center rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition-colors disabled:opacity-50 ${removing ? 'bg-[#D92D20] hover:bg-[#B42318]' : 'bg-[#F0541E] hover:bg-[#D9480F]'}`}
+                  className={`inline-flex min-h-[44px] items-center justify-center rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition-colors disabled:opacity-50 ${removing ? 'bg-[#D92D20] hover:bg-[#B42318]' : 'bg-[#F0541E] hover:bg-[#333F4D]'}`}
                   disabled={busy || (removing && confirmation !== 'DELETE')}
                 >
                   {busy ? 'Submitting…' : removing ? 'Permanently delete account' : status ? 'Unsubscribe' : 'Subscribe'}

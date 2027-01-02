@@ -203,10 +203,10 @@ service cloud.firestore {
     }
 
     function governedProfileUnchanged() {
-      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['roommateDiscoveryConsentVersion','preferencesV2','housingPreferences','housingIntent','personalLifestyle','desiredRoommatePreferences','budget','budgetMin','budgetMax','moveInDate','preferredRoomTypes','occupancyPreference','name','city','localities','bio','profession','gender','avatar','roommateDiscoveryEnabled']);
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['acceptRoomOffers','roommateDiscoveryConsentVersion','preferencesV2','housingPreferences','housingIntent','personalLifestyle','desiredRoommatePreferences','budget','budgetMin','budgetMax','moveInDate','preferredRoomTypes','occupancyPreference','name','city','localities','bio','profession','gender','avatar','roommateDiscoveryEnabled']);
     }
     function initialPreferencesSafe() {
-      return !request.resource.data.keys().hasAny(['roommateDiscoveryConsentVersion','preferencesV2','housingPreferences','personalLifestyle','desiredRoommatePreferences'])
+      return !request.resource.data.keys().hasAny(['acceptRoomOffers','roommateDiscoveryConsentVersion','preferencesV2','housingPreferences','personalLifestyle','desiredRoommatePreferences'])
         && request.resource.data.get('budget',0) == 0;
     }
     match /users/{uid}/preferencePromptState/{context} {
@@ -556,7 +556,10 @@ service cloud.firestore {
           || (resource.data.status == 'accepted' && request.resource.data.status == 'disconnected')
           || (resource.data.status == 'pending' && request.auth.uid == resource.data.fromUserId && request.resource.data.status == 'withdrawn')
           || (resource.data.status == 'pending' && request.resource.data.status == 'superseded')
+          // Purpose-aware requests require the callable's availability, consent
+          // and identity checks. Legacy requests retain their existing path.
           || (resource.data.status == 'pending' && request.auth.uid == resource.data.toUserId
+            && !('purpose' in resource.data)
             && request.resource.data.status in ['accepted', 'rejected']
             && (request.resource.data.status == 'rejected' || (consentFresh(resource.data)
               && get(/databases/$(database)/documents/users/$(resource.data.fromUserId)).data.get('status', 'active') == 'active'))
@@ -628,14 +631,8 @@ service cloud.firestore {
 
     match /listingPairs/{pairId} {
       allow read: if isAuthenticated() && (resource == null || request.auth.uid in [resource.data.user1, resource.data.user2]);
-      allow create, update: if isActiveUser()
-        && pairId == request.resource.data.user1 + '_' + request.resource.data.user2
-        && request.auth.uid == getAfter(/databases/$(database)/documents/connections/$(request.resource.data.connectionId)).data.toUserId
-        && getAfter(/databases/$(database)/documents/connections/$(request.resource.data.connectionId)).data.status == 'accepted'
-        && getAfter(/databases/$(database)/documents/connections/$(request.resource.data.connectionId)).data.listingId == request.resource.data.listingId
-        && request.resource.data.user1 in [getAfter(/databases/$(database)/documents/connections/$(request.resource.data.connectionId)).data.fromUserId, request.auth.uid]
-        && request.resource.data.user2 in [getAfter(/databases/$(database)/documents/connections/$(request.resource.data.connectionId)).data.fromUserId, request.auth.uid]
-        && request.resource.data.user1 != request.resource.data.user2;
+      // Only the callable transactions can project communication grants.
+      allow write: if false;
     }
 
     function newPairRequestSerialized(connectionId) {

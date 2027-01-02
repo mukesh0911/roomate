@@ -6,17 +6,36 @@ export const queueBroadcastBackend = (data: Record<string, unknown>) => BROADCAS
   ? jobCall('queueBroadcast', data) : Promise.reject(new Error('Broadcast delivery is temporarily unavailable.'));
 export async function prepareAccountExportBackend(): Promise<{ blob: Blob; fileName: string }> {
   if (!ACCOUNT_EXPORT_AVAILABLE) throw new Error('Data exports are temporarily unavailable.');
-  let state = await jobCall('requestAccountExport', { action: 'start' });
+  const { auth, storage } = await import('./firebase');
+  await auth.authStateReady();
+  const member = auth.currentUser;
+  if (!member) throw new Error('Sign in to download your data.');
+  function ensureSession() {
+    if (auth.currentUser !== member) throw new Error('Account changed. Request your export again.');
+  }
+  const request = async (action: string) => {
+    ensureSession();
+    const state = await jobCall('requestAccountExport', { action, expectedUid: member.uid });
+    ensureSession();
+    return state;
+  };
+  let state = await request('start');
   const until = Date.now() + 120000;
   while (['queued', 'processing'].includes(state.status) && Date.now() < until) {
     await new Promise(resolve => setTimeout(resolve, 1500));
-    state = await jobCall('requestAccountExport', { action: 'status' });
+    state = await request('status');
   }
   if (state.status !== 'complete') throw new Error(state.status === 'failed'
     ? 'Export preparation failed. Request again to retry.' : 'Export is still preparing or cleaning up. Request again to check progress.');
-  const ready = await jobCall('requestAccountExport', { action: 'download' });
-  const [{ storage }, { ref, getBlob }] = await Promise.all([import('./firebase'), import('firebase/storage')]);
-  return { blob: await getBlob(ref(storage, ready.objectPath), 100 * 1024 * 1024), fileName: ready.fileName };
+  const ready = await request('download');
+  if (typeof ready.objectPath !== 'string' || !ready.objectPath.startsWith('accountExports/' + member.uid + '/')) {
+    throw new Error('The export does not belong to this account.');
+  }
+  const { ref, getBlob } = await import('firebase/storage');
+  ensureSession();
+  const blob = await getBlob(ref(storage, ready.objectPath), 100 * 1024 * 1024);
+  ensureSession();
+  return { blob, fileName: ready.fileName };
 }
 // Enable a control only after its callable AND worker/storage lifecycle have
 // been deployed and accepted in the target environment.
@@ -36,7 +55,8 @@ export async function requestAccountDeletion(confirmation: string, expectedAccou
   }
 }
 
-export async function setNewsletterSubscription(subscribed?: boolean): Promise<boolean> {
-  const state = await jobCall('manageNewsletterSubscription', subscribed === undefined ? {} : { subscribed });
-  return state.subscribed === true;
+export async function setNewsletterSubscription(expectedUid: string, change?: boolean | 'retry') {
+  const input = change === 'retry' ? { action: 'retry' } : change === undefined ? {} : { subscribed: change };
+  const state = await jobCall('manageNewsletterSubscription', { ...input, expectedUid });
+  return { subscribed: state.subscribed === true, pending: state.pending === true };
 }

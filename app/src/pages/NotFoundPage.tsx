@@ -4,7 +4,7 @@ import { NotFoundSpot } from '@/components/illustrations/EmptyStateSpots';
 
 export default function NotFoundPage() {
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#14171F] flex flex-col">
+    <div className="nm-support min-h-screen flex flex-col">
       <header className="border-b border-[#E7E2DA] bg-white/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-4 sm:px-6 lg:px-8">
           <Link to="/" className="flex min-h-[44px] items-center gap-2.5">
@@ -66,7 +66,7 @@ export default function NotFoundPage() {
             </Link>
             <Link
               to="/explore?tab=rooms"
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#FF5A36] px-6 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#E54E2B]"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-white border border-[#D8CFC3] px-6 py-2.5 text-xs sm:text-sm font-semibold text-[#1C222A] transition-colors hover:bg-[#F6F7F8]"
             >
               <Compass className="h-4 w-4" aria-hidden="true" />
               <span>Explore Rooms</span>

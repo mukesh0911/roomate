@@ -1,4 +1,5 @@
-const { publishedFor } = require('./listingEligibility');
+const {changeGrant} = require('./listingGrants');
+const { publishedFor, residentListings } = require('./listingEligibility');
 const { assertOperation } = require('./releasePolicy');
 const active = u => !!u && (u.status || 'active') === 'active';
 const { resolveUserHousingIntent } = require('./sharedUserIntent');
@@ -81,11 +82,23 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
     };
   }
 
+  function checkOffer(place, host, recipient, ownerId, at) {
+    if (!place || place.ownerId !== ownerId || place.isLiveInRoom !== true ||
+        host.ownerType === 'landlord' || !publishedFor(place, host, at) ||
+        recipient.acceptRoomOffers !== true || recipient.roommateDiscoveryEnabled !== true ||
+        recipient.roommateDiscoveryConsentVersion !== 1 || !recipient.onboardingComplete ||
+        !recipient.housingPreferences?.activeIntents?.some(goal => ['find_room','team_up'].includes(goal))) {
+      fail('failed-precondition', 'This room offer is no longer available.');
+    }
+  }
   async function sendConnectionRequest(request) {
     const uid = request.auth?.uid, data = request.data || {}, target = data.toUserId;
     if (!uid) fail('unauthenticated', 'Sign in to connect.');
     if (!validId(target) || target === uid) fail('invalid-argument', 'Choose another member.');
     if (data.listingId && !validId(data.listingId)) fail('invalid-argument', 'Invalid listing.');
+    const purpose = data.purpose ?? (data.listingId ? 'listing_question' : 'introduction');
+    if (!(data.listingId ? ['listing_question', 'room_offer'] : ['introduction','look_together']).includes(purpose))
+      fail('invalid-argument', 'Choose a valid request type.');
     const note = typeof data.note === 'string' ? data.note.trim() : '';
     if (note.length < 2 || note.length > 2000) fail('invalid-argument', 'Add an introduction between 2 and 2,000 characters.');
     const db = getDb(), connection = db.collection('connections').doc();
@@ -94,17 +107,33 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
       await assertOperation(tx, db, 'requests', HttpsError);
       const nowMs = now();
       const window = monthWindow(nowMs), allowance = quotaRef(db, uid, window.period);
-      const [aSnap, bSnap, forward, reverse, ledger, listing, ownLockSnap, reverseLockSnap] = await Promise.all([
+      // Pair locks protect against new requests in either direction. Discover IDs
+      // outside the transaction to avoid locking unrelated collection scans, then
+      // read each decision and quota input transactionally, including on retries.
+      const [aSnap, bSnap, ledger, listing] = await Promise.all([
         tx.get(db.doc(`users/${uid}`)), tx.get(db.doc(`users/${target}`)),
-        tx.get(db.collection('connections').where('fromUserId', '==', uid).where('toUserId', '==', target)),
-        tx.get(db.collection('connections').where('fromUserId', '==', target).where('toUserId', '==', uid)),
-        tx.get(allowance), data.listingId ? tx.get(db.doc(`listings/${data.listingId}`)) : Promise.resolve(null),
+        tx.get(allowance), data.listingId ? tx.get(db.doc(`listings/${data.listingId}`)) : null,
         tx.get(ownLock), tx.get(reverseLock),
       ]);
-      const _pairLocked = Boolean(ownLockSnap?.exists || reverseLockSnap?.exists);
-      void _pairLocked;
       const a = aSnap.data(), b = bSnap.data();
       if (!active(a) || !active(b) || (a.blockedUserIds || []).includes(target) || (b.blockedUserIds || []).includes(uid)) fail('permission-denied', 'Communication is unavailable.');
+      const ledgerData = ledger.exists ? ledger.data() : {};
+      const reconciled = reconcileLedger(ledgerData, window, nowMs);
+      const stillCountedRecipients = reconciled.rawRecipients.filter(id => !reconciled.releasedRecipients.has(id));
+      // Only quota reconciliation needs contacts across other listings.
+      const needQuotaHistory = reconciled.effectiveUsed > 0 && !stillCountedRecipients.includes(target);
+      const historyFor = async (from, to) => {
+        const allListings = from === uid && needQuotaHistory;
+        let query = db.collection('connections').where('fromUserId', '==', from).where('toUserId', '==', to);
+        if (!allListings && data.listingId) query = query.where('listingId', '==', data.listingId);
+        // Legacy person requests may omit listingId entirely.
+        const refs = (await query.select('listingId').get()).docs
+          .filter(doc => allListings || (doc.get('listingId') || '') === (data.listingId || ''))
+          .map(doc => doc.ref);
+        const docs = refs.length ? await tx.getAll(...refs) : [];
+        return { docs: docs.filter(doc => doc.exists && doc.data().fromUserId === from && doc.data().toUserId === to) };
+      };
+      const [forward, reverse] = await Promise.all([historyFor(uid, target), historyFor(target, uid)]);
       const fresh = d => {
         const sender = d.fromUserId === uid ? a : b, recipient = d.toUserId === target ? b : a;
         const created = ms(d.createdAt);
@@ -120,23 +149,29 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
       const senderHasLocality = senderLocs.length > 0 || senderPrefLocs.length > 0 || (typeof a.locality === 'string' && a.locality.trim().length > 0);
       if (!a.name?.trim() || !senderCity || !senderHasLocality) fail('failed-precondition', 'Add your name, city and locality before sending an introduction.');
       if (history.some(s => s.data().fromUserId === uid && s.data().status === 'rejected' && (s.data().listingId || '') === (data.listingId || ''))) fail('failed-precondition', 'This member declined your request. They can start a new request if they wish.');
-      if (data.listingId) {
+      if (purpose === 'room_offer') {
+        checkOffer(listing?.data(), a, b, uid, nowMs);
+      } else if (data.listingId) {
         const p = listing?.data();
         if (!publishedFor(p, b, nowMs) || p.ownerId !== target) fail('failed-precondition', 'This listing is no longer available.');
       } else {
-        const inventory = await tx.get(db.collection('listings').where('ownerId', '==', target).where('status', '==', 'active').limit(30));
-        const validInventory = inventory.docs.map(s => ({ ...s.data(), id: s.id })).filter(p => publishedFor(p, b, nowMs));
-        const resolvedRecipient = resolveUserHousingIntent({ ...b, uid: target }, validInventory);
+        // Resolve the same home as discovery within this transaction, including
+        // an explicit selection beyond the first page of the owner's listings.
+        const inventory = await residentListings(db, target, b, tx);
+        const validInventory = inventory.filter(p => publishedFor(p, b, nowMs));
+        const resolvedRecipient = resolveUserHousingIntent({ ...b, uid: target }, validInventory, { allowFindRoomSeekers: false });
+        if (purpose === 'look_together' && !resolvedRecipient.isTeamUpSeeker)
+          fail('failed-precondition', 'This member is no longer looking together.');
         const recCity = b.city?.trim() || (Array.isArray(b.housingPreferences?.preferredCities) ? b.housingPreferences.preferredCities.find(c => typeof c === 'string' && c.trim()) : '') || (validInventory[0]?.city || '').trim();
         const recHasLoc = Boolean((Array.isArray(b.localities) && b.localities.length) || (Array.isArray(b.housingPreferences?.preferredLocalities) && b.housingPreferences.preferredLocalities.length) || (typeof b.locality === 'string' && b.locality.trim().length > 0) || resolvedRecipient.isLiveInHost);
-        if (b.roommateDiscoveryConsentVersion !== 1 || b.roommateDiscoveryEnabled !== true || !b.name?.trim() || !recCity || !recHasLoc || !resolvedRecipient.isDiscoveryEligible || (!resolvedRecipient.isLiveInHost && b.roommateDiscoveryEnabled !== true)) {
+        if (b.role === 'admin' || b.isAdmin === true || b.roommateDiscoveryConsentVersion !== 1 || b.roommateDiscoveryEnabled !== true || !b.name?.trim() || !recCity || !recHasLoc || !resolvedRecipient.isDiscoveryEligible) {
           fail('permission-denied', 'This member is not accepting discovery requests.');
         }
       }
-      if (current) return { connectionId: current.id, status: 'pending', reused: true, schemaVersion: 2 };
-      const ledgerData = ledger.exists ? ledger.data() : {};
-      const reconciled = reconcileLedger(ledgerData, window, nowMs);
-      const stillCountedRecipients = reconciled.rawRecipients.filter(id => !reconciled.releasedRecipients.has(id));
+      if (current) return {
+        connectionId: current.id, status: 'pending', reused: true, schemaVersion: 2,
+        incoming: current.data().toUserId === uid, purpose: current.data().purpose || null,
+      };
       const counted = stillCountedRecipients.includes(target) || (reconciled.effectiveUsed > 0 && forward.docs.some(s => {
         const c = s.data();
         const createdMs = ms(c.createdAt);
@@ -164,6 +199,7 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
         fromUserId: uid,
         toUserId: target,
         status: 'pending',
+        purpose,
         note,
         ...(cleanMoveIn ? { moveIn: cleanMoveIn } : {}),
         ...(Object.keys(cleanScreeningAnswers).length ? { screeningAnswers: cleanScreeningAnswers } : {}),
@@ -199,7 +235,8 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
         actorId: uid,
         connectionId: connection.id,
         type: 'connect',
-        title: 'New Connection Request',
+        purpose,
+        title: purpose === 'room_offer' ? 'New room offer' : purpose === 'listing_question' ? 'New listing enquiry' : purpose === 'look_together' ? 'Request to look together' : 'New Connection Request',
         description: note.slice(0, 120),
         ...(data.listingId ? { listingId: data.listingId } : {}),
         read: false,
@@ -222,11 +259,13 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
       const created = ms(c.createdAt);
       const senderPeriod = created > 0 ? monthWindow(created).period : monthWindow(now()).period;
       const senderAllowanceRef = quotaRef(db, peer, senderPeriod);
-      const [aSnap, bSnap, index, senderAllowanceSnap] = await Promise.all([
+      const pendingRef = db.doc('notifications/' + connectionId + '_pending');
+      const [aSnap, bSnap, index, senderAllowanceSnap, pending] = await Promise.all([
         tx.get(db.doc(`users/${peer}`)),
         tx.get(db.doc(`users/${uid}`)),
         tx.get(db.doc(`conversationPairs/${peer}___${uid}`)),
         tx.get(senderAllowanceRef),
+        tx.get(pendingRef),
       ]);
       const a = aSnap.data(), b = bSnap.data();
       if (!active(a) || !active(b) || (a.blockedUserIds || []).includes(uid) || (b.blockedUserIds || []).includes(peer)) fail('permission-denied', 'Communication is unavailable.');
@@ -241,8 +280,13 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
           if (typeof key === 'string' && key && !key.includes('/') && key !== '.' && key !== '..') room = await tx.get(db.doc('chatRooms/' + key));
           if (!room || !pair(room)) fail('failed-precondition', 'Conversation index needs repair. Contact support.');
         } else {
-          const rooms = await tx.get(db.collection('chatRooms').where('participants', 'in', [[peer, uid], [uid, peer]]));
-          room = rooms.docs.filter(pair).sort((a, b) => a.id.localeCompare(b.id))[0];
+          // The pair index above serializes creation. Only legacy chats need discovery.
+          const rooms = await db.collection('chatRooms').where('participants', 'in', [[peer, uid], [uid, peer]]).select().get();
+          const candidate = rooms.docs.sort((a, b) => a.id.localeCompare(b.id))[0];
+          if (candidate) {
+            room = await tx.get(candidate.ref);
+            if (!pair(room)) fail('failed-precondition', 'Conversation index needs repair. Contact support.');
+          }
         }
       }
       const roomId = room?.id || [peer, uid].sort().join('___');
@@ -253,10 +297,23 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
       if (status === 'accepted') {
         if (c.listingId) {
           const p = (await tx.get(db.doc('listings/' + c.listingId))).data();
-          if (!publishedFor(p, b, now()) || p.ownerId !== uid) fail('failed-precondition', 'This listing is no longer available.');
-        } else if (b.roommateDiscoveryConsentVersion !== 1 || !b.roommateDiscoveryEnabled) fail('failed-precondition', 'Confirm your Roommates visibility first.');
+          if (c.purpose === 'room_offer') checkOffer(p, a, b, peer, now());
+          else if (!publishedFor(p, b, now()) || p.ownerId !== uid) fail('failed-precondition', 'This listing is no longer available.');
+        } else {
+          if (b.roommateDiscoveryConsentVersion !== 1 || !b.roommateDiscoveryEnabled)
+            fail('failed-precondition', 'Confirm your Roommates visibility first.');
+          if (c.purpose === 'look_together' && !resolveUserHousingIntent({...b, uid}, []).isTeamUpSeeker)
+            fail('failed-precondition', 'Review your Team Up preferences first.');
+        }
       }
+      const previous = status === 'accepted' && c.listingId
+        ? await tx.get(db.doc('listingPairs/' + peer + '_' + uid)) : null;
       tx.update(ref, { status, updatedAt: fieldValue.serverTimestamp() });
+      // A decision from any surface resolves the original recipient alert.
+      const alert = pending.data();
+      if (alert?.userId === uid && alert.connectionId === connectionId && alert.read === false) {
+        tx.update(pendingRef, { read: true, readAt: fieldValue.serverTimestamp() });
+      }
       // Answering any introduction settles this recipient's shared monthly slot.
       if (senderAllowanceSnap?.exists && Array.isArray(senderAllowanceSnap.data()?.pendingEntries)) {
         const remainingPending = senderAllowanceSnap.data().pendingEntries.filter(e => e && e.connectionId !== connectionId && e.recipientId !== uid);
@@ -265,7 +322,7 @@ function createConnectionService({ getDb, fieldValue, HttpsError, now = Date.now
       if (status === 'accepted') {
         const registry = c.listingId ? 'listingPairs' : 'acceptedPairs';
         for (const [user1, user2] of [[peer, uid], [uid, peer]]) tx.set(db.doc(`${registry}/${user1}_${user2}`), {
-          user1, user2, connectionId, ...(c.listingId ? { listingId: c.listingId } : {}), createdAt: fieldValue.serverTimestamp(),
+          user1, user2, ...(c.listingId ? changeGrant(previous.data(), {listingId:c.listingId, connectionId}) : {connectionId}), createdAt: fieldValue.serverTimestamp(),
         });
         const introNote = typeof c.note === 'string' ? c.note.trim() : '';
         tx.set(db.doc(`chatRooms/${roomId}`), {

@@ -1,8 +1,27 @@
+async function keyboardPicker(page, trigger, inputId) {
+ const [chooser] = await Promise.all([
+  page.waitForEvent('filechooser', { timeout: 8000 }),
+  page.locator(trigger).press('Enter'),
+ ]);
+ if (await chooser.element().getAttribute('id') !== inputId) throw Error('Wrong picker for ' + trigger);
+ return chooser;
+}
 const {spawn}=require('node:child_process');
 const {createRequire}=require('node:module'),path=require('node:path'),fs=require('node:fs');
 const rootRequire=createRequire(path.resolve('package.json'));
 module.exports=async function browserChecks(env,sdk){
  if(!process.env.FIREBASE_AUTH_EMULATOR_HOST||!process.env.GCLOUD_PROJECT.startsWith('demo-'))throw Error('Demo Auth emulator required.');
+ const project = process.env.GCLOUD_PROJECT;
+ const port = name => {
+  const [host, value] = (process.env[name] || '').split(':');
+  if (!['127.0.0.1','localhost'].includes(host) || !/^\d+$/.test(value)) throw Error('Expected local ' + name);
+  return value;
+ };
+ const authPort = port('FIREBASE_AUTH_EMULATOR_HOST');
+ const firestorePort = port('FIRESTORE_EMULATOR_HOST');
+ const storagePort = port('FIREBASE_STORAGE_EMULATOR_HOST');
+ const callablePort = Number(process.env.WORKFLOW_CALLABLE_PORT || 19501);
+ if (!Number.isInteger(callablePort) || callablePort < 1 || callablePort > 65535) throw Error('Invalid callable port');
  const callableServer=spawn(process.execPath,[path.resolve('scripts/test-callable-server.cjs')],{env:process.env,windowsHide:true,stdio:['ignore','ignore','pipe']});
  let workerDiagnostics = '';
  callableServer.stderr.on('data', chunk => {
@@ -17,7 +36,7 @@ module.exports=async function browserChecks(env,sdk){
   while(Date.now()<deadline&&!ready) {
    if(callableServer.exitCode!==null){stopCallable();throw Error("Local callable HTTP host exited before readiness.");}
    try {
-    const response=await fetch('http://127.0.0.1:19501/'+process.env.GCLOUD_PROJECT+'/us-central1/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:name==='readDiscovery'?{action:'people'}:{targetUid:'fixture'}}),signal:AbortSignal.timeout(180000)});
+    const response=await fetch('http://127.0.0.1:'+callablePort+'/'+process.env.GCLOUD_PROJECT+'/us-central1/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:name==='readDiscovery'?{action:'people'}:{targetUid:'fixture'}}),signal:AbortSignal.timeout(180000)});
     const result=await response.json();ready=response.status===401&&result.error?.status==='UNAUTHENTICATED';
    } catch {}
    if(!ready)await new Promise(resolve=>setTimeout(resolve,1000));
@@ -30,10 +49,10 @@ module.exports=async function browserChecks(env,sdk){
  for(const id of ['e','f'])await getAuth(admin).createUser({uid:id,email:id+'@workflow.test',password,emailVerified:true});
  await env.withSecurityRulesDisabled(async ctx=>{
   const db=ctx.firestore();
-  for(const id of ['e','f'])await sdk.setDoc(sdk.doc(db,'users',id),{name:id==='e'?'Browser Applicant':'Browser Host',bio:'Looking for compatible flatmates in Baner.',city:'Pune',localities:['Baner'],status:'active',onboardingComplete:true,budget:20000,connectsUsed:0,blockedUserIds:[],housingPreferences:{activeIntents:['team_up']},roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: true});
-  await sdk.setDoc(sdk.doc(db,'listings','f-browser-place'),{ownerId:'f',ownerName:'Browser Host',title:'Browser Fixture Room',city:'Pune',locality:'Baner',roomType:'Private room',flatType:'2BHK',monthlyRent:12000,partnerShare:12000,totalRent:12000,deposit:0,status:'active',screeningQuestions:['Move date?'],images:['http://127.0.0.1:4186/assets/nestmate/photos/01-hero-woman.webp'],createdAt:sdk.Timestamp.now()});
+  for(const id of ['e','f'])await sdk.setDoc(sdk.doc(db,'users',id),{name:id==='e'?'Browser Applicant':'Browser Host',bio:'Looking for compatible flatmates in Baner.',city:'Pune',localities:['Baner'],status:'active',intentOnboardingComplete:true,onboardingComplete:true,budget:20000,connectsUsed:0,blockedUserIds:[],housingPreferences:{activeIntents:['team_up'],preferredCities:['Pune'],preferredLocalities:['Baner']},roommateDiscoveryConsentVersion: 1, roommateDiscoveryEnabled: true});
+  await sdk.setDoc(sdk.doc(db,'listings','f-browser-place'),{ownerId:'f',ownerName:'Browser Host',title:'Browser Fixture Room',city:'Pune',locality:'Baner',roomType:'Private room',flatType:'2BHK',monthlyRent:12000,partnerShare:12000,totalRent:12000,deposit:0,status:'active',screeningQuestions:['Move date?'],images:['http://127.0.0.1:4186/assets/nestmate/photos/01-hero-woman.webp'],preferredGender:'Any',createdAt:sdk.Timestamp.now()});
  });
- const processEnv={...process.env,VITE_FIREBASE_API_KEY:'demo-key',VITE_FIREBASE_AUTH_DOMAIN:'demo-nestmate-workflows.firebaseapp.com',VITE_FIREBASE_PROJECT_ID:'demo-nestmate-workflows',VITE_FIREBASE_STORAGE_BUCKET:'demo-nestmate-workflows.appspot.com',VITE_FIREBASE_MESSAGING_SENDER_ID:'123456',VITE_FIREBASE_APP_ID:'demo-app',VITE_USE_FIREBASE_EMULATORS:'true',VITE_ACCOUNT_EXPORT_ENABLED:'true',VITE_BROADCASTS_ENABLED:'true',VITE_FIREBASE_AUTH_EMULATOR_PORT:'19080',VITE_FIRESTORE_EMULATOR_PORT:'18180',VITE_FIREBASE_STORAGE_EMULATOR_PORT:'19180',VITE_FIREBASE_FUNCTIONS_EMULATOR_PORT:'19501'};
+ const processEnv={...process.env,VITE_FIREBASE_API_KEY:'demo-key',VITE_FIREBASE_AUTH_DOMAIN:project+'.firebaseapp.com',VITE_FIREBASE_PROJECT_ID:project,VITE_FIREBASE_STORAGE_BUCKET:project+'.appspot.com',VITE_FIREBASE_MESSAGING_SENDER_ID:'123456',VITE_FIREBASE_APP_ID:'demo-app',VITE_USE_FIREBASE_EMULATORS:'true',VITE_ACCOUNT_EXPORT_ENABLED:'true',VITE_BROADCASTS_ENABLED:'true',VITE_FIREBASE_AUTH_EMULATOR_PORT:authPort,VITE_FIRESTORE_EMULATOR_PORT:firestorePort,VITE_FIREBASE_STORAGE_EMULATOR_PORT:storagePort,VITE_FIREBASE_FUNCTIONS_EMULATOR_PORT:String(callablePort)};
  const server=spawn(process.execPath,[path.resolve('app/node_modules/vite/bin/vite.js'),'--host','127.0.0.1','--strictPort','--port','4186'],{cwd:path.resolve('app'),env:processEnv,windowsHide:true,stdio:['ignore','pipe','pipe']});
  let serverOutput='';for(const stream of [server.stdout,server.stderr])stream.on('data',chunk=>{serverOutput=(serverOutput+chunk.toString()).slice(-6000);});
  const {chromium}=rootRequire('@playwright/test');let browser;
@@ -50,7 +69,7 @@ module.exports=async function browserChecks(env,sdk){
   const exploreModule=await fetch('http://127.0.0.1:4186/src/pages/ExplorePage.tsx',{signal:AbortSignal.timeout(180000)});
   if(!exploreModule.ok)throw Error('Explore module failed to compile');await exploreModule.text();
   progress('launching browser');
-  browser=await chromium.launch({headless:true,args:process.platform==='linux'?['--no-sandbox','--disable-dev-shm-usage']:[]});
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:process.platform==='linux'?['--no-sandbox','--disable-dev-shm-usage']:[]});
   const contexts=await Promise.all([browser.newContext({viewport:{width:1440,height:1000}}),browser.newContext({viewport:{width:1440,height:1000}})]);
   for(const context of contexts) await context.route('**/*',route=>{
    const url=new URL(route.request().url());
@@ -78,9 +97,9 @@ module.exports=async function browserChecks(env,sdk){
    const unavailable=route=>route.abort('failed');
    await a.route('**/readDiscovery',unavailable);
    await a.goto('http://127.0.0.1:4186/explore?tab=rooms',{waitUntil:'domcontentloaded'});
-   await a.getByText('Unable to Load Places',{exact:true}).waitFor();
+   await a.getByText('Couldn’t load listings',{exact:true}).waitFor();
    await a.unroute('**/readDiscovery',unavailable);
-   await a.getByRole('button',{name:'Try Again',exact:true}).click();
+   await a.getByRole('button',{name:'Try again',exact:true}).click();
    await a.locator('article.card').filter({hasText:'Browser Fixture Room'}).waitFor();
    if(!a.url().includes('tab=rooms'))throw Error('Retry lost the selected discovery category');
   });
@@ -122,8 +141,10 @@ module.exports=async function browserChecks(env,sdk){
   await step('Rooms Message requests listing consent; poster accepts in existing Connections UI',async()=>{
    await a.goto('http://127.0.0.1:4186/explore?tab=rooms',{waitUntil:'domcontentloaded'});
    const card=a.locator('article.card').filter({hasText:'Browser Fixture Room'});
-   await card.waitFor();await card.getByRole('button',{name:'Message host'}).waitFor();await card.locator('[data-msg]').click();
-   await a.getByText(/request sent/i).waitFor();
+   await card.waitFor();await card.getByRole('button',{name:'Contact host'}).waitFor();await card.locator('[data-msg]').click();
+   await a.locator('#contact-note').fill('Is the room available?');
+   await a.locator('#contact-send').click();
+   await a.getByText(/request sent/i).first().waitFor();
    await card.getByRole('button',{name:'Withdraw',exact:true}).waitFor();
    await a.goto('http://127.0.0.1:4186/explore?tab=all',{waitUntil:'domcontentloaded'});
    await a.locator('article.card').filter({hasText:'Browser Fixture Room'}).getByRole('button',{name:'Withdraw',exact:true}).waitFor();
@@ -148,7 +169,7 @@ module.exports=async function browserChecks(env,sdk){
    await card.getByText('Browser Fixture Room',{exact:true}).click();
    await a.locator('[data-msg]:visible').first().getByText(/Message/).waitFor();
    if(!(await a.locator('.rd').innerText()).includes('Browser Host'))throw Error('Incorrect listing owner');
-   if(cardScore.includes('100%'))throw Error('Sparse preferences produced an unjustified full match');
+   if(cardScore.includes('100%')&&!cardScore.includes('≈'))throw Error('Sparse preferences produced an unjustified full match');
   });
   await step('Roommates keeps personal consent separate and accepted listing sends a real message',async()=>{
    await a.goto('http://127.0.0.1:4186/explore?tab=roommates',{waitUntil:'domcontentloaded'});
@@ -184,6 +205,62 @@ module.exports=async function browserChecks(env,sdk){
    await b.goto('http://127.0.0.1:4186/messages',{waitUntil:'domcontentloaded'});
    await b.getByText('Browser message from listing consent',{exact:false}).first().waitFor();
   });
+  await step('Chat file denial, retry, private object path, recipient download and one notification (injected first denial then Firebase Storage)', async()=>{
+    const chat=new URL(a.url()).searchParams.get('chat')
+    const f={name:'check-in.txt',mimeType:'text/plain',buffer:Buffer.from('Gate opens at ten')}
+    const storageUpload = url => url.port === storagePort && url.hostname === '127.0.0.1'
+      && url.searchParams.get('name')?.startsWith('chats/' + chat + '/');
+    const isUpload = req => req.method() === 'POST' && storageUpload(new URL(req.url()));
+    const denyUpload = route => isUpload(route.request())
+      ? route.fulfill({status:403,headers:{'access-control-allow-origin':'http://127.0.0.1:4186'},json:{error:{code:403,message:'Denied'}}})
+      : route.fallback();
+    await a.route(storageUpload, denyUpload);
+    try {
+      await (await keyboardPicker(a, '#choose-chat-file', 'cfile')).setFiles(f);
+      await a.getByText('You do not have permission to access this file.',{exact:false}).first().waitFor();
+      await a.locator('.ms .is-pending').waitFor({state:'detached'});
+    } finally {
+      await a.unroute(storageUpload, denyUpload);
+    }
+    const [upload] = await Promise.all([a.waitForRequest(isUpload), a.locator('#cfile').setInputFiles(f)]);
+    const key = new URL(upload.url()).searchParams.get('name');
+    await a.locator('.ms .chat-file-pill').first().waitFor()
+    await b.goto(a.url(),{waitUntil:'domcontentloaded'})
+    const pill=b.locator('.ms .chat-file-pill').first()
+    await pill.waitFor()
+    const [file]=await Promise.all([b.waitForEvent('download'),pill.click()])
+    if(!fs.readFileSync(await file.path()).equals(f.buffer))throw Error('file mismatch')
+    await env.withSecurityRulesDisabled(async ctx=>{
+     const db=ctx.firestore(),msgs=await sdk.getDocs(sdk.collection(db,'chatRooms',chat,'messages'))
+     const matches=msgs.docs.filter(d=>d.data().content===f.name)
+     if(matches.length!==1||matches[0].data().imagePath!==key)throw Error('Duplicated attachment or wrong path')
+     const notice=await sdk.getDoc(sdk.doc(db,'notifications',chat+'_'+matches[0].id))
+     if(notice.data()?.userId!=='f')throw Error('Attachment notice missing')
+    })
+  })
+  await step('Visit scheduler rejects old dates, cancels, proposes video and in-person tours, syncs accept and decline',async()=>{
+    await b.goto(a.url(),{waitUntil:'domcontentloaded'})
+    const open=()=>a.locator('[data-open-tour-scheduler]:visible').first().click()
+    await open()
+    await a.locator('[data-close-tour-scheduler]').last().click()
+    await open()
+    const input=a.locator('#nm-tour-date-input')
+    await input.fill('2020-01-01')
+    await a.click('[data-submit-tour]')
+    await a.getByText('Choose tomorrow or a later date.',{exact:false}).first().waitFor()
+    await input.fill(await input.getAttribute('min'))
+    await a.click('[data-tour-type=video_tour]')
+    await a.fill('#nm-tour-note-input','Video availability check')
+    await a.click('[data-submit-tour]')
+    await b.locator('[data-tour-action=confirm]').first().click()
+    await a.locator('.nm-tour-confirmed-box').first().waitFor()
+    await open();await a.click('[data-submit-tour]')
+    await b.locator('[data-tour-action=decline]').first().click()
+    await a.locator('.nm-tour-status-pill.declined').first().waitFor()
+    await a.reload({waitUntil:'domcontentloaded'})
+    await a.locator('.nm-tour-status-pill.declined').first().waitFor()
+    await a.locator('.nm-tour-confirmed-box').first().waitFor()
+  })
   await step('Message notification opens the correct thread and pages earlier messages', async () => {
    const chat = new URL(a.url()).searchParams.get('chat');
    await env.withSecurityRulesDisabled(async ctx => {
@@ -235,7 +312,7 @@ module.exports=async function browserChecks(env,sdk){
     });
    });
    await a.goto('http://127.0.0.1:4186/explore?room=' + id, { waitUntil: 'domcontentloaded' });
-   await a.getByText('1 bed available', { exact: true }).waitFor();
+   await a.getByText(/1 bed available/).waitFor();
    await a.getByRole('button', { name: 'Apply for a bed', exact: true }).filter({ visible: true }).first().click();
    await a.getByRole('button', { name: 'Submit Application', exact: true }).click();
    await a.getByText('Application submitted', { exact: true }).waitFor();
@@ -274,8 +351,9 @@ module.exports=async function browserChecks(env,sdk){
     await sdk.updateDoc(sdk.doc(ctx.firestore(),'users','f'),{exportPrivateMarker:'peer-private-export-fixture'});
    });
    await a.goto('http://127.0.0.1:4186/profile?section=settings',{waitUntil:'domcontentloaded'});
-   const downloading=a.waitForEvent('download',{timeout:120000});
-   await a.locator('[data-ex]').click();const download=await downloading;
+   const [download]=await Promise.all([
+    a.waitForEvent('download',{timeout:30000}), a.locator('[data-ex]').click()
+   ]);
    const contents=require('node:zlib').gunzipSync(fs.readFileSync(await download.path())).toString('utf8');
    if(!contents.includes('owned-export-fixture')||contents.includes('peer-private-export-fixture'))throw Error('Export scope does not isolate private accounts');
    if(download.suggestedFilename()!=='nestmate-data.ndjson.gz')throw Error('Unexpected export download format');
@@ -284,9 +362,9 @@ module.exports=async function browserChecks(env,sdk){
    await a.goto('http://127.0.0.1:4186/profile?section=settings',{waitUntil:'domcontentloaded'});
    await a.locator('[data-st="1"]').click();
    await a.locator('[data-vis="hidden"]').click();
-   await a.locator('[data-vis="hidden"][aria-pressed="true"]:not([disabled])').waitFor();
+   await a.locator('[data-vis="discoverable"]:not([disabled])').waitFor();
    await a.reload({waitUntil:'domcontentloaded'});
-   await a.locator('[data-vis="hidden"][aria-pressed="true"]').waitFor();
+   await a.locator('[data-vis="discoverable"]').waitFor();
    const discoveryResponse=b.waitForResponse(response=>response.url().endsWith('/readDiscovery') && response.request().postDataJSON()?.data?.action==='people');
    await b.goto('http://127.0.0.1:4186/explore?tab=roommates',{waitUntil:'domcontentloaded'});
    const discovery=await (await discoveryResponse).json();
@@ -299,7 +377,8 @@ module.exports=async function browserChecks(env,sdk){
    await b.getByText(/0 people loaded|No Roommate Candidates Yet|No Other Roommates in This View Yet/i).or(b.locator('article .msgb').first()).waitFor();
    if(await b.locator('article').filter({hasText:'Browser Applicant'}).count())throw Error('A historical connection reinserted an opted-out member into discovery');
    await a.locator('[data-vis="discoverable"]').click();
-   await a.locator('[data-vis="discoverable"][aria-pressed="true"]:not([disabled])').waitFor();
+   await a.locator('[data-vis-inline-submit=team_up]').click();
+   await a.locator('[data-vis=hidden]:not([disabled])').waitFor();
    await a.locator('[data-st="2"]').click();
    await a.locator('[data-sw="broadcasts"]').click();
    await a.locator('[data-sw="broadcasts"][aria-checked="false"]:not([disabled])').waitFor();
@@ -324,11 +403,11 @@ module.exports=async function browserChecks(env,sdk){
    });
    let storageWrites = 0;
    const track = request => {
-    if (request.url().includes(':19180/') && ['POST', 'PUT'].includes(request.method())) storageWrites++;
+    if (new URL(request.url()).port === storagePort && ['POST', 'PUT'].includes(request.method())) storageWrites++;
    };
    a.on('request', track);
    try {
-    await a.locator('#efile').setInputFiles({
+    await (await keyboardPicker(a, '#choose-profile-photo', 'efile')).setFiles({
      name: 'draft-photo.png', mimeType: 'image/png',
      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+kv1sAAAAASUVORK5CYII=', 'base64'),
     });

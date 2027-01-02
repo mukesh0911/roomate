@@ -25,7 +25,8 @@ describe('shared profile and roommate-discovery eligibility', () => {
 
   it('requires an explicit opt-in for a new profile', () => {
     expect(isRoommateDiscoverable({ ...shared, role: null })).toBe(false);
-    expect(isRoommateDiscoverable({ ...shared, role: null, roommateDiscoveryEnabled: true })).toBe(true);
+    expect(isRoommateDiscoverable({ ...shared, role: null, roommateDiscoveryEnabled: true })).toBe(false);
+    expect(isRoommateDiscoverable({ ...shared, role: null, roommateDiscoveryEnabled: true, roommateDiscoveryConsentVersion: 1 })).toBe(true);
   });
 
   it('keeps completed legacy seeker profiles private until consent is recorded', () => {
@@ -125,5 +126,17 @@ describe('shared profile and roommate-discovery eligibility', () => {
     }, { hasActiveLiveInListing: true });
     expect(live.isVisible).toBe(true);
     expect(live.summaryText).toContain('hidden from your own feed');
+  });
+  it('separates listing ownership, Team Up, consent and a paused search', () => {
+    const host = { ...shared, bio: 'Working nearby', roommateDiscoveryEnabled: true,
+      roommateDiscoveryConsentVersion: 1, housingPreferences: {activeIntents:['have_room' as const]} };
+    expect(getRoommateVisibilityStatus(host)).toMatchObject({isVisible:false, canPublishNow:false});
+    expect(getRoommateVisibilityStatus(host, {hasActiveLiveInListing:true}).isVisible).toBe(true);
+    expect(getRoommateVisibilityStatus(host, {draftOverrides:{intents:["team_up"]}}).isVisible).toBe(false);
+    const team = { ...host, housingPreferences:{activeIntents:['team_up' as const]} };
+    expect(getRoommateVisibilityStatus(team).isVisible).toBe(true);
+    expect(getRoommateVisibilityStatus({...team, status:'suspended'}).isVisible).toBe(false);
+    expect(getRoommateVisibilityStatus({...team, housingPreferences:{...team.housingPreferences, isActivelySearching:false}}).isVisible).toBe(false);
+    expect(getRoommateVisibilityStatus({...team, roommateDiscoveryEnabled:false}).isVisible).toBe(false);
   });
 });

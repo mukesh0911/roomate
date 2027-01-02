@@ -106,6 +106,7 @@ export async function compressImage(
       }
     };
 
+    const unreadable = () => reject(new Error('Could not read this photo. Choose a valid JPG, PNG or WebP image.'));
     const handleLoadedImage = () => {
       const origW = img.width || 1200;
       const origH = img.height || 800;
@@ -138,19 +139,15 @@ export async function compressImage(
       }
 
       void encodeWithinBudget(img, width, height, quality, targetMaxBytes).then((blob) => {
-        if (blob) resolve(blob);
-        else if (source instanceof Blob) resolve(source);
-        else if (typeof source === 'string') resolve(dataURLtoBlob(source));
-        else resolve(source as unknown as Blob);
-      });
+        if (blob?.size) resolve(blob);
+        else unreadable();
+      }, unreadable);
     };
 
     img.onload = handleLoadedImage;
-    img.onerror = (err) => {
+    img.onerror = () => {
       cleanupUrl();
-      if (source instanceof Blob) resolve(source);
-      else if (typeof source === 'string') resolve(dataURLtoBlob(source));
-      else reject(err);
+      unreadable();
     };
 
     if (typeof source === 'string') {
@@ -164,7 +161,7 @@ export async function compressImage(
         reader.onload = (event) => {
           img.src = (event.target?.result as string) || '';
         };
-        reader.onerror = () => resolve(source);
+        reader.onerror = unreadable;
         reader.readAsDataURL(source);
       }
     } else {

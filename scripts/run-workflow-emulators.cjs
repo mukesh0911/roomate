@@ -15,7 +15,7 @@ const backendOnly=process.argv.includes('--backend-only');
 const browserSecurity=process.argv.includes('--browser-security-only');
 const browserOnly=process.argv.includes('--browser-only')||browserSecurity;
 const command=regressions?'node scripts/test-workflow-rule-regressions.cjs':browserOnly?'node scripts/test-workflow-browser-only.cjs'+(browserSecurity?' --security-only':''):'node scripts/test-workflow-emulator.cjs'+(backendOnly?' --backend-only':'');
-const child=spawn(process.execPath,[cli,'emulators:exec','--config','app/firebase.workflow.json','--only','auth,firestore,storage','--project','demo-nestmate-workflows',command],{env:{...process.env,DEBUG:'',FIREBASE_DEBUG:'',CI:'true'},windowsHide:true,stdio:['ignore','pipe','pipe']});
+const child=spawn(process.execPath,['--require',require.resolve('./storage-runtime-lines.cjs'),cli,'emulators:exec','--config','app/firebase.workflow.json','--only','auth,firestore,storage','--project','demo-nestmate-workflows',command],{env:{...process.env,DEBUG:'',FIREBASE_DEBUG:'',CI:'true'},windowsHide:true,stdio:['ignore','pipe','pipe']});
 // Firebase debug output can include process environment: never forward it.
 let diagnostic='';
 const unsafeLine=line=>/environment|FIRE_?BASE_TOKEN|GOOGLE_APPLICATION_CREDENTIALS|SECRET|PASSWORD|API_KEY/i.test(line);

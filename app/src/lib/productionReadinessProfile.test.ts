@@ -31,6 +31,15 @@ describe('actual profile/onboarding form mapping', () => {
     expect(result.housingPreferences.associatedListingId).toBe('owned');
     expect(result.quizAnswers.pets).toBe('yes');
   });
+  it('keeps personal pet ownership independent from roommate pet preferences', () => {
+    const existing = {quizAnswers: {pets: 'yes'}};
+    for (const [petOwner, expected] of [['Yes', 'has_pets'], ['No', 'none']]) {
+      const result = buildProfileEditorUpdate({...draft, petOwner}, existing);
+      expect(result.personalLifestyle.answers.petsOwnership).toBe(expected);
+      expect(result.quizAnswers.pets).toBe('yes');
+    }
+    expect(buildProfileEditorUpdate(draft, existing).personalLifestyle.answers.petsOwnership).toBeUndefined();
+  });
   it('persists all supported matching controls and preserves lifestyle answers and intents', () => {
     const result = buildMatchingPreferencesUpdate({ b: [10000, 20000], areas: ['Baner'], mv: 'Within 30 days', types: ['Private room'], gd: 'Female' }, { housingPreferences: { activeIntents: ['team_up'] }, quizAnswers: { diet: 'Vegetarian' } });
     expect(result).toMatchObject({ budget: 20000, budgetMin: 10000, preferredRoomTypes: ['Private room'], roommateGenderPreference: 'Female', moveInDate: 'Within 30 days' });

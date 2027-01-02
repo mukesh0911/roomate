@@ -197,3 +197,15 @@ exports.deliverNotificationEmail = onDocumentCreated(
   },
   observed('notification_email_worker', event => emailNotificationService.deliver(event.params.id, event.data?.data?.()))
 );
+
+const chatPush = require('./chatPush').createChatPush({
+  getDb: getFirestore, HttpsError,
+  enabled: deployment.chatPush,
+  getMessaging: () => require('firebase-admin/messaging').getMessaging(),
+});
+exports.configureChatPush = onCall(CALLABLE_SECURITY, withRateLimit('chat_push', 12, chatPush.configure));
+// Avoid repeating successful notifications on a partial provider failure.
+exports.deliverChatPush = onDocumentCreated(
+  { document: 'notifications/{id}', region: 'us-central1', retry: false },
+  observed('chat_push', event => chatPush.deliver(event.params.id, event.data?.data?.()))
+);

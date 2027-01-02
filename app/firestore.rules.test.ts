@@ -284,6 +284,19 @@ d('Firestore security rules (emulator)', () => {
         );
     });
 
+    it('room offer decisions and grant projections require the callable', async () => {
+        await seedDisabled(async db => {
+            await setDoc(doc(db, 'connections', 'offer-review'), {
+                fromUserId: OWNER, toUserId: SEEKER, status: 'pending',
+                listingId: 'room', purpose: 'room_offer', createdAt: serverTimestamp(),
+            });
+        });
+        await assertFails(updateDoc(doc(seekerDb(), 'connections', 'offer-review'), { status: 'accepted' }));
+        await assertFails(setDoc(doc(seekerDb(), 'listingPairs', SEEKER + '_' + OWNER), {
+            user1: SEEKER, user2: OWNER, connectionId: 'offer-review', listingId: 'room',
+        }));
+    });
+
     it('sender CANNOT self-accept their own pending request', async () => {
         const ref = doc(seekerDb(), 'connections', 'sender-self-accept');
         await seedDisabled(async db => { await setDoc(doc(db, 'connections', ref.id), { fromUserId: SEEKER, toUserId: OWNER, status: 'pending', createdAt: serverTimestamp() }); });

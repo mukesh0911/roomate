@@ -1,4 +1,4 @@
-// Generated from src/lib/preferenceSchema.ts (33fa612919ccda8df031cf52edbffe7c8a9ce626f6d0279557c47b68ebe996f6).
+// Generated from src/lib/preferenceSchema.ts (da099cf79a44cd390a7682b15bcfaa9c05669f7fba00d24665cd6f9ef68bf50a).
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -321,10 +321,16 @@ function validatePreferencePatch(patch, intents, now) {
   return result;
 }
 function preferenceAnswers(profile) {
-  if (profile?.preferencesV2?.schemaVersion === 2) return profile.preferencesV2.answers || {};
-  const out = {}, p = profile || {}, h = p.housingPreferences || {};
-  const set = (key, v) => {
-    if (v !== void 0 && v !== null && v !== "" && v !== 0 && (!Array.isArray(v) || v.length)) out[key] = { state: "answered", value: v };
+  const p = profile || {}, h = p.housingPreferences || {};
+  const stored = p.preferencesV2?.schemaVersion === 2 ? p.preferencesV2.answers || {} : null;
+  const out = {};
+  const set = (key, value) => {
+    if (stored && (Object.hasOwn(stored, key) || !key.startsWith("search."))) return;
+    if (value == null || value === "" || value === 0 || Array.isArray(value) && !value.length) return;
+    try {
+      Object.assign(out, validatePreferencePatch({ [key]: { state: "answered", value } }, h.activeIntents || [], Date.now()));
+    } catch {
+    }
   };
   const normalizedRoomTypes = Array.isArray(p.preferredRoomTypes) ? p.preferredRoomTypes.map((t) => t === "Full flat" ? "Entire flat" : t) : p.preferredRoomTypes;
   set("search.cities", h.preferredCities);
@@ -334,6 +340,7 @@ function preferenceAnswers(profile) {
   set("search.moveIn", h.moveInDate || p.moveInDate);
   set("search.roomTypes", normalizedRoomTypes);
   set("search.occupancy", p.occupancyPreference);
+  if (stored) return { ...out, ...stored };
   const rawGenderPref = p.roommateGenderPreference || p.quizAnswers?.roommate_gender;
   const genderPrefRaw = typeof rawGenderPref === "string" ? rawGenderPref.trim().toLowerCase() : "";
   if (["any", "female", "male"].includes(genderPrefRaw)) set("desired.gender", genderPrefRaw);
@@ -341,14 +348,7 @@ function preferenceAnswers(profile) {
     for (const [key, v] of Object.entries(p.personalLifestyle.answers || {})) if (key !== "pets") set("personal." + key, v);
   }
   for (const [key, v] of Object.entries(p.desiredRoommatePreferences || {})) set("desired." + key, v);
-  const valid = {};
-  for (const [key, value] of Object.entries(out)) {
-    try {
-      Object.assign(valid, validatePreferencePatch({ [key]: value }, h.activeIntents || [], Date.now()));
-    } catch {
-    }
-  }
-  return valid;
+  return out;
 }
 var answerValue = (answers, key) => answers[key]?.state === "answered" ? answers[key].value : void 0;
 function preferenceCompleteness(answers, intents) {

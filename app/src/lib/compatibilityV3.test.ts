@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { confirmedHabits, roomFit, teamUpFit, FIT_VERSION } from './compatibilityV3';
 const answers = { diet: 'veg', smoking: 'never', pets: 'no', sleep: 'early', cleanliness: 'high', guests: 'rarely' };
 const person = { city: 'Chennai', localities: ['Adyar'], budget: 20000, gender: 'Female', preferredRoomTypes: ['Private room'], occupancyPreference: 'single', personalLifestyle: { version: 1, answers } };
-const room = { city: 'Chennai', locality: 'Adyar', monthlyRent: 15000, preferredGender: 'Any', roomType: 'Private room', occupancyPreference: 'single' };
+const room = { isLiveInRoom:true, city: 'Chennai', locality: 'Adyar', monthlyRent: 15000, preferredGender: 'Any', roomType: 'Private room', occupancyPreference: 'single' };
 describe('versioned evidence-based fit', () => {
   it('uses null for insufficient evidence and preserves actual zero mismatches', () => {
     expect(roomFit({}, room).score).toBeNull();
@@ -73,7 +73,7 @@ describe('versioned evidence-based fit', () => {
     expect(fit.factors.find(f => f.key === 'household')).toBeUndefined();
     expect(fit.meetsRequirements).toBe(true);
     expect(roomFit(person,{...commercial,houseRules:['No pets']})).toMatchObject({score:null, meetsRequirements:false});
-    expect(roomFit(person,{...commercial,monthlyRent:20001})).toMatchObject({score:94,meetsRequirements:false});
+    expect(roomFit(person,{...commercial,monthlyRent:20001})).toMatchObject({score:69,meetsRequirements:false});
   });
   it('supports expanded city aliases and desired.pets vs petsOwnership in team-up fit', () => {
     const ncrA = { ...person, city: 'Gurgaon' };
@@ -103,7 +103,7 @@ describe('versioned evidence-based fit', () => {
     expect(fit.knownPoints).toBe(87);
     expect(fit.knownWeight).toBe(93);
     expect(fit.partialScore).toBe(94);
-    expect(fit.missingFactors).toContain('Occupancy preferences');
+    expect(fit.missingFactors).toContain('Your occupancy preference');
     // Setting occupancyPreference: 'any' unlocks the full score
     const unlocked = roomFit({ ...seekerMissingOcc, occupancyPreference: 'any' }, moonfall);
     expect(unlocked.score).toBe(94);

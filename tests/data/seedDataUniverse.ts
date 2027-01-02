@@ -51,7 +51,7 @@ export function buildDeterministicTestUniverse(): TestUniverseDataset {
       city: 'Chennai',
       quizAnswers: { ...defaultQuizAnswers },
     }),
-    AccountFactory.createSeeker('dealbreaker_conflict', {
+    AccountFactory.createSeeker('dealbreaker', {
       name: 'Rahul Sen (Smoker Veto)',
       budget: 14000,
       city: 'Bengaluru',
@@ -63,10 +63,10 @@ export function buildDeterministicTestUniverse(): TestUniverseDataset {
     AccountFactory.createIncompleteUser('onboarding_pending', {
       email: 'incomplete@nestmate-test.com',
     }),
-    AccountFactory.createSuspendedUser('bad_actor_suspended', {
+    AccountFactory.createSuspendedUser('suspended', {
       name: 'Suspended Seeker',
     }),
-    AccountFactory.createBannedUser('malicious_banned', {
+    AccountFactory.createBannedUser('banned', {
       name: 'Banned User',
     }),
     AccountFactory.createPremiumSeeker('pro_user', {
@@ -76,22 +76,22 @@ export function buildDeterministicTestUniverse(): TestUniverseDataset {
 
   // ── 2. OWNER UNIVERSE ────────────────────────────────────────────────────────
   const owners: TestUserProfile[] = [
-    AccountFactory.createOwner('verified_01', {
+    AccountFactory.createOwner('owner_01', {
       name: 'Ramesh Gupta (Verified Owner)',
       isVerified: true,
       verificationLevel: 3,
     }),
-    AccountFactory.createOwner('unverified_01', {
+    AccountFactory.createOwner('owner_02', {
       name: 'Siddharth Rao (Unverified Owner)',
       isVerified: false,
       verificationLevel: 0,
     }),
-    AccountFactory.createOwner('pending_review_01', {
+    AccountFactory.createOwner('owner_03', {
       name: 'Anjali Deshmukh (Review Pending)',
       isVerified: false,
       verificationLevel: 1,
     }),
-    AccountFactory.createOwner('multi_listings_01', {
+    AccountFactory.createOwner('owner_04', {
       name: 'Sunil Verma (Portfolio Owner)',
       isVerified: true,
       verificationLevel: 3,
@@ -103,7 +103,7 @@ export function buildDeterministicTestUniverse(): TestUniverseDataset {
 
   // ── 3. ADMIN UNIVERSE ────────────────────────────────────────────────────────
   const admins: TestUserProfile[] = [
-    AccountFactory.createAdmin('primary', {
+    AccountFactory.createAdmin('admin', {
       email: 'admin@nestmate-test.com',
     }),
   ];
@@ -170,9 +170,9 @@ export function buildDeterministicTestUniverse(): TestUniverseDataset {
   ];
 
   const messages: TestChatMessage[] = [
-    DataFactory.createChatMessage('m01', chatRooms[0].id, seekers[1].uid, 'Hi, I saw your 2BHK room listing!'),
-    DataFactory.createChatMessage('m02', chatRooms[0].id, owners[0].uid, 'Hello Pooja! Yes, it is available. Would you like a tour?'),
-    DataFactory.createChatMessage('m03', chatRooms[0].id, seekers[1].uid, 'Yes please! This Saturday afternoon works best.'),
+    DataFactory.createChatMessage('m01', chatRooms[0].id, seekers[1].uid, 'Hi, I saw your 2BHK room listing!', { read: true }),
+    DataFactory.createChatMessage('m02', chatRooms[0].id, owners[0].uid, 'Hello Pooja! Yes, it is available. Would you like a tour?', { read: true }),
+    DataFactory.createChatMessage('m03', chatRooms[0].id, seekers[1].uid, 'Saturday works best.'),
   ];
 
   // ── 7. NOTIFICATIONS UNIVERSE ────────────────────────────────────────────────
@@ -204,7 +204,7 @@ export function buildDeterministicTestUniverse(): TestUniverseDataset {
       userId: owners[0].uid,
       type: 'new_message',
       title: 'New Message',
-      message: 'Pooja Iyer sent you a message: "Yes please! Saturday afternoon works best."',
+      message: `Pooja Iyer sent you a message: "${messages[2].content}"`,
       read: false,
       link: '/chat',
       isTest: true,
@@ -234,7 +234,7 @@ export function buildDeterministicTestUniverse(): TestUniverseDataset {
       reviewNote: 'Electricity bill name does not match government ID.',
       resubmissionCount: 1,
     }),
-    DataFactory.createOwnerVerification('test_user_owner_rejected', 'REJECTED', {
+    DataFactory.createOwnerVerification(owners[4].uid, 'REJECTED', {
       reviewNote: 'Document blurred and unreadable. Verification rejected.',
     }),
   ];

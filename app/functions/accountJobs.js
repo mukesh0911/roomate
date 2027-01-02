@@ -13,6 +13,7 @@ function createAccountJobs({getDb,getBucket,HttpsError,fieldValue,documentId,now
  async function administrator(request){const uid=uidOf(request),token=request.auth.token||{};if(token.email_verified!==true||typeof token.email!=='string')fail('permission-denied','Administrator access required.');const row=await getDb().doc('admins/'+token.email.toLowerCase()).get();const role=String(row.data()?.role||'').toLowerCase();if(!row.exists||!['admin','superadmin'].includes(role)||row.data().active===false||row.data().enabled===false)fail('permission-denied','Administrator access required.');const account=await getDb().doc('users/'+uid).get();if(!account.exists||(account.data().status||'active')!=='active')fail('permission-denied','An active administrator account is required.');return uid;}
  async function exportRequest(request){
   const uid=uidOf(request),action=request.data?.action||'start';
+  if(request.data?.expectedUid!==undefined&&request.data.expectedUid!==uid)fail('failed-precondition','Account changed. Request your export again.');
   if(!['start','status','retry','download'].includes(action))fail('invalid-argument','Unsupported export action.');
   if(['start','retry','download'].includes(action))recent(request);
   const db=getDb(),ref=db.doc('accountExports/'+uid);

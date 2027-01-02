@@ -29,14 +29,19 @@ export type AvailabilityState =
     | 'paused';
 
 /** Minimal shape needed — accepts Firestore Timestamps or millis numbers. */
+type ListingTime = Date | { toMillis?: () => number; seconds?: number } | number | null;
 export interface FreshnessListingLike {
     status?: string;
     roomType?: string;
     flatType?: string;
     propertyType?: string;
-    lastConfirmedAt?: { toMillis?: () => number } | number | null;
-    updatedAt?: { toMillis?: () => number } | null;
-    createdAt?: { toMillis?: () => number } | null;
+    lastConfirmedAt?: ListingTime;
+    expiresAt?: ListingTime;
+    isDeleted?: boolean;
+    bedCapacity?: number;
+    pgOccupants?: unknown[];
+    updatedAt?: ListingTime;
+    createdAt?: ListingTime;
 }
 
 export function isPgFreshnessListing(listing: FreshnessListingLike): boolean {
@@ -58,7 +63,9 @@ export function getExpiresAfterDays(listing: FreshnessListingLike): number {
 
 function toMillis(t: FreshnessListingLike['lastConfirmedAt']): number | null {
     if (t == null) return null;
-    if (typeof t === 'number') return t;
+    if (t instanceof Date) return t.getTime();
+    if (typeof t === 'number') return Number.isFinite(t) ? t : null;
+    if (typeof t.seconds === 'number' && Number.isFinite(t.seconds)) return t.seconds * 1000;
     if (typeof t.toMillis === 'function') return t.toMillis();
     return null;
 }
@@ -75,13 +82,24 @@ export function getFreshnessAnchorMs(listing: FreshnessListingLike): number {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+export function hasExplicitExpiry(listing: FreshnessListingLike, now: number): boolean {
+    const expiry = toMillis(listing.expiresAt);
+    return listing.expiresAt != null && (expiry == null || !Number.isFinite(expiry) || expiry <= now);
+}
+
 export function getAvailabilityState(listing: FreshnessListingLike, now: number = Date.now()): AvailabilityState {
     const status = listing.status ?? 'active';
     if (status === 'closed' || status === 'filled') return 'closed';
     if (status === 'paused') return 'paused';
     if (status !== 'active') return 'paused'; // malformed/unknown → treat as not actively available
 
-    const ageDays = (now - getFreshnessAnchorMs(listing)) / DAY_MS;
+    if (listing.isDeleted || (isPgFreshnessListing(listing) && Number.isInteger(listing.bedCapacity)
+        && (listing.pgOccupants?.length ?? 0) >= listing.bedCapacity!)) return 'closed';
+    if (hasExplicitExpiry(listing, now)) return 'expired';
+    const anchor = getFreshnessAnchorMs(listing);
+    // The gateway keeps undated legacy inventory visible and asks the host to confirm.
+    if (!anchor) return 'needs_confirmation';
+    const ageDays = (now - anchor) / DAY_MS;
     if (ageDays >= getExpiresAfterDays(listing)) return 'expired';
     if (ageDays >= getStaleAfterDays(listing)) return 'needs_confirmation';
     return 'available';

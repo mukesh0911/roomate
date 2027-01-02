@@ -3,7 +3,7 @@ import { validateHousingPreferences, type HousingIntent, type UserHousingPrefere
 export interface ProfileEditorDraft {
   n: string; job: string; city: string; area: string; bio: string; ph: string;
   activeIntents: HousingIntent[]; discover: boolean; isLandlord?: boolean;
-  diet: string; smoke: string; sleep: string; guests: string; clean: string; pets?: string;
+  diet: string; smoke: string; sleep: string; guests: string; clean: string; pets?: string; petOwner?: string;
 }
 interface ExistingProfile {
   localities?: string[];
@@ -88,7 +88,10 @@ export function buildProfileEditorUpdate(draft: ProfileEditorDraft, existing: Ex
     onboardingComplete: true,
     personalLifestyle: {
       version: 1,
-      answers: buildPersonalLifestylePatch(draft, existing.personalLifestyle?.answers || {}),
+      answers: {
+        ...buildPersonalLifestylePatch(draft, existing.personalLifestyle?.answers || {}),
+        ...(draft.petOwner === 'Yes' ? { petsOwnership: 'has_pets' } : draft.petOwner === 'No' ? { petsOwnership: 'none' } : {}),
+      },
     },
     quizAnswers: buildSeekerLifestyleQuizPatch(
       { diet: draft.diet, smoke: draft.smoke, sleep: draft.sleep, ...(draft.pets !== undefined ? { pets: draft.pets } : {}) },
@@ -219,7 +222,7 @@ export function buildMatchingPreferencesUpdate(
   const areas = [...new Set(draft.areas.map(area => area.trim()).filter(Boolean))];
   if (!areas.length || areas.length > 3) throw new Error('Choose between one and three localities.');
   if (!['Any', 'Female', 'Male'].includes(draft.gd)) throw new Error('Choose a valid roommate gender preference.');
-  if (draft.types.some(type => !['Private room', 'Full flat', 'Entire flat', 'Shared room', 'PG / Coliving'].includes(type))) throw new Error('Choose a supported place type.');
+  if (!(draft.types.length === 1 && draft.types[0] === 'Any') && draft.types.some(type => !['Private room', 'Full flat', 'Entire flat', 'Shared room', 'PG / Coliving'].includes(type))) throw new Error('Choose a supported place type.');
 
   const trimmedCity = typeof draft.city === 'string' ? draft.city.trim() : '';
   if (typeof draft.city === 'string' && !trimmedCity) throw new Error('Choose your target city.');
@@ -296,13 +299,14 @@ export function buildMatchingPreferencesUpdate(
   return {
     budget: maximum,
     budgetMin: minimum,
-    localities: areas,
+    // Only bootstrap a missing profile location during first-time onboarding.
+    ...(!existing.city?.trim() && !existing.localities?.length && trimmedCity
+      ? { city: trimmedCity, localities: areas } : {}),
     moveInDate: draft.mv,
     preferredRoomTypes: [...draft.types],
     ...(draft.occupancy ? { occupancyPreference: draft.occupancy.toLowerCase() } : {}),
     roommateGenderPreference: draft.gd,
     ...(validatedName ? { name: validatedName } : {}),
-    ...(trimmedCity ? { city: trimmedCity } : {}),
     ...(validatedGender !== undefined && validatedGender ? { gender: validatedGender } : {}),
     ...(canFlipComplete && draft.city !== undefined ? { onboardingComplete: true } : {}),
     preferencesComplete: true,

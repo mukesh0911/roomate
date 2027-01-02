@@ -33,11 +33,11 @@ describe('discovery explanations', () => {
     expect(update.gender).toBe('Female');
     expect(update.occupancyPreference).toBe('shared');
   });
-  it('uses firm conflicts even when the score is high', () => {
+  it('keeps over-budget rooms below the high match threshold', () => {
     const habits = { diet:'veg', smoking:'never', sleep:'early', cleanliness:'high', guests:'rarely' };
     const fit = roomFit({ ...profile, budget:11999, preferredRoomTypes:draft.types, occupancyPreference:'single', personalLifestyle:{version:1,answers:habits} },
       { ...listing, monthlyRent:12000, roomType:'Private room', preferredGender:'any', occupancy:'single', householdLifestyle:{answers:habits} });
-    expect(fit.score).toBe(95);
+    expect(fit.score).toBe(69);
     expect(fit.meetsRequirements).toBe(false);
     expect(conflictCopy(fit)).toBe('Over budget');
     expect(conflictCopy({ caveats: ['Smoking conflicts with house rules', 'Pets conflict with house rules'] })).toBe('Smoke-free rule · No pets rule');
@@ -54,12 +54,37 @@ describe('discovery explanations', () => {
   it('distinguishes reminders, stale listings, expired inventory and unapproved revisions', () => {
     const p = { ...listing, createdAt:{seconds:1} };
     const at = (days:number) => 1000 + days*86400000;
-    expect(inventoryCopy(p, at(37)).confirm).toBe(false);
-    expect(inventoryCopy(p, at(38))).toMatchObject({ confirm:true, available:true });
-    expect(inventoryCopy(p, at(45))).toMatchObject({ confirm:true, available:false });
-    expect(inventoryCopy({ ...p, expiresAt:{seconds:2} }, at(45)).confirm).toBe(false);
-    expect(inventoryCopy({ ...p, status:'paused' }, at(45)).confirm).toBe(false);
+    expect(inventoryCopy(p, at(9)).confirm).toBe(false);
+    expect(inventoryCopy(p, at(10))).toMatchObject({ confirm:true, available:true });
+    expect(inventoryCopy(p, at(14))).toMatchObject({ confirm:true, available:false });
+    expect(inventoryCopy({ ...p, expiresAt:{seconds:2} }, at(14)).confirm).toBe(false);
+    expect(inventoryCopy({ ...p, status:'paused' }, at(14)).confirm).toBe(false);
     expect(inventoryCopy({ ...p, publicationVersion:2 }, at(1)).available).toBe(false);
+    const pg = {...p, propertyType:'PG'};
+    expect(inventoryCopy(pg, at(24))).toMatchObject({confirm:false,available:true});
+    expect(inventoryCopy(pg, at(25))).toMatchObject({confirm:true,available:true});
+    expect(inventoryCopy(pg, at(30))).toMatchObject({confirm:true,available:false});
+    expect(inventoryCopy({...pg, bedCapacity:1, pgOccupants:['a']}, at(1)).available).toBe(false);
     expect(inventoryCopy(listing).freshness).toMatch(/unknown/);
   });
+  it('distinguishes availability confirmation from a listing edit', () => {
+    const day = 86400;
+    const now = 10 * day * 1000;
+    expect(inventoryCopy({ updatedAt: { seconds: 9 * day } }, now).freshness).toBe('Updated yesterday');
+    expect(inventoryCopy({ lastConfirmedAt: { seconds: 7 * day }, updatedAt: { seconds: 9 * day } }, now).freshness).toBe('Confirmed 3 days ago');
+    expect(inventoryCopy({ lastConfirmedAt: { seconds: 10 * day } }, now).freshness).toBe('Confirmed today');
+  });
+});
+
+it('never advertises an unapproved or expired home as active or renewable', () => {
+  for (const change of [{ownerVerified:false}, {publicationVersion:2}]) {
+    expect(inventoryCopy({status:'active', lastConfirmedAt:1, ...change})).toMatchObject({
+      available:false, confirm:false, availability:'Awaiting approval'
+    });
+  }
+  for (const expiresAt of [1, new Date(1), 0, 'invalid']) {
+    expect(inventoryCopy({status:'active', expiresAt})).toMatchObject({
+      available:false, confirm:false, availability:'Expired'
+    });
+  }
 });

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 /**
  * Sprint FINAL — Firebase Storage Security Rules emulator tests.
  *
@@ -25,6 +26,8 @@ import { resolve } from 'node:path';
 const runStorage = process.env.RUN_STORAGE_RULES_TESTS === '1';
 const d = runStorage ? describe : describe.skip;
 
+// Chat objects are create-only. Each run must exercise a fresh upload.
+const uploadRun = randomUUID();
 const PROJECT_ID = process.env.GCLOUD_PROJECT || 'demo-nestmate';
 // The Storage emulator derives the default bucket from the projectId.
 const BUCKET = `${PROJECT_ID}.appspot.com`;
@@ -169,13 +172,14 @@ d('Firebase Storage security rules (emulator)', () => {
 
     it('chat participant CAN upload/read chat media; unrelated user CANNOT', async () => {
         await assertSucceeds(
-            uploadBytes(ref(aliceStorage(), `chats/room-1/${ALICE}/photo.png`), PNG_BYTES, { contentType: 'image/png' })
+            uploadBytes(ref(aliceStorage(), `chats/room-1/${ALICE}/${uploadRun}-photo.png`), PNG_BYTES, { contentType: 'image/png' })
         );
         await assertSucceeds(
-            uploadBytes(ref(aliceStorage(), `chats/room-1/${ALICE}/lease.pdf`), new Uint8Array([0x25, 0x50, 0x44, 0x46]), { contentType: 'application/pdf' })
+            uploadBytes(ref(aliceStorage(), `chats/room-1/${ALICE}/${uploadRun}-lease.pdf`), new Uint8Array([0x25, 0x50, 0x44, 0x46]), { contentType: 'application/pdf' })
         );
-        await assertSucceeds(getBytes(ref(aliceStorage(), `chats/room-1/${ALICE}/photo.png`)));
-        await assertFails(getBytes(ref(malloryStorage(), `chats/room-1/${ALICE}/photo.png`)));
+        await assertSucceeds(getBytes(ref(aliceStorage(), `chats/room-1/${ALICE}/${uploadRun}-photo.png`)));
+        await assertFails(uploadBytes(ref(aliceStorage(), `chats/room-1/${ALICE}/${uploadRun}-photo.png`), PNG_BYTES, { contentType: 'image/png' }));
+        await assertFails(getBytes(ref(malloryStorage(), `chats/room-1/${ALICE}/${uploadRun}-photo.png`)));
         await assertFails(
             uploadBytes(ref(malloryStorage(), `chats/room-1/${MALLORY}/evil.png`), PNG_BYTES, { contentType: 'image/png' })
         );
@@ -200,7 +204,7 @@ d('Firebase Storage security rules (emulator)', () => {
             });
         });
         await assertSucceeds(
-            uploadBytes(ref(aliceStorage(), `chats/room-app-1/${ALICE}/doc.pdf`), new Uint8Array([0x25, 0x50, 0x44, 0x46]), { contentType: 'application/pdf' })
+            uploadBytes(ref(aliceStorage(), `chats/room-app-1/${ALICE}/${uploadRun}-doc.pdf`), new Uint8Array([0x25, 0x50, 0x44, 0x46]), { contentType: 'application/pdf' })
         );
     });
 });

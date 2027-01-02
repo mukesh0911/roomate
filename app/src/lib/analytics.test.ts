@@ -99,7 +99,7 @@ describe('supply metrics', () => {
     const now = Date.now();
     const listings = [
         { id: 'a', status: 'active', lastConfirmedAt: now - 1 * DAY },   // fresh
-        { id: 'b', status: 'active', lastConfirmedAt: now - 20 * DAY },  // stale
+        { id: 'b', status: 'active', lastConfirmedAt: now - 10 * DAY },  // stale
         { id: 'c', status: 'active', lastConfirmedAt: now - 60 * DAY },  // expired → closed bucket
         { id: 'd', status: 'closed' },
         { id: 'e', status: 'active', lastConfirmedAt: now - 2 * DAY },   // fresh
@@ -111,6 +111,11 @@ describe('supply metrics', () => {
         expect(m.fresh).toBe(2);
         expect(m.stale).toBe(1);
         expect(m.closed).toBe(2);
+    });
+    it('uses separate room and PG expiry thresholds for the same inventory age', () => {
+        const sameAge = {status: 'active', lastConfirmedAt: now - 20 * DAY};
+        expect(computeSupplyMetrics([sameAge, {...sameAge, roomType: 'PG'}], {}, now))
+            .toMatchObject({active:1, closed:1, fresh:1});
     });
     it('counts zero-interest listings and average interest honestly', () => {
         const m = computeSupplyMetrics(listings, { a: 2, b: 0, e: 1 }, now);

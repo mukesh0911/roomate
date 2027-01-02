@@ -25,7 +25,18 @@ function deploymentOptions(env = process.env, directory = __dirname) {
   const from = read('NESTMATE_EMAIL_FROM');
   if (resend && !from) throw new Error('Resend requires NESTMATE_EMAIL_FROM');
   const webhookSecret = enabled('NESTMATE_EMAIL_WEBHOOK_SECRET_ENABLED');
+  const mail = enabled('NESTMATE_MAIL_COLLECTION_ENABLED');
+  const webhook = read('NESTMATE_EMAIL_WEBHOOK_URL');
+  if ([mail, resend, webhook].filter(Boolean).length > 1) throw new Error('Select only one email provider');
+  if (webhook) {
+    // Avoid exposing a malformed endpoint (which may contain a secret) in URL errors.
+    const endpoint = URL.parse(webhook);
+    if (endpoint?.protocol !== 'https:' || endpoint.username || endpoint.password) {
+      throw new Error('Email webhook requires HTTPS without embedded credentials');
+    }
+  }
   return {
+    chatPush: enabled('NESTMATE_CHAT_PUSH_ENABLED'),
     enforceAppCheck: enabled('NESTMATE_ENFORCE_APP_CHECK'),
     resend, from, webhookSecret,
     secrets: [

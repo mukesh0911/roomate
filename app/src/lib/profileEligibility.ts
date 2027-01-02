@@ -1,8 +1,8 @@
 import type { UserProfile } from '@/hooks/useAuth';
 
 type ProfileLike = Partial<Pick<UserProfile,
-  'name' | 'city' | 'localities' | 'bio' | 'housingPreferences' | 'quizAnswers' | 'personalLifestyle' | 'preferencesV2' | 'roommateDiscoveryEnabled' | 'roommateDiscoveryConsentVersion' | 'role'
->>;
+  'ownerType' | 'status' | 'name' | 'city' | 'localities' | 'bio' | 'housingPreferences' | 'quizAnswers' | 'personalLifestyle' | 'preferencesV2' | 'roommateDiscoveryEnabled' | 'roommateDiscoveryConsentVersion' | 'role'
+ >> & { isActivelySearching?: boolean; isAdmin?: boolean };
 
 /**
  * The minimum shared profile required to use authenticated marketplace actions.
@@ -36,8 +36,8 @@ export function hasCompatibilityAnswers(profile: ProfileLike | null | undefined)
  * is retained privately but is never interpreted as consent to publish it.
  */
 export function isRoommateDiscoverable(profile: ProfileLike | null | undefined): boolean {
-  if (!hasSharedProfileEssentials(profile) || !hasCompatibilityAnswers(profile)) return false;
-  return profile?.roommateDiscoveryEnabled === true;
+  return hasConfirmedRoommateConsent(profile) && hasSharedProfileEssentials(profile)
+    && hasCompatibilityAnswers(profile) && (!profile?.status || profile.status === 'active');
 }
 
 /**
@@ -121,6 +121,9 @@ export function getMissingRoommatePublishFields(
 }
 
 export interface RoommateVisibilityStatus {
+  host: boolean;
+  team: boolean;
+  eligible: boolean;
   isVisible: boolean;
   needsConsentConfirm: boolean;
   missingFields: MissingRoommatePublishField[];
@@ -149,7 +152,7 @@ export function getRoommateVisibilityStatus(
     };
   },
 ): RoommateVisibilityStatus {
-  const hasActiveLiveInListing = options?.hasActiveLiveInListing === true;
+  const hasActiveLiveInListing = options?.hasActiveLiveInListing === true && profile?.ownerType !== 'landlord';
   const overrides = options?.draftOverrides;
   const effectiveProfile: ProfileLike = {
     ...(profile || {}),
@@ -164,16 +167,30 @@ export function getRoommateVisibilityStatus(
     ...(hasActiveLiveInListing ? ['have_room'] : []),
   ];
   const missingFields = getMissingRoommatePublishFields(effectiveProfile, extraIntents);
-  const canPublishNow = missingFields.length === 0;
+  const intents = [...(profile?.housingPreferences?.activeIntents || []), ...extraIntents];
+  const team = intents.includes('team_up');
+  const host = hasActiveLiveInListing && intents.includes('have_room');
+  const paused = profile?.isActivelySearching === false || profile?.housingPreferences?.isActivelySearching === false;
+  const restricted = profile?.isAdmin === true || Boolean(profile?.status && profile.status !== 'active');
+  const eligible = !paused && !restricted;
+  const canPublishNow = eligible && missingFields.length === 0 && (host || team);
   const needsConsentConfirm = needsRoommateConsentConfirmation(profile);
-  const isVisible = hasConfirmedRoommateConsent(profile) && canPublishNow;
+  const isVisible = hasConfirmedRoommateConsent(profile) && canPublishNow
+    && Boolean(profile?.housingPreferences?.activeIntents?.some(intent =>
+      intent === 'team_up' || (host && intent === 'have_room')));
   const missingHabitsCount = Math.max(0, 5 - countPersonalHabitAnswers(profile));
 
   let summaryText: string;
-  if (isVisible) {
-    summaryText = hasActiveLiveInListing
+  if (restricted) {
+    summaryText = 'Your account must be active to appear in Roommates.';
+  } else if (paused) {
+    summaryText = 'Your search is paused. Resume it before showing your profile.';
+  } else if (isVisible) {
+    summaryText = host
       ? 'Your live-in host card is visible in Roommates (hidden from your own feed).'
-      : 'Your profile is visible in Roommates (hidden from your own feed).';
+      : 'People looking for a home together can find your Team Up profile.';
+  } else if (!team && !host && intents.includes('have_room')) {
+    summaryText = 'A host profile needs one active live-in listing. Check availability in My listings.';
   } else if (missingFields.length > 0) {
     const labels = missingFields.map(f => ROOMMATE_FIELD_LABELS[f].toLowerCase());
     const joined = labels.length === 1
@@ -183,11 +200,15 @@ export function getRoommateVisibilityStatus(
   } else if (needsConsentConfirm) {
     summaryText = 'Confirm consent once to keep your profile visible in Roommates.';
   } else {
-    summaryText = 'Ready to publish — turn on visibility anytime to appear in Roommates.';
+    summaryText = host ? 'Show your host profile with your live-in listing.'
+      : 'Team Up lets others find you to look for a home together.';
   }
 
   return {
     isVisible,
+    eligible,
+    host,
+    team,
     needsConsentConfirm,
     missingFields,
     missingHabitsCount,

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { deleteDoc, deleteField, doc, getDoc, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, writeBatch } from 'firebase/firestore';
@@ -9,6 +10,8 @@ const FIRESTORE_RULES_PATH = fileURLToPath(new URL('./firestore.rules', import.m
 const STORAGE_RULES_PATH = fileURLToPath(new URL('./storage.rules', import.meta.url));
 
 // Deliberately isolated from production. Never reset the startup/browser project.
+// Chat objects are create-only. Each run must exercise a fresh upload.
+const uploadRun = randomUUID();
 const projectId = 'demo-nestmate-production-readiness';
 const enabled = process.env.RUN_PRODUCTION_READINESS_RULES === '1';
 const suite = enabled ? describe : describe.skip;
@@ -319,7 +322,7 @@ suite('production readiness: real rules attack regressions', () => {
   it('denies cross-user listing and chat file uploads', async () => {
     await assertFails(uploadBytes(ref(storage('mallory'), 'listings/productionReadiness-owned/room.png'), png, { contentType: 'image/png' }));
     await assertFails(uploadBytes(ref(storage('mallory'), 'chats/productionReadiness-owned/productionReadiness-mallory/chat.png'), png, { contentType: 'image/png' }));
-    await assertSucceeds(uploadBytes(ref(storage('alice'), 'chats/productionReadiness-owned/productionReadiness-alice/chat.png'), png, { contentType: 'image/png' }));
+    await assertSucceeds(uploadBytes(ref(storage('alice'), `chats/productionReadiness-owned/productionReadiness-alice/${uploadRun}-chat.png`), png, { contentType: 'image/png' }));
   });
   it('identity storage accepts only inert image/PDF formats, including direct SDK writes', async () => {
     await assertSucceeds(uploadBytes(ref(storage('alice'), 'verificationDocs/productionReadiness-alice/manual.pdf'), png, { contentType: 'application/pdf' }));
@@ -327,11 +330,11 @@ suite('production readiness: real rules attack regressions', () => {
     await assertFails(uploadBytes(ref(storage('alice'), 'verifications/productionReadiness-alice/attack.svg'), png, { contentType: 'image/svg+xml' }));
   });
   it('blocks new chat attachments after blocking while retaining participant history', async () => {
-    await assertSucceeds(uploadBytes(ref(storage('alice'), 'chats/productionReadiness-owned/productionReadiness-alice/history.png'), png, { contentType: 'image/png' }));
+    await assertSucceeds(uploadBytes(ref(storage('alice'), `chats/productionReadiness-owned/productionReadiness-alice/${uploadRun}-history.png`), png, { contentType: 'image/png' }));
     await storageEnv.withSecurityRulesDisabled(async context => {
       await updateDoc(doc(context.firestore(), 'connections/productionReadiness-storage'), { status: 'blocked' });
     });
     await assertFails(uploadBytes(ref(storage('alice'), 'chats/productionReadiness-owned/productionReadiness-alice/blocked.png'), png, { contentType: 'image/png' }));
-    await assertSucceeds(getBytes(ref(storage('bob'), 'chats/productionReadiness-owned/productionReadiness-alice/history.png')));
+    await assertSucceeds(getBytes(ref(storage('bob'), `chats/productionReadiness-owned/productionReadiness-alice/${uploadRun}-history.png`)));
   });
 });

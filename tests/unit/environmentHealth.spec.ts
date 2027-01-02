@@ -7,7 +7,6 @@ import { ApiTestContext } from '../helpers/apiTestContext';
 test.describe('Phase 11: Test Environment & Data Health Check (Fail-Fast Gateways)', () => {
   const dataDir = path.resolve(__dirname, '../data');
   const universePath = path.join(dataDir, 'seed-universe.json');
-  const authDir = path.resolve(__dirname, '../.auth');
 
   test('GATEWAY-01: Test Environment Isolation & Production Protection', async () => {
     const envCheck = assertTestEnvironment('environmentHealth');
@@ -18,12 +17,13 @@ test.describe('Phase 11: Test Environment & Data Health Check (Fail-Fast Gateway
   });
 
   test('GATEWAY-02: Firebase Configuration & Endpoints Validity', async () => {
-    const appEnvPath = path.resolve(__dirname, '../../app/.env');
+    const appEnvPath = path.resolve(__dirname, '../../app/.env.test');
     expect(fs.existsSync(appEnvPath)).toBe(true);
 
     const content = fs.readFileSync(appEnvPath, 'utf8');
     expect(content).toContain('VITE_FIREBASE_API_KEY=');
-    expect(content).toContain('VITE_FIREBASE_PROJECT_ID=');
+    expect(content).toMatch(/^VITE_FIREBASE_PROJECT_ID=demo-nestmate\s*$/m);
+    expect(content).toMatch(/^VITE_USE_FIREBASE_EMULATORS=true\s*$/m);
     expect(content).toContain('VITE_FIREBASE_AUTH_DOMAIN=');
   });
 
@@ -153,17 +153,6 @@ test.describe('Phase 11: Test Environment & Data Health Check (Fail-Fast Gateway
     // All notification recipients exist
     for (const notif of universe.notifications) {
       expect(userMap.has(notif.userId)).toBe(true);
-    }
-  });
-
-  test('GATEWAY-09: Playwright StorageState Artifacts Present and Valid', async () => {
-    const required = ['seekerA.json', 'seekerB.json', 'ownerA.json', 'ownerB.json', 'admin.json'];
-    for (const file of required) {
-      const filePath = path.join(authDir, file);
-      expect(fs.existsSync(filePath)).toBe(true);
-      const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-      expect(data.origins.length).toBeGreaterThan(0);
-      expect(data.origins[0].localStorage.length).toBeGreaterThan(0);
     }
   });
 

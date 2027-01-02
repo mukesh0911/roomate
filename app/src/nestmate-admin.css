@@ -143,7 +143,7 @@
   font-size: 11px;
   font-weight: 700;
   background: var(--bs);
-  color: var(--brand);
+  color: #a13a1c;
   padding: 2px 8px;
   border-radius: 999px;
   margin-left: 2px;
@@ -1291,3 +1291,24 @@
 }
 
 .nm-admin-root .menu-close { flex-shrink: 0; }
+
+.nm-admin-root .sd { border-inline-end: 1px solid var(--line) }
+.nm-admin-root .top { background: var(--sf); border-bottom: 1px solid var(--line) }
+.nm-admin-root .nv {
+  border-radius: 12px;
+  transition: background-color .18s, color .18s;
+}
+.nm-admin-root .nv[aria-current="true"] { color: var(--brandt); background: var(--bs) }
+.nm-admin-root table { font-variant-numeric: tabular-nums }
+.nm-admin-root tbody tr:hover { background: var(--sunk) }
+
+.nm-admin-root .cd { border-radius: 18px; box-shadow: 0 2px 4px #141b2305 }
+.nm-admin-root .btn { min-height: 42px; height: auto; line-height: 1.35; padding-block: 10px }
+.nm-admin-root .btn.pri { background: var(--ink); color: var(--sf) }
+.nm-admin-root .btn.pri:hover:not(:disabled) { background: color-mix(in srgb,var(--ink) 87%, var(--sf)) }
+.nm-admin-root .f :is(input,select,textarea) { border-radius: 12px; min-height: 44px }
+.nm-admin-root .f :is(input,select,textarea):focus-visible { border-color: var(--brand); box-shadow: 0 0 0 4px #ed542216 }
+@media(max-width: 600px) {
+  .nm-admin-root .f :is(input,select,textarea) { font-size: 16px }
+  main.nm-admin-root > .cd { padding: 22px !important }
+}

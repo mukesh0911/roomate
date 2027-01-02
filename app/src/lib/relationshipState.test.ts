@@ -41,3 +41,10 @@ describe('relationship actions across cards and profile details', () => {
     expect(relationshipState('a',undefined,live([])).state).toBe('unavailable');
   });
 });
+
+it('only stops the original sender from retrying a declined request', () => {
+  const declined = live([record('rejected')]);
+  expect(relationshipState('a','b',declined).state).toBe('declined');
+  expect(relationshipState('b','a',declined).state).toBe('none');
+  expect(relationshipState('a','b',declined,[],[],'other').state).toBe('none');
+});

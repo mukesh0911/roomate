@@ -34,7 +34,7 @@ export function relationshipState(viewer: string | undefined, target: string | u
   const pending = records.find(c => c.status === 'pending');
   if (pending) return { state: pending.fromUserId === viewer ? 'sent' as const : 'received' as const,
     connectionId: pending.id };
-  const rejected = records.find(c => c.status === 'rejected');
+  const rejected = records.find(c => c.status === 'rejected' && c.fromUserId === viewer);
   if (rejected) return { state: 'declined' as const, connectionId: rejected.id };
   if (records.some(c => !['rejected', 'declined', 'disconnected', 'withdrawn', 'superseded'].includes(c.status))) return { state: 'restricted' as const };
   return { state: 'none' as const };

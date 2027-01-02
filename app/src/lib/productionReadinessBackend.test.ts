@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FieldPath, increment } from 'firebase/firestore';
 
 const fake = vi.hoisted(() => ({
   getDocs: vi.fn(), getDoc: vi.fn(), addDoc: vi.fn(), updateDoc: vi.fn(),
   deleteDoc: vi.fn(), transaction: vi.fn(), batch: vi.fn(),
-  upload: vi.fn(), getDownloadURL: vi.fn(), getBlob: vi.fn(),
+  upload: vi.fn(), getMetadata: vi.fn(), getDownloadURL: vi.fn(), getBlob: vi.fn(),
   onSnapshot: vi.fn(), context: vi.fn(), gatewayPage: vi.fn(),
   sendRequest: vi.fn(), decideRequest: vi.fn(), manageListing: vi.fn(),
   reviewListing: vi.fn(), reviewIdentity: vi.fn(), updatePrefs: vi.fn(),
@@ -22,7 +23,7 @@ vi.mock('./discoveryGateway', async original => ({
 vi.mock('./firebase', () => ({ db: {}, storage: {}, auth: fake.auth }));
 vi.mock('firebase/storage', () => ({
   ref: (_storage: unknown, path: string) => ({ fullPath: path }),
-  uploadBytesResumable: fake.upload, getDownloadURL: fake.getDownloadURL, getBlob: fake.getBlob,
+  uploadBytesResumable: fake.upload, getDownloadURL: fake.getDownloadURL, getBlob: fake.getBlob, getMetadata: fake.getMetadata,
 }));
 vi.mock('firebase/firestore', async (original) => ({
   ...await original<typeof import('firebase/firestore')>(),
@@ -31,18 +32,19 @@ vi.mock('firebase/firestore', async (original) => ({
   query: (source: unknown, ...constraints: unknown[]) => ({ source, constraints }),
   where: (...args: unknown[]) => ({ where: args }), orderBy: vi.fn(),
   startAfter: (cursor: unknown) => ({ cursor }), limit: (count: number) => ({ limit: count }),
-  getDocs: fake.getDocs, getDoc: fake.getDoc, addDoc: fake.addDoc,
+  getDocs: fake.getDocs, getDocFromServer: fake.getDoc, getDoc: fake.getDoc, addDoc: fake.addDoc,
   updateDoc: fake.updateDoc, deleteDoc: fake.deleteDoc,
   runTransaction: (_db: unknown, callback: unknown) => fake.transaction(callback),
   writeBatch: fake.batch, serverTimestamp: () => 'server-time',
   onSnapshot: fake.onSnapshot,
 }));
 import {
-  subscribeFeedChanges, fetchBoundedExploreListings, fetchBoundedExploreRoommates, markConversationReadBackend, mapFirestoreListing,
+  notificationRoomAvailable, loadOlderMessagesBackend, subscribeFeedChanges, fetchBoundedExploreListings, fetchBoundedExploreRoommates, markConversationReadBackend, mapFirestoreListing,
   mapFirestorePG, mapFirestoreUser, sendConnectionRequestBackend, sendMessageBackend,
   verifyUserGovernmentIdBackend, updateListingBackend,
   adminApproveVerificationBackend, adminRejectVerificationBackend, adminVerifyListingBackend, createNewListingBackend,
-  submitManualKycBackend, getVerificationDocumentBlobBackend,
+  submitManualKycBackend, getVerificationDocumentBlobBackend, subscribeUserKycStatus,
+  ChatAttachments, uploadChatAttachmentBackend, stageListingPhotosBackend, uploadProfileAvatarBackend,
   getOrCreateChatRoomBackend, subscribeLiveUserChats, subscribeActiveChatMessages, subscribeLiveNotifications,
   normalizeListingFilterType, normalizeReportReason, submitReportBackend,
 } from './nestmateBackend';
@@ -55,7 +57,7 @@ const page = (docs: unknown[]) => ({ docs, empty: docs.length === 0 });
 beforeEach(() => {
   vi.clearAllMocks();
   fake.getDoc.mockResolvedValue({ exists: () => false, data: () => ({}) });
-  fake.manageListing.mockResolvedValue({ listingId: 'new', version: 'revision-1', status: 'draft' });
+  fake.manageListing.mockImplementation(async ({ action }) => ({ listingId: 'new', version: 'revision-1', status: action === 'submit' ? 'pending' : 'draft' }));
   fake.reviewIdentity.mockResolvedValue({ reviewId: 'review-1' });
   fake.reviewListing.mockResolvedValue({ approved: true });
   fake.updatePrefs.mockResolvedValue({ revision: 1 });
@@ -73,7 +75,7 @@ describe('production readiness backend behavior', () => {
     expect(update).not.toHaveBeenCalled();
     fake.transaction.mockImplementationOnce(callback => callback(tx));
     expect(await markConversationReadBackend('room', 'newer')).toBe(true);
-    expect(update).toHaveBeenCalledWith('chatRooms/room', { unreadBy: { me: 0 } });
+    expect(update).toHaveBeenCalledWith('chatRooms/room', new FieldPath('unreadBy', 'me'), 0);
   });
 
   it('keeps the last notifications available when the live listener fails', () => {
@@ -324,7 +326,9 @@ describe('production readiness backend behavior', () => {
     fake.transaction.mockImplementation(callback => callback(transaction));
     await sendMessageBackend('chat', 'Hello', '', 'message-1');
     expect(transaction.set).toHaveBeenCalledWith('chatRooms/chat/messages/message-1', expect.objectContaining({ senderId: 'me', content: 'Hello' }));
-    expect(transaction.update).toHaveBeenCalledWith('chatRooms/chat', expect.objectContaining({ unreadBy: { other: 3 } }));
+    expect(transaction.update).toHaveBeenCalledWith('chatRooms/chat',
+      'lastMessage', 'Hello', 'lastMessageId', 'message-1', 'lastMessageAt', 'server-time',
+      new FieldPath('unreadBy', 'other'), increment(1));
     expect(transaction.set).toHaveBeenCalledWith('notifications/chat_message-1', expect.objectContaining({ userId: 'other' }));
     await expect(sendMessageBackend('chat', '  ')).rejects.toThrow('Enter a message');
     await expect(sendMessageBackend('chat', '', 'data:image/png;base64,bypass')).rejects.toThrow('Upload an authorized attachment');
@@ -375,7 +379,7 @@ describe('production readiness backend behavior', () => {
     fake.upload.mockResolvedValue(undefined);
     const batch = { set: vi.fn(), commit: vi.fn().mockResolvedValue(undefined) };
     fake.batch.mockReturnValue(batch);
-    await submitManualKycBackend(new File(['identity'], 'id.pdf', { type: 'application/pdf' }), 'passport', 'Example Person', true);
+    await submitManualKycBackend(new File(['%PDF-1.7'], 'id.pdf', { type: 'application/pdf' }), 'passport', 'Example Person', true);
     expect(batch.set).toHaveBeenCalledWith('verifications/me', expect.objectContaining({
       documentPath: expect.stringMatching(/^verificationDocs\/me\//), status: 'PENDING', resubmissionCount: 2,
     }), { merge: true });
@@ -384,13 +388,30 @@ describe('production readiness backend behavior', () => {
     expect(fake.getDownloadURL).not.toHaveBeenCalled();
   });
 
+  it('rejects mislabeled documents before upload and before private review', async () => {
+    const file = new File(['not a PDF'], 'scan.pdf', { type: 'application/pdf' });
+    await expect(submitManualKycBackend(file, 'passport', 'Member', true)).rejects.toThrow('valid PDF');
+    expect(fake.upload).not.toHaveBeenCalled();
+    fake.getBlob.mockResolvedValueOnce(file.slice());
+    await expect(getVerificationDocumentBlobBackend('verificationDocs/me/scan.pdf')).rejects.toThrow('valid PDF');
+  });
+
+  it('accepts a bounded ID preview at the exact limit and rejects truncated documents', async () => {
+    const limit = 5 * 1024 * 1024;
+    const bytes = new Blob(['%PDF-', new Uint8Array(limit - 4)]);
+    fake.getBlob.mockResolvedValueOnce(bytes.slice(0, limit)).mockResolvedValueOnce(bytes);
+    const path = 'verificationDocs/me/scan.pdf';
+    await expect(getVerificationDocumentBlobBackend(path)).resolves.toMatchObject({ size: limit, type: 'application/pdf' });
+    await expect(getVerificationDocumentBlobBackend(path)).rejects.toThrow('5MB');
+  });
+
   it('pending identity cannot be overwritten, and previews fetch authenticated bytes only', async () => {
     fake.getDoc.mockResolvedValue({ exists: () => true, data: () => ({ status: 'PENDING' }) });
-    await expect(submitManualKycBackend(new File(['identity'], 'id.pdf', { type: 'application/pdf' }), 'passport', 'Example Person', true)).rejects.toThrow('awaiting review');
+    await expect(submitManualKycBackend(new File(['%PDF-1.7'], 'id.pdf', { type: 'application/pdf' }), 'passport', 'Example Person', true)).rejects.toThrow('awaiting review');
     expect(fake.upload).not.toHaveBeenCalled();
-    fake.getBlob.mockResolvedValue(new Blob(['private'], { type: 'application/pdf' }));
+    fake.getBlob.mockResolvedValue(new Blob(['%PDF-1.7'], { type: 'application/pdf' }));
     await getVerificationDocumentBlobBackend('verificationDocs/me/id.pdf');
-    expect(fake.getBlob).toHaveBeenCalledWith({ fullPath: 'verificationDocs/me/id.pdf' }, 5 * 1024 * 1024);
+    expect(fake.getBlob).toHaveBeenCalledWith({ fullPath: 'verificationDocs/me/id.pdf' }, 5 * 1024 * 1024 + 1);
     await expect(getVerificationDocumentBlobBackend('https://public.example/doc')).rejects.toThrow('private document path');
     fake.getBlob.mockResolvedValue(new Blob(['<script>unsafe</script>'], { type: 'text/html' }));
     await expect(getVerificationDocumentBlobBackend('verificationDocs/me/legacy.html')).rejects.toThrow('Unsupported identity document format');
@@ -437,6 +458,28 @@ describe('production readiness backend behavior', () => {
     }));
     expect(result).toMatchObject({ id: 'new', status: 'pending_verification', revisionVersion: 'revision-1' });
     expect(fake.updateDoc).not.toHaveBeenCalled();
+  });
+
+  it('keeps the original review rejection and reuses uploaded photos on retry', async () => {
+    const cause = Object.assign(new Error('Check room occupancy.'), { code: 'functions/invalid-argument' });
+    fake.manageListing.mockResolvedValueOnce({ version: 'v1', status: 'draft' }).mockRejectedValueOnce(cause);
+    fake.upload.mockImplementation(async ref => ({ ref }));
+    fake.getDownloadURL.mockResolvedValue('https://storage.example/room.png');
+    const data = { title: 'Garden Room', rent: 12000, ph: ['data:image/png;base64,iVBORw0KGgo='] };
+    const failure = await createNewListingBackend(data, fake.auth.currentUser).catch(error => error);
+    expect(failure).toMatchObject({ cause, draftListingId: 'new', revisionVersion: 'v1', stagedImages: ['https://storage.example/room.png'] });
+    fake.getDoc.mockResolvedValueOnce({ data: () => ({ version: 'v1' }) });
+    await updateListingBackend(failure.draftListingId, { ...data, ph: failure.stagedImages, revisionVersion: 'v1', submitForReview: true });
+    expect(fake.upload).toHaveBeenCalledOnce();
+    expect(fake.manageListing.mock.calls.map(([input]) => input.action)).toEqual(['create', 'submit', 'submit']);
+  });
+
+  it('does not show review success when the server only saved a draft', async () => {
+    fake.manageListing.mockResolvedValue({ version: 'v1', status: 'draft' });
+    await expect(createNewListingBackend({ rent: 12000, ph: ['https://storage.example/room.png'] }, fake.auth.currentUser))
+      .rejects.toMatchObject({ draftListingId: 'new', cause: expect.objectContaining({ message: expect.stringContaining('not confirmed') }) });
+    fake.getDoc.mockResolvedValue({ data: () => ({ version: 'v1' }) });
+    await expect(updateListingBackend('new', { submitForReview: true })).rejects.toThrow('not confirmed');
   });
 
   it('failed photo upload leaves a recoverable draft and never confirms submission', async () => {
@@ -592,4 +635,118 @@ it('coalesces public and private revisions, polls after ten minutes and disposes
     fake.onSnapshot.mockReset();
     vi.useRealTimers();
   }
+});
+
+describe('upload ownership and file validation', () => {
+  const image = () => new File([new Uint8Array([137,80,78,71,13,10,26,10])], 'pic.png', {type:'image/png'});
+
+  it('rejects empty or mislabelled images before upload', async () => {
+    const invalid = new File(['broken'], 'photo.jpg', {type:'image/jpeg'});
+    await expect(uploadProfileAvatarBackend(invalid)).rejects.toThrow('valid');
+    await expect(stageListingPhotosBackend('listing', [invalid], {skipOwnershipCheck:true})).rejects.toThrow('valid');
+    await expect(uploadChatAttachmentBackend('room', invalid)).rejects.toThrow('valid');
+    await expect(uploadChatAttachmentBackend('room', new File([], 'doc.pdf', {type:'application/pdf'}))).rejects.toThrow('non-empty');
+    expect(fake.upload).not.toHaveBeenCalled();
+  });
+
+  it('preserves actual avatar format and keeps private chat paths token-free', async () => {
+    fake.upload.mockImplementation(async ref => ({ref}));
+    fake.getDownloadURL.mockResolvedValue('https://storage.example/avatar.png');
+    await uploadProfileAvatarBackend(image());
+    expect(fake.upload.mock.calls[0][0].fullPath).toMatch(/^profiles[/]me[/]avatar_.+[.]png$/);
+    expect(fake.upload.mock.calls[0][2]).toEqual({contentType:'image/png'});
+    const result = await uploadChatAttachmentBackend('room', image());
+    expect(result.path).toMatch(/^chats[/]room[/]me[/][a-zA-Z0-9-]+$/);
+    expect(fake.getDownloadURL).toHaveBeenCalledOnce();
+  });
+
+  it('stops before submission when the user changes during draft reservation', async () => {
+    const member = fake.auth.currentUser;
+    try {
+      fake.manageListing.mockImplementationOnce(async () => {
+        fake.auth.currentUser = {uid:'other',displayName:'Other'};
+        return {version:'reserved'};
+      });
+      await expect(createNewListingBackend({ title:'Room', rent:12000, ph:[image()] }, member))
+        .rejects.toMatchObject({draftListingId:'new',revisionVersion:'reserved'});
+      expect(fake.upload).not.toHaveBeenCalled();
+      expect(fake.manageListing).toHaveBeenCalledOnce();
+    } finally { fake.auth.currentUser = member; }
+  });
+
+  it('never returns a private file path or publishes a document after sign-out and re-login', async () => {
+    const member = fake.auth.currentUser;
+    fake.upload.mockImplementation(async ref => {
+      fake.auth.currentUser = {...member};
+      return {ref};
+    });
+    try {
+      await expect(uploadChatAttachmentBackend('room', image())).rejects.toThrow('Account changed');
+      await expect(uploadProfileAvatarBackend(image())).rejects.toThrow('Account changed');
+      await expect(submitManualKycBackend(image(),'passport','Member',true)).rejects.toThrow('Account changed');
+      expect(fake.batch).not.toHaveBeenCalled();
+      expect(fake.getDownloadURL).not.toHaveBeenCalled();
+    } finally { fake.auth.currentUser = member; }
+  });
+});
+
+describe('bounded private chat downloads', () => {
+  it('restores an empty MIME from authenticated metadata and shares concurrent reads', async () => {
+    const files = new ChatAttachments();
+    const blob = new Blob(['hello'],{type:'text/plain'}).slice(0, 1024);
+    expect(blob.type).toBe('');
+    fake.getBlob.mockResolvedValueOnce(blob);
+    fake.getMetadata.mockResolvedValueOnce({size:5,contentType:'text/plain; charset=utf-8'});
+    const [a,b] = await Promise.all([files.load('chats/room/me/file'),files.load('chats/room/me/file')]);
+    expect(a).toMatchObject({type:'text/plain',isImage:false});
+    expect(a).toBe(b);
+    expect(fake.getMetadata).toHaveBeenCalledOnce();
+    expect(fake.getBlob).toHaveBeenCalledOnce();
+    expect(fake.getDownloadURL).not.toHaveBeenCalled();
+    files.close();
+  });
+  it('rejects unsafe content types, missing metadata and changed files', async () => {
+    const files = new ChatAttachments();
+    fake.getBlob.mockResolvedValue(new Blob(['hello']));
+    fake.getMetadata.mockResolvedValueOnce({size:5,contentType:'text/html'})
+      .mockRejectedValueOnce(new Error('permission denied'))
+      .mockResolvedValueOnce({size:6,contentType:'image/png'});
+    for (let attempt=0;attempt<3;attempt++) expect(await files.load('chats/test/me/f')).toBeNull();
+    expect(files.urls.size).toBe(0);
+    files.close();
+  });
+});
+
+it('waits for a confirmed ID submission before replacing the upload form', () => {
+  const update = vi.fn();
+  fake.onSnapshot.mockImplementationOnce((_ref, options, emit) => {
+    expect(options.includeMetadataChanges).toBe(true);
+    const snapshot = { id: 'me', exists: () => true, data: () => ({ status: 'PENDING' }) };
+    emit({ ...snapshot, metadata: { hasPendingWrites: true } });
+    expect(update).not.toHaveBeenCalled();
+    emit({ ...snapshot, metadata: { hasPendingWrites: false } });
+    return vi.fn();
+  });
+  subscribeUserKycStatus('me', update)();
+  expect(update).toHaveBeenCalledWith({ id: 'me', status: 'PENDING' });
+});
+
+it('only opens existing notification threads belonging to the signed-in member', async () => {
+  expect(await notificationRoomAvailable('bad/id', 'me')).toBe(false);
+  expect(await notificationRoomAvailable('room', 'me')).toBe(false);
+  for (const participants of [['other'],['me','peer']]) {
+    fake.getDoc.mockResolvedValueOnce({exists:()=>true,data:()=>({participants})});
+    expect(await notificationRoomAvailable('room', 'me')).toBe(participants.includes('me'));
+  }
+});
+
+it('discards late message history after a session switch', async () => {
+  const member = fake.auth.currentUser;
+  try {
+    fake.getDocs.mockImplementationOnce(async () => {
+      fake.auth.currentUser = {...member};
+      return page([]);
+    });
+    await expect(loadOlderMessagesBackend('thread', {} as never)).rejects.toThrow('Account changed');
+  } finally { fake.auth.currentUser = member; }
 });

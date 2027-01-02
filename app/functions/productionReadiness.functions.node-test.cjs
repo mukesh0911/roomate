@@ -30,6 +30,7 @@ function harness() {
     './abuseService': require('./abuseService'),
     './newsletterService': require('./newsletterService'),
     './emailNotificationService': require('./emailNotificationService'),
+    './chatPush': require('./chatPush'),
     './maintenanceService': require('./maintenanceService'),
     './discoverySignals': require('./discoverySignals'),
     'firebase-admin/app': { initializeApp(options) { initialization.push(options); } },
@@ -103,7 +104,11 @@ test('abuseService rate limits readDiscovery, manageListingV2, submitRoomApplica
   const crypto = require('node:crypto');
   const rateDb = (() => {
     const store = new Map();
-    const makeRef = (path) => ({ path });
+    const makeRef = (path) => ({ path,
+      async get() { const value = store.get(path); return { exists: store.has(path), data: () => value, updateTime: value }; },
+      async create(value) { assert.equal(store.has(path), false); store.set(path, value); },
+      async update(value, precondition) { assert.equal(precondition.lastUpdateTime, store.get(path)); store.set(path, value); },
+    });
     return {
       doc: makeRef,
       async runTransaction(fn) {
@@ -138,6 +143,7 @@ test('abuseService rate limits readDiscovery, manageListingV2, submitRoomApplica
     './abuseService': require('./abuseService'),
     './newsletterService': require('./newsletterService'),
     './emailNotificationService': require('./emailNotificationService'),
+    './chatPush': require('./chatPush'),
     './maintenanceService': require('./maintenanceService'),
     './discoverySignals': require('./discoverySignals'),
     'firebase-admin/app': { initializeApp() {} },
