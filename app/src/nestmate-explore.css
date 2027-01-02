@@ -4062,18 +4062,6 @@ body.pf-open .nm-explore-root .toast,
     padding: 20px 16px 28px
   }
 
-  .nm-explore-root .pfp.show .card.pvc {
-    grid-template-columns: 1fr;
-    padding: 12px;
-    gap: 12px
-  }
-
-  .nm-explore-root .pfp.show .card.pvc .ph {
-    width: 100%;
-    min-height: 170px;
-    aspect-ratio: 16/10
-  }
-
   .nm-explore-root .pfm {
     padding: 20px 16px 32px
   }
@@ -22624,5 +22612,32 @@ button.nm-teamup-row:active {
   :root:not([data-theme="light"]) .nm-explore-root .rd .match-pref-prompt p,
   :root:not([data-theme="light"]) .nm-explore-root .rd .safe {
     color: #b4afa7 !important;
+  }
+}
+
+/* Use Explore's responsive grid tracks, including empty slots on tablets. */
+.nm-explore-root #pfp .preview-grid {
+  padding: 0;
+  margin: 0;
+  pointer-events: none;
+}
+@media (max-width: 900px) {
+  .nm-explore-root #pfp.show {
+    padding: 18px 12px 30px;
+    overscroll-behavior: contain;
+  }
+  .nm-explore-root #pfp.show .sk { position: static; padding: 0 }
+  .nm-explore-root .pfb:has(.pfp.show) .pfm { visibility: hidden }
+}
+@media (max-width: 380px) {
+  .nm-explore-root #pfbar { padding-inline: 8px; gap: 4px }
+  .nm-explore-root #pfbar .pfbar-actions { gap: 4px }
+  .nm-explore-root #pfbar :is(.gb,.pvb,.go2) { padding-inline: 7px; font-size: 12px }
+}
+@media (min-width: 901px) {
+  .nm-explore-root .pf:not(.post-finished) .pfb { grid-template-columns: minmax(0, 1fr) auto }
+  .nm-explore-root #pfp {
+    box-sizing: content-box;
+    width: min(var(--preview-track, 395px), calc(100vw - 530px));
   }
 }

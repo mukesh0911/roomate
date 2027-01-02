@@ -1,5 +1,5 @@
 import { preferenceAnswers, answerValue } from './preferenceSchema';
-import { sendContactRequest } from './nestmateBackend';
+import { sendContactRequest, buildManageListingFields, mapFirestoreListing, mapFirestorePG } from './nestmateBackend';
 import { applicationForNotice } from './notificationRouting';
 import { notificationRoomAvailable } from './nestmateBackend';
 import { chatPushAvailable, chatPushOn, enableChatPush, removeChatPush } from './chatPush';
@@ -2846,32 +2846,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         h += pgc(x, pgIndex.get(x));
                         return;
                     }
-                    const i = roomIndex.get(x);
-                    const coverUrl = x[13]?.[0];
-                    const coverFallback = '<div class="room-cover-fallback"' + (coverUrl ? ' hidden' : '') +
-                        '>' + IC.bed + '<span>Photo unavailable</span></div>';
-                    const coverImg = coverUrl
-                        ? '<img src="' + esc(coverUrl) + '" alt="' + esc(x[1]) + '" loading="lazy">' + coverFallback
-                        : coverFallback;
-                    const isOwnListing = Boolean(authUser && (x[20] === authUser.uid || (x[12] && MY.some(function (m) { return m && m.id === x[12]; }))));
-                    const cardActionBtn = isOwnListing
-                        ? '<button class="msgb owner-edit-btn" data-la="edit" data-q="' + esc(x[12] || i) + '" style="background:var(--sf);color:var(--brand);border:1.5px solid var(--brand);box-shadow:none" aria-label="Edit listing">' + IC.edit + '<em>Edit</em></button>'
-                        : listingCommunicationButtons('r', i);
-                    const count = x[21]?.partnersNeeded;
-                    const roommateCount = Number.isInteger(count) && count > 0
-                        ? '<div title="Looking for">' + IC.usr + '<span>' + count + (count === 1 ? ' roommate' : ' roommates') + '</span></div>'
-                        : '';
-                    const badge = isOwnListing ? '<span class="mp room-score">Your listing</span>' : roomBadge(x, i);
-                    h += '<article class="card" tabindex="0" data-i="' + i + '">' +
-                        '<div class="ph">' + coverImg + '<span class="tag">' + esc(x[0]) + '</span>' +
-                        (x[9] ? '<span class="vb" title="Verified">' + IC.chk + '</span>' : '') +
-                        (badge ? '<div class="room-card-match">' + badge + '</div>' : '') + '</div>' +
-                        '<div class="bd"><div class="tr"><div class="t">' + esc(x[1]) + '</div>' + bookmarkButton(x[12], false) + '</div>' +
-                        '<div class="loc">' + IC.pin + esc(x[2]) + (x[8] ? ' · Furnished' : '') + '</div>' +
-                        '<div class="fx"><div title="Room type">' + IC.bed + '<span>' + esc(x[7]) + '</span></div>' + roommateCount +
-                        '<div title="Deposit">' + IC.wal + '<span>' + (x[21]?.deposit != null ? fmt(x[4]) + ' deposit' : 'Ask about deposit') + '</span></div>' +
-                        '<div title="Available">' + IC.cal + '<span>' + (x[6] === "Not provided" ? "Move-in on request" : esc(formatHumanMoveIn(x[6]))) + '</span></div></div>' +
-                        '<div class="ft"><div class="pr"><b>' + fmt(x[3]) + '</b><span>/mo</span></div>' + cardActionBtn + '</div></div></article>';
+                    h += roomCard(x, roomIndex.get(x));
                 });
                 if (N === "explore" && PAGINATION_STATE.placesHasMore) {
                     h += '<div class="lm-wrap" style="grid-column:1/-1;display:flex;justify-content:center;padding:24px 0 32px"><button class="pill" data-act="load-more" style="height:44px;padding:0 24px;border-color:var(--brand);color:var(--brand);font-weight:600">' + (PAGINATION_STATE.placesLoading ? 'Loading...' : 'Load more places') + '</button></div>';
@@ -3799,11 +3774,46 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                     a.push([s, Object.keys(PF.er).map(function (k) { return PF.er[k]; })[0]]);
             } PF.er = {}; return a;
         }
+        // A guest preview has no seeker profile, saved state or conversation.
+        const previewContact = '<button type="button" class="msgb"><em>Contact host</em></button>';
+        const previewMatch = '<button type="button" class="mp mp-neutral">Get match %</button>';
+        function roomCard(x, i, preview = false) {
+            const coverUrl = x[13]?.[0];
+            const coverFallback = '<div class="room-cover-fallback"' + (coverUrl ? ' hidden' : '') +
+                '>' + IC.bed + '<span>Photo unavailable</span></div>';
+            const coverImg = coverUrl
+                ? '<img src="' + esc(coverUrl) + '" alt="' + esc(x[1]) + '" loading="lazy">' + coverFallback
+                : coverFallback;
+            const isOwnListing = !preview && Boolean(authUser && (x[20] === authUser.uid || (x[12] && MY.some(function (m) { return m && m.id === x[12]; }))));
+            const cardActionBtn = preview ? previewContact : isOwnListing
+                ? '<button class="msgb owner-edit-btn" data-la="edit" data-q="' + esc(x[12] || i) + '" style="background:var(--sf);color:var(--brand);border:1.5px solid var(--brand);box-shadow:none" aria-label="Edit listing">' + IC.edit + '<em>Edit</em></button>'
+                : listingCommunicationButtons('r', i, 'card');
+            const count = x[21]?.partnersNeeded;
+            const roommateCount = Number.isInteger(count) && count > 0
+                ? '<div title="Looking for">' + IC.usr + '<span>' + count + (count === 1 ? ' roommate' : ' roommates') + '</span></div>'
+                : '';
+            const badge = preview ? previewMatch : isOwnListing ? '<span class="mp room-score">Your listing</span>' : roomBadge(x, i);
+            return '<article class="card" tabindex="0" data-i="' + i + '">' +
+                '<div class="ph">' + coverImg + '<span class="tag">' + esc(x[0]) + '</span>' +
+                (x[9] ? '<span class="vb" title="Verified">' + IC.chk + '</span>' : '') +
+                (badge ? '<div class="room-card-match">' + badge + '</div>' : '') + '</div>' +
+                '<div class="bd"><div class="tr"><div class="t">' + esc(x[1]) + '</div>' + bookmarkButton(x[12], false) + '</div>' +
+                '<div class="loc">' + IC.pin + esc(x[2]) + (x[8] ? ' · Furnished' : '') + '</div>' +
+                '<div class="fx"><div title="Room type">' + IC.bed + '<span>' + esc(x[7]) + '</span></div>' + roommateCount +
+                '<div title="Deposit">' + IC.wal + '<span>' + (x[21]?.deposit != null ? fmt(x[4]) + ' deposit' : 'Ask about deposit') + '</span></div>' +
+                '<div title="Available">' + IC.cal + '<span>' + (x[6] === "Not provided" ? "Move-in on request" : esc(formatHumanMoveIn(x[6]))) + '</span></div></div>' +
+                '<div class="ft"><div class="pr"><b>' + (preview && !x[3] ? '₹ rent' : fmt(x[3])) + '</b><span>/mo</span></div>' + cardActionBtn + '</div></div></article>';
+        }
         function pvc() {
-            const p = PF, t = (p.title || "").trim();
-            p.ph = p.ph || [];
-            const emptyPhoto = '<div class="pvc-empty"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="10" width="36" height="28" rx="6"/><circle cx="24" cy="24" r="7"/><path d="M17 10l2-3h10l2 3"/></svg><span>Add photos to preview</span></div>';
-            return '<article class="card pvc"><div class="ph">' + (p.ph[0] ? '<img src="' + esc(p.ph[0]) + '" alt="" style="width:100%;height:100%;object-fit:cover">' : emptyPhoto) + '<span class="tag">' + esc(p.type === "PG / Coliving" ? "PG" : p.bhk || "BHK") + '</span></div><div class="bd"><div class="tr"><div class="t" style="' + (t ? '' : 'color:var(--ink2)') + '">' + esc(t || "Your title appears here") + '</div></div><div class="loc">' + IC.pin + esc(p.loc || "Locality") + (p.furn == "Fully furnished" ? " · Furnished" : "") + '</div><div class="fx"><div>' + IC.bed + esc(p.type || "Room type") + '</div><div>' + IC.usr + esc(p.type === "PG / Coliving" ? (p.bedCapacity ? p.bedCapacity + (+p.bedCapacity === 1 ? " bed" : " beds") : "Beds") : p.lk || "1 roommate") + '</div><div>' + IC.wal + (p.dep !== "" ? fmt(+p.dep) + " deposit" : "Deposit") + '</div><div>' + IC.cal + (p.av ? (p.av == "Now" ? "Available now" : esc(p.av)) : "Available") + '</div></div><div class="ft"><div class="pr"><b>' + (+p.rent ? fmt(+p.rent) : "₹ rent") + '</b><span>' + (p.type === "PG / Coliving" ? "/bed" : "/mo") + '</span></div></div></div></article>';
+            const fields = buildManageListingFields(PF, PF.ph || []);
+            fields.title ||= "Your title appears here";
+            fields.locality ||= "Locality";
+            fields.ownerVerified = Boolean(ME.ver || USER_KYC.status === "approved");
+            if (fields.roomType === "PG / Coliving") {
+                return pgc(mapPgToTuple(mapFirestorePG(fields)), "preview", true);
+            }
+            fields.roomType ||= "Room type";
+            return roomCard(mapRoomToTuple(mapFirestoreListing(fields)), "preview", true);
         }
         function pnext() { const p = PF; p.ph = p.ph || []; return !p.ph.length && p.edit == null ? "Add a cover photo" : !p.type || !p.loc ? "Choose the place type and locality" : (p.title || "").trim().length < 10 ? "Write a clear title" : (p.desc || "").trim().length < 30 ? "Add a short description" : !+p.rent ? "Set the monthly rent" : p.dep === "" ? "Set the deposit" : !p.av ? "Say when it is available" : !p.furn ? "Choose furnishing" : p.ph.length < 4 ? "Add a few more photos" : "Looking good. Review and publish"; }
         function pfu() {
@@ -3811,7 +3821,11 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 return;
             const m = pst();
             $("pstr").innerHTML = sanitizeRenderedHtml('<span>Listing strength</span><div class="pring" style="--m:' + m + '"><b>' + m + '%</b></div>');
-            $("pfp").innerHTML = sanitizeRenderedHtml('<div class="sk"><div class="pvh"><div><b>How seekers will see it</b><span>Live preview</span></div><button type="button" class="ghb" data-p="pv">Close</button></div>' + pvc() + '<div class="hint"><div class="pring" style="--m:' + m + '"><b>' + m + '%</b></div><div><b>Next:</b> ' + pnext() + '</div></div></div>');
+            $("pfp").innerHTML = sanitizeRenderedHtml('<div class="sk"><div class="pvh"><div><b>How seekers will see it</b><span>Guest preview · Matches vary by seeker</span></div><button type="button" class="ghb" data-p="pv">Edit</button></div><div class="grid preview-grid">' + pvc() + '</div><div class="hint"><div class="pring" style="--m:' + m + '"><b>' + m + '%</b></div><div><b>Next:</b> ' + pnext() + '</div></div></div>');
+            // Keep the real card layout without wiring draft clicks to live listings.
+            const tile = $("pfp").querySelector(".preview-grid article");
+            tile.removeAttribute("tabindex");
+            tile.querySelectorAll("button").forEach(control => { control.inert = true; });
             const s = PF.s, is = s == 4 ? pis() : [];
             const fixLabel = is.length ? 'Fix ' + esc(PS[is[0][0]]) : '';
             const pfbarEl = $("pfbar");
@@ -3823,7 +3837,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                         ? ''
                         : (s ? '<button type="button" class="gb" data-p="bk"><span aria-hidden="true">←</span> Back</button>' : '')
                         + '<div class="pfbar-actions">'
-                        + '<button type="button" class="pvb" data-p="pv" aria-expanded="' + (isPreviewOpen ? 'true' : 'false') + '">' + (isPreviewOpen ? 'Hide preview' : 'Preview') + '</button>'
+                        + '<button type="button" class="pvb" data-p="pv" aria-controls="pfp" aria-expanded="' + (isPreviewOpen ? 'true' : 'false') + '">' + (isPreviewOpen ? 'Hide' : 'Preview') + '</button>'
                         + (s == 4
                             ? '<button type="button" class="go2" data-p="pub">' + (fixLabel || (PF.edit != null ? 'Submit changes' : 'Submit for review')) + '</button>'
                             : '<button type="button" class="go2" data-p="nx">Next</button>')
@@ -3835,6 +3849,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
         function pf() {
             if (disposed)
                 return;
+            $("pfp").classList.remove("show");
             let s = PF.s, p = PF, h = "";
             p.ph = p.ph || [];
             p.inc = p.inc || [];
@@ -4463,14 +4478,33 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             } catch (_) { }
         }
 
+        // Size the desktop rail from an actual Explore grid track. Measure the
+        // preview grid itself at feed width so even empty/list feeds work.
+        function fitPreviewRail() {
+            const panel = $("pfp");
+            const grid = panel?.querySelector(".preview-grid");
+            if (!grid || !panel.offsetWidth || window.innerWidth <= 900) return;
+            const feedWidth = $("g")?.clientWidth;
+            if (!feedWidth) return;
+            grid.style.width = feedWidth + "px";
+            const track = grid.firstElementChild?.getBoundingClientRect().width;
+            grid.style.removeProperty("width");
+            if (track) panel.style.setProperty("--preview-track", track + "px");
+        }
+        const previewObserver = typeof ResizeObserver === "function" ? new ResizeObserver(fitPreviewRail) : null;
+        cleanupFns.push(() => previewObserver?.disconnect());
+
         function setPfOpenState(isOpen) {
             const pf = $("pf");
             if (!pf) return;
             if (isOpen) {
                 pf.classList.add("o");
+                previewObserver?.observe($("g"));
                 document.body.classList.add("pf-open");
                 try { if ($("nm-explore-root")) $("nm-explore-root").classList.add("pf-open"); } catch (_) { }
             } else {
+                $("pfp").classList.remove("show");
+                previewObserver?.disconnect();
                 const wasOpen = pf.classList.contains("o");
                 pf.classList.remove("o");
                 document.body.classList.remove("pf-open");
@@ -4674,8 +4708,10 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 }
             }
             else if (a == "pv") {
-                $("pfp").classList.toggle("show");
+                const opened = $("pfp").classList.toggle("show");
                 pfu();
+                $("pfp").scrollTop = 0;
+                (opened ? $("pfp") : $("pfbar")).querySelector('[data-p="pv"]')?.focus({ preventScroll: true });
             }
             else if (a == "pub") {
                 const issues = pis();
@@ -7839,7 +7875,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             return sorted ? res.sort(comparePlaces) : res;
         }
         function mix() { return list(false).concat(pgl(false)).sort(comparePlaces); }
-        function pgc(x, i = G.indexOf(x)) {
+        function pgc(x, i = G.indexOf(x), preview = false) {
             const pgCover = (x[12] && x[12][0]) ? x[12][0] : '';
             const coverImg = pgCover
                 ? '<img src="' + esc(pgCover) + '" alt="' + esc(x[0]) + '" loading="lazy" style="width:100%;height:100%;object-fit:cover">'
@@ -7849,7 +7885,7 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
             const pgRecentBadge = (actPg && (actPg.status === 'online' || actPg.status === 'recent'))
                 ? '<span class="nm-recent-badge"><span class="nm-recent-dot" aria-hidden="true"></span>' + esc(actPg.text) + '</span>'
                 : '';
-            return '<article class="card" tabindex="0" data-g="' + i + '"><div class="ph">' + coverImg + '<span class="tag">' + esc(x[10]) + '</span>' + (x[8] ? '<span class="vb" title="Verified">' + IC.chk + '</span>' : '') + matchPillHtml(x[9], 'pg_' + i) + '</div><div class="bd"><div class="tr"><div class="t">' + esc(x[0]) + '</div>' + bookmarkButton(x[11], false) + '</div><div class="loc">' + IC.pin + esc(x[1]) + ' · ' + esc(formatHumanMoveIn(x[7])) + '</div><div class="fx"><div title="Bed availability and sharing">' + IC.bed + (Number.isInteger(rawPg.availableBeds) ? rawPg.availableBeds + (rawPg.availableBeds === 1 ? ' bed left' : ' beds left') : esc(x[3])) + '</div><div title="For">' + IC.usr + esc(x[5] === 'Any' ? 'Any gender' : x[5]) + '</div><div title="Food">' + IC.meal + esc(x[4] || "Ask about meals") + '</div><div title="Deposit">' + IC.wal + (rawPg.deposit != null ? fmt(x[6]) + ' deposit' : 'Ask about deposit') + '</div></div><div class="ft"><div class="pr"><b>' + fmt(x[2]) + '</b><span>/bed</span></div>' + listingCommunicationButtons('p', i) + '</div></div></article>';
+            return '<article class="card" tabindex="0" data-g="' + i + '"><div class="ph">' + coverImg + '<span class="tag">' + esc(x[10]) + '</span>' + (x[8] ? '<span class="vb" title="Verified">' + IC.chk + '</span>' : '') + (preview ? previewMatch : matchPillHtml(x[9], 'pg_' + i)) + '</div><div class="bd"><div class="tr"><div class="t">' + esc(x[0]) + '</div>' + bookmarkButton(x[11], false) + '</div><div class="loc">' + IC.pin + esc(x[1]) + ' · ' + esc(formatHumanMoveIn(x[7])) + '</div><div class="fx"><div title="Bed availability and sharing">' + IC.bed + (Number.isInteger(rawPg.availableBeds) ? rawPg.availableBeds + (rawPg.availableBeds === 1 ? ' bed left' : ' beds left') : esc(x[3])) + '</div><div title="For">' + IC.usr + esc(x[5] === 'Any' ? 'Any gender' : x[5]) + '</div><div title="Food">' + IC.meal + esc(x[4] || "Ask about meals") + '</div><div title="Deposit">' + IC.wal + (rawPg.deposit != null ? fmt(x[6]) + ' deposit' : 'Ask about deposit') + '</div></div><div class="ft"><div class="pr"><b>' + (preview && !x[2] ? '₹ rent' : fmt(x[2])) + '</b><span>/bed</span></div>' + (preview ? previewContact : listingCommunicationButtons('p', i, 'card')) + '</div></div></article>';
         }
         function sks() {
             let h = ""; for (let i = 0; i < 6; i++)
@@ -10229,6 +10265,10 @@ export function mountExploreEngine({ initialNav, location, searchParams, user, p
                 render();
                 restoreModalFocus();
             } else if (topModal.id === "pf") {
+                if ($("pfp").classList.contains("show")) {
+                    $("pfp").querySelector('[data-p="pv"]').click();
+                    return;
+                }
                 clearPostUrlParams();
                 setPfOpenState(false);
             }
