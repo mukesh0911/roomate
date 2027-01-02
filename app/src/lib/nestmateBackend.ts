@@ -1673,6 +1673,12 @@ async function uploadListingPhotos(
   });
 }
 
+function requirePendingRevision(result: any) {
+  if (result?.status !== 'pending' || !result.version) {
+    throw new Error('Review was not confirmed. Check My listings before retrying.');
+  }
+}
+
 export async function createNewListingBackend(
   listingData: any,
   currentUser: any,
@@ -1693,9 +1699,10 @@ export async function createNewListingBackend(
   }, []);
   const member = auth.currentUser;
   const result = await manageListingV2({ listingId, action: 'create', authority: true, fields: createFields });
+  let images: string[] | undefined;
   try {
     requireUploadSession(member);
-    const images = photos.length
+    images = photos.length
       ? await stageListingPhotosBackend(listingId, photos, { skipOwnershipCheck: true, onProgress })
       : [];
     requireUploadSession(member);
@@ -1712,6 +1719,7 @@ export async function createNewListingBackend(
         authority: true,
         fields: nextFields,
       });
+      if (wantSubmit) requirePendingRevision(next);
       return {
         id: listingId,
         images,
@@ -1722,8 +1730,8 @@ export async function createNewListingBackend(
     return { id: listingId, images: [], revisionVersion: result.version, status: 'draft' };
   } catch (cause) {
     throw Object.assign(
-      new Error('Photo upload or submission failed. Your draft is in My listings. Retry the photos.', { cause }),
-      { draftListingId: listingId, revisionVersion: result.version }
+      new Error(images ? 'Review submission failed. Check My listings.' : 'Photo upload failed. Retry from My listings.', { cause }),
+      { draftListingId: listingId, revisionVersion: result.version, stagedImages: images }
     );
   }
 }
@@ -1824,13 +1832,19 @@ export async function updateListingBackend(
     : undefined;
   requireUploadSession(member);
   const fields = buildManageListingFields(updatedData, stagedImages);
-  await manageListingV2({
-    listingId,
-    action: updatedData.submitForReview === true ? 'submit' : 'save',
-    expectedVersion,
-    authority: true,
-    fields,
-  });
+  try {
+    const result = await manageListingV2({
+      listingId,
+      action: updatedData.submitForReview === true ? 'submit' : 'save',
+      expectedVersion,
+      authority: true,
+      fields,
+    });
+    if (updatedData.submitForReview === true) requirePendingRevision(result);
+  } catch (cause) {
+    if (!stagedImages || !updatedData.submitForReview) throw cause;
+    throw Object.assign(new Error('Could not submit these changes.', { cause }), { stagedImages });
+  }
 }
 
 export async function deleteListingBackend(listingId: string): Promise<void> {

@@ -57,7 +57,7 @@ const page = (docs: unknown[]) => ({ docs, empty: docs.length === 0 });
 beforeEach(() => {
   vi.clearAllMocks();
   fake.getDoc.mockResolvedValue({ exists: () => false, data: () => ({}) });
-  fake.manageListing.mockResolvedValue({ listingId: 'new', version: 'revision-1', status: 'draft' });
+  fake.manageListing.mockImplementation(async ({ action }) => ({ listingId: 'new', version: 'revision-1', status: action === 'submit' ? 'pending' : 'draft' }));
   fake.reviewIdentity.mockResolvedValue({ reviewId: 'review-1' });
   fake.reviewListing.mockResolvedValue({ approved: true });
   fake.updatePrefs.mockResolvedValue({ revision: 1 });
@@ -458,6 +458,28 @@ describe('production readiness backend behavior', () => {
     }));
     expect(result).toMatchObject({ id: 'new', status: 'pending_verification', revisionVersion: 'revision-1' });
     expect(fake.updateDoc).not.toHaveBeenCalled();
+  });
+
+  it('keeps the original review rejection and reuses uploaded photos on retry', async () => {
+    const cause = Object.assign(new Error('Check room occupancy.'), { code: 'functions/invalid-argument' });
+    fake.manageListing.mockResolvedValueOnce({ version: 'v1', status: 'draft' }).mockRejectedValueOnce(cause);
+    fake.upload.mockImplementation(async ref => ({ ref }));
+    fake.getDownloadURL.mockResolvedValue('https://storage.example/room.png');
+    const data = { title: 'Garden Room', rent: 12000, ph: ['data:image/png;base64,iVBORw0KGgo='] };
+    const failure = await createNewListingBackend(data, fake.auth.currentUser).catch(error => error);
+    expect(failure).toMatchObject({ cause, draftListingId: 'new', revisionVersion: 'v1', stagedImages: ['https://storage.example/room.png'] });
+    fake.getDoc.mockResolvedValueOnce({ data: () => ({ version: 'v1' }) });
+    await updateListingBackend(failure.draftListingId, { ...data, ph: failure.stagedImages, revisionVersion: 'v1', submitForReview: true });
+    expect(fake.upload).toHaveBeenCalledOnce();
+    expect(fake.manageListing.mock.calls.map(([input]) => input.action)).toEqual(['create', 'submit', 'submit']);
+  });
+
+  it('does not show review success when the server only saved a draft', async () => {
+    fake.manageListing.mockResolvedValue({ version: 'v1', status: 'draft' });
+    await expect(createNewListingBackend({ rent: 12000, ph: ['https://storage.example/room.png'] }, fake.auth.currentUser))
+      .rejects.toMatchObject({ draftListingId: 'new', cause: expect.objectContaining({ message: expect.stringContaining('not confirmed') }) });
+    fake.getDoc.mockResolvedValue({ data: () => ({ version: 'v1' }) });
+    await expect(updateListingBackend('new', { submitForReview: true })).rejects.toThrow('not confirmed');
   });
 
   it('failed photo upload leaves a recoverable draft and never confirms submission', async () => {
